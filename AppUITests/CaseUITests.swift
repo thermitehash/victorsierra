@@ -13,6 +13,8 @@ final class CaseUITests: XCTestCase {
         let order = app.buttons["order-search"]; var ready = false
         for _ in 0..<40 where !ready {
             app.buttons["time2"].tap(); app.buttons["time2"].tap(); sleep(1)
+            // Pause first: a radio call closes the orders page, and at speed one can land between looking and tapping.
+            app.buttons["time0"].tap()
             secondary.tap(); ready = order.waitForExistence(timeout: 2) && order.isEnabled
             if !ready { primary.tap() }
         }
