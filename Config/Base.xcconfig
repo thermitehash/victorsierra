@@ -1,0 +1,8 @@
+// Shared settings. Your Apple team goes in Local.xcconfig, which git ignores.
+PRODUCT_BUNDLE_IDENTIFIER = com.thermitehash.victorsierra
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+SWIFT_VERSION = 5.0
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"

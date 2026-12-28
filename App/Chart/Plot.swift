@@ -1,0 +1,176 @@
+import SwiftUI
+import StationCore
+
+/// Everything drawn on top of the printed chart: thin ruled lines and drafting letters, then the pieces standing on it.
+@MainActor
+struct Plot {
+    let model: GameModel, view: Viewport, night: Bool
+
+    private func path(_ pts: [Vec], _ s: CGSize, closed: Bool = false) -> Path {
+        var p = Path(); p.addLines(pts.map { view.point($0, s) }); if closed { p.closeSubpath() }; return p
+    }
+
+    // MARK: Ink on paper
+
+    func drawInk(_ c: inout GraphicsContext, _ s: CGSize) {
+        guard let g = model.game else { return }
+        _ = model.beat
+        if !g.isClosed, let m = g.probabilityMap { likelyArea(&c, s, g, m) }
+        bearings(&c, s, g)
+        // Water already searched
+        for (i, t) in g.state.track.enumerated() {
+            var pts = t
+            if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.state.boat.position) }
+            c.stroke(path(pts, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }
+        if model.screen != .plan { planned(&c, s, g) }
+        if model.screen == .plan, let d = model.draft { draft(&c, s, g, d) }
+        if let r = g.revealed { trueStory(&c, s, r) }
+        if !g.isClosed, let d = g.datum, model.screen != .plan {
+            let k = view.point(g.kayak.position, s), q = view.point(d, s)
+            c.stroke(Path { $0.move(to: k); $0.addLine(to: q) }, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.9, dash: [3, 2.2]))
+            datumMark(&c, q)
+        }
+        if let seen = g.lastSeen {
+            let q = view.point(seen.position, s)
+            c.stroke(Path { $0.move(to: CGPoint(x: q.x - 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x + 5, y: q.y + 5)); $0.move(to: CGPoint(x: q.x + 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x - 5, y: q.y + 5)) }, with: .color(Ink.red), lineWidth: 1.5)
+        }
+        labels(&c, s, g)
+    }
+    private func datumMark(_ c: inout GraphicsContext, _ q: CGPoint) {
+        let b = CGRect(x: q.x - 4.5, y: q.y - 4.5, width: 9, height: 9)
+        c.fill(Path(b), with: .color(Ink.paper.opacity(0.85))); c.stroke(Path(b), with: .color(Ink.black), lineWidth: 1.2)
+        c.fill(Path(ellipseIn: CGRect(x: q.x - 1.4, y: q.y - 1.4, width: 2.8, height: 2.8)), with: .color(Ink.black))
+    }
+    private func likelyArea(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ m: ProbabilityMap) {
+        var outer = Path(), inner = Path()
+        for l in m.area90 { outer.addPath(path(l, s, closed: true)) }
+        for l in m.area50 { inner.addPath(path(l, s, closed: true)) }
+        let even = FillStyle(eoFill: true)
+        c.drawLayer { h in
+            h.fill(outer, with: .color(Ink.red.opacity(0.07)), style: even); h.fill(inner, with: .color(Ink.red.opacity(0.09)), style: even)
+            func hatch(_ area: Path, _ shift: CGFloat) {
+                h.drawLayer { k in
+                    k.clip(to: area, style: even)
+                    let b = area.boundingRect.intersection(CGRect(origin: .zero, size: s)); guard !b.isNull else { return }
+                    var lines = Path(); let slope: CGFloat = 0.4
+                    var x = (b.minX / 6).rounded(.down) * 6 + shift
+                    while x < b.maxX + b.height * slope { lines.move(to: CGPoint(x: x, y: b.minY)); lines.addLine(to: CGPoint(x: x - b.height * slope, y: b.maxY)); x += 6 }
+                    k.stroke(lines, with: .color(Ink.red.opacity(0.55)), lineWidth: 0.5)
+                }
+            }
+            hatch(outer, 0); hatch(inner, 3)
+            // The hatching thins where the boat has looked.
+            h.blendMode = .destinationOut
+            for t in g.state.track { h.stroke(path(t, s), with: .color(.black.opacity(0.5)), style: StrokeStyle(lineWidth: max(6, 420 * view.scale), lineCap: .round, lineJoin: .round)) }
+        }
+        c.stroke(outer, with: .color(Ink.red), lineWidth: 1.25)
+        c.stroke(inner, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.8, dash: [4, 2.5]))
+    }
+    private func bearings(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        for b in g.bearings {
+            let a = b.from, e = a + Vec.polar(b.degrees, 45000)
+            c.stroke(path([a, e], s), with: .color(Ink.black.opacity(0.75)), style: StrokeStyle(lineWidth: 0.9, dash: [9, 2.5, 2, 2.5]))
+            let q = view.point(a + Vec.polar(b.degrees, 9000), s)
+            letters(&c, "\(String(format: "%03d", Int(b.degrees))) at \(Clock.text(b.time))", q, Ink.black, 10)
+        }
+    }
+    private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        let p = g.planPath; guard p.count > 1 else { return }
+        let from = g.state.boat.phase == .searching ? max(g.state.boat.leg, 1) : 1
+        var rest = Array(p[min(from, p.count - 1)...])
+        rest.insert(g.state.boat.phase == .searching ? g.state.boat.position : p[0], at: 0)
+        c.stroke(path(rest, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5]))
+        legNumbers(&c, s, p, count: g.state.plan?.kind == .victorSierra ? 9 : 6)
+    }
+    private func legNumbers(_ c: inout GraphicsContext, _ s: CGSize, _ p: [Vec], count: Int) {
+        for i in 0..<min(count, p.count - 1) {
+            let a = view.point(p[i], s), b = view.point(p[i + 1], s), l = hypot(b.x - a.x, b.y - a.y); guard l > 34 else { continue }
+            let q = CGPoint(x: (a.x + b.x) / 2 + (b.y - a.y) / l * 8, y: (a.y + b.y) / 2 - (b.x - a.x) / l * 8)
+            c.fill(Path(ellipseIn: CGRect(x: q.x - 6, y: q.y - 6, width: 12, height: 12)), with: .color(Ink.paper.opacity(0.75)))
+            c.draw(Text("\(i + 1)").font(.plot(9, bold: true)).foregroundColor(Ink.blue), at: q)
+        }
+    }
+    var draftCenter: Vec? { model.draft?.center }
+    private func draft(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ d: SearchPlan) {
+        let p = d.path.map { $0 + d.center }
+        c.stroke(path(p, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+        c.stroke(path(p, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round, dash: [6, 3]))
+        legNumbers(&c, s, p, count: d.kind == .victorSierra ? 9 : 4)
+        let q = view.point(d.center, s)
+        c.stroke(Path(ellipseIn: CGRect(x: q.x - 15, y: q.y - 15, width: 30, height: 30)), with: .color(Ink.blue), lineWidth: 1.4)
+        for a in [0.0, 90, 180, 270] {
+            let r = a * .pi / 180
+            c.stroke(Path { $0.move(to: CGPoint(x: q.x + 15 * cos(r), y: q.y + 15 * sin(r))); $0.addLine(to: CGPoint(x: q.x + 21 * cos(r), y: q.y + 21 * sin(r))) }, with: .color(Ink.blue), lineWidth: 1.4)
+        }
+        datumMark(&c, q)
+    }
+    private func trueStory(_ c: inout GraphicsContext, _ s: CGSize, _ r: (separation: Vec, separated: Double, track: [Vec], final: Vec, kayakTrack: [Vec])) {
+        c.stroke(path(r.kayakTrack, s), with: .color(Color(red: 0.62, green: 0.42, blue: 0.02)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        c.stroke(path(r.track, s), with: .color(Ink.red), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        let a = view.point(r.separation, s), b = view.point(r.final, s)
+        c.fill(Path(ellipseIn: CGRect(x: a.x - 4, y: a.y - 4, width: 8, height: 8)), with: .color(Ink.black))
+        c.fill(Path(ellipseIn: CGRect(x: b.x - 5, y: b.y - 5, width: 10, height: 10)), with: .color(Ink.red))
+    }
+
+    // MARK: Lettering
+
+    private struct Label { let at: CGPoint, gap: CGFloat, title: String, second: String, color: Color }
+    private func labels(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        var list: [Label] = []
+        if let r = g.revealed {
+            list.append(Label(at: view.point(r.separation, s), gap: 10, title: "IN THE WATER \(Clock.text(r.separated))", second: "Lost the kayak here", color: Ink.black))
+            list.append(Label(at: view.point(r.final, s), gap: 12, title: "PADDLER", second: g.state.outcome == .suspended ? "Where they were" : "At the end", color: Ink.red))
+        } else if let d = g.datum, model.screen != .plan {
+            list.append(Label(at: view.point(d, s), gap: 14, title: "DATUM \(Clock.text(g.clock))", second: "Best estimate", color: Ink.black))
+        }
+        list.append(Label(at: view.point(g.kayak.position, s), gap: 24, title: "KAYAK \(Clock.text(g.kayak.time))", second: "Adrift, empty", color: Ink.red))
+        let b = g.state.boat
+        if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 34, title: "RESCUE 29", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
+        if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
+
+        var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
+        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
+        for l in list {
+            guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
+            let one = c.resolve(Text(l.title).font(.plot(12, bold: true)).kerning(0.3).foregroundColor(l.color)), two = c.resolve(Text(l.second).font(.plot(10.5)).kerning(0.3).foregroundColor(l.color))
+            let a = one.measure(in: s), b = two.measure(in: s), w = max(a.width, b.width), h: CGFloat = 25
+            var best: (CGRect, CGFloat)?
+            for reach in [l.gap, l.gap + 16, l.gap + 34, l.gap + 56] {
+                for (dx, dy) in [(1.0, 0.0), (-1, 0), (0.8, -0.8), (0.8, 0.8), (-0.8, -0.8), (-0.8, 0.8), (0, -1), (0, 1)] as [(CGFloat, CGFloat)] {
+                    let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
+                    let r = CGRect(x: x, y: y, width: w, height: h)
+                    let clash = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) } + (window.contains(r) ? 0 : 5000) + reach
+                    if best == nil || clash < best!.1 { best = (r, clash) }
+                }
+            }
+            guard let r = best?.0 else { continue }
+            taken.append(r)
+            if abs(r.midX - l.at.x) + abs(r.midY - l.at.y) > l.gap + w / 2 + 14 {
+                let e = CGPoint(x: min(max(l.at.x, r.minX - 2), r.maxX + 2), y: min(max(l.at.y, r.minY), r.maxY)), d = hypot(e.x - l.at.x, e.y - l.at.y), k = min(l.gap * 0.5, d) / max(d, 1)
+                c.stroke(Path { $0.move(to: CGPoint(x: l.at.x + (e.x - l.at.x) * k, y: l.at.y + (e.y - l.at.y) * k)); $0.addLine(to: e) }, with: .color(Ink.black), lineWidth: 0.6)
+            }
+            c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
+            c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
+        }
+    }
+    private func letters(_ c: inout GraphicsContext, _ t: String, _ q: CGPoint, _ color: Color, _ size: CGFloat) {
+        let r = c.resolve(Text(t).font(.plot(size, bold: true)).foregroundColor(color)), m = r.measure(in: CGSize(width: 300, height: 40))
+        c.fill(Path(roundedRect: CGRect(x: q.x - m.width / 2 - 3, y: q.y - m.height / 2, width: m.width + 6, height: m.height), cornerRadius: 3), with: .color(Ink.paper.opacity(0.7)))
+        c.draw(r, at: q)
+    }
+
+    // MARK: Pieces standing on the chart
+
+    func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
+        _ = model.beat
+        let k = min(max(view.zoom, 0.7), 1.25)
+        func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size * k / 2, y: q.y - size * k / 2, width: size * k, height: size * k)) }
+        stand(Art.light[night]!, Place.bigSablePoint + Vec(150, -80), 80)
+        stand(Art.station[night]!, Place.station + Vec(1100, 60), 80)
+        guard let g = model.game else { return }
+        let kayaks = Art.kayak[night]!, boats = Art.boat[night]!
+        if !kayaks.isEmpty { stand(kayaks[7], g.kayak.position, 56) }
+        if g.state.boat.isOut, !boats.isEmpty { stand(boats[Int((g.state.boat.heading / 15).rounded()) % 24], g.state.boat.position, 92) }
+    }
+}

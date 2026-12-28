@@ -1,0 +1,237 @@
+import SwiftUI
+import StationCore
+
+/// The radio's screen, 228 by 234 points.
+struct Display: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            switch model.screen {
+            case .home: Home(tone: tone)
+            case .log: header; rule; LogView(tone: tone); if let g = model.game { conditions(g) }; speeds
+            case .reply: header; rule; replies
+            case .orders: title("ORDERS"); OrdersList(tone: tone)
+            case .plan: Planner(tone: tone)
+            case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
+            case .review: title("CASE REVIEW"); ReviewView(tone: tone)
+            case .record: title("CASE RECORD"); RecordView(tone: tone)
+            case .settings: title("SETTINGS"); SettingsView(tone: tone)
+            case .about: title("ABOUT"); AboutView(tone: tone)
+            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. It can't be undone.")
+            }
+        }
+        .frame(width: Panel.display.width, height: Panel.display.height, alignment: .top)
+        .background(tone.back).foregroundStyle(tone.text)
+    }
+
+    private var rule: some View { Rectangle().fill(tone.line).frame(height: 1).padding(.horizontal, 9) }
+    private func title(_ t: String) -> some View {
+        VStack(spacing: 5) {
+            HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
+            Rectangle().fill(tone.line).frame(height: 1)
+        }.padding(.horizontal, 9).padding(.top, 8)
+    }
+    private func paragraph(_ t: String) -> some View { Text(t).font(.radio(15)).lineSpacing(1).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8) }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 7) {
+            Text("16").font(.radio(40, bold: true)).foregroundStyle(tone.amber).frame(height: 36).accessibilityLabel("Channel 16")
+            VStack(alignment: .leading, spacing: 1) {
+                Text("25W  USA").foregroundStyle(tone.dim)
+                HStack(spacing: 4) { Text("RX"); SignalBars(quality: model.signal, tone: tone) }
+            }.font(.radio(12)).padding(.top, 3)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(clock).font(.radio(26, bold: true)).monospacedDigit().accessibilityIdentifier("clock")
+                Text("SIMULATED RADIO").font(.radio(11)).foregroundStyle(tone.dim)
+            }
+        }.padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 3)
+    }
+    private var clock: String { _ = model.beat; let t = Clock.text(model.game?.clock ?? 0); return t.prefix(2) + ":" + t.suffix(2) }
+
+    private func conditions(_ g: Game) -> some View {
+        _ = model.beat
+        let w = g.state.weather, t = g.clock, from = w.windFrom(t)
+        let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        func cell(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).font(.radio(10.5)).foregroundStyle(tone.dim); Text(b).font(.radio(14, bold: true)) } }
+        return VStack(spacing: 3) {
+            rule
+            HStack(spacing: 0) {
+                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
+                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); cell("WATER", "\(Int(w.waterF.rounded()))°F")
+            }.padding(.horizontal, 9)
+        }.padding(.bottom, 4).accessibilityElement(children: .combine)
+    }
+    private var speeds: some View {
+        HStack(spacing: 1) {
+            soft("PAUSE", model.rate == .paused); soft("LIVE", model.rate == .live); soft(model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST", model.rate.rawValue > 1)
+        }.frame(height: 21).accessibilityHidden(true)
+    }
+    private func soft(_ t: String, _ on: Bool) -> some View {
+        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on ? tone.amber : tone.key)
+    }
+
+    @ViewBuilder private var replies: some View {
+        if let g = model.game, let p = g.state.prompt {
+            ScrollView {
+                VStack(spacing: 5) {
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
+                        Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
+                    }
+                }.padding(.horizontal, 9).padding(.top, 5)
+            }
+        } else { paragraph("Nobody is waiting for an answer.") ; Spacer() }
+    }
+    @ViewBuilder private var suspendText: some View {
+        if let g = model.game {
+            let w = g.survivalWindow
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Active searching stops and the case closes.")
+                Text("Searched so far: \(percent(g.searched)) of the likely water.").foregroundStyle(tone.amber)
+                Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).")
+                Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
+            }.font(.radio(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8)
+        }
+    }
+}
+
+func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+/// "2 to 6 hours", in whole or half hours.
+func hours(_ r: ClosedRange<Double>) -> String {
+    func f(_ h: Double) -> String { let q = (max(h, 0) * 2).rounded() / 2; return q >= 10 || q == q.rounded() ? "\(Int(q))" : String(format: "%.1f", q) }
+    let a = f(r.lowerBound), b = f(r.upperBound); return a == b ? "about \(a) hours" : "\(a) to \(b) hours"
+}
+
+struct SignalBars: View {
+    let quality: Double, tone: Tone
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) { ForEach(0..<5) { i in Rectangle().fill(quality * 5 > Double(i) + 0.2 ? tone.amber : tone.line).frame(width: 3, height: 4 + CGFloat(i) * 2) } }
+            .accessibilityElement().accessibilityLabel("Signal \(Int((quality * 5).rounded())) of 5")
+    }
+}
+
+struct Row: View {
+    let title: String, note: String?, tone: Tone, id: String
+    var enabled = true
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.radio(15, bold: true)).foregroundStyle(enabled ? tone.text : tone.dim.opacity(0.8))
+                if let note { Text(note).font(.radio(11.5)).foregroundStyle(tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3).fill(tone.key.opacity(enabled ? 1 : 0.45)))
+        }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
+    }
+}
+
+/// The radio log, newest at the bottom.
+struct LogView: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let _ = model.beat
+        let all = model.game?.state.messages ?? [], shown = all.suffix(60)
+        ScrollViewReader { r in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(shown) { m in
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack { Text(m.speaker.name); Spacer(); Text(Clock.text(m.time)) }.font(.radio(13, bold: true)).foregroundStyle(m.speaker == .station ? tone.dim : tone.amber)
+                            Text(m.text).font(.radio(15)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        }.id(m.id).accessibilityElement(children: .combine)
+                    }
+                    if let r = model.review, let o = model.game?.state.outcome {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("CASE CLOSED").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
+                            Text(o.ending).font(.radio(15)); Text("\(r.summary): \(r.score) of 100").font(.radio(15, bold: true)); Text("The chart now shows what really happened.").font(.radio(13)).foregroundStyle(tone.dim)
+                        }.id("end").frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("closed")
+                    }
+                }.padding(.horizontal, 9).padding(.vertical, 4)
+            }
+            .onAppear { r.scrollTo(all.last?.id, anchor: .bottom); if model.review != nil { r.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: all.count) { withAnimation { r.scrollTo(all.last?.id, anchor: .bottom) } }
+            .onChange(of: model.review) { r.scrollTo("end", anchor: .bottom) }
+        }.accessibilityIdentifier("log")
+    }
+}
+
+struct OrdersList: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let _ = model.beat
+        ScrollView {
+            VStack(spacing: 4) {
+                if let g = model.game { ForEach(Order.allCases, id: \.self) { o in
+                    let a = g.available(o)
+                    Row(title: o.title, note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
+                } }
+            }.padding(.horizontal, 9).padding(.vertical, 5)
+        }
+    }
+}
+
+/// Search planning: the station suggests, the player adjusts and sends.
+struct Planner: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        if let g = model.game, let d = model.draft {
+            let e = g.estimate(d), objection = g.objection(to: d)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack { Text("SEARCH PLAN").foregroundStyle(tone.amber); Spacer(); if model.advice != nil, model.draft != model.advice?.plan { Button("Use advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
+                HStack(spacing: 1) {
+                    ForEach(PatternKind.allCases, id: \.self) { k in
+                        Button { model.setKind(k) } label: {
+                            Text(k == .victorSierra ? "Victor\nSierra" : k == .expandingSquare ? "Expanding\nsquare" : "Parallel\ntracks").font(.radio(12, bold: true)).multilineTextAlignment(.center).lineSpacing(-2)
+                                .frame(maxWidth: .infinity, minHeight: 34).background(d.kind == k ? tone.amber : tone.key).foregroundStyle(d.kind == k ? tone.back : tone.text)
+                        }.buttonStyle(.plain).accessibilityLabel(k.name).accessibilityAddTraits(d.kind == k ? .isSelected : [])
+                    }
+                }
+                sizes(d)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(percent(e.chance)).font(.radio(20, bold: true)).foregroundStyle(tone.amber).accessibilityIdentifier("chance")
+                    Text("chance of finding them, if they're in the water").font(.radio(11.5)).foregroundStyle(tone.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Text("On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Fuel for \(String(format: "%.1f", g.fuelHoursLeft)) h.").font(.radio(12))
+                ScrollView {
+                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.padding(.horizontal, 9)
+        } else {
+            Text("No useful search is possible right now. The likely area may be ashore, or the boat may need fuel.").font(.radio(15)).padding(9)
+        }
+    }
+    @ViewBuilder private func sizes(_ d: SearchPlan) -> some View {
+        let nm = Unit.nm
+        HStack(spacing: 5) {
+            switch d.kind {
+            case .victorSierra: Stepper2(name: "RADIUS", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.25 * nm * $0, 0.25 * nm, 3 * nm) }; turn(d)
+            case .expandingSquare: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.05 * nm * $0, 0.1 * nm, nm) }; Stepper2(name: "SIZE", text: miles(d.width), tone: tone) { step(\.width, 0.25 * nm * $0, 0.25 * nm, 5 * nm) }
+            case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.05 * nm * $0, 0.1 * nm, nm) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, 0.25 * nm * $0, 0.5 * nm, 8 * nm) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, 0.25 * nm * $0, 0.25 * nm, 6 * nm) }
+            }
+        }
+        if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) } }
+    }
+    private func turn(_ d: SearchPlan) -> some View {
+        Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { k in model.draft?.heading = normalizedDegrees(((model.draft!.heading / 10).rounded() + k) * 10) }
+    }
+    private func miles(_ m: Double) -> String { String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm" }
+    private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
+}
+struct Stepper2: View {
+    let name: String, text: String, tone: Tone
+    let change: (Double) -> Void
+    var body: some View {
+        HStack(spacing: 0) {
+            key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
+        }.frame(height: 29).background(tone.key)
+        .accessibilityElement().accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
+    }
+    private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: 21, height: 29).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
+}
