@@ -28,7 +28,7 @@ final class GameModel {
 
     init(store: Store = Store(), arguments: [String] = ProcessInfo.processInfo.arguments) {
         self.store = store
-        if arguments.contains("-fresh") { store.clearAll() }
+        if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
         if let s = store.loadCase() { game = Game(state: s) }
         #if DEBUG
