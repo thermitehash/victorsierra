@@ -16,8 +16,9 @@ jobs:
       - run: swift test -c release --parallel -Xswiftc -enable-testing -Xswiftc -DDEBUG
         working-directory: Packages/StationCore
   app:
-    runs-on: macos-15
-    timeout-minutes: 45
+    # Intel Macs have a shorter line than the Apple silicon ones.
+    runs-on: macos-15-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Choose a simulator
