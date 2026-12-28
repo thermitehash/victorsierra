@@ -3,6 +3,7 @@ import StationCore
 
 // Plays many cases by following the station's own advice, to check balance.
 // Usage: simcase [cases] [kayak|radio]
+if CommandLine.arguments.contains("recordings") { printRecordings(); exit(0) }
 let n = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 20 : 20
 let edition = CommandLine.arguments.count > 2 ? Edition(rawValue: CommandLine.arguments[2]) ?? .kayak : .kayak
 var tally: [String: Int] = [:], scores = 0, expected = 0.0, first = 0
