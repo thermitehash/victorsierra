@@ -11,6 +11,23 @@ public enum Evidence: Codable, Equatable, Sendable {
     /// A direction-finding bearing on their radio.
     case bearing(from: Vec, degrees: Double, time: Double, error: Double)
     case wearsLifeJacket(Bool)
+    /// A phone's position and the circle that holds it nine times in ten.
+    case fix(at: Vec, radius: Double, time: Double)
+    /// Only the cell tower is known, and which way that side of it faces.
+    case cell(from: Vec, toward: Double, time: Double)
+    /// They were alive and in the water at this time.
+    case calledAt(Double)
+    case sees(Landmarks.Sight, time: Double)
+    /// By their own account, they went in during this stretch.
+    case inWaterSince(ClosedRange<Double>)
+
+    /// When it applies to where they are, for the kinds that do.
+    var moment: Double? {
+        switch self {
+        case .bearing(_, _, let t, _), .fix(_, _, let t), .cell(_, _, let t), .calledAt(let t), .sees(_, let t): t
+        default: nil
+        }
+    }
 }
 
 /// The planner's picture: a few thousand guesses at what happened, thinned by evidence and by water already searched.
@@ -35,7 +52,8 @@ struct Belief {
             case .seen(_, let t, _): early = max(early, t)
             case .emptyFor(let range): early = max(early, found - range.upperBound); late = min(late, found - range.lowerBound)
             case .wearsLifeJacket(let w): jacket = w
-            case .bearing: break
+            case .inWaterSince(let range): early = max(early, range.lowerBound); late = min(late, range.upperBound)
+            default: if let t = e.moment { late = min(late, t) }
             }
         }
         if late <= early { late = min(found - 60, early + 900) }
@@ -70,7 +88,7 @@ struct Belief {
             }
         }
         // Replay drift, bearings and searching up to now, a minute at a time.
-        let bearings = evidence.compactMap { e -> (Vec, Double, Double, Double)? in if case .bearing(let p, let d, let t, let s) = e { (p, d, t, s) } else { nil } }
+        let heard = evidence.compactMap { e in e.moment.map { ($0, e) } }.sorted { $0.0 < $1.0 }
         var log = sweeps[...]
         var t = (early / 60).rounded(.down) * 60
         while t < now {
@@ -78,7 +96,7 @@ struct Belief {
             var chunk: [Sweep] = []
             while let s = log.first, s.time <= next { chunk.append(s); log.removeFirst() }
             b.step(from: t, to: next, weather: weather, sweeps: chunk)
-            for (p, d, at, s) in bearings where at > t && at <= next { b.apply(bearing: d, from: p, error: s) }
+            for (at, e) in heard where at > t && at <= next { b.apply(e, weather, &r) }
             t = next
         }
         b.time = now
@@ -109,13 +127,46 @@ struct Belief {
         if before > 0 { searchFactor *= after / before; unseen = searchFactor }
         time = next
     }
-    mutating func apply(bearing d: Double, from p: Vec, error: Double) {
-        for i in guesses.indices {
-            let off = angleDifference(p.bearing(to: guesses[i].position), d) / error
-            guesses[i].weight *= max(exp(-off * off / 2), 1e-4)
+    mutating func apply(_ e: Evidence, _ w: Weather, _ r: inout SeededRandom) {
+        func weigh(_ f: (Guess) -> Double) { for i in guesses.indices { guesses[i].weight *= max(f(guesses[i]), 1e-4) } }
+        switch e {
+        case .bearing(let p, let d, _, let error): weigh { let off = angleDifference(p.bearing(to: $0.position), d) / error; return exp(-off * off / 2) }
+        case .cell(let p, let d, _):
+            weigh {
+                let off = max(abs(angleDifference(p.bearing(to: $0.position), d)) - Tuning.cellHalfWidth, 0) / 12, far = max(p.distance(to: $0.position) - Tuning.cellReach, 0) / 1000
+                return exp(-(off * off + far * far) / 2)
+            }
+        case .sees(let s, let t): weigh { $0.ashore ? 0 : max(Landmarks.odds($0.position, w, t)[s.rawValue], 0.02) }
+        case .calledAt(let t): weigh { $0.ashore || $0.separated > t ? 0 : 1 }
+        case .fix(let p, let radius, let t): fix(p, radius / Tuning.ninetyPercent, t, &r)
+        default: return
         }
         let total = guesses.reduce(0) { $0 + $1.weight }
         if total > 0 { let k = Double(guesses.count) / total; for i in guesses.indices { guesses[i].weight *= k } }
+    }
+
+    /// A phone's position is far tighter than the cloud of guesses, so the guesses move to it. Each keeps the drift that brought it close.
+    private mutating func fix(_ p: Vec, _ sd: Double, _ t: Double, _ r: inout SeededRandom) {
+        let spread = summary().map { $0.across } ?? 0
+        if sd > spread / 2 {
+            for i in guesses.indices { let d = guesses[i].position.distance(to: p) / sd; guesses[i].weight *= guesses[i].ashore ? 1e-4 : max(exp(-d * d / 2), 1e-4) }
+            return
+        }
+        let wide = max(sd, 500), able = guesses.filter { !$0.ashore && $0.separated <= t }, from = able.isEmpty ? guesses : able
+        var sums: [Double] = [], total = 0.0
+        for g in from { let d = g.position.distance(to: p) / wide; total += g.weight * max(exp(-d * d / 2), 1e-6); sums.append(total) }
+        guard total > 0 else { return }
+        let chart = SeaChart.ludington
+        guesses = (0..<guesses.count).map { _ in
+            let u = r.unit() * total; var low = 0, high = sums.count - 1
+            while low < high { let m = (low + high) / 2; if sums[m] < u { low = m + 1 } else { high = m } }
+            var g = from[low], q = p + Vec(r.gaussian(0, sd), r.gaussian(0, sd))
+            for _ in 0..<8 where !chart.isWater(q) { q = p + Vec(r.gaussian(0, sd), r.gaussian(0, sd)) }
+            g.position = chart.isWater(q) ? q : g.position; g.weight = 1; g.ashore = false; g.separated = min(g.separated, t)
+            return g
+        }
+        // They were just heard from, so earlier searching no longer counts against this place.
+        searchFactor = 1; unseen = 1
     }
 
     var afloat: [Guess] { guesses.filter { !$0.ashore } }

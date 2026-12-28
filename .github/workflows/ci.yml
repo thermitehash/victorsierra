@@ -36,9 +36,14 @@ jobs:
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
           # The first launch on a new simulator is slow, so open the app once before the pictures.
           xcrun simctl launch "$SIM" com.thermitehash.victorsierra -fresh; sleep 25
-          for s in home open orders plan lanes search night end review record about garbled bearings ashore; do
+          for s in home open orders plan lanes search night end review record about garbled bearings ashore phone call lessons lesson; do
             xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 14
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
+          done
+          # The chart close in and far out, in calm and rough water, by day and night.
+          for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25"; do set -- $s
+            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $1 -zoom $2; sleep 14
+            xcrun simctl io "$SIM" screenshot "shots/$1-$2.png"
           done
       # Small copies go in the log too, so the screens can be checked from machines that can't download artifacts.
       - name: Small copies of the screenshots

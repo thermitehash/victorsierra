@@ -83,7 +83,7 @@ final class RadioVoice {
             for name in Script.clips(m.speaker, p) { guard let c = load(name) else { return nil }; clips.append(c) }
             pieces.append(clips)
         }
-        return RadioSound.render(.init(pieces: pieces, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, seed: UInt64(m.id) &* 977 &+ 5))
+        return RadioSound.render(.init(pieces: pieces, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(m.id) &* 977 &+ 5))
     }
     nonisolated static func recording(_ name: String) -> [Float]? { Bundle.main.url(forResource: name, withExtension: "m4a").flatMap(samples) }
     nonisolated static func samples(_ url: URL) -> [Float]? {

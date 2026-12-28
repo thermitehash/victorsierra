@@ -8,8 +8,9 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        XCTAssertEqual(Art.boat[false]!.count, 24); XCTAssertEqual(Art.boat[true]!.count, 24); XCTAssertEqual(Art.kayak[false]!.count, 8)
-        XCTAssertEqual(Art.load("chart", "jpg").size.width, 3513, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
+        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 4)
+        for l in ["sea", "water-mask", "soundings-close", "soundings-wide"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
+        XCTAssertEqual(Art.load("chart-base", "jpg").size.width, 3513, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
     func testChartArtLinesUpWithTheRules() {
@@ -18,6 +19,19 @@ final class AppTests: XCTestCase {
         var v = Viewport(); let s = CGSize(width: 500, height: 393); v.settle(s)
         let p = v.position(CGPoint(x: 120, y: 60), s), q = v.point(p, s)
         XCTAssertEqual(q.x, 120, accuracy: 1e-6); XCTAssertEqual(q.y, 60, accuracy: 1e-6)
+    }
+    func testBoatsTurnIntoSymbolsWhenZoomedOut() {
+        XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
+        for z in stride(from: 0.4, through: 3, by: 0.05) { XCTAssertFalse(SeaLook.closeSoundings(z) > 0.05 && SeaLook.wideSoundings(z) > 0.05, "two sets of soundings at \(z)") }
+    }
+    func testTheBoatRocksGently() {
+        for feet in [1.0, 3, 6, 12] { for beam in [0.0, 45, 90] { for t in stride(from: 0.0, to: 30, by: 0.1) { XCTAssertLessThanOrEqual(abs(SeaLook.roll(t, feet: feet, beam: beam)), 4) } } }
+        XCTAssertEqual(SeaLook.wake(0).opacity, 0); XCTAssertGreaterThan(SeaLook.wake(20).length, SeaLook.wake(5).length)
+    }
+    func testTheWaterStopsWhenTheCaseIsPaused() {
+        let m = GameModel(store: store(), arguments: []); m.newCase()
+        RunLoop.main.run(until: Date() + 0.4); let t = m.waterTime; XCTAssertGreaterThan(t, 0.1)
+        m.setRate(.paused); RunLoop.main.run(until: Date() + 0.3); XCTAssertEqual(m.waterTime, t, accuracy: 0.06)
     }
     func testACaseIsSavedAndComesBack() {
         let s = store(), m = GameModel(store: s, arguments: [])
@@ -51,7 +65,15 @@ final class AppTests: XCTestCase {
         try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
         for r in Script.recordings { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
     }
-    func testBuildTwoIsTheRadioEdition() { let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.game?.state.edition, .radio) }
+    func testNewCasesHavePhones() { let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.game?.state.edition, .phone) }
+    func testALessonStopsTheClockAndComesBackToThePlan() {
+        let s = store(), m = GameModel(store: s, arguments: ["-scene", "plan"]); m.setRate(.live); let plan = m.draft
+        XCTAssertNotNil(plan); m.openBestLesson(); XCTAssertEqual(m.screen, .lesson); XCTAssertEqual(m.rate, .paused); XCTAssertTrue(m.isPlanning)
+        let l = m.lesson!; for _ in l.steps { m.nextStep() }
+        XCTAssertEqual(m.screen, .lessons); XCTAssertTrue(m.heard.contains(l.id)); XCTAssertTrue(s.loadCareer().heard!.contains(l.id))
+        m.closeLessons(); XCTAssertEqual(m.screen, .plan); XCTAssertEqual(m.rate, .live); XCTAssertEqual(m.draft, plan)
+    }
+    func testARecordFromAnEarlierBuildStillOpens() throws { XCTAssertNil(try JSONDecoder().decode(Career.self, from: Data(#"{"records":[]}"#.utf8)).heard) }
     /// The real player, with short tones in place of the recordings.
     func testCallsPlayInOrderAndThenTheRadioGoesQuiet() async {
         let g = Game(seed: 4, edition: .radio); g.reply(0)

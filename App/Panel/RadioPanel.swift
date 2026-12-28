@@ -62,6 +62,8 @@ struct RadioPanel: View {
         case .confirmClear: Key(title: "CLEAR ALL") { model.clearEverything() }
         case .settings, .record, .about: Key(title: "BACK") { model.screen = .home }
         case .reply, .orders: Key(title: "BACK") { model.screen = .log }
+        case .lessons: Key(title: "BACK") { model.closeLessons() }
+        case .lesson: Key(title: "NEXT") { model.nextStep() }
         }
     }
     private var secondary: Key {
@@ -74,6 +76,8 @@ struct RadioPanel: View {
         case .settings: Key(title: "ABOUT") { model.screen = .about }
         case .record, .about: Key(title: "HOME") { model.screen = .home }
         case .reply: Key(title: "ORDERS") { model.screen = .orders }
+        case .lessons: Key(title: "", enabled: false) {}
+        case .lesson: Key(title: "CLOSE") { model.closeLessons() }
         case .orders: Key(title: "MENU") { model.save(); model.rate = .paused; model.screen = .home }
         }
     }

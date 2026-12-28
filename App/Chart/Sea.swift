@@ -1,0 +1,93 @@
+import SwiftUI
+import StationCore
+
+/// One place for every size, switch point and weather rule in the approved look.
+enum SeaLook {
+    static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double { let q = min(max((x - a) / (b - a), 0), 1); return q * q * (3 - 2 * q) }
+
+    // Zoom (Viewport.zoom, 48.5 pt per nautical mile at 1)
+    static func symbols(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }          // 0 = floating boats and water, 1 = plotter symbols
+    static func closeSoundings(_ zoom: Double) -> Double { smooth(0.64, 0.74, zoom) }
+    static func wideSoundings(_ zoom: Double) -> Double { smooth(0.66, 0.56, zoom) }
+    static func nameScale(_ zoom: Double) -> Double { zoom >= 1 ? zoom : pow(zoom, 0.35) }
+    static func pieceScale(_ zoom: Double) -> Double { min(max(zoom, 0.7), 1.25) }      // as Plot has now
+
+    // Frame sizes in points at pieceScale 1 (the boat itself is 24 pt long, the kayak 14.4)
+    static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
+
+    // Weather. Tuned by eye at 3 ft and 15 kt (GUESS); the direction and heights come from the rules.
+    static func wavelength(_ feet: Double) -> Double { min(max(7.5 + 0.5 * feet, 7.5), 12) }
+    static func gain(_ feet: Double) -> Double { min(0.25 + 0.25 * feet, 1.6) }
+    static func caps(_ knots: Double) -> Double { smooth(11, 25, knots) }
+
+    /// Roll in degrees, never past 4 for the boat. `beam` is the angle between the wind and the heading.
+    static func roll(_ t: Double, feet: Double, beam: Double, phase: Double = 0, gain: Double = 1) -> Double {
+        let size = min(0.4 + 0.55 * feet, 4) * (0.35 + 0.65 * abs(sin(beam * .pi / 180)))
+        return gain * size * (0.7 * sin(2 * .pi * t / 3.6 + phase) + 0.3 * sin(2 * .pi * t / 2.3 + phase * 2.1))
+    }
+    /// How far the boat and kayak rock now, and nothing at all when the phone asks for less motion.
+    static func roll(_ w: Weather, clock: Double, heading: Double, at t: Double?, phase: Double = 0, gain: Double = 1) -> Double {
+        t.map { roll($0, feet: w.seasFeet(clock), beam: w.windFrom(clock) - heading, phase: phase, gain: gain) } ?? 0
+    }
+    /// The wake shortens and fades as the boat slows, and is gone when it stops.
+    static func wake(_ knots: Double) -> (length: Double, opacity: Double) { (0.6 + 0.4 * smooth(4, 20, knots), 0.9 * smooth(2, 9, knots)) }
+}
+
+extension GraphicsContext {
+    /// Sheets hold heading frames with five rolls each (-6, -3, 0, 3, 6). The leftover angle is turned in place.
+    /// boat-sea: 24 headings, 4 across; kayak-sea: 8 headings, 2 across. frames = Art.frames(name, columns * 5, rows).
+    mutating func floating(_ frames: [Image], headings: Int, across: Int, heading: Double, roll: Double, at q: CGPoint, size: Double) {
+        let step = 360 / Double(headings), i = Int((heading / step).rounded()), rest = heading - Double(i) * step, h = ((i % headings) + headings) % headings
+        let r = min(max(roll, -6), 6) / 3 + 2, a = min(Int(r), 3), f = r - Double(a)
+        func frame(_ k: Int) -> Image { frames[(h / across) * across * 5 + (h % across) * 5 + k] }
+        drawLayer { c in
+            c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(rest))
+            let b = CGRect(x: -size / 2, y: -size / 2, width: size, height: size)
+            c.draw(frame(a), in: b)
+            if f > 0.02 { c.opacity *= f; c.draw(frame(a + 1), in: b) }
+        }
+    }
+
+    /// AIS target for a search and rescue vessel (IMO SN.1/Circ.243/Rev.2): triangle on its heading, circle and cross inside,
+    /// solid heading line twice the triangle's length, short-dashed speed vector showing six minutes of travel.
+    mutating func rescueVessel(at q: CGPoint, heading: Double, vector: Double) {
+        var c = self; c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(heading))       // up is ahead
+        let black = Color(red: 0.09, green: 0.094, blue: 0.106)
+        func tri(_ tip: Double, _ base: Double, _ half: Double) -> Path { Path { $0.move(to: CGPoint(x: 0, y: -tip)); $0.addLine(to: CGPoint(x: half, y: base)); $0.addLine(to: CGPoint(x: -half, y: base)); $0.closeSubpath() } }
+        func line(_ a: Double, _ b: Double) -> Path { Path { $0.move(to: CGPoint(x: 0, y: -a)); $0.addLine(to: CGPoint(x: 0, y: -b)) } }
+        c.stroke(line(8, 40), with: .color(black), lineWidth: 0.75)
+        if vector > 8 { c.stroke(line(8, vector), with: .color(black), style: StrokeStyle(lineWidth: 2, dash: [3.2, 3.6])) }
+        c.fill(tri(10.6, 9.1, 6.6), with: .color(black))
+        c.fill(tri(9, 8.4, 5.7), with: .color(Color(red: 0.87, green: 0.345, blue: 0.11)))
+        c.fill(tri(5.4, 6.9, 3.9), with: .color(Color(red: 0.98, green: 0.94, blue: 0.86)))
+        let r = 2.5, y = 3.3
+        c.stroke(Path(ellipseIn: CGRect(x: -r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(black), lineWidth: 0.75)
+        c.stroke(Path { $0.move(to: CGPoint(x: -r, y: y)); $0.addLine(to: CGPoint(x: r, y: y)); $0.move(to: CGPoint(x: 0, y: y - r)); $0.addLine(to: CGPoint(x: 0, y: y + r)) }, with: .color(black), lineWidth: 0.75)
+    }
+
+    /// Event mark (same circular): a rectangle with a diagonal line, explained by the label beside it. For the empty kayak.
+    mutating func eventMark(at q: CGPoint) {
+        let black = Color(red: 0.09, green: 0.094, blue: 0.106)
+        fill(Path(CGRect(x: q.x - 7.1, y: q.y - 5.3, width: 14.2, height: 10.6)), with: .color(black))
+        fill(Path(CGRect(x: q.x - 5.7, y: q.y - 3.9, width: 11.4, height: 7.8)), with: .color(Color(red: 0.94, green: 0.745, blue: 0.235)))
+        stroke(Path { $0.move(to: CGPoint(x: q.x - 6.2, y: q.y + 4.4)); $0.addLine(to: CGPoint(x: q.x + 6.2, y: q.y - 4.4)) }, with: .color(black), lineWidth: 1.3)
+    }
+}
+
+/// The moving water, between the chart picture and the ink. `mask` is the open water, placed exactly like the chart picture.
+struct SeaLayer<Mask: View>: View {
+    let model: GameModel, mask: Mask, size: CGSize, origin: CGPoint, zoom: Double, still: Bool
+    var body: some View {
+        _ = model.beat
+        let fade = 1 - SeaLook.symbols(zoom), w = model.game?.state.weather, t = model.game?.clock ?? 0
+        let feet = w?.seasFeet(t) ?? 1.5, knots = w?.windKnots(t) ?? 8, a = ((w?.windFrom(t) ?? 240) + 180) * .pi / 180
+        return Group {
+            if fade > 0 {
+                mask.frame(width: size.width, height: size.height).clipped().compositingGroup()
+                    .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(SeaLook.pieceScale(zoom)),
+                                                   .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
+                                                   .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))
+            }
+        }.allowsHitTesting(false)
+    }
+}

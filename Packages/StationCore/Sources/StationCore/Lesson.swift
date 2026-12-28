@@ -1,0 +1,87 @@
+import Foundation
+
+/// A short talk by the station's instructor. Lessons are offered inside a real case and are never required.
+/// To add one, write it here and record its steps. The screens, the voice and the list pick it up by themselves.
+public struct Lesson: Identifiable, Sendable {
+    public let id: String, title: String
+    /// What the instructor says, one screen at a time. The same words are recorded and shown.
+    public let steps: [String]
+    /// Published guidance behind it, for docs/SOURCES.md.
+    let sources: [String]
+    /// How useful it is right now. 0 hides it until the case gives a reason.
+    let priority: @Sendable (Game, SearchPlan?) -> Int
+    /// The same idea with this case's numbers, written but not spoken. It uses only what the player can already see.
+    let here: @Sendable (Game, SearchPlan?) -> String?
+
+    /// One step as something the radio's speaker can say.
+    public func message(_ step: Int) -> Message {
+        Message(id: -1 - step, time: 0, speaker: .instructor, line: "lesson", pieces: [Piece(kind: .words, text: steps[step])], quality: 1, lost: [])
+    }
+    public static func byID(_ id: String) -> Lesson? { all.first { $0.id == id } }
+
+    private static func miles(_ m: Double) -> String { String(format: "%.1f", m / Unit.nm) }
+
+    public static let all: [Lesson] = [
+        Lesson(id: "start", title: "Where to start", steps: [
+            "Start with the last place we know they were. Note the time. Everything after that is drift.",
+            "Wind moves them. Current moves them. Add both to that last place and you have your best estimate. That is the datum. It is the small square on your chart.",
+            "An empty kayak rides high. The wind pushes it faster than a person in the water. So the paddler is usually behind it, upwind.",
+        ], sources: ["Leeway table", "Coast Guard Auxiliary SAR guide"], priority: { _, _ in 60 }, here: { g, _ in
+            g.datum.map { "The kayak was found at \(Clock.text(g.kayak.time)). The datum is now \(miles($0.distance(to: g.kayak.position))) miles from there." }
+        }),
+        Lesson(id: "pattern", title: "Which pattern to use", steps: [
+            "Small area, good position. Use a Victor Sierra. It crosses the center three times. That is where they are most likely to be.",
+            "Small area, some doubt. Use an expanding square. It starts at the center and works outward.",
+            "Large area, rough position. Use parallel tracks. The lanes are even. Every part of the area gets the same coverage.",
+        ], sources: ["Coast Guard Auxiliary SAR guide"], priority: { _, p in p == nil ? 50 : 55 }, here: { g, _ in
+            g.likelySize.map { "The likely area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }),
+        Lesson(id: "lanes", title: "How far apart to search", steps: [
+            "A head in the water is small. The strip your crew can cover in one pass is the sweep width. Wind, waves and darkness make it narrower.",
+            "Close lanes miss less, but cover less water. Wide lanes cover more water, and miss more. You are choosing between the two.",
+            "Each extra pass over the same water adds less than the one before. When the chance stops rising, move to new water.",
+        ], sources: ["Search theory report ADA397065"], priority: { _, p in p.map { $0.kind == .victorSierra ? 40 : 58 } ?? 45 }, here: { g, p in
+            "The sweep width is about \(String(format: "%.2f", g.sweepWidth / Unit.nm)) miles right now." + (p.map { $0.kind == .victorSierra ? "" : " Your lanes are \(String(format: "%.2f", $0.spacing / Unit.nm)) miles apart." } ?? "")
+        }),
+        Lesson(id: "again", title: "Searching again", steps: [
+            "You searched and found nothing. That is still information. They are less likely to be in that water. The best place to look has moved.",
+            "Searched does not mean empty. A boat can pass close to a person and not see them.",
+            "If you still trust the position, search it again. Turn the second Victor Sierra thirty degrees to the right. The new legs fall between the old ones.",
+        ], sources: ["Coast Guard Auxiliary SAR guide", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
+            "If they're in the water, your searching so far had a \(Int((g.searched * 100).rounded()))% chance of finding them."
+        }),
+        Lesson(id: "phone", title: "Reading a phone location", steps: [
+            "Some phones send a position. Some only give us the tower that took the call. A tower can mean miles of water.",
+            "If the report says within fifty yards, think of a circle, not a point. About nine times in ten, the phone was inside it.",
+            "Check the time on it. They have been drifting since then. The circle gets bigger, and it moves with the wind and current.",
+        ], sources: ["47 CFR 9.10"], priority: { g, _ in g.phoneAreas.isEmpty ? 0 : 70 }, here: { g, _ in
+            g.phoneAreas.last.map { $0.toward == nil ? "The last position is \(Int(((g.clock - $0.time) / 60).rounded())) minutes old." : "So far you only have the side of a tower." }
+        }),
+        Lesson(id: "sights", title: "Using what they can see", steps: [
+            "In the water, your eyes are about a foot up. A low beach is out of sight in a few miles. A tall lighthouse is not.",
+            "What they can see tells you roughly how close they are. What they cannot see helps too.",
+            "People who are cold and scared make mistakes. Check what they say against everything else you know.",
+        ], sources: ["Coast Pilot 6", "Horizon distance formula"], priority: { g, _ in g.state.evidence.contains { if case .sees = $0 { true } else { false } } ? 65 : 0 }, here: { _, _ in
+            "Big Sable Light stands 106 feet above the water. The breakwater light stands 55."
+        }),
+        Lesson(id: "bearings", title: "Radio bearings", steps: [
+            "Our towers can tell which direction a radio call came from. One tower gives you one line. They are somewhere along it.",
+            "Two towers give you two lines. Start where they cross.",
+            "Every bearing is off by a few degrees. The farther out they are, the bigger that error is. A longer call gives a better line.",
+        ], sources: ["Rescue 21 published accuracy"], priority: { g, _ in g.bearings.isEmpty ? 0 : 68 }, here: { g, _ in "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s")." }),
+    ]
+}
+
+extension Game {
+    /// Lessons that fit this moment, most useful first. Ones already heard drop to the end.
+    public func lessons(for plan: SearchPlan? = nil, heard: Set<String> = []) -> [Lesson] {
+        Lesson.all.map { ($0, $0.priority(self, plan)) }.filter { $0.1 > 0 }
+            .sorted { (heard.contains($0.0.id) ? 0 : 1, $0.1) > (heard.contains($1.0.id) ? 0 : 1, $1.1) }.map(\.0)
+    }
+    public func note(_ l: Lesson, for plan: SearchPlan? = nil) -> String? { l.here(self, plan) }
+    /// How wide a strip one pass covers now, for what is known about the life jacket.
+    public var sweepWidth: Double {
+        let known = state.evidence.compactMap { if case .wearsLifeJacket(let j) = $0 { j ? 1.0 : 0.0 } else { nil } }.last ?? 0.5
+        return Spotting.sweepWidth(state.weather, state.clock, lifeJacket: known)
+    }
+}

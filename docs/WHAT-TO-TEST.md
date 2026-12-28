@@ -34,3 +34,21 @@ Things to tell me:
 - Is weak radio hard in a fun way, or just annoying?
 - Do calls ever pile up, get cut off or come too late?
 - Do the bearings make sense without an explanation?
+
+## Build 3, the 911 call, the lessons and the moving map
+
+Start a new case. A case you already had open keeps its old rules.
+
+1. Listen for the county dispatcher. They relay what the caller says, or transfer the call to you. Ask what the caller can see, what they are wearing and how long they have been in the water.
+2. Look for the phone's circle on the chart. It is where the phone was at that time, not where the person is now.
+3. In ORDERS, you can ask Sector to text the caller a link that shares their location.
+4. While planning a search, tap Learn. The instructor explains one idea at a time, and you can skip any of it.
+5. Zoom in to see the boat ride the waves. Zoom out until it turns into a symbol.
+
+Things to tell me:
+
+- Does the circle help you plan, and is its size believable?
+- Do the calls feel real? Is the late call right, or too much?
+- Were the lessons short enough, and did one change how you searched?
+- Do the waves match the weather on the radio's screen? Is anything hard to read over them?
+- Is the static better than in build 2?

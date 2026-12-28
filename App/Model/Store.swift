@@ -19,7 +19,11 @@ extension CaseRecord {
         CaseRecord(seed: 6, edition: .kayak, wasFirst: false, month: 5, day: 3, opened: 58000, minutes: 214, outcome: .suspended, score: 81),
     ]
 }
-struct Career: Codable, Equatable { var records: [CaseRecord] = [] }
+struct Career: Codable, Equatable {
+    var records: [CaseRecord] = []
+    /// Lessons heard to the end. Optional, so a record from an earlier build still opens.
+    var heard: [String]?
+}
 
 /// Saves to files in the app's own folder. Nothing leaves the phone.
 struct Store {

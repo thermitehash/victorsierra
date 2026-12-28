@@ -15,6 +15,8 @@ struct Display: View {
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
+            case .lessons: title("YOUR INSTRUCTOR"); LessonList(tone: tone)
+            case .lesson: LessonView(tone: tone)
             case .review: title("CASE REVIEW"); ReviewView(tone: tone)
             case .record: title("CASE RECORD"); RecordView(tone: tone)
             case .settings: title("SETTINGS"); SettingsView(tone: tone)
@@ -172,11 +174,50 @@ struct OrdersList: View {
         let _ = model.beat
         ScrollView {
             VStack(spacing: 4) {
-                if let g = model.game { ForEach(Order.allCases, id: \.self) { o in
+                if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o)
                     Row(title: o.title, note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
                 } }
+                Row(title: "Ask your instructor", note: "Short lessons that fit this case. Time stops.", tone: tone, id: "instructor") { model.openLessons() }
             }.padding(.horizontal, 9).padding(.vertical, 5)
+        }
+    }
+}
+
+/// The instructor's lessons for this moment.
+struct LessonList: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                ForEach(model.lessonList) { l in
+                    Row(title: l.title, note: model.heard.contains(l.id) ? "Heard. Tap to hear it again." : model.game?.note(l, for: model.draft), tone: tone, id: "lesson-\(l.id)") { model.open(l) }
+                }
+            }.padding(.horizontal, 9).padding(.vertical, 5)
+        }
+    }
+}
+
+/// One part of a lesson: the instructor's words, then this case's numbers.
+struct LessonView: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        if let l = model.lesson {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack { Text(l.title.uppercased()).foregroundStyle(tone.amber).lineLimit(1).minimumScaleFactor(0.8); Spacer(); Text("\(model.step + 1) of \(l.steps.count)").foregroundStyle(tone.dim) }.font(.radio(14, bold: true)).padding(.top, 8)
+                Rectangle().fill(tone.line).frame(height: 1)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(l.steps[model.step]).font(.radio(15.5)).lineSpacing(1).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lessonText")
+                        if let n = model.game?.note(l, for: model.draft) {
+                            VStack(alignment: .leading, spacing: 0) { Text("THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        if AppInfo.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.padding(.horizontal, 9)
         }
     }
 }
@@ -189,7 +230,7 @@ struct Planner: View {
         if let g = model.game, let d = model.draft {
             let e = g.estimate(d), objection = g.objection(to: d)
             VStack(alignment: .leading, spacing: 5) {
-                HStack { Text("SEARCH PLAN").foregroundStyle(tone.amber); Spacer(); if model.advice != nil, model.draft != model.advice?.plan { Button("Use advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
+                HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon) }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
                 HStack(spacing: 1) {
                     ForEach(PatternKind.allCases, id: \.self) { k in
                         Button { model.setKind(k) } label: {

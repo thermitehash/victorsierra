@@ -1,4 +1,6 @@
-"""Draw the engraved Ludington chart as one flat texture (App/Resources/Art/chart.jpg).
+"""Draw the engraved Ludington chart in layers: chart-base.jpg (no soundings or place names),
+soundings-close.png, soundings-wide.png, and one small picture per place name (name-*.png, names.json).
+The names are separate so the game can hold them at a readable size while zooming, one copy each.
 Style follows the approved look "A1" (chart table). Real shoreline and depths.
 Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR"""
 import json, math, sys, base64, subprocess, io, os
@@ -54,17 +56,21 @@ def rose(cx, cy, r):
 bs = xy(44.0577, -86.5144); nb = xy(43.9536, -86.4694); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
 TX, TY = 250, 130; RX, RY = 470, 560
 labels = [(TX - 150, TY - 40, TX + 150, TY + 40), (bs[0] + 6, bs[1] - 22, bs[0] + 130, bs[1] + 8)]
-snd = ''; q = 0
-for y in range(20, int(CH) - 8, 37):
-    for x in range(18, int(CW) - 8, 43):
-        X, Y = x + (q * 17) % 19 - 9, y + (q * 29) % 17 - 8; q += 1
-        i, j = int(Y / U), int(X / U)
-        if not (0 <= i < H and 0 <= j < W and lake[i, j]) or near[i, j] < 9: continue
-        if any(a < X < c and b_ < Y < d for a, b_, c, d in labels) or math.hypot(X - RX, Y - RY) < 54: continue
-        v = ft[max(i - 1, 0):i + 2, max(j - 1, 0):j + 2].mean(); fa, fe = (int(v // 6), round(v % 6)) if v < 66 else (round(v / 6), 0)
-        if fe == 6: fa, fe = fa + 1, 0
-        if v < 2: continue
-        snd += T(X, Y, f'{fa}' + (f'<tspan font-size="6" dy="2">{fe}</tspan>' if fe else ''), 9.5, 'Fell', 'text-anchor="middle"')
+def soundings(dx, dy, size, sub, labels, clear, keep):
+    snd = ''; q = 0
+    for y in range(20, int(CH) - 8, dy):
+        for x in range(18, int(CW) - 8, dx):
+            X, Y = x + (q * 17) % 19 - 9, y + (q * 29) % 17 - 8; q += 1
+            i, j = int(Y / U), int(X / U)
+            if not (0 <= i < H and 0 <= j < W and lake[i, j]) or near[i, j] < keep: continue
+            if any(a < X < c and b_ < Y < d for a, b_, c, d in labels) or math.hypot(X - RX, Y - RY) < clear: continue
+            v = ft[max(i - 1, 0):i + 2, max(j - 1, 0):j + 2].mean(); fa, fe = (int(v // 6), round(v % 6)) if v < 66 else (round(v / 6), 0)
+            if fe == 6: fa, fe = fa + 1, 0
+            if v < 2: continue
+            snd += T(X, Y, f'{fa}' + (f'<tspan font-size="{sub}" dy="{size*.21:.1f}">{fe}</tspan>' if fe else ''), size, 'Fell', 'text-anchor="middle"')
+    return snd
+close = soundings(43, 37, 9.5, 6, labels, 54, 9)
+wide = soundings(92, 80, 17, 10.7, [(TX - 215, TY - 58, TX + 215, TY + 62), (bs[0] - 8, bs[1] - 34, bs[0] + 170, bs[1] + 14)], 62, 14)
 grid = ''; gl = ''
 for m in range(0, 60, 5):
     for base in (43, 44):
@@ -91,18 +97,43 @@ svg = f'''<svg {full} viewBox="0 0 {CW:.1f} {CH:.1f}" xmlns="http://www.w3.org/2
 <g clip-path="url(#L)"><image href="data:image/png;base64,{shade}" {full} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
 <path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width=".5"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="1.1"/>
 <path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="1.6" fill="none"/>
-<g fill="{ink}" opacity=".88">{snd}</g><path d="{grid}" stroke="{ink}" stroke-width=".4" opacity=".6"/>
-<g fill="{ink}">{T(TX, TY, 'LAKE MICHIGAN', 26, 'FellSC', 'text-anchor="middle" letter-spacing="1.5"')}{T(TX, TY+17, 'Big Sable Point to Ludington', 13, 'FellI', 'text-anchor="middle"')}<path d="M{TX-55} {TY+23}H{TX+55}M{TX-55} {TY+25}H{TX+55}" stroke="{ink}" stroke-width=".5"/>{T(TX, TY+37, 'Soundings in fathoms and feet', 9.5, 'FellI', 'text-anchor="middle"')}
-{T(bs[0]+22, bs[1]-2, 'Big Sable Pt.', 14, 'FellI')}{T(hm[0], hm[1], 'Hamlin', 12, 'FellI', 'text-anchor="middle"')}{T(hm[0], hm[1]+12, 'Lake', 12, 'FellI', 'text-anchor="middle"')}{T(lud[0]+10, lud[1]-10, 'Ludington', 15, 'FellSC')}{gl}
+<path d="{grid}" stroke="{ink}" stroke-width=".4" opacity=".6"/>
+<g fill="{ink}">{gl}
 {T(CW-10, CH-22, 'Game chart. Not for navigation.', 9.5, 'FellI', 'text-anchor="end"')}</g>
 {''.join(f'<g transform="translate({p[0]} {p[1]})"><path d="M0 0L-13 9Q-19 8 -17 2Z" fill="#a3246a" opacity=".85"/><circle r="2" fill="{ink}"/></g>' for p in (bs, nb))}
 <rect {full} filter="url(#paper)" opacity=".42"/><rect {full} filter="url(#grain)" opacity=".5"/>
 <path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''
-open(f'{work}/chart.html', 'w').write(f'<meta charset=utf-8><style>{css}body{{margin:0}}</style>{svg}')
-js = f"""const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{math.ceil(CW)},height:{math.ceil(CH)}}},deviceScaleFactor:{PX}}});await p.goto('file://{os.path.abspath(work)}/chart.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({{path:'{os.path.abspath(work)}/chart.png',clip:{{x:0,y:0,width:{CW},height:{CH}}}}});await b.close()}})()"""
-subprocess.run(['node', '-e', js], check=True)
+
+face = f'<meta charset=utf-8><style>{css}body{{margin:0;background:transparent}}</style>'
+def shoot(name, svg, w, h, px, clear):
+    open(f'{work}/{name}.html', 'w').write(face + svg)
+    js = f"""const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{math.ceil(w)},height:{math.ceil(h)}}},deviceScaleFactor:{px}}});await p.goto('file://{os.path.abspath(work)}/{name}.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({{path:'{os.path.abspath(work)}/{name}.png',omitBackground:{str(clear).lower()},clip:{{x:0,y:0,width:{w},height:{h}}}}});await b.close()}})()"""
+    subprocess.run(['node', '-e', js], check=True)
 os.makedirs(out, exist_ok=True)
-a = np.asarray(Image.open(f'{work}/chart.png').convert('RGB')).astype(np.float32)   # paler, as in the approved picture
+blank = f'<svg {full} viewBox="0 0 {CW:.1f} {CH:.1f}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}" opacity=".88">'
+def flat(name):      # one ink colour, so 16 levels of alpha are enough
+    a = np.asarray(Image.open(f'{work}/{name}.png').convert('RGBA'))[..., 3]
+    p = Image.fromarray((a / 17).round().astype('u1'), 'P'); p.putpalette([0x23, 0x1d, 0x18] * 256)
+    p.save(f'{out}/{name}.png', bits=4, transparency=bytes(i * 17 for i in range(16)))
+# place names: text drawn round its anchor, which is the point that stays put on the chart
+C = 'text-anchor="middle"'
+names = {
+    'lake-michigan': (TX, TY, 175, 32, 175, 48, T(0, 0, 'LAKE MICHIGAN', 26, 'FellSC', C + ' letter-spacing="1.5"') + T(0, 17, 'Big Sable Point to Ludington', 13, 'FellI', C) + f'<path d="M-55 23H55M-55 25H55" stroke="{ink}" stroke-width=".5"/>' + T(0, 37, 'Soundings in fathoms and feet', 9.5, 'FellI', C)),
+    'big-sable': (bs[0], bs[1], 2, 20, 112, 10, T(22, -2, 'Big Sable Pt.', 14, 'FellI')),
+    'hamlin-lake': (hm[0], hm[1], 32, 14, 32, 20, T(0, 0, 'Hamlin', 12, 'FellI', C) + T(0, 12, 'Lake', 12, 'FellI', C)),
+    'ludington': (lud[0], lud[1], 0, 28, 90, 2, T(10, -10, 'Ludington', 15, 'FellSC'))}
+from concurrent.futures import ThreadPoolExecutor
+jobs = [('chart-base', svg, CW, CH, PX, False), ('soundings-close', blank + close + '</g></svg>', CW, CH, PX, True), ('soundings-wide', blank + wide + '</g></svg>', CW, CH, 2, True)]
+for n_, (x, y, l, u, r, d, body) in names.items():
+    jobs.append((f'name-{n_}', f'<svg width="{l+r}" height="{u+d}" viewBox="{-l} {-u} {l+r} {u+d}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}">{body}</g></svg>', l + r, u + d, 6, True))
+with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: shoot(*j), jobs))
+a = np.asarray(Image.open(f'{work}/chart-base.png').convert('RGB')).astype(np.float32)   # paler, as in the approved picture
 l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
-im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(f'{out}/chart.jpg', quality=82); print(im.size, os.path.getsize(f'{out}/chart.jpg'), CW, CH)
-im.resize((im.width // 3, im.height // 3)).save(f'{work}/chart_small.jpg'); im.crop((1300, 1100, 3000, 2300)).save(f'{work}/chart_crop.jpg')
+im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(f'{out}/chart-base.jpg', quality=82); print(im.size, CW, CH)
+flat('soundings-close'); flat('soundings-wide')
+for n_ in names: flat(f'name-{n_}')
+json.dump(dict(chartWidth=CW, chartHeight=CH, note='Chart points: 48.5 to a nautical mile, origin at the north-west corner. The picture sits with its anchor on (x, y).',
+    names=[dict(file=f'name-{n_}.png', x=round(x, 1), y=round(y, 1), width=l + r, height=u + d, anchorX=l, anchorY=u) for n_, (x, y, l, u, r, d, _) in names.items()]), open(f'{out}/names.json', 'w'), indent=1)
+# water mask at 1 pixel per point: white is open water, black is land and inland lakes
+g_ = nd.zoom(nd.gaussian_filter(lake.astype(float), .8), (CH / H, CW / W), order=1); m = np.clip((g_ - .5) * 4, 0, 1)
+Image.fromarray((m * 255).astype('u1')).save(f'{out}/water-mask.png')

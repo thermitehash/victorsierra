@@ -24,20 +24,21 @@ public enum Outcome: String, Codable, Sendable {
 /// A reply the player can tap.
 public struct Reply: Codable, Equatable, Sendable {
     public let label: String
-    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain }
+    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain, takeCall, relayCall, phoneSee, phoneWear, phoneTime, hangUp }
     let line: String, effect: Effect
 }
 /// A call waiting for an answer.
 public struct Prompt: Codable, Equatable, Sendable { public let messageID: Int, replies: [Reply]; let expires: Double }
 
 public enum Order: String, CaseIterable, Sendable {
-    case launch, search, broadcast, county, recall, suspend
+    case launch, search, broadcast, county, locate, recall, suspend
     public var title: String {
         switch self {
         case .launch: "Launch Rescue 29"
         case .search: "Plan a search"
         case .broadcast: "Broadcast to all vessels"
         case .county: "Ask County to check the beaches"
+        case .locate: "Text a location link"
         case .recall: "Bring Rescue 29 home"
         case .suspend: "Suspend the search"
         }
@@ -46,6 +47,8 @@ public enum Order: String, CaseIterable, Sendable {
 
 /// Everything about a case in progress. This is the save file.
 public struct GameState: Codable, Equatable {
+    /// Raised when a save changes shape. Anything added since version 1 must be optional, so older saves still open.
+    var version: Int? = 3
     public let seed: UInt64, edition: Edition, isFirst: Bool
     public let weather: Weather
     public internal(set) var clock: Double
@@ -67,10 +70,12 @@ public struct GameState: Codable, Equatable {
     var nextFalseSighting = 0.0, falseSighting = false, saidWindow = false
     var clean: [Int: Message] = [:]      // unfaded copies, for "say again"
     var calls = 0
+    var phone: PhoneCall?
 }
 
 struct Scheduled: Codable, Equatable {
-    enum Event: String, Codable { case kayak, countyRoger, car, noCar, family, safe, wasHome, sighted, mustering, searchRoger, returning, suspendRoger, mayday, counting, see, repeatCall }
+    enum Event: String, Codable { case kayak, countyRoger, car, noCar, family, safe, wasHome, sighted, mustering, searchRoger, returning, suspendRoger, mayday, counting, see, repeatCall
+        case phoneCall, connect, callerSee, callerWear, callerTime, relayWear, relaySee, relayTime, linkRoger, linkResult }
     var time: Double, event: Event, value = 0
 }
 
@@ -86,7 +91,7 @@ struct DecisionLog: Codable, Equatable {
 
 /// Runs a case. The screen reads its public properties and sends orders; it cannot see the truth.
 public final class Game {
-    public private(set) var state: GameState
+    public internal(set) var state: GameState
     private var belief: Belief
     private var cachedMap: (time: Double, map: ProbabilityMap?)?
 
@@ -103,7 +108,7 @@ public final class Game {
         let id = say("report", place(truth!.kayakPosition))
         ask(id, [Reply(label: "Ask them to check the kayak", line: "askKayak", effect: .checkKayak),
                  Reply(label: "Thank them and sign off", line: "thanks", effect: .none)])
-        if edition == .radio { scheduleRadioEvents() }
+        if edition != .kayak { scheduleRadioEvents() }
     }
     public init(state: GameState) {
         self.state = state
@@ -115,7 +120,7 @@ public final class Game {
                               evidence: state.evidence, sweeps: state.sweeps, seed: state.seed ^ UInt64(state.evidence.count &* 7919))
         cachedMap = nil
     }
-    private func learn(_ e: Evidence...) { state.evidence += e; rebuildBelief() }
+    func learn(_ e: Evidence...) { state.evidence += e; rebuildBelief() }
 
     // MARK: What the player can see
 
@@ -125,6 +130,8 @@ public final class Game {
     public var kayak: (position: Vec, time: Double) { (state.truth.kayakPosition, state.truth.kayakFound) }
     /// The best estimate, or nil if every guess is ashore.
     public var datum: Vec? { belief.summary()?.center }
+    /// Length and width of the likely area.
+    public var likelySize: (long: Double, wide: Double)? { belief.summary().map { ($0.along * 4, $0.across * 4) } }
     public var probabilityMap: ProbabilityMap? {
         if let c = cachedMap, abs(c.time - state.clock) < 60 { return c.map }
         let m = ProbabilityMap(belief); cachedMap = (state.clock, m); return m
@@ -150,7 +157,7 @@ public final class Game {
         let h = Survival.hours(waterC: state.weather.waterC, knownClothing)
         return (((state.clock - late) / 3600)...((state.clock - early) / 3600), h.survival)
     }
-    private var knownClothing: Clothing { state.messages.contains { $0.line == "family" } ? state.truth.clothing : .street }
+    private var knownClothing: Clothing { state.messages.contains { ["family", "relayWear", "callWearYes", "callWearNo", "lateWearYes", "lateWearNo"].contains($0.line) } ? state.truth.clothing : .street }
     public var crewGear: String {
         let f = state.weather.waterF
         return Script.lists["gear"]![f < Tuning.drysuitBelowF ? 0 : f < Tuning.coverallBelowF ? 1 : 2]
@@ -203,13 +210,13 @@ public final class Game {
             if state.boat.phase == .standingBy || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
             checkSurvivalWindow()
         }
-        if let p = state.prompt, t >= p.expires { state.prompt = nil }
+        if let p = state.prompt, t >= p.expires { state.prompt = nil; if phoneInUse { dropCall() } }
         while !isClosed, let i = state.queue.indices.filter({ state.queue[$0].time <= t }).min(by: { state.queue[$0].time < state.queue[$1].time }) {
             handle(state.queue.remove(at: i))
         }
     }
 
-    private func schedule(_ e: Scheduled.Event, in seconds: Double, _ value: Int = 0) { state.queue.append(Scheduled(time: state.clock + seconds, event: e, value: value)) }
+    func schedule(_ e: Scheduled.Event, in seconds: Double, _ value: Int = 0) { state.queue.append(Scheduled(time: state.clock + seconds, event: e, value: value)) }
 
     private func checkSurvivalWindow() {
         let w = survivalWindow
@@ -344,6 +351,7 @@ public final class Game {
         state.boat.position = state.truth.position; state.boat.speedKnots = 0
         let line = !state.truth.alive(t) ? "foundLost" : state.truth.exhaustion > t ? "foundWell" : "foundPoor"
         let id = say(line)
+        state.phone?.mode = .over
         ask(id, [Reply(label: line == "foundLost" ? "Meet them at the dock" : "Send an ambulance to the dock", line: line == "foundLost" ? "rogerLost" : "rogerFound", effect: .none)])
         state.boat.phase = .recovering; state.boat.until = t + 5 * 60
     }
@@ -374,6 +382,7 @@ public final class Game {
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:
             return state.log.county == nil ? (true, "A car at a launch site can tell you who and when.") : (false, "Asked at \(Clock.text(state.log.county!)).")
+        case .locate: return linkAvailable()
         case .recall:
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
         case .suspend:
@@ -400,6 +409,7 @@ public final class Game {
         case .county:
             state.log.county = t; say("callCounty"); schedule(.countyRoger, in: 15)
             schedule(state.truth.fate == .neverLaunched ? .noCar : .car, in: state.random.uniform(14, 26) * 60)
+        case .locate: askForLink()
         case .recall:
             say("recall"); schedule(.returning, in: 10); goHome()
         case .suspend:
@@ -453,6 +463,7 @@ public final class Game {
         case .countToTen: schedule(.counting, in: 12)
         case .askView: schedule(.see, in: 12)
         case .sayAgain: schedule(.repeatCall, in: 10, p.messageID)
+        default: phoneReply(r.effect)
         }
     }
 
@@ -585,6 +596,7 @@ public final class Game {
         case .returning: say("returning")
         case .suspendRoger: say("suspendRoger")
         case .mayday, .counting, .see, .repeatCall: handleRadio(s)
+        default: handlePhone(s)
         }
     }
     private func offerRoger(_ line: String, _ label: String) { ask(state.messages.last!.id, [Reply(label: label, line: line, effect: .none)]) }
@@ -592,7 +604,9 @@ public final class Game {
     // MARK: The paddler's radio (build 2)
 
     private func scheduleRadioEvents() {
-        guard state.truth.hasRadio, state.truth.fate == .inWater else { return }
+        guard state.truth.fate == .inWater else { return }
+        if state.truth.phoneUntil != nil { state.phone = PhoneCall(); schedule(.phoneCall, in: state.random.uniform(6, 35) * 60) }
+        guard state.truth.hasRadio else { return }
         schedule(.mayday, in: state.random.uniform(18, 45) * 60)
     }
     private func handleRadio(_ s: Scheduled) {
@@ -636,14 +650,14 @@ public final class Game {
     // MARK: Talking
 
     @discardableResult
-    private func say(_ line: String, _ values: [String: String] = [:]) -> Int {
+    func say(_ line: String, _ values: [String: String] = [:]) -> Int {
         let (speaker, pieces) = Script.pieces(line, values)
         return say(Message(id: state.messages.count, time: state.clock, speaker: speaker, line: line, pieces: pieces, quality: 1, lost: []), again: false)
     }
     @discardableResult
     private func say(_ m: Message, again: Bool) -> Int {
         var quality = 1.0, lost: [Int] = []
-        if state.edition == .radio {
+        if state.edition != .kayak {
             quality = RadioPath.quality(state, m.speaker)
             if again { quality = min(1, max(quality, 0.45) + 0.15) }
             // A weak signal drops whole stretches. The first piece usually gets through, so you know who is calling.
@@ -657,9 +671,11 @@ public final class Game {
         if m.speaker != .station { state.calls += 1 }
         return id
     }
-    private func ask(_ message: Int, _ replies: [Reply]) {
+    func ask(_ message: Int, _ replies: [Reply]) {
+        // Someone in the water is on the phone. A plain "roger" can wait.
+        if phoneInUse, state.prompt != nil, replies.allSatisfy({ $0.effect == .none }) { return }
         var r = replies
-        if state.clean[message] != nil { r.append(Reply(label: "Say again", line: "sayAgain", effect: .sayAgain)) }
+        if state.clean[message] != nil { r.append(Reply(label: "Say again", line: state.messages[message].speaker == .caller ? "phAgain" : "sayAgain", effect: .sayAgain)) }
         state.prompt = Prompt(messageID: message, replies: r, expires: state.clock + 6 * 60)
     }
     private func close(_ o: Outcome) {
@@ -685,10 +701,11 @@ public enum Clock {
         let m = Int((t / 60).rounded(.down)) % 1440; return String(format: "%02d%02d", m / 60, m % 60)
     }
     /// Degrees and decimal minutes, spoken digit by digit.
-    public static func coordinate(_ p: Vec) -> (String, String) {
+    public static func coordinate(_ p: Vec, places: Int = 1) -> (String, String) {
+        let k = places == 1 ? 10 : 100
         func f(_ v: Double, _ width: Int) -> String {
-            var tenths = Int((v * 600).rounded()); let d = tenths / 600; tenths %= 600
-            return String(format: "%0\(width)d %02d.%d", d, tenths / 10, tenths % 10)
+            var parts = Int((v * 60 * Double(k)).rounded()); let d = parts / (60 * k); parts %= 60 * k
+            return String(format: "%0\(width)d %02d.%0\(places)d", d, parts / k, parts % k)
         }
         let c = SeaChart.ludington.coordinate(p)
         return (f(c.latitude, 2), f(-c.longitude, 3))
