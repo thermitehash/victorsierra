@@ -95,7 +95,7 @@ struct Plot {
                 c.stroke(path([a.center] + edge, s, closed: true), with: .color(ink), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                 if last { letters(&c, "Phone tower at \(Clock.text(a.time))", view.point(a.center + Vec.polar(d, 8000), s), Ink.black, 10) }
             } else {
-                let r = max(CGFloat(a.radius) * view.scale, 6)
+                let r = max(CGFloat(a.radius) * view.scale, 11)        // wide enough to show around the datum mark
                 c.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(ink), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2.5]))
             }
         }
@@ -155,7 +155,7 @@ struct Plot {
         list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: "KAYAK \(Clock.text(g.kayak.time))", second: "Adrift, empty", color: Ink.red))
         let b = g.state.boat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "RESCUE 29", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
-        if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(9, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
+        if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }

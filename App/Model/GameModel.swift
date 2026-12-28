@@ -191,7 +191,7 @@ final class GameModel {
         if name == "phone" || name == "call" {
             let g = Game(seed: 2, edition: .phone); start(g)
             g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
-            for _ in 0..<600 where !g.isClosed && !(name == "call" ? g.state.messages.last?.speaker == .caller : g.phoneAreas.count >= 1 && g.state.prompt == nil) {
+            for _ in 0..<600 where !g.isClosed && !(name == "call" ? g.state.messages.last?.speaker == .caller && g.state.prompt != nil : g.phoneAreas.count >= 1 && g.state.prompt == nil) {
                 g.advance(10); if g.state.prompt != nil, name == "call" || g.phoneAreas.isEmpty { g.reply(0) } else if g.state.prompt != nil { break }
             }
             rate = .paused; if name == "call" { screen = .reply }
