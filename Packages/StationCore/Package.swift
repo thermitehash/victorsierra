@@ -1,0 +1,17 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+// The rules of the game, with no user interface, so they can be tested on any machine.
+let package = Package(
+    name: "StationCore",
+    platforms: [.iOS(.v17), .macOS(.v14)],
+    products: [
+        .library(name: "StationCore", targets: ["StationCore"]),
+        .executable(name: "simcase", targets: ["simcase"]),
+    ],
+    targets: [
+        .target(name: "StationCore", resources: [.copy("Resources/ludington-depth.bin"), .copy("Resources/ludington-depth.json")]),
+        .executableTarget(name: "simcase", dependencies: ["StationCore"]),
+        .testTarget(name: "StationCoreTests", dependencies: ["StationCore"]),
+    ]
+)
