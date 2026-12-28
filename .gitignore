@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+Config/Local.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+# Voice clips live in the private repository
+App/Resources/Voices/
+node_modules/
+__pycache__/
