@@ -78,7 +78,7 @@ struct Display: View {
         if let g = model.game, let p = g.state.prompt {
             ScrollView {
                 VStack(spacing: 5) {
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : 3).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
                     }
