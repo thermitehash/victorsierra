@@ -22,12 +22,18 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 
 ## Planned for later: iPad
 
-Heather, December 28, 2026: "don't build it yet, but plan ipad support as development continues." The app stays iPhone only for now. New work should make iPad easy to add:
+Heather, December 28, 2026: "don't build it yet, but plan ipad support as development continues" and "make decisions now that make that easier later." The app stays iPhone only until Heather says otherwise. These choices apply to all new work from here on.
 
-- Lay out new screens from the space they are given, never from a fixed iPhone size.
-- Keep the chart and the radio panel as separate views, so an iPad can give the chart more room. The panel is drawn at one size and scaled to the screen's height, which will need a limit on iPad.
-- Keep touch targets, text and art sharp when scaled up. Save larger versions of new art.
-- Don't rely on anything only iPhones have, such as vibration.
+| Choice | Why |
+| --- | --- |
+| One app for iPhone and iPad, not two | One App Store page, one set of saves and one Game Center |
+| The rules never know the screen size | `StationCore` has no screens already. Keep it that way, so a case plays the same on both |
+| The chart gets the extra room, and the radio stays a radio | The panel keeps its shape and stops growing at a comfortable size. Today it always fills the height, so it needs that limit before iPad |
+| Screens lay themselves out from the window they are given | iPad windows can be resized. In a tall window the radio will sit below the chart |
+| New art is made at least 2,048 pixels tall for a full-height piece | That fills the largest iPad sharply. The radio panel is 1,179 today and must be rendered again. The scripts in `tools/art` can do it |
+| A bigger screen shows more chart, never more information | Game Center compares players on the same case, so neither device may have an edge |
+| Every action has a button | Dragging and pinching stay shortcuts, so a keyboard, trackpad or Pencil works too |
+| Saved cases get a version number in the next build | A case can then move between devices, or survive an update, without breaking |
 
 ## Left out on purpose
 
