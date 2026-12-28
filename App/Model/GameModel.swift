@@ -16,36 +16,45 @@ final class GameModel {
     var draft: SearchPlan?
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
-    var settings: Settings { didSet { settings.save() } }
+    var settings: Settings { didSet { settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch } }
     /// Set when a call arrives, for the flash on the display.
     private(set) var lastCall = Date.distantPast
     private(set) var review: Review?
+    /// The call being heard right now.
+    private(set) var onAir: Message?
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private let store: Store
+    @ObservationIgnored private let radio = RadioVoice()
+    /// How much of the log has been read aloud, or was there before the case was opened.
+    @ObservationIgnored private var spoken = 0
 
     init(store: Store = Store(), arguments: [String] = ProcessInfo.processInfo.arguments) {
         self.store = store
         if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
         if let s = store.loadCase() { game = Game(state: s) }
+        spoken = game?.state.messages.count ?? 0
+        radio.volume = settings.volume; radio.squelch = settings.squelch
+        radio.onChange = { [weak self] in self?.onAir = $0 }
         #if DEBUG
-        if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]) }
+        if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         #endif
         let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common); timer = t
     }
 
     /// Red lamp: on for a moment after the station speaks.
-    var transmitting: Bool { _ = beat; guard let g = game, let m = g.state.messages.last, m.speaker == .station, !g.isClosed else { return false }; return g.clock - m.time < 4 }
+    var transmitting: Bool { if let onAir { return onAir.speaker == .station }; _ = beat; guard let g = game, let m = g.state.messages.last, m.speaker == .station, !g.isClosed else { return false }; return g.clock - m.time < 4 }
     var signal: Double { _ = beat; return game?.state.messages.last(where: { $0.speaker != .station && !$0.speaker.isSilent })?.quality ?? 0 }
 
     // MARK: Time
 
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
+        speak()
         guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
         let called = game.advance(dt * Double(rate.rawValue))
         beat += 1
@@ -53,6 +62,15 @@ final class GameModel {
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
     }
+    /// Reads new log entries aloud. In a build without recordings the log is all there is.
+    private func speak() {
+        guard let all = game?.state.messages, all.count > spoken else { return }
+        let new = all[spoken...]; spoken = all.count
+        if AppInfo.hasVoices { radio.say(Array(new)) }
+    }
+    /// Hear one entry again, as it came in.
+    func hear(_ m: Message) { guard AppInfo.hasVoices else { return }; radio.stop(); radio.say([m]) }
+
     private func callArrived() {
         lastCall = Date()
         if rate != .paused { rate = .live }
@@ -61,6 +79,7 @@ final class GameModel {
     }
     func setRate(_ r: Rate) {
         guard game != nil, screen != .home else { return }
+        if r == .fast { radio.stop() }
         if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
     }
 
@@ -71,18 +90,18 @@ final class GameModel {
         let first = career.records.isEmpty
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
-    private func start(_ g: Game) { game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save() }
+    private func start(_ g: Game) { radio.stop(); spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save() }
     func continueCase() { screen = .log; rate = .paused }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil
         career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
     }
-    func putAwayReview() { game = nil; review = nil; screen = .home; beat += 1 }
-    func clearEverything() { store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+    func putAwayReview() { radio.stop(); game = nil; review = nil; screen = .home; beat += 1 }
+    func clearEverything() { radio.stop(); store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
     func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
-    func leave() { save(); if rate != .paused { rate = .paused } }
+    func leave() { save(); radio.stop(); if rate != .paused { rate = .paused } }
     func resume() { lastTick = Date() }
 
     // MARK: Orders
@@ -135,6 +154,16 @@ final class GameModel {
         if name == "home" { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
+        if name == "garbled" {
+            start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return
+        }
+        if name == "bearings" || name == "ashore" {
+            let g = Game(seed: name == "ashore" ? 52 : 14, edition: .radio); start(g)
+            g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
+            for _ in 0..<240 where !g.isClosed && !(name == "bearings" && g.bearings.count >= 4) { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+            rate = .paused; if g.isClosed { finish() }
+            return
+        }
         let g = Game(seed: 0, edition: AppInfo.edition, isFirst: true); start(g)
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
@@ -159,8 +188,9 @@ final class GameModel {
 }
 
 enum AppInfo {
-    static let edition = Edition.kayak
-    static let hasVoices = false
+    static let edition = Edition.radio
+    /// The recordings live in a private repository and are added when a TestFlight build is made.
+    static let hasVoices = RadioVoice.hasRecordings
     static var version: String {
         let i = Bundle.main.infoDictionary
         return "\(i?["CFBundleShortVersionString"] as? String ?? "0") (\(i?["CFBundleVersion"] as? String ?? "0"))"

@@ -610,14 +610,16 @@ public final class Game {
             ask(id, [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen), Reply(label: "Ask what they can see", line: "askSee", effect: .askView)])
         case .counting:
             let id = say("counting"); takeBearings(q, long: true)
-            ask(id, [Reply(label: "Ask what they can see", line: "askSee", effect: .askView), Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
+            ask(id, (canTalkMore ? [Reply(label: "Ask what they can see", line: "askSee", effect: .askView)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         case .see:
             let light = t.position.distance(to: Place.bigSablePoint) < 7 * Unit.nm, shore = SeaChart.ludington.depth(t.position + Vec(2500, 0)) == 0
             let id = say("see", ["view": Script.lists["view"]![shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
-            ask(id, [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen), Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
+            ask(id, (canTalkMore ? [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         default: break
         }
     }
+    /// Cold hands and a wet handheld only manage a few calls, so choose what to ask.
+    private var canTalkMore: Bool { state.messages.filter { $0.speaker == .paddler }.count < Tuning.paddlerCalls }
     private func takeBearings(_ q: Double, long: Bool) {
         let e = long ? Tuning.bearingError : Tuning.bearingErrorShortCall
         var found: [Evidence] = []
@@ -645,7 +647,7 @@ public final class Game {
             quality = RadioPath.quality(state, m.speaker)
             if again { quality = min(1, max(quality, 0.45) + 0.15) }
             // A weak signal drops whole stretches. The first piece usually gets through, so you know who is calling.
-            let drop = max(0, (0.5 - quality) * 1.5)
+            let drop = max(0, (0.65 - quality) * 1.5)
             for i in m.pieces.indices where i > 0 && Script.spoken(m.pieces[i].text).count > 0 && state.random.chance(drop) { lost.append(i) }
         }
         let id = state.messages.count

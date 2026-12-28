@@ -24,6 +24,9 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Crew clothing by water temperature | Dry suits below 50°F, coveralls below 60°F | [Rescue and Survival Systems Manual](https://media.defense.gov/2020/Nov/03/2002528748/-1/-1/0/CIM_10470_10H.PDF) | No |
 | Sunrise and sunset | Formula | NOAA solar equations | Tested against known times |
 | Direction finding | About 2° | Rescue 21 published accuracy | No |
+| Handheld range, fading and dead spots | Half of line of sight for 5 watts | None found | Guess |
+| Calls a cold swimmer can make | Four | None found | Guess |
+| Paddler never launched, or has a handheld | 8% and 55% of cases | None found | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 
 Breakwater lines, launch sites and radio towers are approximate or invented. The chart is not for navigation.
