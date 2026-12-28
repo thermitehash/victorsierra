@@ -1,0 +1,168 @@
+import SwiftUI
+import StationCore
+
+/// What the radio's screen is showing.
+enum Screen: Equatable { case home, log, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear }
+
+enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
+
+@Observable @MainActor
+final class GameModel {
+    private(set) var game: Game?
+    /// Bumped whenever the case moves, so views redraw.
+    private(set) var beat = 0
+    var screen: Screen = .home
+    var rate: Rate = .paused
+    var draft: SearchPlan?
+    private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
+    var career: Career
+    var settings: Settings { didSet { settings.save() } }
+    /// Set when a call arrives, for the flash on the display.
+    private(set) var lastCall = Date.distantPast
+    private(set) var review: Review?
+
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var lastSave = Date()
+    @ObservationIgnored private let store: Store
+
+    init(store: Store = Store(), arguments: [String] = ProcessInfo.processInfo.arguments) {
+        self.store = store
+        if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
+        career = store.loadCareer(); settings = Settings.load()
+        if let s = store.loadCase() { game = Game(state: s) }
+        #if DEBUG
+        if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]) }
+        #endif
+        let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+
+    /// Red lamp: on for a moment after the station speaks.
+    var transmitting: Bool { _ = beat; guard let g = game, let m = g.state.messages.last, m.speaker == .station, !g.isClosed else { return false }; return g.clock - m.time < 4 }
+    var signal: Double { _ = beat; return game?.state.messages.last(where: { $0.speaker != .station && !$0.speaker.isSilent })?.quality ?? 0 }
+
+    // MARK: Time
+
+    private func tick() {
+        let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
+        guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
+        let called = game.advance(dt * Double(rate.rawValue))
+        beat += 1
+        if called { callArrived() }
+        if game.isClosed { finish() }
+        if now.timeIntervalSince(lastSave) > 5 { save() }
+    }
+    private func callArrived() {
+        lastCall = Date()
+        if rate != .paused { rate = .live }
+        if screen == .orders || screen == .reply { screen = .log }
+        if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+    }
+    func setRate(_ r: Rate) {
+        guard game != nil, screen != .home else { return }
+        if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
+    }
+
+    // MARK: Cases
+
+    var hasCase: Bool { game != nil && review == nil }
+    func newCase() {
+        let first = career.records.isEmpty
+        start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
+    }
+    private func start(_ g: Game) { game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save() }
+    func continueCase() { screen = .log; rate = .paused }
+    private func finish() {
+        guard let game, let r = game.review() else { return }
+        review = r; rate = .paused; screen = .log; draft = nil
+        career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
+    }
+    func putAwayReview() { game = nil; review = nil; screen = .home; beat += 1 }
+    func clearEverything() { store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+
+    func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
+    func leave() { save(); if rate != .paused { rate = .paused } }
+    func resume() { lastTick = Date() }
+
+    // MARK: Orders
+
+    func perform(_ o: Order) {
+        guard let game else { return }
+        switch o {
+        case .search: openPlanner()
+        case .suspend: screen = .confirmSuspend
+        default: game.perform(o); screen = .log; beat += 1; save()
+        }
+    }
+    func suspend() { game?.perform(.suspend); beat += 1; if game?.isClosed == true { finish() } }
+    func reply(_ i: Int) { game?.reply(i); screen = .log; beat += 1; save() }
+    func openPlanner() {
+        guard let game else { return }
+        advice = game.suggestion()
+        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: 0, spacing: Unit.nm) }
+        if draft != nil { screen = .plan }
+    }
+    func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
+    func setKind(_ k: PatternKind) {
+        guard var p = draft, p.kind != k else { return }
+        let lane = 0.3 * Unit.nm
+        switch k {
+        case .victorSierra: p.spacing = Unit.nm
+        case .expandingSquare: p.spacing = lane; p.width = lane * 4
+        case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
+        }
+        p.kind = k; draft = p
+    }
+    func sendPlan() {
+        guard let p = draft, let game else { return }
+        game.order(p); draft = nil; screen = .log; beat += 1; save()
+    }
+
+    /// Night chart after dark in the case, unless the player picks a side.
+    func isNight(system: Bool) -> Bool {
+        switch settings.chart {
+        case .followCase: game.map { $0.state.weather.isDark($0.clock) } ?? false
+        case .day: false
+        case .night: true
+        case .phone: system
+        }
+    }
+
+    #if DEBUG
+    /// Opens straight to a screen, for the automatic screenshots.
+    private func showScene(_ name: String) {
+        if name == "home" { return }
+        if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
+        if name == "about" { screen = .about; return }
+        let g = Game(seed: 0, edition: AppInfo.edition, isFirst: true); start(g)
+        if name == "open" { rate = .paused; return }
+        g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
+        while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        rate = .paused; draft = nil
+        if name == "orders" { screen = .orders; return }
+        if name == "plan" { openPlanner(); return }
+        if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
+        g.order(g.suggestion()!.plan)
+        while g.state.boat.phase != .searching { g.advance(30) }
+        if name == "search" || name == "night" {
+            for _ in 0..<22 where !g.isClosed { g.advance(60) }
+            if name == "night" { settings.chart = .night }
+            return
+        }
+        while !g.isClosed { g.advance(60); if g.state.prompt != nil { g.reply(0) }
+            if g.state.boat.phase == .standingBy, g.state.plan == nil { if let s = g.suggestion() { g.order(s.plan) } else { g.perform(.recall) } }
+            if g.clock > g.state.opened + 9 * 3600 { g.perform(.suspend) } }
+        finish(); if name == "review" { screen = .review }
+    }
+    #endif
+}
+
+enum AppInfo {
+    static let edition = Edition.kayak
+    static let hasVoices = false
+    static var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "0") (\(i?["CFBundleVersion"] as? String ?? "0"))"
+    }
+}

@@ -1,0 +1,108 @@
+"""Draw the engraved Ludington chart as one flat texture (App/Resources/Art/chart.jpg).
+Style follows the approved look "A1" (chart table). Real shoreline and depths.
+Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR"""
+import json, math, sys, base64, subprocess, io, os
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+from skimage import measure
+work, fonts, out = sys.argv[1:4]
+g = np.load(f'{work}/grid.npz'); M = json.load(open(f'{work}/grid.json')); depth, elev, lake = g['depth'], g['elev'], g['lake']
+U = 48.5 * M['CELL'] / 1852            # chart units per grid cell: 48.5 units to a nautical mile
+H, W = depth.shape; CW, CH = W * U, H * U; PX = 3
+xy = lambda lat, lon: ((lon - M['LON0']) * M['KX'] / M['CELL'] * U, (M['LAT1'] - lat) * M['KY'] / M['CELL'] * U)
+def path(field, lev, pad, minlen=30, tol=.5, up=1):
+    f = np.pad(field.astype(float), 1, constant_values=pad); f = nd.zoom(f, up, order=1) if up > 1 else f; d = ''
+    for c in measure.find_contours(f, lev):
+        if len(c) < minlen: continue
+        c = measure.approximate_polygon(c / up, tol / up if up > 1 else tol)
+        if len(c) > 3: d += 'M' + 'L'.join(f'{(q[1] - .5) * U:.1f} {(q[0] - .5) * U:.1f}' for q in c) + 'Z'
+    return d
+sm = nd.gaussian_filter(lake.astype(float), .8)
+land = path(1 - sm, .5, 0, 40, .35)
+elv = nd.gaussian_filter(elev, .6)
+flat = nd.maximum_filter(elev, 3) - nd.minimum_filter(elev, 3) < .12
+lab, n = nd.label(nd.binary_opening((flat | (elev < 177.3)) & ~lake, iterations=1)); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+inner = np.isin(lab, [i + 1 for i, s in enumerate(size) if s > 90]); inner = nd.binary_closing(inner, iterations=2)
+innerp = path(nd.gaussian_filter(inner.astype(float), .7), .5, 0, 24, .35)
+ft = np.where(lake, depth * 3.28084, 0); fts = nd.gaussian_filter(ft, 5); fts = np.where(lake, fts, 0)
+near = g['near'] / M['CELL'] * U
+deep = {k: path(fts, k, 0 if k < 700 else 0, 60, .6) for k in (18, 30, 60, 120, 240, 360, 480)}
+wl = [path(np.where(lake, near, 0), k, 0, 60, .3) for k in (1.4, 3.1, 5.2, 7.9, 11.3, 15.5)]
+gy, gx = np.gradient(nd.zoom(elv, 3, order=3) / 1.0)
+sh = np.clip(.95 - (gx + gy) * 3 * .062 * (50 / 38), .35, 1)
+b = io.BytesIO(); Image.fromarray((sh * 255).astype('u1')).save(b, 'PNG'); shade = base64.b64encode(b.getvalue()).decode()
+ink = '#231d18'
+T = lambda x, y, s, z, f, o='': f'<text x="{x:.1f}" y="{y:.1f}" font-size="{z}" font-family="{f}" {o}>{s}</text>'
+def rose(cx, cy, r):
+    s = ''; P = lambda k, a: (cx + k * math.sin(math.radians(a)), cy - k * math.cos(math.radians(a)))
+    for k, L in ((r, 1), (r * .66, .7)):
+        s += f'<circle cx="{cx}" cy="{cy}" r="{k}"/><circle cx="{cx}" cy="{cy}" r="{k-1.6}"/>'; d = ''
+        for a in range(0, 360, 2 if k == r else 5):
+            l = (3 if a % 10 else 5 if a % 30 else 8) * L; p, q = P(k - 1.6, a), P(k - 1.6 - l, a); d += 'M%.2f %.2fL%.2f %.2f' % (*p, *q)
+        s += f'<path d="{d}"/>'
+    n = ''
+    for a in range(0, 360, 30):
+        x, y = P(r - 14, a); n += f'<text x="{x:.1f}" y="{y:.1f}" font-size="5.6" text-anchor="middle" stroke="none" transform="rotate({a} {x:.1f} {y:.1f})" font-family="Fell">{a:03d}</text>'
+    def pt(a, l, w):
+        q = math.radians(a); x, y = math.sin(q), -math.cos(q)
+        return (f'<path d="M{cx+l*x} {cy+l*y}L{cx+w*(x*.7-y*.7)} {cy+w*(y*.7+x*.7)}L{cx} {cy}Z" stroke-width=".4"/>'
+                f'<path d="M{cx+l*x} {cy+l*y}L{cx+w*(x*.7+y*.7)} {cy+w*(y*.7-x*.7)}L{cx} {cy}Z" fill="none" stroke-width=".4"/>')
+    n += ''.join(pt(a, r * .4, r * .1) for a in (45, 135, 225, 315)) + ''.join(pt(a, r * .58, r * .12) for a in (0, 90, 180, 270))
+    rh = ''.join('M%.1f %.1fL%.1f %.1f' % (*P(r, a * 22.5), *P(1700, a * 22.5)) for a in range(16))
+    return f'<path d="{rh}" stroke="#7a2036" stroke-width=".25" opacity=".5" fill="none"/><g fill="none" stroke="#8c1f3a" stroke-width=".45">{s}</g><g fill="#8c1f3a" stroke="#8c1f3a" stroke-width=".3">{n}</g>'
+bs = xy(44.0577, -86.5144); nb = xy(43.9536, -86.4694); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
+TX, TY = 250, 130; RX, RY = 470, 560
+labels = [(TX - 150, TY - 40, TX + 150, TY + 40), (bs[0] + 6, bs[1] - 22, bs[0] + 130, bs[1] + 8)]
+snd = ''; q = 0
+for y in range(20, int(CH) - 8, 37):
+    for x in range(18, int(CW) - 8, 43):
+        X, Y = x + (q * 17) % 19 - 9, y + (q * 29) % 17 - 8; q += 1
+        i, j = int(Y / U), int(X / U)
+        if not (0 <= i < H and 0 <= j < W and lake[i, j]) or near[i, j] < 9: continue
+        if any(a < X < c and b_ < Y < d for a, b_, c, d in labels) or math.hypot(X - RX, Y - RY) < 54: continue
+        v = ft[max(i - 1, 0):i + 2, max(j - 1, 0):j + 2].mean(); fa, fe = (int(v // 6), round(v % 6)) if v < 66 else (round(v / 6), 0)
+        if fe == 6: fa, fe = fa + 1, 0
+        if v < 2: continue
+        snd += T(X, Y, f'{fa}' + (f'<tspan font-size="6" dy="2">{fe}</tspan>' if fe else ''), 9.5, 'Fell', 'text-anchor="middle"')
+grid = ''; gl = ''
+for m in range(0, 60, 5):
+    for base in (43, 44):
+        la = base + m / 60
+        if M['LAT0'] < la < M['LAT1']:
+            y = xy(la, -86.5)[1]; grid += f'M0 {y:.1f}H{CW:.1f}'; gl += T(6, y - 3, f'{base}° {m:02d}′', 9, 'Fell')
+for m in range(20, 60, 5):
+    lo = -(86 + m / 60); x = xy(44, lo)[0]
+    if 0 < x < CW: grid += f'M{x:.1f} 0V{CH:.1f}'; gl += T(x + 3, CH - 6, f'86° {m:02d}′', 9, 'Fell')
+hm = xy(44.047, -86.463)
+fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFeENit28P.ttf'), ('FellSC', 'imfellenglishsc_IMFeENsc28P.ttf')]
+css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
+full = f'width="{CW:.1f}" height="{CH:.1f}"'; frame = f'M0 0H{CW:.1f}V{CH:.1f}H0Z'
+folds = ''.join(f'M{CW*k/5:.0f} 0V{CH:.0f}' for k in range(1, 5)) + ''.join(f'M0 {CH*k/4:.0f}H{CW:.0f}' for k in range(1, 4))
+svg = f'''<svg {full} viewBox="0 0 {CW:.1f} {CH:.1f}" xmlns="http://www.w3.org/2000/svg" style="display:block"><defs>
+<filter id="paper" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 1.5 -.62"/></filter>
+<filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .14  0 0 0 0 .08  0 0 0 .5 -.2"/></filter>
+<clipPath id="L"><path d="{land}" clip-rule="evenodd"/></clipPath><clipPath id="in"><rect x="4" y="4" width="{CW-8:.0f}" height="{CH-8:.0f}"/></clipPath></defs>
+<path d="{frame}" fill="#d1d9c4"/><path d="{deep[60]}" fill="#e4e1c8" fill-rule="evenodd"/><path d="{deep[120]}" fill="#ece1c4" fill-rule="evenodd"/>
+<g clip-path="url(#in)" fill="none" stroke="{ink}" stroke-width=".55" stroke-dasharray=".5 2.4" stroke-linecap="round">{''.join(f'<path d="{d}"/>' for d in deep.values())}</g>
+<g fill="none" stroke="#2b4a55">{''.join(f'<path d="{d}" stroke-width="{.6-.06*i}" opacity="{.85-.1*i}"/>' for i, d in enumerate(wl))}</g>
+{rose(RX, RY, 46)}
+<path d="{land}" fill="#eadcb8" fill-rule="evenodd"/>
+<g clip-path="url(#L)"><image href="data:image/png;base64,{shade}" {full} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
+<path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width=".5"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="1.1"/>
+<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="1.6" fill="none"/>
+<g fill="{ink}" opacity=".88">{snd}</g><path d="{grid}" stroke="{ink}" stroke-width=".4" opacity=".6"/>
+<g fill="{ink}">{T(TX, TY, 'LAKE MICHIGAN', 26, 'FellSC', 'text-anchor="middle" letter-spacing="1.5"')}{T(TX, TY+17, 'Big Sable Point to Ludington', 13, 'FellI', 'text-anchor="middle"')}<path d="M{TX-55} {TY+23}H{TX+55}M{TX-55} {TY+25}H{TX+55}" stroke="{ink}" stroke-width=".5"/>{T(TX, TY+37, 'Soundings in fathoms and feet', 9.5, 'FellI', 'text-anchor="middle"')}
+{T(bs[0]+22, bs[1]-2, 'Big Sable Pt.', 14, 'FellI')}{T(hm[0], hm[1], 'Hamlin', 12, 'FellI', 'text-anchor="middle"')}{T(hm[0], hm[1]+12, 'Lake', 12, 'FellI', 'text-anchor="middle"')}{T(lud[0]+10, lud[1]-10, 'Ludington', 15, 'FellSC')}{gl}
+{T(CW-10, CH-22, 'Game chart. Not for navigation.', 9.5, 'FellI', 'text-anchor="end"')}</g>
+{''.join(f'<g transform="translate({p[0]} {p[1]})"><path d="M0 0L-13 9Q-19 8 -17 2Z" fill="#a3246a" opacity=".85"/><circle r="2" fill="{ink}"/></g>' for p in (bs, nb))}
+<rect {full} filter="url(#paper)" opacity=".42"/><rect {full} filter="url(#grain)" opacity=".5"/>
+<path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''
+open(f'{work}/chart.html', 'w').write(f'<meta charset=utf-8><style>{css}body{{margin:0}}</style>{svg}')
+js = f"""const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{math.ceil(CW)},height:{math.ceil(CH)}}},deviceScaleFactor:{PX}}});await p.goto('file://{os.path.abspath(work)}/chart.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({{path:'{os.path.abspath(work)}/chart.png',clip:{{x:0,y:0,width:{CW},height:{CH}}}}});await b.close()}})()"""
+subprocess.run(['node', '-e', js], check=True)
+os.makedirs(out, exist_ok=True)
+a = np.asarray(Image.open(f'{work}/chart.png').convert('RGB')).astype(np.float32)   # paler, as in the approved picture
+l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
+im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(f'{out}/chart.jpg', quality=82); print(im.size, os.path.getsize(f'{out}/chart.jpg'), CW, CH)
+im.resize((im.width // 3, im.height // 3)).save(f'{work}/chart_small.jpg'); im.crop((1300, 1100, 3000, 2300)).save(f'{work}/chart_crop.jpg')

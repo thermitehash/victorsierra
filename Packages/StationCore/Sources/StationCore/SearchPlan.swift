@@ -1,0 +1,79 @@
+import Foundation
+
+public enum PatternKind: String, Codable, CaseIterable, Sendable {
+    case victorSierra, expandingSquare, parallelTrack
+    public var name: String {
+        switch self {
+        case .victorSierra: "Victor Sierra"
+        case .expandingSquare: "Expanding square"
+        case .parallelTrack: "Parallel tracks"
+        }
+    }
+    public var use: String {
+        switch self {
+        case .victorSierra: "Crosses the middle three times. Best for a small area and a position you trust."
+        case .expandingSquare: "Works outward from one point. Good when they are probably close by."
+        case .parallelTrack: "Even lanes over a wide area. Best when you are unsure where they are."
+        }
+    }
+}
+
+/// A search the player can order. Points ride with the expected drift, as crews do by following a datum marker buoy.
+public struct SearchPlan: Codable, Equatable, Sendable {
+    public var kind: PatternKind
+    /// Center of the search at `reference` time.
+    public var center: Vec
+    public var reference: Double
+    /// Heading of the first leg.
+    public var heading: Double
+    /// Distance between lanes, metres. For Victor Sierra this is the radius.
+    public var spacing: Double
+    /// Lane length and total width for parallel tracks; size for an expanding square.
+    public var length: Double, width: Double
+
+    public init(kind: PatternKind, center: Vec, reference: Double, heading: Double, spacing: Double, length: Double = 0, width: Double = 0) {
+        self.kind = kind; self.center = center; self.reference = reference; self.heading = heading
+        self.spacing = spacing; self.length = length; self.width = width
+    }
+
+    /// Corner points in order, relative to the moving center.
+    public var path: [Vec] {
+        switch kind {
+        case .victorSierra:
+            let p = { (a: Double) in Vec.polar(self.heading + a, self.spacing) }
+            return [.zero, p(0), p(60), .zero, p(240), p(300), .zero, p(120), p(180), .zero]
+        case .expandingSquare:
+            var pts = [Vec.zero], leg = 0
+            let legs = max(4, Int((width / max(spacing, 1)).rounded()) * 2)
+            while leg < legs {
+                pts.append(pts[leg] + Vec.polar(heading + Double(leg) * 90, spacing * Double(leg / 2 + 1))); leg += 1
+            }
+            return pts
+        case .parallelTrack:
+            let lanes = max(1, Int((width / max(spacing, 1)).rounded())), half = length / 2
+            var pts: [Vec] = []
+            for i in 0..<lanes {
+                let side = (Double(i) - Double(lanes - 1) / 2) * spacing
+                let a = Vec(side, -half), b = Vec(side, half)
+                pts += i % 2 == 0 ? [a, b] : [b, a]
+            }
+            return pts.map { $0.rotated(clockwise: heading) }
+        }
+    }
+    public var totalLength: Double { zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } }
+    public var legCount: Int { path.count - 1 }
+}
+
+/// How the boat gets somewhere without crossing land.
+enum Router {
+    static func route(from a: Vec, to b: Vec) -> [Vec]? {
+        let c = SeaChart.ludington
+        if c.isClear(from: a, to: b) { return [b] }
+        let v = [Place.harborEntrance, Place.offBigSable]
+        for p in v where c.isClear(from: a, to: p) && c.isClear(from: p, to: b) { return [p, b] }
+        if c.isClear(from: a, to: v[0]), c.isClear(from: v[1], to: b) { return [v[0], v[1], b] }
+        if c.isClear(from: a, to: v[1]), c.isClear(from: v[0], to: b) { return [v[1], v[0], b] }
+        return nil
+    }
+    static func length(from a: Vec, _ r: [Vec]) -> Double { zip([a] + r, r).reduce(0) { $0 + $1.0.distance(to: $1.1) } }
+}
