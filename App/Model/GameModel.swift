@@ -133,7 +133,8 @@ final class GameModel {
     /// The lesson on the screen, and which part of it.
     private(set) var lesson: Lesson?
     private(set) var step = 0
-    private var lessonFrom = Screen.log, lessonRate = Rate.live
+    @ObservationIgnored private var lessonFrom = Screen.log
+    @ObservationIgnored private var lessonRate = Rate.live
     var heard: Set<String> { Set(career.heard ?? []) }
     var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
     /// The case waits while the instructor talks.
