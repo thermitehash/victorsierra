@@ -4,6 +4,8 @@ on:
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
+# Apple only accepts uploads made with Xcode 26 or later, so check with the same one the upload uses.
+env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
 concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   rules:
