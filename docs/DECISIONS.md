@@ -20,6 +20,15 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 | The radio plays even with the ring switch off | It's the heart of the game, and VOL turns it down | `RadioVoice.swift` |
 | Two radio towers, south and north | One bearing gives a line, two give a place. Both towers are invented | `Script.swift`, `Geo.swift` |
 
+## Planned for later: iPad
+
+Heather, December 28, 2026: "don't build it yet, but plan ipad support as development continues." The app stays iPhone only for now. New work should make iPad easy to add:
+
+- Lay out new screens from the space they are given, never from a fixed iPhone size.
+- Keep the chart and the radio panel as separate views, so an iPad can give the chart more room. The panel is drawn at one size and scaled to the screen's height, which will need a limit on iPad.
+- Keep touch targets, text and art sharp when scaled up. Save larger versions of new art.
+- Don't rely on anything only iPhones have, such as vibration.
+
 ## Left out on purpose
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
