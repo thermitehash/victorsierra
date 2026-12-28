@@ -35,6 +35,15 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 | Every action has a button | Dragging and pinching stay shortcuts, so a keyboard, trackpad or Pencil works too |
 | Saved cases get a version number in the next build | A case can then move between devices, or survive an update, without breaking |
 
+## Planned for build 3: tap a chart symbol
+
+Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
+
+- A tap opens a short note beside the symbol: its name, then one plain sentence. Tapping elsewhere closes it.
+- On the plan page a tap already moves the search, so there it takes a touch and hold. Touch and hold works on every other page too.
+- Printed symbols to cover: the lights, the depth numbers (6 with a small 5 is 6 fathoms 5 feet, or 41 feet), the dotted depth lines, the fine lines along the shore (decoration), the breakwaters, the compass rose and the latitude and longitude lines.
+- A note says only what is printed on the chart. It gives no hint about the case.
+
 ## Left out on purpose
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
