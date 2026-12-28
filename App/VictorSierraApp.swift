@@ -11,7 +11,6 @@ struct VictorSierraApp: App {
                 .environment(model)
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
-                .preferredColorScheme(.dark)
                 .onChange(of: phase) { _, now in if now != .active { model.leave() } else { model.resume() } }
         }
     }

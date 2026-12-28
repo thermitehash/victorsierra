@@ -125,6 +125,7 @@ final class GameModel {
         case .followCase: game.map { $0.state.weather.isDark($0.clock) } ?? false
         case .day: false
         case .night: true
+        case .phone: system
         }
     }
 

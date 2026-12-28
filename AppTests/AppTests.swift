@@ -33,6 +33,7 @@ final class AppTests: XCTestCase {
     }
     func testNightFollowsTheCase() {
         let m = GameModel(store: store(), arguments: []); m.settings.chart = .followCase; m.newCase()
-        XCTAssertFalse(m.isNight(system: true)); m.settings.chart = .night; XCTAssertTrue(m.isNight(system: false)); m.settings.chart = .followCase
+        XCTAssertFalse(m.isNight(system: true)); m.settings.chart = .night; XCTAssertTrue(m.isNight(system: false))
+        m.settings.chart = .phone; XCTAssertTrue(m.isNight(system: true)); XCTAssertFalse(m.isNight(system: false)); m.settings.chart = .followCase
     }
 }

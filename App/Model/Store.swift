@@ -41,8 +41,8 @@ struct Store {
 }
 
 struct Settings: Codable, Equatable {
-    enum ChartLight: String, Codable, CaseIterable { case followCase, day, night
-        var name: String { switch self { case .followCase: "Follows the case"; case .day: "Always day"; case .night: "Always night" } } }
+    enum ChartLight: String, Codable, CaseIterable { case followCase, day, night, phone
+        var name: String { switch self { case .followCase: "Follows the case"; case .day: "Always day"; case .night: "Always night"; case .phone: "Matches the phone" } } }
     var chart = ChartLight.followCase
     var haptics = true
     var volume = 0.8, squelch = 0.25
