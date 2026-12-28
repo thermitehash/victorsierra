@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 	<key>UIAppFonts</key><array>
 		<string>BarlowSemiCondensed-Medium.ttf</string><string>BarlowSemiCondensed-SemiBold.ttf</string>
-		<string>DINishVS-Medium.ttf</string><string>DINishVS-SemiBold.ttf</string>
+		<string>IMFellEnglish-Roman.ttf</string><string>DINishVS-Medium.ttf</string><string>DINishVS-SemiBold.ttf</string>
 	</array>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>

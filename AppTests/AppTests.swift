@@ -9,9 +9,9 @@ final class AppTests: XCTestCase {
 
     func testArtAndTypeAreInTheApp() {
         for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 4)
-        for l in ["sea", "water-mask", "soundings-close", "soundings-wide"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
+        for l in ["sea", "water-mask"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-base", "jpg").size.width, 3513, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
-        for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
+        for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
     func testChartArtLinesUpWithTheRules() {
         // The art is 895 by 822 cells of 50 m; the rules grid covers the same ground.
@@ -22,7 +22,17 @@ final class AppTests: XCTestCase {
     }
     func testBoatsTurnIntoSymbolsWhenZoomedOut() {
         XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
-        for z in stride(from: 0.4, through: 3, by: 0.05) { XCTAssertFalse(SeaLook.closeSoundings(z) > 0.05 && SeaLook.wideSoundings(z) > 0.05, "two sets of soundings at \(z)") }
+    }
+    func testDepthsNeverCrowdAndMatchTheRules() {
+        XCTAssertGreaterThan(Sounding.all.count, 3000)
+        for z in [0.5, 1, 2, 3.2] {
+            let d = Sounding.all.filter { $0.zoom <= z }; XCTAssertGreaterThan(d.count, 100)
+            for (i, a) in d.enumerated() { for b in d[(i + 1)...] where hypot(a.x - b.x, a.y - b.y) * z < 34 { XCTFail("crowded at \(z)") } }
+        }
+        for s in Sounding.all.prefix(300) {
+            let p = Vec(s.x / Viewport.base, SeaChart.ludington.height - s.y / Viewport.base), feet = SeaChart.ludington.depth(p) * 3.28084
+            XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
+        }
     }
     func testTheBoatRocksGently() {
         for feet in [1.0, 3, 6, 12] { for beam in [0.0, 45, 90] { for t in stride(from: 0.0, to: 30, by: 0.1) { XCTAssertLessThanOrEqual(abs(SeaLook.roll(t, feet: feet, beam: beam)), 4) } } }

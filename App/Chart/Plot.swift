@@ -22,7 +22,7 @@ struct Plot {
         for (i, t) in g.state.track.enumerated() {
             var pts = t
             var line = path(pts, s)
-            if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.state.boat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * pieceScale * (1 - SeaLook.symbols(view.zoom))) }
+            if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.state.boat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
             c.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
         if !model.isPlanning { planned(&c, s, g) }
@@ -160,12 +160,11 @@ struct Plot {
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
         // Lettering keeps clear of the pieces standing on the chart.
-        let k = pieceScale
-        func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w * k / 2, y: q.y - h * k / 2, width: w * k, height: h * k)) }
+        func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         block(stationSpot, 56, 44); block(g.kayak.position, 20, 20)
         if b.isOut {
             block(b.position, 28, 28)
-            if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 * Double(k) / view.scale), 18, 18) }        // the wake
+            if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
         for l in list {
@@ -199,12 +198,10 @@ struct Plot {
 
     // MARK: Pieces standing on the chart
 
-    private var pieceScale: CGFloat { SeaLook.pieceScale(view.zoom) }
     private var stationSpot: Vec { Place.station + Vec(1100, 60) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.beat
-        let k = pieceScale
-        func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size * k / 2, y: q.y - size * k / 2, width: size * k, height: size * k)) }
+        func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size / 2, y: q.y - size / 2, width: size, height: size)) }
         stand(Art.light[night]!, Place.bigSablePoint + Vec(150, -80), 80)
         stand(Art.station[night]!, stationSpot, 80)
         guard let g = model.game else { return }
@@ -215,10 +212,10 @@ struct Plot {
             c.drawLayer { l in
                 l.opacity = 1 - sym
                 let roll = SeaLook.roll(w, clock: clock, heading: 315, at: time, phase: 1, gain: 1.2)
-                float(&l, at: empty, k, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame * k) })
+                float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) })
                 guard boat.isOut else { return }
                 let rock = SeaLook.roll(w, clock: clock, heading: boat.heading, at: time)
-                float(&l, at: q, k, under: { wake(&$0, q, boat, k, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: boat.heading, roll: rock, at: $1, size: SeaLook.boatFrame * k) })
+                float(&l, at: q, under: { wake(&$0, q, boat, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: boat.heading, roll: rock, at: $1, size: SeaLook.boatFrame) })
             }
         }
         if sym > 0 {
@@ -230,19 +227,19 @@ struct Plot {
         }
     }
     /// A piece in the water: a soft dark edge below it, then whatever lies between, then the piece.
-    private func float(_ c: inout GraphicsContext, at q: CGPoint, _ k: CGFloat, under: (inout GraphicsContext) -> Void = { _ in }, piece: (inout GraphicsContext, CGPoint) -> Void) {
+    private func float(_ c: inout GraphicsContext, at q: CGPoint, under: (inout GraphicsContext) -> Void = { _ in }, piece: (inout GraphicsContext, CGPoint) -> Void) {
         c.drawLayer { l in
-            l.opacity = 0.5; l.addFilter(.blur(radius: 1.3 * k)); l.addFilter(.colorMultiply(.black))
-            piece(&l, CGPoint(x: q.x + 0.8 * k, y: q.y + 0.8 * k))
+            l.opacity = 0.5; l.addFilter(.blur(radius: 1.3)); l.addFilter(.colorMultiply(.black))
+            piece(&l, CGPoint(x: q.x + 0.8, y: q.y + 0.8))
         }
         under(&c); piece(&c, q)
     }
-    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ boat: Boat, _ k: CGFloat, _ time: Double) {
+    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ boat: Boat, _ time: Double) {
         let look = SeaLook.wake(boat.speedKnots); guard look.opacity > 0, !Art.wake.isEmpty else { return }
         c.drawLayer { l in
             l.opacity = look.opacity * (night ? 0.6 : 1)
             if night { l.addFilter(.colorMultiply(Color(red: 0.62, green: 0.68, blue: 0.75))) }
-            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(boat.heading)); l.scaleBy(x: k, y: k * look.length)
+            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(boat.heading)); l.scaleBy(x: 1, y: look.length)
             l.draw(Art.wake[Int(time * 12) % Art.wake.count], in: CGRect(origin: CGPoint(x: -SeaLook.wakeCentre.x, y: -SeaLook.wakeCentre.y), size: SeaLook.wakeFrame))
         }
     }

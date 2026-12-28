@@ -7,12 +7,9 @@ enum SeaLook {
 
     // Zoom (Viewport.zoom, 48.5 pt per nautical mile at 1)
     static func symbols(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }          // 0 = floating boats and water, 1 = plotter symbols
-    static func closeSoundings(_ zoom: Double) -> Double { smooth(0.64, 0.74, zoom) }
-    static func wideSoundings(_ zoom: Double) -> Double { smooth(0.66, 0.56, zoom) }
-    static func nameScale(_ zoom: Double) -> Double { zoom >= 1 ? zoom : pow(zoom, 0.35) }
-    static func pieceScale(_ zoom: Double) -> Double { min(max(zoom, 0.7), 1.25) }      // as Plot has now
+    static func waveScale(_ zoom: Double) -> Double { min(max(zoom, 0.7), 1.25) }
 
-    // Frame sizes in points at pieceScale 1 (the boat itself is 24 pt long, the kayak 14.4)
+    // Frame sizes in points, the same at every zoom (the boat itself is 24 pt long, the kayak 14.4)
     static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
 
     // Weather. Tuned by eye at 3 ft and 15 kt (GUESS); the direction and heights come from the rules.
@@ -84,7 +81,7 @@ struct SeaLayer<Mask: View>: View {
         return Group {
             if fade > 0 {
                 mask.frame(width: size.width, height: size.height).clipped().compositingGroup()
-                    .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(SeaLook.pieceScale(zoom)),
+                    .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(SeaLook.waveScale(zoom)),
                                                    .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
                                                    .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))
             }

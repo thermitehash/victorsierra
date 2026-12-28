@@ -41,6 +41,7 @@ Heather asked for and approved these on December 28, 2026.
 | Close in, the boat and kayak float in moving water. Farther out they become chart plotter symbols | Heather: "Add this to game", with a smaller wake and less rocking | `Sea.swift` |
 | Waves move in real seconds, also in fast time, and stop on pause, with Reduce Motion or in Low Power Mode | Sped-up waves flicker | `Sea.swift` |
 | The kayak symbol marks where it was reported, not where it is now | Rule 3 | `Plot.swift` |
+| Depths, names, lights, the compass rose and the boats keep one size at every zoom. More depths appear as you zoom in | Heather: "Depth map markers should stay same font size on zoom. Same with other markers." In build 4 | `Print.swift`, `tools/chart/make_chart.py` |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 
 ## Planned for later: iPad
