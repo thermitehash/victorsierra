@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, log, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear }
+enum Screen: Equatable { case home, log, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -11,6 +11,8 @@ final class GameModel {
     private(set) var game: Game?
     /// Bumped whenever the case moves, so views redraw.
     private(set) var beat = 0
+    /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
+    @ObservationIgnored private(set) var waterTime = 0.0
     var screen: Screen = .home
     var rate: Rate = .paused
     var draft: SearchPlan?
@@ -57,7 +59,7 @@ final class GameModel {
         speak()
         guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
         let called = game.advance(dt * Double(rate.rawValue))
-        beat += 1
+        beat += 1; waterTime += dt
         if called { callArrived() }
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
@@ -122,6 +124,34 @@ final class GameModel {
         draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: 0, spacing: Unit.nm) }
         if draft != nil { screen = .plan }
     }
+
+    /// The draft stays on the chart during a lesson about it.
+    var isPlanning: Bool { draft != nil && [.plan, .lesson, .lessons].contains(screen) }
+
+    // MARK: Lessons
+
+    /// The lesson on the screen, and which part of it.
+    private(set) var lesson: Lesson?
+    private(set) var step = 0
+    private var lessonFrom = Screen.log, lessonRate = Rate.live
+    var heard: Set<String> { Set(career.heard ?? []) }
+    var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
+    /// The case waits while the instructor talks.
+    private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused } }
+    func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons }
+    func open(_ l: Lesson) { pauseForLesson(); lesson = l; step = 0; screen = .lesson; teach() }
+    /// The lesson that fits the plan on the chart.
+    func openBestLesson() { if let l = lessonList.first { open(l) } }
+    func nextStep() {
+        guard let l = lesson else { return }
+        if step + 1 < l.steps.count { step += 1; teach(); return }
+        if !heard.contains(l.id) { career.heard = (career.heard ?? []) + [l.id]; store.save(career) }
+        radio.stop(); lesson = nil; screen = .lessons
+    }
+    func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate }
+    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { radio.say([l.message(step)]) } }
+    func repeatStep() { teach() }
+
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
     func setKind(_ k: PatternKind) {
         guard var p = draft, p.kind != k else { return }
@@ -157,6 +187,15 @@ final class GameModel {
         if name == "garbled" {
             start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return
         }
+        if name == "phone" || name == "call" {
+            let g = Game(seed: 2, edition: .phone); start(g)
+            g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
+            for _ in 0..<600 where !g.isClosed && !(name == "call" ? g.state.messages.last?.speaker == .caller : g.phoneAreas.count >= 1 && g.state.prompt == nil) {
+                g.advance(10); if g.state.prompt != nil, name == "call" || g.phoneAreas.isEmpty { g.reply(0) } else if g.state.prompt != nil { break }
+            }
+            rate = .paused; if name == "call" { screen = .reply }
+            return
+        }
         if name == "bearings" || name == "ashore" {
             let g = Game(seed: name == "ashore" ? 52 : 14, edition: .radio); start(g)
             g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
@@ -164,16 +203,26 @@ final class GameModel {
             rate = .paused; if g.isClosed { finish() }
             return
         }
-        let g = Game(seed: 0, edition: AppInfo.edition, isFirst: true); start(g)
+        let rough = name.hasPrefix("rough"); waterTime = 7
+        let g = Game(seed: rough ? 42 : 0, edition: AppInfo.edition, isFirst: !rough); start(g)
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
         if name == "plan" { openPlanner(); return }
+        if name == "lessons" { openPlanner(); openLessons(); return }
+        if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
         if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
         g.order(g.suggestion()!.plan)
         while g.state.boat.phase != .searching { g.advance(30) }
+        if rough {
+            for _ in 0..<900 where !g.isClosed && !(g.state.weather.seasFeet(g.clock) > 4.8 && g.state.boat.phase == .searching) {
+                g.advance(60); if g.state.prompt != nil { g.reply(0) }
+                if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
+            }
+            settings.chart = name == "roughnight" ? .night : .day; return
+        }
         if name == "search" || name == "night" {
             for _ in 0..<22 where !g.isClosed { g.advance(60) }
             if name == "night" { settings.chart = .night }
@@ -188,7 +237,7 @@ final class GameModel {
 }
 
 enum AppInfo {
-    static let edition = Edition.radio
+    static let edition = Edition.phone
     /// The recordings live in a private repository and are added when a TestFlight build is made.
     static let hasVoices = RadioVoice.hasRecordings
     static var version: String {

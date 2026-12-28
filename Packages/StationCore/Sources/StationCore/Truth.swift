@@ -15,6 +15,8 @@ struct Truth: Codable, Equatable {
     var position: Vec
     var ashoreAt: Double?
     var kayak: Drifter
+    /// When their cell phone dies, if they have one that works.
+    var phoneUntil: Double?
 
     func alive(_ t: Double) -> Bool { t < death }
     /// Without a life jacket, a person slips under once exhausted, and a surface search can no longer find them.
@@ -31,7 +33,7 @@ struct Truth: Codable, Equatable {
         let chart = SeaChart.ludington
         for attempt in 0..<4000 {
             let site = r.pick([0, 0, 1, 1, 2]), launch = first ? 11.4 * 3600 : r.uniform(8, 15) * 3600
-            let neverLaunched = !first && edition == .radio && r.chance(0.08)
+            let neverLaunched = !first && edition != .kayak && r.chance(0.08)
             let shoreHeading = r.pick([335.0, 180, 200, 270, 300, 240]), speed = r.uniform(2.2, 3.2) * Unit.knot
             let paddled = r.uniform(0.4, 1.4) * 3600, sep = launch + paddled
             // Nobody paddles out in a gale, and the first call comes while the boat can still go.
@@ -61,15 +63,18 @@ struct Truth: Codable, Equatable {
             // A life jacket keeps an exhausted person's face up; without one, exhaustion ends it.
             let death = jacket ? sep + Survival.sample(h.survival, u) * 3600 : ex
             if attempt < 3000, death < found + 1800 { continue }      // no case is hopeless before the first call
+            // What they can call with. The first case stays quiet, so it teaches the search itself.
+            let device = edition == .phone && !first ? r.unit() : 1, lasts = device < 1 ? r.uniform(30, 200) * 60 : 0
             return Truth(fate: neverLaunched ? .neverLaunched : .inWater, launchSite: site, launchTime: (launch / 60).rounded() * 60,
                          separated: sep, separation: sepAt, kayakFound: found, kayakPosition: k,
                          seenPoint: start + (mid - start) * 0.9, seenTime: launch + paddled * 0.45,
-                         person: person, lifeJacket: jacket, clothing: clothing, hasRadio: edition == .radio && !first && r.chance(0.55),
-                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found), ashoreAt: nil, kayak: kayak)
+                         person: person, lifeJacket: jacket, clothing: clothing, hasRadio: edition == .radio && !first && r.chance(0.55) || device < Tuning.carriesRadio,
+                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found), ashoreAt: nil, kayak: kayak,
+                         phoneUntil: device >= Tuning.carriesRadio && device < Tuning.carriesRadio + Tuning.phoneWorks ? found + lasts : nil)
         }
         return nil      // this wind blows everything ashore; the caller draws new weather
     }
 }
 
 /// Which build's rules a case uses. A saved case keeps its own.
-public enum Edition: String, Codable, Sendable { case kayak, radio }
+public enum Edition: String, Codable, Sendable { case kayak, radio, phone }

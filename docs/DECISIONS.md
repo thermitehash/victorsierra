@@ -22,6 +22,27 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 | The radio plays even with the ring switch off | It's the heart of the game, and VOL turns it down | `RadioVoice.swift` |
 | Two radio towers, south and north | One bearing gives a line, two give a place. Both towers are invented | `Script.swift`, `Geo.swift` |
 
+## The 911 call, the lessons and the moving map
+
+Heather asked for and approved these on December 28, 2026.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Most paddlers in new cases call 911 on a cell phone. A few carry a radio | Heather: a kayaker "is more likely to have cell phone then marine radio" | `Truth.swift`, `Tuning.swift` |
+| The county answers 911, then relays what it hears or transfers the caller | Heather: "this game is based on coast guard so county psap can transfer caller. Or relay information" | `Phone.swift` |
+| A phone gives a circle or one side of a tower, never a point. A good one is about 50 yards | Heather, from real calls: "General area at best", and "like half a city block?" | `Phone.swift`, `Plot.swift` |
+| The dispatcher gives facts only, never advice about trusting them | Heather: "Don't need don't lean on it language" | `Script.swift` |
+| Callers describe what they could really see from the water, and can be wrong | Heather: "Caller might describe what landmarks they can see" | `Landmarks.swift` |
+| The caller weakens as time passes, and never says goodbye | Heather wants emotion, and called a goodbye "borderline" | `Script.swift` |
+| Standing rule for every station: teach how searches are planned. Short, optional and inside real cases | Heather: "Make sure to teach player about techniques used for searching" | `Lesson.swift` |
+| No practice mode | Heather's words | |
+| One lesson system. A new lesson is words, a source and a rule for when it helps | It has to grow with each station | `Lesson.swift` |
+| The instructor is a fictional member of the station. The voice is original and copies no real person. It says exactly what is on screen | Rules 19 and 20. Heather picked take B3 | `Lesson.swift`, private repository |
+| Close in, the boat and kayak float in moving water. Farther out they become chart plotter symbols | Heather: "Add this to game", with a smaller wake and less rocking | `Sea.swift` |
+| Waves move in real seconds, also in fast time, and stop on pause, with Reduce Motion or in Low Power Mode | Sped-up waves flicker | `Sea.swift` |
+| The kayak symbol marks where it was reported, not where it is now | Rule 3 | `Plot.swift` |
+| A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
+
 ## Planned for later: iPad
 
 Heather, December 28, 2026: "don't build it yet, but plan ipad support as development continues" and "make decisions now that make that easier later." The app stays iPhone only until Heather says otherwise. These choices apply to all new work from here on.
@@ -35,9 +56,9 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 | New art is made at least 2,048 pixels tall for a full-height piece | That fills the largest iPad sharply. The radio panel is 1,179 today and must be rendered again. The scripts in `tools/art` can do it |
 | A bigger screen shows more chart, never more information | Game Center compares players on the same case, so neither device may have an edge |
 | Every action has a button | Dragging and pinching stay shortcuts, so a keyboard, trackpad or Pencil works too |
-| Saved cases get a version number in the next build | A case can then move between devices, or survive an update, without breaking |
+| Saved cases carry a version number | A case can then move between devices, or survive an update, without breaking |
 
-## Planned for build 3: tap a chart symbol
+## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
 

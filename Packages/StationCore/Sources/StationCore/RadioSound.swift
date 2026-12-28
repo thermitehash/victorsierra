@@ -15,8 +15,11 @@ public enum RadioSound {
         /// 0 opens the speaker to every hiss, 1 shuts out all but strong signals.
         public var squelch: Double
         public var isPhone: Bool, isOurs: Bool
+        /// Someone in the room, not on the air.
+        public var isInRoom = false
         public var seed: UInt64
-        public init(pieces: [[[Float]]], lost: Set<Int>, quality: Double, squelch: Double, isPhone: Bool, isOurs: Bool, seed: UInt64) {
+        public init(pieces: [[[Float]]], lost: Set<Int>, quality: Double, squelch: Double, isPhone: Bool, isOurs: Bool, isInRoom: Bool = false, seed: UInt64) {
+            self.isInRoom = isInRoom
             self.pieces = pieces; self.lost = lost; self.quality = quality; self.squelch = squelch; self.isPhone = isPhone; self.isOurs = isOurs; self.seed = seed
         }
     }
@@ -79,6 +82,7 @@ public enum RadioSound {
     }
 
     public static func render(_ call: Call) -> [Float] {
+        if call.isInRoom { return [Float](repeating: 0, count: 2400) + call.pieces.joined().joined() + [Float](repeating: 0, count: 2400) }
         var r = SeededRandom(seed: call.seed)
         let rate = sampleRate, gap = Int(0.035 * rate), clean = call.isPhone || call.isOurs
         // Lay the pieces end to end, noting which stretches are lost.
@@ -86,7 +90,7 @@ public enum RadioSound {
         func hush(_ n: Int, _ lost: Bool) { voice += [Float](repeating: 0, count: n); gone += [Bool](repeating: lost, count: n) }
         hush(Int((clean ? 0.10 : 0.22) * rate), false)
         for (i, piece) in call.pieces.enumerated() {
-            let lost = !clean && call.lost.contains(i)
+            let lost = !call.isOurs && call.lost.contains(i)
             for clip in piece { voice += clip; gone += [Bool](repeating: lost, count: clip.count); hush(gap, lost) }
         }
         let tail = clean ? 0 : Int(0.09 * rate), body = voice.count + Int(0.08 * rate)
@@ -96,8 +100,13 @@ public enum RadioSound {
         var lp = [Biquad(highPass: false, call.isPhone ? 3400 : 3000), Biquad(highPass: false, call.isPhone ? 3400 : 3000)]
         var out = [Float](repeating: 0, count: voice.count)
         if call.isPhone {
+            // A cell call loses short stretches cleanly, with no hiss. Words lost in the transcript go completely.
+            var hold = 0, on = true, level = 1.0
+            let trouble = max(0, 0.8 - call.quality)
             for i in voice.indices {
-                var x = Double(voice[i])
+                if hold == 0 { on = !(on && r.chance(trouble * 0.45)); hold = Int((on ? r.uniform(0.25, 0.9) : r.uniform(0.03, 0.05 + trouble * 0.15)) * rate) }
+                hold -= 1; level += ((on && !gone[i] ? 1 : 0) - level) * 0.02
+                var x = Double(voice[i]) * level
                 for k in hp.indices { x = hp[k].run(x) }
                 x = tanh(x * 1.6) * 0.7
                 for k in lp.indices { x = lp[k].run(x) }

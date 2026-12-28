@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Speaker: String, Codable, CaseIterable, Sendable {
-    case station, rescue29, fishingBoat, sailboat, county, sector, paddler, console
+    case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -11,11 +11,13 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .county: "COUNTY"
         case .sector: "SECTOR"
         case .paddler: "UNKNOWN CALLER"
+        case .caller: "911 CALLER"
+        case .instructor: "INSTRUCTOR"
         case .console: "CONSOLE"
         }
     }
-    /// County calls on the telephone, so it never fades. The console only writes.
-    public var isPhone: Bool { self == .county }
+    /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
+    public var isPhone: Bool { self == .county || self == .caller }
     public var isSilent: Bool { self == .console }
 }
 
@@ -50,6 +52,14 @@ public enum Script {
         "junk": ["a drifting log", "a loose fender", "a bunch of old balloons", "a raft of gulls"],
         "view": ["the lighthouse, it's pretty far off", "the beach, but I can't get any closer", "just water, I can't see the shore"],
         "tower": ["south", "north"],
+        // A 911 caller, by how far gone they are, and the same things said by the county. The order matches `Landmarks.Sight`.
+        "sees": ["a tall lighthouse, white with a black middle, a long way off", "a tall white and black lighthouse, it's pretty close", "a little white lighthouse at the end of a pier", "some big sandy bluffs", "the beach, but I can't get to it", "a lighthouse, I don't know which one", "a light flashing, way off", "just water, I can't see land"],
+        "seesLate": ["the tall lighthouse, far away", "the tall lighthouse, it's close", "a little lighthouse on a pier", "some bluffs", "the beach", "a lighthouse, I don't know", "a light, it's flashing", "only water"],
+        "seesRelay": ["a tall lighthouse, white with a black middle, a long way off", "a tall white and black lighthouse, close by", "a small white lighthouse at the end of a pier", "high sandy bluffs", "the beach", "a lighthouse, but not which one", "a flashing light in the distance", "only water, no land"],
+        "radius": ["fifty yards", "three hundred yards", "half a mile", "two miles"],
+        "cell": ["northwest side of the Ludington tower", "southwest side of the Ludington tower", "northwest side of the north county tower", "southwest side of the north county tower"],
+        "vest": ["They have a life jacket on", "They don't have a life jacket"],
+        "span": ["fifteen minutes", "half an hour", "forty-five minutes", "an hour", "an hour and a half", "two hours", "three hours", "four hours", "five or six hours"],
     ]
 
     static let lines: [Line] = [
@@ -112,6 +122,43 @@ public enum Script {
         Line("see", .paddler, "I can see {view:view}. I'm really cold. Please hurry."),
         Line("rogerPaddler", .station, "Person in the water, Station Sable. Stay with your gear, keep your knees up, and save your battery. A boat is on its way. Over."),
         Line("sayAgain", .station, "Station calling Station Sable, you are broken and weak. Say again. Over."),
+        // A 911 call. The county states what it has and leaves the judging to the station.
+        Line("phoneFix", .county, "Station Sable, this is County dispatch. I've got a kayaker on 911, in the water and separated from the boat. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
+        Line("phoneTower", .county, "Station Sable, this is County dispatch. I've got a kayaker on 911, in the water and separated from the boat. All we have is the cell tower. It's the {cell:cell}."),
+        Line("phoneNone", .county, "Station Sable, this is County dispatch. I've got a kayaker on 911, in the water and separated from the boat. We're not getting a location."),
+        Line("takeCall", .station, "County, Station Sable. Put them through, please."),
+        Line("askRelay", .station, "County, Station Sable. Please stay on with them and tell us what they say."),
+        Line("relayWear", .county, "Station Sable, County. {vest:vest}, and they're in {clothes:clothes}."),
+        Line("relaySee", .county, "Station Sable, County. The caller can see {sees:seesRelay}."),
+        Line("relayTime", .county, "Station Sable, County. They think they've been in the water {span:span}. They've hung up to save the battery."),
+        Line("lostCall", .county, "Station Sable, County. We lost the call. We're trying them back."),
+        Line("backFix", .county, "Station Sable, County. I have your kayaker back on the line. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
+        Line("backNone", .county, "Station Sable, County. I have your kayaker back on the line. No location this time."),
+        Line("noAnswer", .county, "Station Sable, County. The phone's going straight to voicemail."),
+        Line("callHello", .caller, "Hello? Hi. I fell out of my kayak, and it blew away from me. I'm in the lake. I can't get to shore."),
+        Line("callAgain", .caller, "Hi, it's me again. I'm still out here."),
+        Line("callSee", .caller, "Okay, um. I can see {sees:sees}."),
+        Line("callWearYes", .caller, "Yeah, I've got a life jacket on, and {clothes:clothes}."),
+        Line("callWearNo", .caller, "No, no life jacket. Just {clothes:clothes}."),
+        Line("callTime", .caller, "I don't know. Maybe {span:span}, I think."),
+        Line("callBye", .caller, "Okay. Okay. Please hurry."),
+        Line("lateHello", .caller, "Hello? I'm so cold. I can't stop shaking."),
+        Line("lateAgain", .caller, "I'm still here. I can't really feel my hands. Are you close?"),
+        Line("lateSee", .caller, "I see {sees:seesLate}."),
+        Line("lateWearYes", .caller, "Life jacket, yeah. And {clothes:clothes}."),
+        Line("lateWearNo", .caller, "No life jacket. I'm in {clothes:clothes}."),
+        Line("lateTime", .caller, "A long time. I think {span:span}."),
+        Line("lateBye", .caller, "Okay. I'll try."),
+        Line("phSee", .station, "This is Station Sable. We're here to help you. Look all the way around. What can you see?"),
+        Line("phWear", .station, "Do you have a life jacket on? And what are you wearing?"),
+        Line("phTime", .station, "About how long have you been in the water?"),
+        Line("phStay", .station, "Pull your knees up to stay warm, and keep that phone dry. We're going to hang up now to save your battery. Leave it on, and call back if anything changes."),
+        Line("phAgain", .station, "You cut out on me. Say that one more time?"),
+        Line("askLink", .station, "Sector, Station Sable. Please text a location link to the kayaker's phone. Over."),
+        Line("linkRoger", .sector, "Station Sable, Sector, roger. Sending it now. Over."),
+        Line("linkFix", .sector, "Station Sable, Sector. They opened the link. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}. Over."),
+        Line("linkNone", .sector, "Station Sable, Sector. The link hasn't been opened. Over."),
+        Line("thankSector", .station, "Sector, Station Sable, roger, thank you. Out."),
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
@@ -175,6 +222,7 @@ public enum Script {
                 }
             }
         }
+        for l in Lesson.all { for s in l.steps { add(.instructor, spoken(s)) } }
         return out
     }
 }

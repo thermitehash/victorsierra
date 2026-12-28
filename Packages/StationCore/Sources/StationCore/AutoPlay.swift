@@ -10,6 +10,7 @@ public enum AutoPlay {
         while !g.isClosed, g.clock < g.state.opened + maxHours * 3600 {
             g.advance(60); each(g)
             if g.state.prompt != nil { g.reply(0) }
+            g.perform(.locate)
             if g.state.boat.phase == .moored { g.perform(.launch) }
             let w = g.survivalWindow
             if g.searched > 0.9 && w.hoursInWater.lowerBound > w.survival.lowerBound || w.hoursInWater.lowerBound > w.survival.upperBound * 1.1 || g.clock > g.state.opened + 14 * 3600 { g.perform(.suspend); continue }

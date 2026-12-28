@@ -69,6 +69,24 @@ public enum Tuning {
     /// Calls a cold swimmer manages on a handheld before going quiet. GUESS
     static let paddlerCalls = 4
 
+    // MARK: Cell phones
+    /// Share of paddlers with a marine radio, and with a phone that still works in the water. GUESS: no survey found.
+    static let carriesRadio = 0.10
+    static let phoneWorks = 0.60
+    /// GUESS, for a phone held at the surface. SOURCE for the outer limit: the Coast Guard quotes 15 to 20 miles for its location link, from boats.
+    static let cellReach = 12 * Unit.nm
+    /// A tower side covers about a third of a circle. SOURCE: rule 47 CFR 9.10 asks only for the cell site on a basic location.
+    public static let cellHalfWidth = 60.0
+    /// Odds, added up, of a circle of 50 yards, 300 yards, half a mile and 2 miles, with a good signal; then of a tower alone. GUESS.
+    /// The smallest is Heather's estimate from real calls, "like half a city block". The rule also names 50 meters for the better phones.
+    static let phoneFixOdds = [0.30, 0.48, 0.60, 0.68]
+    static let phoneTowerOdds = 0.92
+    /// SOURCE: 47 CFR 9.10 has carriers report the radius at 90% confidence. For a round scatter that is 2.146 standard deviations.
+    static let ninetyPercent = 2.146
+    static let phoneCalls = 3               // GUESS
+    /// How often a caller names the wrong lighthouse. GUESS
+    static let wrongLight = 0.08
+
     // MARK: Simulation
     static let tick = 10.0
     static let particleCount = 2400

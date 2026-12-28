@@ -59,6 +59,7 @@ public final class SeaChart: @unchecked Sendable {
         width = Double(header.width) * header.cellMetres
         height = Double(header.height) * header.cellMetres
         west = header.west; north = header.north
+        shoreline = Self.findShore(header, cells, width)
         // Matches tools/chart/make_grid.py, which uses the middle of its latitude range.
         metresPerDegreeLongitude = 60 * Unit.nm * cos((43.80 + 44.17) / 2 * .pi / 180)
         south = header.north - height / (60 * Unit.nm)
@@ -70,6 +71,15 @@ public final class SeaChart: @unchecked Sendable {
     public func coordinate(_ p: Vec) -> (latitude: Double, longitude: Double) {
         (north - (height - p.y) / metresPerDegreeLatitude, west + p.x / metresPerDegreeLongitude)
     }
+    /// Where the lake meets the land, going east along one latitude.
+    func shoreX(_ y: Double) -> Double { shoreline[min(max(Int(((height - y) / header.cellMetres).rounded(.down)), 0), header.height - 1)] }
+    private let shoreline: [Double]
+    private static func findShore(_ header: Header, _ cells: [Int16], _ width: Double) -> [Double] { (0..<header.height).map { j in
+        // Skip specks: land counts once it runs for half a kilometre.
+        let row = j * header.width, need = max(1, Int(500 / header.cellMetres)); var run = 0
+        for i in 0..<header.width { run = cells[row + i] <= 0 ? run + 1 : 0; if run >= need { return Double(i - need + 1) * header.cellMetres } }
+        return width
+    } }
     public func contains(_ p: Vec) -> Bool { p.x >= 0 && p.y >= 0 && p.x < width && p.y < height }
     /// Depth in metres; 0 on land. Off the chart to the north, south and west counts as deep water.
     public func depth(_ p: Vec) -> Double {
@@ -96,6 +106,8 @@ public enum Place {
     public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
     /// Open water west of Big Sable Point, used to route boats around it.
     static let offBigSable = c.position(latitude: 44.0610, longitude: -86.5480)
+    /// Where the high bluffs south of Ludington begin. Roughly placed.
+    static let bluffsNorth = c.position(latitude: 43.900, longitude: -86.450)
     /// Radio towers with direction finding. Positions are invented for the game.
     public static let southTower = c.position(latitude: 43.9560, longitude: -86.4400)
     public static let northTower = c.position(latitude: 44.1450, longitude: -86.4050)

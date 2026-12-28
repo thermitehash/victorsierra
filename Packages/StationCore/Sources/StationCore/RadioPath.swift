@@ -23,9 +23,15 @@ enum RadioPath {
         let n = (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v
         return min(max((n - 0.56) / 0.25, 0), 1)
     }
+    /// Cell service at the surface of the lake, from the nearer of two masts. GUESS.
+    static func cell(from p: Vec, seed: UInt64) -> Double {
+        let d = min(p.distance(to: Place.southTower), p.distance(to: Place.northTower)) / Tuning.cellReach
+        return min(max((d < 0.3 ? 1 : 1 - (d - 0.3) / 0.7) - 0.4 * deadSpot(p, seed &+ 91), 0), 1)
+    }
     static func quality(_ s: GameState, _ speaker: Speaker) -> Double {
         switch speaker {
-        case .station, .county, .console: 1
+        case .station, .county, .console, .instructor: 1
+        case .caller: cell(from: s.truth.position, seed: s.seed)
         case .sector: 0.95
         case .rescue29: quality(from: s.boat.position, height: 4, watts: 25, seed: s.seed)
         case .fishingBoat: quality(from: s.truth.kayakPosition, height: 5, watts: 25, seed: s.seed)

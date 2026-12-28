@@ -113,7 +113,7 @@ struct AboutView: View {
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Depths: NOAA Office of Coast Survey, BlueTopo. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Computer voices made with ElevenLabs and with Kokoro, an open model under the Apache License 2.0. No real person is speaking.")
+                Text("Computer voices made with ElevenLabs. No real person is speaking.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Barlow, DINish and IM Fell, under the SIL Open Font License.")
             }.font(.radio(13.5)).padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)

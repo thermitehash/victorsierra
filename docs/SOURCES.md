@@ -28,6 +28,19 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Calls a cold swimmer can make | Four | None found | Guess |
 | Paddler never launched, or has a handheld | 8% and 55% of cases | None found | Guess |
 | How far a signal stands above the noise at each quality | 14 to 32 dB down to a weak call | None found | Guess |
+| Phone positions | 50 m for 67% of calls when the phone finds itself; the cell site only for the older kind. A stated radius is at 90% confidence | [47 CFR 9.10](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-9/subpart-C/section-9.10) | Yes |
+| Size of a good phone position | About 50 yards | Heather's estimate from real calls | Guess |
+| Share of paddlers whose phone works, and who carry a radio | 60% and 10% | None found | Guess |
+| Cell reach over the lake, chance of each kind of position, number of calls a phone manages | 12 nm, table in `Tuning.swift`, 3 | None found | Guess |
+| Location link sent by text | Works to about 15 to 20 nm. Command centers send it | [MarineLink](https://www.marinelink.com/news/i-tapping-cellphone-location-data-save-480178), [Coast Guard news release](https://content.govdelivery.com/accounts/USDHSCG/bulletins/28a0bb1) | Yes |
+| Heights of the lights | Big Sable 106 ft, Ludington breakwater 55 ft | Coast Pilot 6, chapter 11 | Yes |
+| How far away something shows | 1.17 × square root of height in feet, for each end | Standard horizon formula | No |
+| A swimmer's eye height, how far they recognize things, how often they name the wrong light | 1 ft, table in `Landmarks.swift`, 8% | None found | Guess |
+| Where the bluffs start | `Geo.swift` | Coast Pilot 6 says south of Ludington. The exact line is ours | Guess |
+| Lessons: which pattern to use, turning a second Victor Sierra 30° right | `Lesson.swift` | [Coast Guard Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
+| Lessons: more coverage helps less and less | `Lesson.swift` | [Search theory report](https://apps.dtic.mil/sti/pdfs/ADA397065.pdf) | Yes |
+| Symbols for the rescue boat, the kayak and the search route | Search and rescue vessel, event mark, monitored route | [IMO SN.1/Circ.243/Rev.2](https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/IMO%20Documents%20related%20to/SN.1-Circ.243-Rev.2%20+%20Corr.1.pdf). Our own drawings. The colors are ours | Text only, not its drawings |
+| Look of the waves, rocking and wake for each sea state | `Sea.swift` | Tuned by eye. Drawn for looks, not to the chart's scale | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 
 Breakwater lines, launch sites and radio towers are approximate or invented. The chart is not for navigation.
