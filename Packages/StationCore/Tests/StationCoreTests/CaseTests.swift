@@ -130,4 +130,29 @@ final class CaseTests: XCTestCase {
         XCTAssertEqual(g.state.messages.count, 1); XCTAssertEqual(g.state.weather.month, 9)
         XCTAssertEqual(Clock.text(g.state.opened), Clock.text(Game(seed: 0, edition: .radio, isFirst: true).state.opened))
     }
+    func testThePaddlersRadioGivesBearingsButNotForever() {
+        let g = Game(seed: 1, edition: .radio); g.reply(0); g.perform(.launch)
+        for _ in 0..<150 where !g.isClosed { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        let calls = g.state.messages.filter { $0.speaker == .paddler }
+        XCTAssertGreaterThan(calls.count, 1, "seed 1 has a radio"); XCTAssertLessThanOrEqual(calls.count, Tuning.paddlerCalls)
+        XCTAssertGreaterThan(g.bearings.count, 1); XCTAssertTrue(g.state.messages.contains { $0.line == "rogerPaddler" }, "the talk ends with help is coming")
+    }
+    func testABrokenCallCanBeRepeated() {
+        var found = false
+        for seed in UInt64(1)...40 where !found {
+            let g = Game(seed: seed, edition: .radio); g.reply(0); g.perform(.launch); g.perform(.broadcast)
+            for _ in 0..<70 where !g.isClosed && !found {
+                g.advance(60)
+                guard let p = g.state.prompt else { continue }
+                if let i = p.replies.firstIndex(where: { $0.line == "sayAgain" }) {
+                    let broken = g.state.messages[p.messageID]
+                    XCTAssertFalse(broken.lost.isEmpty); XCTAssertTrue(broken.text.contains("..."))
+                    g.reply(i); for _ in 0..<3 { g.advance(30) }
+                    let again = g.state.messages.last { $0.line == broken.line }!
+                    XCTAssertGreaterThan(again.id, broken.id); XCTAssertGreaterThanOrEqual(again.quality, broken.quality); found = true
+                } else { g.reply(0) }
+            }
+        }
+        XCTAssertTrue(found, "some call in forty cases breaks up")
+    }
 }

@@ -14,6 +14,12 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 | Chart lettering is the unconfirmed round 5 style | It was the latest draft | `Plot.swift` |
 | Game Center is prepared but not connected | It needs the app record. Seeds replay identically, so a weekly shared case will work | later |
 
+| The first case never uses the paddler's radio or a surprise ending | It stays the same teaching case as build 1 | `Truth.swift` |
+| A paddler with a handheld manages four calls | Cold hands, wet radio. It makes you choose what to ask | `Tuning.swift` |
+| At most four calls wait to be heard. Pressing FAST cuts the sound | Old calls shouldn't pile up. The log keeps everything | `RadioVoice.swift` |
+| The radio plays even with the ring switch off | It's the heart of the game, and VOL turns it down | `RadioVoice.swift` |
+| Two radio towers, south and north | One bearing gives a line, two give a place. Both towers are invented | `Script.swift`, `Geo.swift` |
+
 ## Left out on purpose
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.

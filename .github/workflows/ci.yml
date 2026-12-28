@@ -31,7 +31,7 @@ jobs:
       - name: Screenshots
         run: |
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
-          for s in home open orders plan lanes search night end review record about; do
+          for s in home open orders plan lanes search night end review record about garbled bearings ashore; do
             xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 5
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
           done

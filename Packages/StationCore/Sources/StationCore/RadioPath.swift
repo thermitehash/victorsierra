@@ -7,10 +7,10 @@ enum RadioPath {
     static func quality(from p: Vec, to tower: Vec = Place.southTower, height: Double, watts: Double, seed: UInt64) -> Double {
         let towerFeet = 250.0
         let sight = 1.23 * (towerFeet.squareRoot() + (height / Unit.foot).squareRoot()) * Unit.nm
-        let reach = sight * (watts >= 20 ? 1.15 : 0.75)
+        let reach = sight * (watts >= 20 ? 1.15 : 0.5)
         let d = p.distance(to: tower) / reach
         let base = d < 0.35 ? 1 : max(0, 1 - (d - 0.35) / 0.75)
-        return min(max(base - 0.55 * deadSpot(p, seed), 0), 1)
+        return min(max(base - 0.75 * deadSpot(p, seed) * min(1, d / 0.12), 0), 1)
     }
     /// A fixed, seeded patchwork of poor reception. 0 is fine, 1 is dead.
     static func deadSpot(_ p: Vec, _ seed: UInt64) -> Double {
@@ -21,7 +21,7 @@ enum RadioPath {
         func ease(_ v: Double) -> Double { v * v * (3 - 2 * v) }
         let u = ease(x - Double(i)), v = ease(y - Double(j))
         let n = (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v
-        return min(max((n - 0.62) / 0.25, 0), 1)
+        return min(max((n - 0.56) / 0.25, 0), 1)
     }
     static func quality(_ s: GameState, _ speaker: Speaker) -> Double {
         switch speaker {

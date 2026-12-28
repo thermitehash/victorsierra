@@ -66,6 +66,8 @@ public enum Tuning {
     /// SOURCE, to be rechecked: Rescue 21 bearings are quoted as good to about 2 degrees.
     static let bearingError = 2.0
     static let bearingErrorShortCall = 4.0  // GUESS
+    /// Calls a cold swimmer manages on a handheld before going quiet. GUESS
+    static let paddlerCalls = 4
 
     // MARK: Simulation
     static let tick = 10.0

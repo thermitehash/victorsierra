@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 import StationCore
 @testable import VictorSierra
@@ -36,4 +37,19 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(m.isNight(system: true)); m.settings.chart = .night; XCTAssertTrue(m.isNight(system: false))
         m.settings.chart = .phone; XCTAssertTrue(m.isNight(system: true)); XCTAssertFalse(m.isNight(system: false)); m.settings.chart = .followCase
     }
+    func testACallIsJoinedFromItsRecordings() throws {
+        let g = Game(seed: 4, edition: .radio), m = g.state.messages[0]
+        var asked: [String] = []
+        let tone = (0..<4_800).map { Float(sin(Double($0) * 0.25) * 0.3) }
+        let s = try XCTUnwrap(RadioVoice.sound(for: m, squelch: 0.2, load: { asked.append($0); return tone }))
+        XCTAssertEqual(asked, m.pieces.flatMap { Script.clips(m.speaker, $0) }); XCTAssertGreaterThan(s.count, asked.count * tone.count)
+        XCTAssertNil(RadioVoice.sound(for: m, squelch: 0.2, load: { _ in nil }), "a missing recording falls back to text")
+        XCTAssertNotNil(RadioVoice.buffer(s, AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!))
+    }
+    /// Runs in full only in a build that has the recordings.
+    func testEveryRecordingIsPresentAndReadable() throws {
+        try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
+        for r in Script.recordings { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
+    }
+    func testBuildTwoIsTheRadioEdition() { let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.game?.state.edition, .radio) }
 }

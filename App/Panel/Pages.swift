@@ -108,9 +108,12 @@ struct AboutView: View {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
                 Text("The coastline is real. The station, crews, vessels and cases are fictional. This game is not affiliated with or endorsed by the United States Coast Guard or any agency.")
+                if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Depths: NOAA Office of Coast Survey, BlueTopo. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
+                Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
+                Text("Computer voices made with Kokoro, an open model under the Apache License 2.0. No real person is speaking.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Barlow, DINish and IM Fell, under the SIL Open Font License.")
             }.font(.radio(13.5)).padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)

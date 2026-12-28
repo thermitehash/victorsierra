@@ -141,9 +141,13 @@ struct LogView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(shown) { m in
                         VStack(alignment: .leading, spacing: 0) {
-                            HStack { Text(m.speaker.name); Spacer(); Text(Clock.text(m.time)) }.font(.radio(13, bold: true)).foregroundStyle(m.speaker == .station ? tone.dim : tone.amber)
+                            HStack(spacing: 5) {
+                                Text(m.speaker.name)
+                                if model.onAir?.id == m.id { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).accessibilityLabel("Playing") }
+                                Spacer(); Text(Clock.text(m.time))
+                            }.font(.radio(13, bold: true)).foregroundStyle(m.speaker == .station ? tone.dim : tone.amber)
                             Text(m.text).font(.radio(15)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                        }.id(m.id).accessibilityElement(children: .combine)
+                        }.id(m.id).contentShape(Rectangle()).onTapGesture { model.hear(m) }.accessibilityElement(children: .combine).accessibilityAction(named: "Hear again") { model.hear(m) }
                     }
                     if let r = model.review, let o = model.game?.state.outcome {
                         VStack(alignment: .leading, spacing: 1) {
