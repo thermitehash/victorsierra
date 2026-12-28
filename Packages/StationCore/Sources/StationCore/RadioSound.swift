@@ -29,8 +29,52 @@ public enum RadioSound {
             let k = highPass ? (1 + c) / 2 : (1 - c) / 2
             b0 = k / a0; b1 = (highPass ? -2 : 2) * k / a0; b2 = k / a0; a1 = -2 * c / a0; a2 = (1 - al) / a0
         }
+        init(peak hz: Double, gain: Double, q: Double = 1.1) {
+            let g = pow(10, gain / 40), w = 2 * Double.pi * hz / RadioSound.sampleRate, c = cos(w), al = sin(w) / (2 * q), a0 = 1 + al / g
+            b0 = (1 + al * g) / a0; b1 = -2 * c / a0; b2 = (1 - al * g) / a0; a1 = b1; a2 = (1 - al / g) / a0
+        }
         mutating func run(_ x: Double) -> Double {
             let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y
+        }
+    }
+
+    private static let loudness = 0.72
+
+    /// How far the signal stands above the noise, in dB, at each signal quality. GUESS, set by ear to keep static for weak calls.
+    static func margin(_ quality: Double) -> Double {
+        let q = min(max(quality, 0), 1)
+        return q > 0.6 ? 25 + (q - 0.6) * 17.5 : q > 0.42 ? 14 + (q - 0.42) * 61 : 14 - (0.42 - q) * 30
+    }
+
+    /// An FM receiver, worked out sample by sample. The noise joins the radio signal, not the sound, so a good signal is
+    /// quiet and a failing one crackles, then breaks into static.
+    private static func receive(_ sent: [Double], _ gone: [Bool], _ body: Int, _ call: Call, _ r: inout SeededRandom, _ out: inout [Float]) {
+        let rate = sampleRate, swing = 2 * Double.pi * 3000 / rate, best = margin(call.quality), depth = 5 - 3 * min(max(call.quality, 0), 1)
+        let p = (r.uniform(0, 6), r.uniform(0, 6)), f = (r.uniform(0.35, 0.7), r.uniform(1.1, 1.7))
+        // Noise is held to the width of the channel.
+        var width = (Biquad(highPass: false, 7000), Biquad(highPass: false, 7000)), noiseHP = Biquad(highPass: true, 300), noiseLP = Biquad(highPass: false, 3000)
+        var angle = 0.0, last = (1.0, 0.0), soft = 0.0, level = best, open = 1.0, dB = best
+        for i in sent.indices {
+            let t = Double(i) / rate
+            var aim = best + depth * (sin(t * f.0 * 6.283 + p.0) + 0.6 * sin(t * f.1 * 6.283 + p.1)) / 1.6
+            if gone[i] { aim = min(aim - 14, -8) }        // these words are lost in the transcript too
+            if i >= body { aim = -20 }                       // they let go of the key
+            dB += (aim - dB) * 0.004; level += (dB - level) * 0.002
+            angle += swing * sent[i]
+            if angle > .pi { angle -= 2 * .pi } else if angle < -.pi { angle += 2 * .pi }
+            let a = pow(10, dB / 20)
+            let now = (a * cos(angle) + width.0.run(r.gaussian(0, 0.9)), a * sin(angle) + width.1.run(r.gaussian(0, 0.9)))
+            // How fast the phase turns is the sound.
+            let turn = atan2(now.1 * last.0 - now.0 * last.1, now.0 * last.0 + now.1 * last.1) / swing
+            last = now
+            soft += (turn - soft) * 0.55                       // takes the edge off the hiss
+            let x = noiseLP.run(noiseHP.run(soft))
+            // With no signal the raw noise is far louder than speech, so the set turns it down.
+            let tame = level > 8 ? 1 : max(0.22, 0.22 + 0.78 * (level + 2) / 10)
+            let shut = i < body && level < call.squelch * 22 - 3
+            open += ((shut ? 0 : 1) - open) * 0.003
+            let ending = i >= body ? max(0, 1 - call.squelch * 0.8) : 1        // the brief static as the squelch closes
+            out[i] = Float(min(max(x * loudness * tame * open * ending, -0.98), 0.98))
         }
     }
 
@@ -45,35 +89,32 @@ public enum RadioSound {
             let lost = !clean && call.lost.contains(i)
             for clip in piece { voice += clip; gone += [Bool](repeating: lost, count: clip.count); hush(gap, lost) }
         }
-        let tail = clean ? 0 : Int(0.16 * rate), body = voice.count + Int(0.08 * rate)
+        let tail = clean ? 0 : Int(0.09 * rate), body = voice.count + Int(0.08 * rate)
         hush(Int(0.08 * rate) + tail, false)
 
         var hp = [Biquad(highPass: true, call.isPhone ? 280 : 300), Biquad(highPass: true, call.isPhone ? 280 : 300)]
-        var lp = [Biquad(highPass: false, call.isPhone ? 3400 : 2900), Biquad(highPass: false, call.isPhone ? 3400 : 2900)]
-        var np = [Biquad(highPass: true, 420), Biquad(highPass: false, 3600)]
-        let weak = clean ? 0 : 1 - min(max(call.quality, 0), 1)
-        let p = (r.uniform(0, 6), r.uniform(0, 6), r.uniform(0, 6)), f = (r.uniform(0.5, 0.9), r.uniform(1.4, 2.3), r.uniform(4, 7))
-        var out = [Float](repeating: 0, count: voice.count), strength = 1.0, open = 1.0
-        for i in voice.indices {
-            let t = Double(i) / rate
-            // Slow swells deepen as the signal weakens.
-            let wave = (sin(t * f.0 * 6.283 + p.0) + 0.6 * sin(t * f.1 * 6.283 + p.1) + 0.25 * sin(t * f.2 * 6.283 + p.2)) / 1.85
-            var aim = max(0, 1 - weak * 0.75 + wave * weak * 0.55)
-            if gone[i] { aim *= 0.07 }
-            if i >= body { aim = 0 }                       // they let go of the key
-            strength += (aim - strength) * 0.004
-            var x = Double(voice[i])
-            for k in hp.indices { x = hp[k].run(x) }
-            x = tanh(x * (call.isPhone ? 1.6 : 2.0)) * 0.7
-            for k in lp.indices { x = lp[k].run(x) }
-            var n = 0.0
-            if !clean { n = np[1].run(np[0].run(r.uniform(-1, 1))) }
-            // FM: static rises as the signal drops, and the voice fades later than the static arrives.
-            let hiss = clean ? 0 : 0.012 + 0.30 * pow(1 - min(strength, 1), 1.6)
-            let shut = !clean && i < body && strength < call.squelch * 0.55 && call.squelch > 0.02
-            open += ((shut ? 0 : 1) - open) * 0.003
-            let ending = i >= body ? max(0, 1 - call.squelch * 0.8) : 1        // the burst of static as the squelch closes
-            out[i] = Float(min(max((x * min(1, strength * 1.35) + n * hiss * ending) * open, -0.98), 0.98))
+        var lp = [Biquad(highPass: false, call.isPhone ? 3400 : 3000), Biquad(highPass: false, call.isPhone ? 3400 : 3000)]
+        var out = [Float](repeating: 0, count: voice.count)
+        if call.isPhone {
+            for i in voice.indices {
+                var x = Double(voice[i])
+                for k in hp.indices { x = hp[k].run(x) }
+                x = tanh(x * 1.6) * 0.7
+                for k in lp.indices { x = lp[k].run(x) }
+                out[i] = Float(x)
+            }
+        } else {
+            // The sender's microphone and limiter: narrow, forward and evenly loud.
+            var bright = Biquad(peak: 1900, gain: 5), power = 0.0, sent = [Double](repeating: 0, count: voice.count)
+            for i in voice.indices {
+                var x = Double(voice[i])
+                for k in hp.indices { x = hp[k].run(x) }
+                x = bright.run(x); power += (x * x - power) * 0.0012
+                x = min(max(x / max(power.squareRoot(), 0.07) * 0.32, -0.75), 0.75)
+                for k in lp.indices { x = lp[k].run(x) }
+                sent[i] = x
+            }
+            if clean { for i in out.indices { out[i] = Float(sent[i] * loudness) } } else { receive(sent, gone, body, call, &r, &out) }
         }
         // Soft edges, so nothing clicks but the key.
         let e = min(120, out.count / 2)

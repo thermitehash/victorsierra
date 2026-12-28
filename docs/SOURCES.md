@@ -27,6 +27,7 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Handheld range, fading and dead spots | Half of line of sight for 5 watts | None found | Guess |
 | Calls a cold swimmer can make | Four | None found | Guess |
 | Paddler never launched, or has a handheld | 8% and 55% of cases | None found | Guess |
+| How far a signal stands above the noise at each quality | 14 to 32 dB down to a weak call | None found | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 
 Breakwater lines, launch sites and radio towers are approximate or invented. The chart is not for navigation.

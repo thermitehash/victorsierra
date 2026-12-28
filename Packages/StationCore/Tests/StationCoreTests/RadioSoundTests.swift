@@ -36,8 +36,14 @@ final class RadioSoundTests: XCTestCase {
             let s = call([[tone(1000, 4)]], quality: q, squelch: 0)[12_000..<84_000]
             let v = pitch(s, 1000); return (v, (max(0, pow(level(s), 2) - v * v / 2)).squareRoot())
         }
-        let clear = parts(1), weak = parts(0.35)
-        XCTAssertGreaterThan(clear.voice, weak.voice * 1.15); XCTAssertGreaterThan(weak.noise, clear.noise * 2)
+        // An FM voice holds up while the static grows, then goes under all at once.
+        let clear = parts(1), weak = parts(0.35), gone = parts(0)
+        XCTAssertGreaterThan(weak.noise, clear.noise * 2); XCTAssertGreaterThan(weak.voice, clear.voice * 0.6); XCTAssertGreaterThan(clear.voice, gone.voice * 1.5)
+    }
+    func testAGoodSignalIsNearlyQuiet() {
+        let hush = [Float](repeating: 0, count: 48_000)
+        let quiet = level(call([[hush]], quality: 0.8)[12_000..<40_000]), voice = level(call([[tone(1000, 2)]], quality: 0.8)[12_000..<40_000])
+        XCTAssertLessThan(quiet, voice * 0.07, "static stays well under the voice")
     }
     func testSwallowedWordsBecomeStatic() {
         let t = tone(1000, 1), n = t.count
