@@ -1,7 +1,7 @@
-"""Draw the engraved Ludington chart in layers: chart-base.jpg (no soundings or place names),
-soundings-close.png, soundings-wide.png, and one small picture per place name (name-*.png, names.json).
-The names are separate so the game can hold them at a readable size while zooming, one copy each.
-Style follows the approved look "A1" (chart table). Real shoreline and depths.
+"""Draw the engraved Ludington chart (App/Resources/Art). Only what belongs to the ground is in the picture, chart-base.jpg:
+shoreline, hills, depth lines, grid. Everything that should stay one size on the screen comes out separately:
+soundings.json (where each depth is printed, and from what zoom), one picture per place name, and the compass rose.
+Real shoreline and depths. Style follows the approved look "A1" (chart table).
 Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR"""
 import json, math, sys, base64, subprocess, io, os
 import numpy as np
@@ -52,34 +52,44 @@ def rose(cx, cy, r):
                 f'<path d="M{cx+l*x} {cy+l*y}L{cx+w*(x*.7+y*.7)} {cy+w*(y*.7-x*.7)}L{cx} {cy}Z" fill="none" stroke-width=".4"/>')
     n += ''.join(pt(a, r * .4, r * .1) for a in (45, 135, 225, 315)) + ''.join(pt(a, r * .58, r * .12) for a in (0, 90, 180, 270))
     rh = ''.join('M%.1f %.1fL%.1f %.1f' % (*P(r, a * 22.5), *P(1700, a * 22.5)) for a in range(16))
-    return f'<path d="{rh}" stroke="#7a2036" stroke-width=".25" opacity=".5" fill="none"/><g fill="none" stroke="#8c1f3a" stroke-width=".45">{s}</g><g fill="#8c1f3a" stroke="#8c1f3a" stroke-width=".3">{n}</g>'
+    return f'<path d="{rh}" stroke="#7a2036" stroke-width=".25" opacity=".5" fill="none"/>', f'<g fill="none" stroke="#8c1f3a" stroke-width=".45">{s}</g><g fill="#8c1f3a" stroke="#8c1f3a" stroke-width=".3">{n}</g>'
 bs = xy(44.0577, -86.5144); nb = xy(43.9536, -86.4694); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
 TX, TY = 250, 130; RX, RY = 470, 560
-labels = [(TX - 150, TY - 40, TX + 150, TY + 40), (bs[0] + 6, bs[1] - 22, bs[0] + 130, bs[1] + 8)]
-def soundings(dx, dy, size, sub, labels, clear, keep):
-    snd = ''; q = 0
-    for y in range(20, int(CH) - 8, dy):
-        for x in range(18, int(CW) - 8, dx):
-            X, Y = x + (q * 17) % 19 - 9, y + (q * 29) % 17 - 8; q += 1
-            i, j = int(Y / U), int(X / U)
-            if not (0 <= i < H and 0 <= j < W and lake[i, j]) or near[i, j] < keep: continue
-            if any(a < X < c and b_ < Y < d for a, b_, c, d in labels) or math.hypot(X - RX, Y - RY) < clear: continue
+rhumbs, compass = rose(RX, RY, 46)
+def soundings(gap=36, z0=.45, z1=3.3):
+    """Depths that keep one size on the screen. The first ones show at every zoom, and more fill in between as there is room.
+    `gap` is the least distance between two of them on the screen, in points. Returns [x, y, fathoms, feet, zoom it appears at]."""
+    r = np.random.default_rng(29); step = gap / z1 * .7; pts = []
+    for y in np.arange(4, CH - 4, step):
+        for x in np.arange(4, CW - 4, step):
+            X, Y = x + r.uniform(-.4, .4) * step, y + r.uniform(-.4, .4) * step; i, j = int(Y / U), int(X / U)
+            if not (0 <= i < H and 0 <= j < W and lake[i, j]): continue
             v = ft[max(i - 1, 0):i + 2, max(j - 1, 0):j + 2].mean(); fa, fe = (int(v // 6), round(v % 6)) if v < 66 else (round(v / 6), 0)
             if fe == 6: fa, fe = fa + 1, 0
             if v < 2: continue
-            snd += T(X, Y, f'{fa}' + (f'<tspan font-size="{sub}" dy="{size*.21:.1f}">{fe}</tspan>' if fe else ''), size, 'Fell', 'text-anchor="middle"')
-    return snd
-close = soundings(43, 37, 9.5, 6, labels, 54, 9)
-wide = soundings(92, 80, 17, 10.7, [(TX - 215, TY - 58, TX + 215, TY + 62), (bs[0] - 8, bs[1] - 34, bs[0] + 170, bs[1] + 14)], 62, 14)
-grid = ''; gl = ''
+            free = max(9 / near[i, j], 56 / max(math.hypot(X - RX, Y - RY), .1))        # clear of the shore and the compass rose
+            for ax, ay, l, u, w, d in ((TX, TY, 185, 42, 185, 54), (bs[0], bs[1], 40, 52, 122, 34), (nb[0], nb[1], 22, 12, 60, 26)):     # and of names and lights
+                x_, y_ = X - ax, Y - ay; free = max(free, min((w if x_ > 0 else l) / max(abs(x_), .1), (d if y_ > 0 else u) / max(abs(y_), .1)))
+            pts.append((X, Y, fa, fe, free))
+    r.shuffle(pts); from scipy.spatial import cKDTree
+    done = []; z = z0
+    while z < z1:
+        tree = cKDTree([q[:2] for q in done]) if done else None; new = []; taken = set((q[0], q[1]) for q in done)
+        for q in pts:
+            if q[4] > z or (q[0], q[1]) in taken: continue
+            if tree and tree.query(q[:2])[0] * z < gap or any(math.hypot(q[0] - n[0], q[1] - n[1]) * z < gap for n in new): continue
+            new.append(q[:4] + (z,))
+        done += new; z *= 1.05
+    return [[round(q[0], 1), round(q[1], 1), int(q[2]), int(q[3]), round(q[4], 2)] for q in done]
+grid = ''
 for m in range(0, 60, 5):
     for base in (43, 44):
         la = base + m / 60
         if M['LAT0'] < la < M['LAT1']:
-            y = xy(la, -86.5)[1]; grid += f'M0 {y:.1f}H{CW:.1f}'; gl += T(6, y - 3, f'{base}° {m:02d}′', 9, 'Fell')
+            y = xy(la, -86.5)[1]; grid += f'M0 {y:.1f}H{CW:.1f}'
 for m in range(20, 60, 5):
     lo = -(86 + m / 60); x = xy(44, lo)[0]
-    if 0 < x < CW: grid += f'M{x:.1f} 0V{CH:.1f}'; gl += T(x + 3, CH - 6, f'86° {m:02d}′', 9, 'Fell')
+    if 0 < x < CW: grid += f'M{x:.1f} 0V{CH:.1f}'
 hm = xy(44.047, -86.463)
 fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFeENit28P.ttf'), ('FellSC', 'imfellenglishsc_IMFeENsc28P.ttf')]
 css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
@@ -92,15 +102,12 @@ svg = f'''<svg {full} viewBox="0 0 {CW:.1f} {CH:.1f}" xmlns="http://www.w3.org/2
 <path d="{frame}" fill="#d1d9c4"/><path d="{deep[60]}" fill="#e4e1c8" fill-rule="evenodd"/><path d="{deep[120]}" fill="#ece1c4" fill-rule="evenodd"/>
 <g clip-path="url(#in)" fill="none" stroke="{ink}" stroke-width=".55" stroke-dasharray=".5 2.4" stroke-linecap="round">{''.join(f'<path d="{d}"/>' for d in deep.values())}</g>
 <g fill="none" stroke="#2b4a55">{''.join(f'<path d="{d}" stroke-width="{.6-.06*i}" opacity="{.85-.1*i}"/>' for i, d in enumerate(wl))}</g>
-{rose(RX, RY, 46)}
+{rhumbs}
 <path d="{land}" fill="#eadcb8" fill-rule="evenodd"/>
 <g clip-path="url(#L)"><image href="data:image/png;base64,{shade}" {full} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
 <path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width=".5"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="1.1"/>
 <path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="1.6" fill="none"/>
 <path d="{grid}" stroke="{ink}" stroke-width=".4" opacity=".6"/>
-<g fill="{ink}">{gl}
-{T(CW-10, CH-22, 'Game chart. Not for navigation.', 9.5, 'FellI', 'text-anchor="end"')}</g>
-{''.join(f'<g transform="translate({p[0]} {p[1]})"><path d="M0 0L-13 9Q-19 8 -17 2Z" fill="#a3246a" opacity=".85"/><circle r="2" fill="{ink}"/></g>' for p in (bs, nb))}
 <rect {full} filter="url(#paper)" opacity=".42"/><rect {full} filter="url(#grain)" opacity=".5"/>
 <path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''
 
@@ -110,10 +117,9 @@ def shoot(name, svg, w, h, px, clear):
     js = f"""const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{math.ceil(w)},height:{math.ceil(h)}}},deviceScaleFactor:{px}}});await p.goto('file://{os.path.abspath(work)}/{name}.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({{path:'{os.path.abspath(work)}/{name}.png',omitBackground:{str(clear).lower()},clip:{{x:0,y:0,width:{w},height:{h}}}}});await b.close()}})()"""
     subprocess.run(['node', '-e', js], check=True)
 os.makedirs(out, exist_ok=True)
-blank = f'<svg {full} viewBox="0 0 {CW:.1f} {CH:.1f}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}" opacity=".88">'
-def flat(name):      # one ink colour, so 16 levels of alpha are enough
+def flat(name, ink=(0x23, 0x1d, 0x18)):      # one ink colour, so 16 levels of alpha are enough
     a = np.asarray(Image.open(f'{work}/{name}.png').convert('RGBA'))[..., 3]
-    p = Image.fromarray((a / 17).round().astype('u1'), 'P'); p.putpalette([0x23, 0x1d, 0x18] * 256)
+    p = Image.fromarray((a / 17).round().astype('u1'), 'P'); p.putpalette(list(ink) * 256)
     p.save(f'{out}/{name}.png', bits=4, transparency=bytes(i * 17 for i in range(16)))
 # place names: text drawn round its anchor, which is the point that stays put on the chart
 C = 'text-anchor="middle"'
@@ -123,14 +129,14 @@ names = {
     'hamlin-lake': (hm[0], hm[1], 32, 14, 32, 20, T(0, 0, 'Hamlin', 12, 'FellI', C) + T(0, 12, 'Lake', 12, 'FellI', C)),
     'ludington': (lud[0], lud[1], 0, 28, 90, 2, T(10, -10, 'Ludington', 15, 'FellSC'))}
 from concurrent.futures import ThreadPoolExecutor
-jobs = [('chart-base', svg, CW, CH, PX, False), ('soundings-close', blank + close + '</g></svg>', CW, CH, PX, True), ('soundings-wide', blank + wide + '</g></svg>', CW, CH, 2, True)]
+jobs = [('chart-base', svg, CW, CH, PX, False), ('rose', f'<svg width="96" height="96" viewBox="{RX-48} {RY-48} 96 96" xmlns="http://www.w3.org/2000/svg" style="display:block">{compass}</svg>', 96, 96, 6, True)]
 for n_, (x, y, l, u, r, d, body) in names.items():
     jobs.append((f'name-{n_}', f'<svg width="{l+r}" height="{u+d}" viewBox="{-l} {-u} {l+r} {u+d}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}">{body}</g></svg>', l + r, u + d, 6, True))
 with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: shoot(*j), jobs))
 a = np.asarray(Image.open(f'{work}/chart-base.png').convert('RGB')).astype(np.float32)   # paler, as in the approved picture
 l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
 im = Image.fromarray(np.clip(a, 0, 255).astype('u1')); im.save(f'{out}/chart-base.jpg', quality=82); print(im.size, CW, CH)
-flat('soundings-close'); flat('soundings-wide')
+flat('rose', (0x8c, 0x1f, 0x3a)); q = soundings(); json.dump(q, open(f'{out}/soundings.json', 'w'), separators=(',', ':')); print(len(q), 'soundings')
 for n_ in names: flat(f'name-{n_}')
 json.dump(dict(chartWidth=CW, chartHeight=CH, note='Chart points: 48.5 to a nautical mile, origin at the north-west corner. The picture sits with its anchor on (x, y).',
     names=[dict(file=f'name-{n_}.png', x=round(x, 1), y=round(y, 1), width=l + r, height=u + d, anchorX=l, anchorY=u) for n_, (x, y, l, u, r, d, _) in names.items()]), open(f'{out}/names.json', 'w'), indent=1)

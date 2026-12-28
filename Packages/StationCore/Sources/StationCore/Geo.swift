@@ -104,6 +104,8 @@ public enum Place {
     public static let harborEntrance = c.position(latitude: 43.9528, longitude: -86.4740)
     public static let station = c.position(latitude: 43.9528, longitude: -86.4620)
     public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
+    /// The light at the end of the north breakwater.
+    public static let breakwaterLight = c.position(latitude: 43.9536, longitude: -86.4694)
     /// Open water west of Big Sable Point, used to route boats around it.
     static let offBigSable = c.position(latitude: 44.0610, longitude: -86.5480)
     /// Where the high bluffs south of Ludington begin. Roughly placed.

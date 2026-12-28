@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | 1 | The empty kayak: find a missing paddler with one rescue boat, in text | commit [`0e36951`](https://github.com/thermitehash/victorsierra/tree/0e36951c319a9412b736fc69929a0b6b916f59b8) |
 | 2 | The radio: voices, static, dead spots, bearings, and paddlers who may be safe ashore | the merge of pull request 2 |
-| 3 | A cleaner radio and new voices, the 911 cell call, search planning lessons, and the moving map | not uploaded yet |
+| 3 | A cleaner radio and new voices, the 911 cell call, search planning lessons, and the moving map | the merge of [pull request 5](https://github.com/thermitehash/victorsierra/pull/5) |
+| 4 | Chart numbers, names and marks keep one size at every zoom | not uploaded yet |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
