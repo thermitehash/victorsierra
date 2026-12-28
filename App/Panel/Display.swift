@@ -23,7 +23,8 @@ struct Display: View {
             }
         }
         .frame(width: Panel.display.width, height: Panel.display.height, alignment: .top)
-        .background(tone.back).foregroundStyle(tone.text)
+        // Without this, a plain color spreads to the edge of the phone and covers the knobs.
+        .background(tone.back, ignoresSafeAreaEdges: []).foregroundStyle(tone.text)
     }
 
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1).padding(.horizontal, 9) }
@@ -70,7 +71,7 @@ struct Display: View {
         }.frame(height: 21).accessibilityHidden(true)
     }
     private func soft(_ t: String, _ on: Bool) -> some View {
-        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on ? tone.amber : tone.key)
+        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on ? tone.amber : tone.key, ignoresSafeAreaEdges: [])
     }
 
     @ViewBuilder private var replies: some View {
@@ -193,7 +194,7 @@ struct Planner: View {
                     ForEach(PatternKind.allCases, id: \.self) { k in
                         Button { model.setKind(k) } label: {
                             Text(k == .victorSierra ? "Victor\nSierra" : k == .expandingSquare ? "Expanding\nsquare" : "Parallel\ntracks").font(.radio(12, bold: true)).multilineTextAlignment(.center).lineSpacing(-2)
-                                .frame(maxWidth: .infinity, minHeight: 34).background(d.kind == k ? tone.amber : tone.key).foregroundStyle(d.kind == k ? tone.back : tone.text)
+                                .frame(maxWidth: .infinity, minHeight: 34).background(d.kind == k ? tone.amber : tone.key, ignoresSafeAreaEdges: []).foregroundStyle(d.kind == k ? tone.back : tone.text)
                         }.buttonStyle(.plain).accessibilityLabel(k.name).accessibilityAddTraits(d.kind == k ? .isSelected : [])
                     }
                 }
@@ -234,7 +235,7 @@ struct Stepper2: View {
     var body: some View {
         HStack(spacing: 0) {
             key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
-        }.frame(height: 29).background(tone.key)
+        }.frame(height: 29).background(tone.key, ignoresSafeAreaEdges: [])
         .accessibilityElement().accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
     }
     private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: 21, height: 29).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }

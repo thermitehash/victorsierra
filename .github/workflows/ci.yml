@@ -16,8 +16,9 @@ jobs:
       - run: swift test -c release --parallel -Xswiftc -enable-testing -Xswiftc -DDEBUG
         working-directory: Packages/StationCore
   app:
-    runs-on: macos-15
-    timeout-minutes: 45
+    # Intel Macs have a shorter line than the Apple silicon ones.
+    runs-on: macos-15-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Choose a simulator
@@ -32,7 +33,7 @@ jobs:
         run: |
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
           for s in home open orders plan lanes search night end review record about garbled bearings ashore; do
-            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 5
+            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 14
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
           done
       # Small copies go in the log too, so the screens can be checked from machines that can't download artifacts.
@@ -46,7 +47,7 @@ jobs:
         run: |
           set -o pipefail; xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build 2>&1 | grep -E "error:|Test Case|TEST|Executed" | tail -60
   phone:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

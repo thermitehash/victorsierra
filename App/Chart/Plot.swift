@@ -130,6 +130,11 @@ struct Plot {
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
+        // Lettering keeps clear of the pieces standing on the chart.
+        let k = pieceScale
+        func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w * k / 2, y: q.y - h * k / 2, width: w * k, height: h * k)) }
+        block(stationSpot, 56, 44); block(g.kayak.position, 36, 36)
+        if b.isOut { let a = abs(sin(b.heading * .pi / 180)); block(b.position, 40 + 46 * a, 86 - 40 * a) }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
@@ -162,12 +167,14 @@ struct Plot {
 
     // MARK: Pieces standing on the chart
 
+    private var pieceScale: CGFloat { min(max(view.zoom, 0.7), 1.25) }
+    private var stationSpot: Vec { Place.station + Vec(1100, 60) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.beat
-        let k = min(max(view.zoom, 0.7), 1.25)
+        let k = pieceScale
         func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size * k / 2, y: q.y - size * k / 2, width: size * k, height: size * k)) }
         stand(Art.light[night]!, Place.bigSablePoint + Vec(150, -80), 80)
-        stand(Art.station[night]!, Place.station + Vec(1100, 60), 80)
+        stand(Art.station[night]!, stationSpot, 80)
         guard let g = model.game else { return }
         let kayaks = Art.kayak[night]!, boats = Art.boat[night]!
         if !kayaks.isEmpty { stand(kayaks[7], g.kayak.position, 56) }
