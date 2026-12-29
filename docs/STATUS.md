@@ -7,13 +7,14 @@
 | 3 | A cleaner radio and new voices, the 911 cell call, search planning lessons, the moving map, and chart markers that keep one size | commit [`e5633ee`](https://github.com/thermitehash/victorsierra/tree/e5633eea394cab3c53b5db3b2970760f4a0bddfc) |
 | 4 | A chart of the whole width of the lake, waves that zoom with it, a chart that moves to each event, a radio that slides away, and the real Station Ludington | commit [`897f966`](https://github.com/thermitehash/victorsierra/tree/897f966d58751446be13a678d51fbc11e666d345) |
 | 5 | Fixes from playing build 4: calls that play by themselves, words that follow the voice, a crash in the plan controls, and a Victor Sierra that starts down the drift | commit [`f400917`](https://github.com/thermitehash/victorsierra/tree/f400917925ede81022c01e7c2c158fc1b2782d80) |
-| 6 | Fixes from playing build 5: everyone you ask answers right away | not uploaded yet |
+| 6 | Fixes from playing build 5: everyone you ask answers right away, the boat heads out after launch with a countdown over the station, and search plans you can turn, snap and change with the radio away | commit [`114f44f`](https://github.com/thermitehash/victorsierra/tree/114f44f3a5c84aa01433bef74082ca41ba671d65) |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
 ## Not done yet
 
 - These builds were checked on a simulator only, not on a real iPhone.
-- Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, and build 5 on December 29. Heather is playing build 5.
+- Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, and builds 5 and 6 on December 29. Build 6 is waiting for Heather's playtest.
+- Small layout flaws in build 6: the planning strip can cover part of a large plan until the chart is dragged, and "Learn" can wrap onto two lines.
 - Several realism numbers are guesses or need a second look at the source. `docs/SOURCES.md` marks each one.
 - `docs/DECISIONS.md` lists smaller choices that are easy to change.
