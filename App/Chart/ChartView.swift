@@ -97,13 +97,16 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else { model.followed = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) } }
+        .overlay(alignment: .topLeading) { if let c = model.card, !model.isPlanning { ShipCard(card: c, tone: Tone(night: model.isNight(system: scheme == .dark))) { model.followed = nil }.padding(.leading, leading).padding(.top, 12) } }
+        // The chart slides under the boat, so it stays where it was on the screen.
+        .onChange(of: model.followedPosition) { old, new in if let old, let new, old.distance(to: new) < 3000, dragStart == nil, pinchStart == nil, !model.isPlanning { view.center += new - old; view.settle(size) } }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
         // An event moves the chart, but never out from under a finger or a plan being drawn. The key then glows instead.
-        .onChange(of: model.events) { if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
+        .onChange(of: model.events) { if model.followed != nil { model.centered = false } else if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
         .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
         // The bars along the top and bottom need room, so the plan moves between them.
         .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
@@ -115,6 +118,8 @@ struct ChartView: View {
         .accessibilityIdentifier("chart")
     }
 
+    /// Clear of the camera housing on the left.
+    private let leading: CGFloat = 62
     private var still: Bool { lessMotion || ProcessInfo.processInfo.isLowPowerModeEnabled }
     private func move(slowly: Bool = true, _ change: (inout Viewport) -> Void) {
         var v = view; change(&v)
@@ -153,7 +158,7 @@ struct ChartView: View {
                     model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
                     if let now = model.draft?.heading, Int(now / 10) != Int(before / 10) { UISelectionFeedbackGenerator().selectionChanged() }
                     return
-                case .chart: model.centered = false
+                case .chart: model.centered = false; model.followed = nil
                 }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }

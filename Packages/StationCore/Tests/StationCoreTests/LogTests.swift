@@ -130,6 +130,21 @@ final class LogTests: XCTestCase {
         return g.state.handover == nil || g.isClosed ? nil : g
     }
     /// Heather: "Brought paddler on board but no more options. Need option to call county and coordinate rendezvous with EMS."
+    func testACardShowsOnlyWhatTheStationKnows() throws {
+        let g = Game(seed: 3, edition: .radio)
+        XCTAssertNil(g.card(.ours)); XCTAssertNil(g.card(.sheriff)); XCTAssertNotNil(g.card(.kayak))
+        XCTAssertEqual(g.card(.finder)?.state, "Standing by the kayak")
+        g.perform(.launch); g.perform(.patrol)
+        var ours = 0, theirs = 0
+        for _ in 0..<600 where !g.isClosed {
+            g.advance(10)
+            if let r = g.state.prompt?.replies.firstIndex(where: { $0.effect != .sayAgain }) { g.reply(r) }
+            if let c = g.card(.ours) { ours += 1; XCTAssertEqual(c.position, g.shownBoat.position); XCTAssertNotNil(c.fuel); XCTAssertNotNil(c.crewHours) }
+            if let c = g.card(.sheriff) { theirs += 1; XCTAssertNil(c.fuel); XCTAssertNil(c.crewHours); XCTAssertTrue(c.source.contains("AIS")) }
+        }
+        XCTAssertGreaterThan(ours, 20); XCTAssertGreaterThan(theirs, 20)
+    }
+
     func testTheAmbulanceMeetsTheBoat() throws {
         for l in Landing.allCases { XCTAssertGreaterThan(SeaChart.ludington.depth(l.position), 1.5, l.name); XCTAssertNotNil(Router.route(from: Place.harborEntrance, to: l.position), l.name) }
         var cases = 0

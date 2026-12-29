@@ -137,7 +137,7 @@ final class GameModel {
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
     private func start(_ g: Game) {
-        radio.stop(); held = []; spoken = 0; game = g; facing = [:]; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        radio.stop(); held = []; spoken = 0; game = g; facing = [:]; followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false; lastContact = g.contacts.last; lastLanding = g.state.handover?.landing
     }
     func continueCase() { screen = .log; rate = .live }
@@ -171,7 +171,18 @@ final class GameModel {
     @ObservationIgnored private var lastContact: Contact?
     @ObservationIgnored private var lastLanding: Landing?
 
-    func recenter() { recenterTaps += 1 }
+    func recenter() { followed = nil; recenterTaps += 1 }
+
+    /// The boat whose card is open. The chart keeps it at the same place on the screen until the card is closed or the chart is dragged.
+    var followed: Ship?
+    var card: BoatCard? { _ = beat; return followed.flatMap { game?.card($0) } }
+    /// Where the followed boat is drawn this instant.
+    var followedPosition: Vec? { _ = pulse; return followed.flatMap { game?.card($0)?.position } }
+    /// The nearest boat within reach of a tap, in meters. The boats near the kayak are told apart by where each is drawn.
+    func ship(near p: Vec, reach: Double, beside: Vec) -> Ship? {
+        guard let g = game else { return nil }
+        return Ship.allCases.compactMap { s in g.card(s).map { (s, ($0.position + (s == .finder ? beside : .zero)).distance(to: p)) } }.filter { $0.1 <= reach }.min { $0.1 < $1.1 }?.0
+    }
     private func noticeEvents() {
         guard let s = game?.state, s.messages.count != read.messages || s.evidence.count != read.evidence else { return }
         var f: Focus?
