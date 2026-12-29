@@ -57,7 +57,7 @@ public enum Tuning {
     static func transitKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS
 
-    // MARK: Crew clothing
+    // MARK: Crew clothing, kept for when crews can be hurt. Nobody says what they wear.
     /// SOURCE, to be rechecked: the Rescue and Survival Systems Manual sets crew gear by water temperature.
     static let drysuitBelowF = 50.0
     static let coverallBelowF = 60.0

@@ -132,13 +132,30 @@ struct Row: View {
     }
 }
 
+/// Words that appear as the voice says them. The ones ahead are hidden the first time and faint on a repeat. They still take
+/// up their space, so no line jumps, and `here` marks the line being said for the page to follow.
+struct Spoken: View {
+    static let here = "spoken"
+    /// `said` is nil when nobody is saying this.
+    let text: String, said: Int?, ahead: Color
+    var body: some View {
+        if let said {
+            let words = text.split(separator: " "), done = words.prefix(said).joined(separator: " "), rest = words.dropFirst(said).joined(separator: " ")
+            ZStack(alignment: .topLeading) {
+                (Text(done) + Text(done.isEmpty || rest.isEmpty ? "" : " ") + Text(rest).foregroundStyle(ahead)).fixedSize(horizontal: false, vertical: true)
+                Text(done.isEmpty ? " " : done).fixedSize(horizontal: false, vertical: true).hidden().accessibilityHidden(true).id(Self.here)
+            }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .ignore).accessibilityLabel(text)
+        } else { Text(text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+    }
+}
+
 /// The radio log, newest at the bottom.
 struct LogView: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
     var body: some View {
         let _ = model.beat
-        let all = model.game?.state.messages ?? [], shown = all.suffix(60)
+        let all = model.game?.state.messages ?? [], shown = all.suffix(60).filter { !model.waiting.contains($0.id) }
         ScrollViewReader { r in
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
@@ -149,7 +166,7 @@ struct LogView: View {
                                 if model.onAir?.id == m.id { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).accessibilityLabel("Playing") }
                                 Spacer(); Text(Clock.text(m.time))
                             }.font(.radio(13, bold: true)).foregroundStyle(m.speaker == .station ? tone.dim : tone.amber)
-                            Text(m.text).font(.radio(15)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                            Spoken(text: m.text, said: model.onAir?.id == m.id ? model.wordsSaid : nil, ahead: model.isReplay ? tone.dim.opacity(0.7) : .clear).font(.radio(15))
                         }.id(m.id).contentShape(Rectangle()).onTapGesture { model.hear(m) }.accessibilityElement(children: .combine).accessibilityAction(named: "Hear again") { model.hear(m) }
                     }
                     if let r = model.review, let o = model.game?.state.outcome {
@@ -161,7 +178,9 @@ struct LogView: View {
                 }.padding(.horizontal, 9).padding(.vertical, 4)
             }
             .onAppear { r.scrollTo(all.last?.id, anchor: .bottom); if model.review != nil { r.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: all.count) { withAnimation { r.scrollTo(all.last?.id, anchor: .bottom) } }
+            .onChange(of: all.count) { if model.onAir == nil { withAnimation { r.scrollTo(all.last?.id, anchor: .bottom) } } }
+            .onChange(of: model.wordsSaid) { if model.onAir != nil { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } }
+            .onChange(of: model.onAir?.id) { if model.onAir == nil, !model.isReplay { r.scrollTo(model.review == nil ? AnyHashable(all.last?.id) : AnyHashable("end"), anchor: .bottom) } }
             .onChange(of: model.review) { r.scrollTo("end", anchor: .bottom) }
         }.accessibilityIdentifier("log")
     }
@@ -208,15 +227,15 @@ struct LessonView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack { Text(l.title.uppercased()).foregroundStyle(tone.amber).lineLimit(1).minimumScaleFactor(0.8); Spacer(); Text("\(model.step + 1) of \(l.steps.count)").foregroundStyle(tone.dim) }.font(.radio(14, bold: true)).padding(.top, 8)
                 Rectangle().fill(tone.line).frame(height: 1)
-                ScrollView {
+                ScrollViewReader { r in ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(l.steps[model.step]).font(.radio(15.5)).lineSpacing(1).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lessonText")
+                        Spoken(text: l.steps[model.step], said: model.onAir?.speaker == .instructor ? model.wordsSaid : nil, ahead: tone.dim.opacity(0.7)).font(.radio(15.5)).lineSpacing(1).accessibilityIdentifier("lessonText")
                         if let n = model.game?.note(l, for: model.draft) {
                             VStack(alignment: .leading, spacing: 0) { Text("THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                         }
                         if AppInfo.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                }
+                }.onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }.padding(.horizontal, 9)
         }
     }
@@ -265,7 +284,7 @@ struct Planner: View {
         if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) } }
     }
     private func turn(_ d: SearchPlan) -> some View {
-        Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { k in model.draft?.heading = normalizedDegrees(((model.draft!.heading / 10).rounded() + k) * 10) }
+        Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { model.turnFirstLeg($0) }
     }
     private func miles(_ m: Double) -> String { String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm" }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
@@ -277,7 +296,7 @@ struct Stepper2: View {
         HStack(spacing: 0) {
             key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
         }.frame(height: 29).background(tone.key, ignoresSafeAreaEdges: [])
-        .accessibilityElement().accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
+        .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
     }
     private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: 21, height: 29).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
 }

@@ -19,7 +19,19 @@ final class CaseUITests: XCTestCase {
             if !ready { primary.tap() }
         }
         XCTAssertTrue(ready); order.tap()
-        XCTAssertTrue(app.staticTexts["chance"].waitForExistence(timeout: 5)); primary.tap()         // SEND
+        XCTAssertTrue(app.staticTexts["chance"].waitForExistence(timeout: 5))
+        // Every plan control, up and down, for every pattern.
+        for pattern in ["Expanding square", "Parallel tracks", "Victor Sierra"] {
+            app.buttons[pattern].firstMatch.tap()
+            for name in ["RADIUS", "LANES", "SIZE", "LONG", "WIDE", "FIRST LEG"] {
+                let s = app.descendants(matching: .any)["step-\(name)"].firstMatch
+                guard s.exists else { continue }
+                for x in [0.92, 0.92, 0.08] { s.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap() }
+            }
+            XCTAssertTrue(app.descendants(matching: .any)["step-FIRST LEG"].firstMatch.exists, pattern)
+        }
+        app.buttons["useAdvice"].firstMatch.tap(); XCTAssertEqual(app.state, .runningForeground)
+        primary.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
         // Put the radio away and bring it back.
         app.buttons["radio"].tap(); app.buttons["recenter"].tap(); XCTAssertFalse(secondary.exists && secondary.isHittable)

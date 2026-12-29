@@ -37,7 +37,7 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | How far away something shows | 1.17 × square root of height in feet, for each end | Standard horizon formula | No |
 | A swimmer's eye height, how far they recognize things, how often they name the wrong light | 1 ft, table in `Landmarks.swift`, 8% | None found | Guess |
 | Where the bluffs start | `Geo.swift` | Coast Pilot 6 says south of Ludington. The exact line is ours | Guess |
-| Lessons: which pattern to use, turning a second Victor Sierra 30° right | `Lesson.swift` | [Coast Guard Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
+| Which pattern to use, a first leg down the drift (north with no drift), a second Victor Sierra turned 30° right | `Lesson.swift`, `Game.swift` | [Coast Guard Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
 | Lessons: more coverage helps less and less | `Lesson.swift` | [Search theory report](https://apps.dtic.mil/sti/pdfs/ADA397065.pdf) | Yes |
 | Symbols for the rescue boat, the kayak and the search route | Search and rescue vessel, event mark, monitored route | [IMO SN.1/Circ.243/Rev.2](https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/IMO%20Documents%20related%20to/SN.1-Circ.243-Rev.2%20+%20Corr.1.pdf). Our own drawings. The colors are ours | Text only, not its drawings |
 | Places of the lights | Five on the chart | Wikipedia: [Little Sable Point](https://en.wikipedia.org/wiki/Little_Sable_Point_Light), [Manistee](https://en.wikipedia.org/wiki/Manistee_Pierhead_lights), [Manitowoc](https://en.wikipedia.org/wiki/Manitowoc_Breakwater_Light) | Yes |

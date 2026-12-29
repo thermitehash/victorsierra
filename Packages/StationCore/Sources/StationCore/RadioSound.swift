@@ -4,6 +4,9 @@ import Foundation
 /// Plain arithmetic on samples, so it is tested without a phone.
 public enum RadioSound {
     public static let sampleRate = 24_000.0
+    /// Seconds of quiet between recordings, and before the first one.
+    static let gap = 0.035
+    static func lead(isInRoom: Bool, isClean: Bool) -> Double { isInRoom || isClean ? 0.10 : 0.22 }
 
     public struct Call: Sendable {
         /// One entry per piece of the line. Each holds that piece's recordings in order.
@@ -84,11 +87,11 @@ public enum RadioSound {
     public static func render(_ call: Call) -> [Float] {
         if call.isInRoom { return [Float](repeating: 0, count: 2400) + call.pieces.joined().joined() + [Float](repeating: 0, count: 2400) }
         var r = SeededRandom(seed: call.seed)
-        let rate = sampleRate, gap = Int(0.035 * rate), clean = call.isPhone || call.isOurs
+        let rate = sampleRate, gap = Int(Self.gap * rate), clean = call.isPhone || call.isOurs
         // Lay the pieces end to end, noting which stretches are lost.
         var voice: [Float] = [], gone: [Bool] = []
         func hush(_ n: Int, _ lost: Bool) { voice += [Float](repeating: 0, count: n); gone += [Bool](repeating: lost, count: n) }
-        hush(Int((clean ? 0.10 : 0.22) * rate), false)
+        hush(Int(lead(isInRoom: false, isClean: clean) * rate), false)
         for (i, piece) in call.pieces.enumerated() {
             let lost = !call.isOurs && call.lost.contains(i)
             for clip in piece { voice += clip; gone += [Bool](repeating: lost, count: clip.count); hush(gap, lost) }

@@ -132,5 +132,18 @@ final class AppTests: XCTestCase {
         radio.say(calls)
         await fulfillment(of: [quiet], timeout: 60)
         XCTAssertEqual(heard, [calls[0].id, calls[1].id, nil]); print("RADIO engine ran: \(radio.isReady)")
+        XCTAssertEqual(radio.wordsSaid, 0)
+    }
+    func testTheFirstLegTurnsBothWays() {
+        let m = GameModel(store: store(), arguments: ["-scene", "plan"])
+        for k in PatternKind.allCases {
+            m.setKind(k); m.turnFirstLeg(0); let was = m.draft!.heading
+            for _ in 0..<40 { m.turnFirstLeg(1) }; XCTAssertEqual(m.draft!.heading, (was + 400).truncatingRemainder(dividingBy: 360), accuracy: 0.01)
+            for _ in 0..<40 { m.turnFirstLeg(-1) }; XCTAssertEqual(m.draft!.heading, was, accuracy: 0.01)
+        }
+    }
+    func testAnOrderStartsAPausedClock() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.setRate(.paused); m.perform(.county)
+        XCTAssertEqual(m.rate, .live)
     }
 }

@@ -43,7 +43,6 @@ public enum Script {
         "direction": ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"],
         "mark": ["the harbor", "Big Sable light"],
         "pattern": ["Victor Sierra", "expanding square", "parallel track"],
-        "gear": ["dry suits", "anti-exposure coveralls", "uniforms and life jackets"],
         "paddle": ["The paddle is still on its leash", "The paddle is gone"],
         "jacket": ["there's no life jacket aboard", "there's a life jacket strapped to the deck"],
         "water": ["it's nearly dry inside", "there's a few inches of water in it", "it's swamped"],
@@ -62,6 +61,9 @@ public enum Script {
         "span": ["fifteen minutes", "half an hour", "forty-five minutes", "an hour", "an hour and a half", "two hours", "three hours", "four hours", "five or six hours"],
     ]
 
+    /// What builds 1 to 3 called the launch sites, in the same order.
+    static let formerLaunchSites = ["the state park beach", "Stearns Park beach", "the beach south of the harbor"]
+
     static let lines: [Line] = [
         // The report
         Line("report", .fishingBoat, "Station Ludington, Station Ludington, this is the fishing vessel Second Wind. We just came up on a yellow kayak, adrift, with nobody in it. Position {lat:#} north, {lon:#} west. Over."),
@@ -71,7 +73,7 @@ public enum Script {
         Line("rogerKayak", .station, "Second Wind, Station Ludington, roger, good information. Please keep a sharp lookout. Station Ludington, out."),
         // Telephone and broadcast
         Line("callCounty", .station, "County, this is Station Ludington. We have an empty kayak adrift offshore. Please check the launch sites for a vehicle with an empty rack."),
-        Line("countyRoger", .county, "Copy, Station Ludington. Sending a deputy to check the beaches now."),
+        Line("countyRoger", .county, "Copy, Station Ludington. Sending a deputy to check the beaches now. We'll call you back in about twenty minutes."),
         Line("car", .county, "Station Ludington, County. We have a car with an empty kayak rack at {site:launch}. The parking slip says {time:#}. We're finding the family now."),
         Line("noCar", .county, "Station Ludington, County. We've checked all the launch sites. There's no car with a kayak rack at any of them."),
         Line("family", .county, "Station Ludington, County. We reached the family. {habit:habit}, and today they went out in {clothes:clothes}."),
@@ -83,7 +85,7 @@ public enum Script {
         Line("rogerKestrel", .station, "Kestrel, Station Ludington, roger. That helps, thank you. Station Ludington, out."),
         // The boat
         Line("launch", .station, "Two nine five zero zero, Station Ludington. Launch for a person in the water. Stand by for your search plan. Over."),
-        Line("mustering", .rescue29, "Station, two nine, roger. The crew is going in {gear:gear}. Underway in about {minutes:count} minutes. Over."),
+        Line("mustering", .rescue29, "Station, two nine, roger. Underway in about {minutes:count} minutes. Over."),
         Line("underway", .rescue29, "Station, two nine. Underway with four aboard, clear of the breakwaters. Over."),
         Line("needPlan", .rescue29, "Station, two nine. We're outside the breakwaters and standing by for a search plan. Over."),
         Line("search", .station, "Two nine, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
@@ -236,5 +238,47 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         pieces.enumerated().map { i, p in
             lost.contains(i) ? " ... " : p.text
         }.joined().replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The words in order, and when each is said, in seconds from the start of the sound. `clips` holds the length of each
+    /// recording, piece by piece, in samples.
+    public func words(clips: [[Int]]) -> [(text: String, start: Double)] {
+        var letters: [(Character, Double)] = [], at = RadioSound.lead(isInRoom: speaker == .instructor, isClean: speaker.isPhone || speaker == .station)
+        let gap = speaker == .instructor ? 0 : RadioSound.gap
+        for (i, p) in pieces.enumerated() {
+            let begin = at, spans = (i < clips.count ? clips[i] : []).map { n in let s = at; at += Double(n) / RadioSound.sampleRate; defer { at += gap }; return (s, at) }
+            if lost.contains(i) { letters += " ... ".map { ($0, begin) }; continue }
+            let text = Array(p.text), end = spans.last?.1 ?? begin
+            var digit = 0
+            for (k, c) in text.enumerated() {
+                if p.kind == .digits {
+                    letters.append((c, digit < spans.count ? spans[digit].0 : end))
+                    if Script.digits.contains(String(c)) { digit += 1 }
+                } else { letters.append((c, begin + (end - begin) * Double(k) / Double(max(text.count, 1)))) }
+            }
+        }
+        return letters.split { $0.0 == " " }.map { (String($0.map(\.0)), $0.first!.1) }
+    }
+
+    /// The same call in today's words. A case saved in an older build keeps its log, and that log would otherwise mix old
+    /// names with new ones.
+    func refreshed() -> Message {
+        guard let l = Script.byID[line] else { return self }
+        let parts = Script.parts(l.template)
+        var old = pieces, gone = lost
+        // Before build 5 the crew also said what they were wearing.
+        if line == "mustering", old.count == parts.count + 2 { old.removeSubrange(1...2); gone = gone.compactMap { $0 == 0 ? 0 : $0 > 2 ? $0 - 2 : nil } }
+        guard old.count == parts.count else { return self }
+        var new: [Piece] = []
+        for (p, o) in zip(parts, old) {
+            switch p {
+            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: s))
+            case .digits: guard o.kind == .digits else { return self }; new.append(o)
+            case .list(_, let list):
+                let was = Script.formerLaunchSites.firstIndex(of: o.text)
+                new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.lists["launch"]![was!]) : o)
+            }
+        }
+        return Message(id: id, time: time, speaker: speaker, line: line, pieces: new, quality: quality, lost: gone)
     }
 }

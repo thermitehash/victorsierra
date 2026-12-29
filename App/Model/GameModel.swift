@@ -27,6 +27,10 @@ final class GameModel {
     private(set) var review: Review?
     /// The call being heard right now.
     private(set) var onAir: Message?
+    /// How many of its words have been said, whether it was heard before, and the calls still waiting to be heard.
+    private(set) var wordsSaid = 0
+    private(set) var isReplay = false
+    private(set) var waiting: Set<Int> = []
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = Date()
@@ -43,7 +47,7 @@ final class GameModel {
         if let s = store.loadCase() { game = Game(state: s); read = (s.messages.count, s.evidence.count) }
         spoken = game?.state.messages.count ?? 0
         radio.volume = settings.volume; radio.squelch = settings.squelch
-        radio.onChange = { [weak self] in self?.onAir = $0 }
+        radio.onChange = { [weak self] in self?.onAir = $0; self?.follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
@@ -60,7 +64,7 @@ final class GameModel {
 
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
-        speak()
+        speak(); follow()
         guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
         let called = game.advance(dt * Double(rate.rawValue))
         beat += 1; waterTime += dt
@@ -73,10 +77,16 @@ final class GameModel {
     private func speak() {
         guard let all = game?.state.messages, all.count > spoken else { return }
         let new = all[spoken...]; spoken = all.count
-        if AppInfo.hasVoices { radio.say(Array(new)) }
+        if AppInfo.hasVoices { if isReplay { radio.stop() }; isReplay = false; radio.say(Array(new)); follow() }
+    }
+    /// Keeps the log in step with the voice.
+    private func follow() {
+        let n = onAir == nil ? 0 : radio.wordsSaid, w = Set(radio.waiting)
+        if n != wordsSaid { wordsSaid = n }
+        if w != waiting { waiting = w }
     }
     /// Hear one entry again, as it came in.
-    func hear(_ m: Message) { guard AppInfo.hasVoices else { return }; radio.stop(); radio.say([m]) }
+    func hear(_ m: Message) { guard AppInfo.hasVoices else { return }; radio.stop(); isReplay = true; radio.say([m]) }
 
     private func callArrived() {
         lastCall = Date()
@@ -86,7 +96,6 @@ final class GameModel {
     }
     func setRate(_ r: Rate) {
         guard game != nil, screen != .home else { return }
-        if r == .fast { radio.stop() }
         if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
     }
 
@@ -190,15 +199,17 @@ final class GameModel {
         switch o {
         case .search: openPlanner()
         case .suspend: screen = .confirmSuspend
-        default: game.perform(o); noticeEvents(); screen = .log; beat += 1; save()
+        default: game.perform(o); wake(); noticeEvents(); screen = .log; beat += 1; save()
         }
     }
     func suspend() { game?.perform(.suspend); beat += 1; if game?.isClosed == true { finish() } }
-    func reply(_ i: Int) { game?.reply(i); noticeEvents(); screen = .log; beat += 1; save() }
+    func reply(_ i: Int) { game?.reply(i); wake(); noticeEvents(); screen = .log; beat += 1; save() }
+    /// Speaking on the radio starts a paused clock, or the answer would never come.
+    private func wake() { if rate == .paused { rate = .live } }
     func openPlanner() {
         guard let game else { return }
         advice = game.suggestion()
-        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: 0, spacing: Unit.nm) }
+        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.victorSierraHeading, spacing: Unit.nm) }
         if draft != nil { screen = .plan }
     }
 
@@ -227,7 +238,7 @@ final class GameModel {
         radio.stop(); lesson = nil; screen = .lessons
     }
     func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate }
-    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { radio.say([l.message(step)]) } }
+    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { isReplay = true; radio.say([l.message(step)]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
@@ -235,15 +246,20 @@ final class GameModel {
         guard var p = draft, p.kind != k else { return }
         let lane = 0.3 * Unit.nm
         switch k {
-        case .victorSierra: p.spacing = Unit.nm
+        case .victorSierra: p.spacing = Unit.nm; if let game { p.heading = game.victorSierraHeading }
         case .expandingSquare: p.spacing = lane; p.width = lane * 4
         case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
         }
         p.kind = k; draft = p
     }
+    /// Turns the first leg by tens of degrees. The draft is copied out and put back: reading it while changing it stops the app.
+    func turnFirstLeg(_ by: Double) {
+        guard var p = draft else { return }
+        p.heading = normalizedDegrees(((p.heading / 10).rounded() + by) * 10); draft = p
+    }
     func sendPlan() {
         guard let p = draft, let game else { return }
-        game.order(p); draft = nil; screen = .log; beat += 1; save()
+        game.order(p); wake(); draft = nil; screen = .log; beat += 1; save()
     }
 
     /// Night chart after dark in the case, unless the player picks a side.
