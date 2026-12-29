@@ -25,7 +25,7 @@ struct Plot {
             if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.state.boat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
             c.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
-        if !model.isPlanning { planned(&c, s, g); kayakMark(&c, view.point(g.kayak.position, s)) }
+        if !model.isPlanning { course(&c, s, g); planned(&c, s, g); kayakMark(&c, view.point(g.kayak.position, s)) }
         if model.isPlanning, let d = model.draft { draft(&c, s, g, d) }
         if let r = g.revealed { trueStory(&c, s, r) }
         if !g.isClosed, let d = g.datum, model.isPlanning, model.draft?.center != d { datumMark(&c, view.point(d, s)) }
@@ -107,6 +107,12 @@ struct Plot {
                 c.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(ink), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2.5]))
             }
         }
+    }
+    /// The way out to the search and the way home, in longer dashes than the search itself.
+    private func course(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        let way = g.courseAhead; guard way.count > 1 else { return }
+        c.stroke(path(way, s), with: .color(Ink.paper.opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+        c.stroke(path(way, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round, dash: [11, 4]))
     }
     private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
         let (rest, leg) = g.planAhead; guard rest.count > 1, let plan = g.state.plan else { return }

@@ -106,3 +106,4 @@ Things to tell me:
 1. Start a case. Second Wind should lie beside the kayak, with its name, until it signs off. Then its mark shows the time of its last report and fades over about half an hour.
 2. Zoom in and out with Marine Patrol, Harbor One and Second Wind showing. They are gray boats up close and green triangles farther out, changing at the same zoom as 29500.
 3. In the first case, take the suggested Victor Sierra. It should have room for both passes.
+4. Watch the line ahead of 29500. It should show the way to the kayak, to the start of your plan, and home.
