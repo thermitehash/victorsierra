@@ -3,7 +3,7 @@ shoreline, hills, depth lines, grid. They are tiles, chart-LEVEL-COLUMN-ROW.jpg,
 soundings.json (where each depth is printed, and from what zoom), one picture per place name, and the compass rose.
 Real shoreline and depths. Style follows the approved look "A1" (chart table).
 Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR [close]
-With "close" it draws only level 3, the waters round Ludington for looking closely: 192 points across, with finer lines."""
+With "close" it draws only level 3, for looking closely: 192 points across, with finer lines, as WebP because there are hundreds."""
 import json, math, sys, base64, subprocess, io, os
 import numpy as np
 from PIL import Image
@@ -148,10 +148,11 @@ def paler(name, m):        # as in the approved picture
     l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
     return Image.fromarray(np.clip(a, 0, 255).astype('u1'))
 if close:
-    x0, y0 = (int(v // 192) for v in xy(44.17, -86.92)); x1, y1 = (int(v // 192) for v in xy(43.78, -86.40)); m = 2 / 6      # 2 pixels all round, so no seam shows
-    todo = [(i, j) for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)]
+    Q = 86        # lower smooths the paper away
+    m = 2 / 6      # 2 pixels all round, so no seam shows
+    todo = [(i, j) for i in range(math.ceil(CW / 192)) for j in range(math.ceil(CH / 192))]
     with ThreadPoolExecutor(4) as ex: list(ex.map(lambda t: shoot(f'close-{t[0]}-{t[1]}', sheet(t[0] * 192 - 4, t[1] * 192 - 4, 200, 200, .5), 200, 200, 6, False), todo))
-    for i, j in todo: paler(f'close-{i}-{j}', 22).save(f'{out}/chart-3-{i}-{j}.jpg', quality=78)
+    for i, j in todo: paler(f'close-{i}-{j}', 22).save(f'{out}/chart-3-{i}-{j}.webp', quality=Q, method=6)
     print(len(todo), 'close tiles'); sys.exit()
 PART, MARGIN = 768, 4       # drawn in parts, each with a margin that hides the joins
 parts = [(i, j) for j in range(math.ceil(CH / PART)) for i in range(math.ceil(CW / PART))]

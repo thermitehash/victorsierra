@@ -121,6 +121,47 @@ final class LogTests: XCTestCase {
         XCTAssertLessThan(abs(junk.reduce(0, +) / Double(junk.count) - people.reduce(0, +) / Double(max(people.count, 1))), 90)
         XCTAssertGreaterThan(junk.count, 10); XCTAssertGreaterThan(people.count, 10)
     }
+    private func aboard(_ seed: UInt64, _ boat: Int? = 0) -> Game? {
+        let g = Game(seed: seed, edition: .kayak); g.reply(1); if boat == 0 { g.perform(.launch) } else { g.perform(.patrol); g.perform(.harborOne) }
+        for _ in 0..<2500 where !g.isClosed && g.state.handover == nil {
+            g.advance(10); if g.state.prompt != nil, g.state.handover == nil { g.reply(0) }
+            if boat == 0, g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
+        }
+        return g.state.handover == nil || g.isClosed ? nil : g
+    }
+    /// Heather: "Brought paddler on board but no more options. Need option to call county and coordinate rendezvous with EMS."
+    func testTheAmbulanceMeetsTheBoat() throws {
+        for l in Landing.allCases { XCTAssertGreaterThan(SeaChart.ludington.depth(l.position), 1.5, l.name); XCTAssertNotNil(Router.route(from: Place.harborEntrance, to: l.position), l.name) }
+        var cases = 0
+        for seed in UInt64(1)...16 {
+            guard let g = aboard(seed) else { continue }
+            cases += 1
+            XCTAssertEqual(g.orders, [.medic]); XCTAssertTrue(g.available(.medic).allowed)
+            XCTAssertEqual(g.state.prompt?.replies.filter { $0.effect != .sayAgain }.count, 2)
+            let c = g.state.handover!.condition, saved = g.state, forgot = Game(state: saved)
+            // It waits for the player, who can come back to it from the orders too.
+            g.advance(30); g.state.prompt = nil; g.perform(.medic); XCTAssertNotNil(g.state.prompt); g.reply(0)
+            XCTAssertEqual(g.state.messages.last?.line, "medicAsk"); XCTAssertFalse(g.available(.medic).allowed); XCTAssertEqual(g.state.handover?.landing, .ludington)
+            var last = g.state.boat.position
+            for _ in 0..<2000 where !g.isClosed { g.advance(10); if !g.isClosed { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260); last = g.state.boat.position } }
+            XCTAssertEqual(g.state.outcome, [.foundWell, .foundPoor, .foundDeceased][c]); XCTAssertLessThan(last.distance(to: Landing.ludington.position), 1)
+            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(6)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicAsk", "medicRoger", "medicTell", "medicThere", "medicYes"])
+            XCTAssertEqual(g.review()!.items.last!.title, "Meeting the ambulance"); XCTAssertGreaterThan(g.review()!.items.last!.points, 4)
+            // Nobody called: the crew does, and only the decision costs points.
+            for _ in 0..<2000 where !forgot.isClosed { forgot.advance(10) }
+            XCTAssertEqual(forgot.state.outcome, g.state.outcome); XCTAssertEqual(forgot.review()!.items.last!.points, 0)
+            XCTAssertEqual(g.review()!.items.reduce(0) { $0 + $1.outOf }, 100)
+        }
+        XCTAssertGreaterThan(cases, 5)
+        var helpers = 0
+        for seed in UInt64(1)...40 {
+            guard let g = aboard(seed, nil) else { continue }
+            helpers += 1; XCTAssertEqual(g.state.prompt?.replies.filter { $0.effect != .sayAgain }.count, 1); g.reply(0)
+            for _ in 0..<2000 where !g.isClosed { g.advance(10) }
+            XCTAssertTrue(["patrolHandover", "harborHandover"].contains(g.state.messages.last!.line))
+        }
+        XCTAssertGreaterThan(helpers, 0); print("aboard", cases, "helpers", helpers)
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }

@@ -69,7 +69,11 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
     }
     func testTheChartHasFinePicturesCloseIn() {
-        for x in Tile.close { for y in Tile.closeRows { XCTAssertNotNil(Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "jpg")) } }
+        // Everywhere the chart goes, not only near Ludington.
+        for x in 0..<20 { for y in 0..<17 {
+            guard let p = Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "webp"), let i = UIImage(contentsOfFile: p) else { XCTFail("chart-3-\(x)-\(y)"); continue }
+            XCTAssertEqual(i.size.width, 1156)
+        } }
         var v = Viewport(); v.zoom = 9; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
     }

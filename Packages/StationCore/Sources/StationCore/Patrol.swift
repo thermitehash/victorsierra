@@ -113,7 +113,7 @@ extension Game {
             if p.phase == .transit { say("patrolOut") }
             return
         case .recovering:
-            if t >= p.until { let v = state.truth; close(v.alive(p.until) ? (v.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
+            if state.handover == nil, t >= p.until { let v = state.truth; close(v.alive(p.until) ? (v.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
             return
         case .transit, .searching, .returning: break
         }
@@ -160,9 +160,8 @@ extension Game {
         guard h > 0, state.random.chance(1 - exp(-h)) else { return }
         state[keyPath: place]!.phase = .recovering; state[keyPath: place]!.until = t + 5 * 60; state[keyPath: place]!.position = v.position; state[keyPath: place]!.speedKnots = 0
         state.contacts = contacts + [Contact(boat: p.owner == .sheriff ? 1 : 2, time: t, position: v.position, what: "the paddler", isPaddler: true)]
-        state.phone?.mode = .over
         let how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
         let id = p.owner == .city ? say("harborFound", ["how": Script.lists["how"]![how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])
-        ask(id, [Reply(label: "Meet them at the dock", line: p.owner.line + "Roger", effect: .none)])
+        begin(p.owner == .sheriff ? 1 : 2, how, call: id)
     }
 }

@@ -56,15 +56,14 @@ struct Paper: View {
 struct Tile: Hashable, Sendable {
     let level: Int, column: Int, row: Int
     /// Points across, at zoom 1. Every tile is 1,152 pixels, and 2 more all round so no seam shows.
-    /// Level 3 covers only the waters round Ludington, so level 2 lies under it.
+    /// Level 3 is for looking closely. Level 2 lies under it while it loads.
     static let across = [1: 768.0, 2: 384.0, 3: 192.0]
-    static let close = 9...15, closeRows = 5...11
     var name: String { "chart-\(level)-\(column)-\(row)" }
     var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2; return CGRect(x: Double(column) * a - m, y: Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
 
     @MainActor static func needed(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
         let level = v.zoom > 0.6 ? 2 : v.zoom > 0.26 ? 1 : 0
-        let near = v.zoom > 2.1 ? tiles(3, v, size, full).filter { close.contains($0.column) && closeRows.contains($0.row) } : []
+        let near = v.zoom > 2.1 ? tiles(3, v, size, full) : []
         return near + tiles(level, v, size, full)
     }
     @MainActor private static func tiles(_ level: Int, _ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
@@ -88,7 +87,7 @@ final class Tiles {
         order.removeAll { need.contains($0) }; order += need
         while order.count > max(need.count + 12, 30) { ready[order.removeFirst()] = nil }
         for t in need where ready[t] == nil && !reading.contains(t) {
-            guard let path = Bundle.main.path(forResource: t.name, ofType: "jpg") else { assertionFailure("Missing \(t.name)"); continue }
+            guard let path = Bundle.main.path(forResource: t.name, ofType: t.level == 3 ? "webp" : "jpg") else { assertionFailure("Missing \(t.name)"); continue }
             reading.insert(t)
             Task {
                 let i = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value

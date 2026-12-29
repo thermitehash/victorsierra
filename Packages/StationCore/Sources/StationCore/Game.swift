@@ -32,16 +32,17 @@ public enum Outcome: String, Codable, Sendable {
 /// A reply the player can tap.
 public struct Reply: Codable, Equatable, Sendable {
     public let label: String
-    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain, takeCall, relayCall, phoneSee, phoneWear, phoneTime, hangUp, square, tracks, beach, kayakArea }
+    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain, takeCall, relayCall, phoneSee, phoneWear, phoneTime, hangUp, square, tracks, beach, kayakArea, ludington, pentwater, manistee }
     let line: String, effect: Effect
 }
 /// A call waiting for an answer.
-public struct Prompt: Codable, Equatable, Sendable { public let messageID: Int, replies: [Reply]; let expires: Double }
+public struct Prompt: Codable, Equatable, Sendable { public let messageID: Int, replies: [Reply]; var expires: Double }
 
 public enum Order: String, CaseIterable, Sendable {
-    case launch, search, broadcast, county, patrol, harborOne, locate, recall, suspend
+    case medic, launch, search, broadcast, county, patrol, harborOne, locate, recall, suspend
     public var title: String {
         switch self {
+        case .medic: "Call County for an ambulance"
         case .launch: "Launch 29500"
         case .search: "Plan a search"
         case .broadcast: "Broadcast to all vessels"
@@ -99,6 +100,8 @@ public struct GameState: Codable, Equatable {
     var trails: [[Vec]]?
     /// Everything crews have sighted, oldest first. Optional so older saves still open.
     var contacts: [Contact]?
+    /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
+    public internal(set) var handover: Handover?
     /// One of the boats has the paddler.
     var isRescued: Bool { boat.phase == .recovering || patrol?.phase == .recovering || harborOne?.phase == .recovering }
 }
@@ -106,7 +109,7 @@ public struct GameState: Codable, Equatable {
 struct Scheduled: Codable, Equatable {
     enum Event: String, Codable { case kayak, kayakRoger, relayRoger, countyRoger, car, noCar, family, safe, wasHome, sighted, mustering, searchRoger, returning, suspendRoger, mayday, counting, see, repeatCall
         case phoneCall, connect, callerSee, callerWear, callerTime, relayWear, relaySee, relayTime, linkRoger, linkResult
-        case patrolAnswer, patrolStatus }
+        case patrolAnswer, patrolStatus, medicYes, medicTell, medicRoger }
     var time: Double, event: Event, value = 0
 }
 
@@ -281,7 +284,8 @@ public final class Game {
 
     /// The true story, only once the case is closed.
     public var revealed: (separation: Vec, separated: Double, track: [Vec], final: Vec, kayakTrack: [Vec])? {
-        guard let end = state.closed else { return nil }
+        guard let closed = state.closed else { return nil }
+        let end = state.handover?.found ?? closed
         let t = state.truth
         if t.fate == .neverLaunched { return nil }
         func run(_ d: Drifter, to: Double) -> [Vec] {
@@ -312,7 +316,7 @@ public final class Game {
     private func tick() {
         let t = state.clock, dt = Tuning.tick
         // The person
-        if state.truth.fate == .inWater, state.truth.ashoreAt == nil {
+        if state.truth.fate == .inWater, state.truth.ashoreAt == nil, state.handover == nil {
             let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t)
             if SeaChart.ludington.isWater(n) { state.truth.position = n } else {
                 state.truth.ashoreAt = t
@@ -320,6 +324,7 @@ public final class Game {
             }
         }
         moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
+        moveHandover(dt); if isClosed { return }
         note(0, state.boat.isOut, state.boat.position, state.boat.heading)
         for (i, p) in [state.patrol, state.harborOne].enumerated() { note(i + 1, p?.isOut == true, p?.position ?? .zero, p?.heading ?? 0) }
         if t.truncatingRemainder(dividingBy: 20) == 0 { leaveTrails() }
@@ -338,7 +343,7 @@ public final class Game {
 
     private func checkSurvivalWindow() {
         let w = survivalWindow
-        if !state.saidWindow, w.hoursInWater.lowerBound > w.survival.upperBound {
+        if !state.saidWindow, state.handover == nil, w.hoursInWater.lowerBound > w.survival.upperBound {
             state.saidWindow = true
             let id = say("window")
             ask(id, [Reply(label: "Tell Sector you're still searching", line: "rogerSector", effect: .none)])
@@ -418,7 +423,8 @@ public final class Game {
             closeIn(dt)
             if t >= state.boat.until { resolveSighting() }
         case .recovering:
-            if t >= state.boat.until { close(state.truth.alive(state.boat.until) ? (state.truth.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
+            // A case saved by build 7 with someone aboard has no handover, and ends as it did then.
+            if state.handover == nil, t >= state.boat.until { close(state.truth.alive(state.boat.until) ? (state.truth.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
         case .returning:
             if follow(transit * dt, speed: transit) {
                 state.boat.position = Place.station; state.boat.phase = .refueling; state.boat.speedKnots = 0; state.boat.until = t + Tuning.turnaroundMinutes * 60
@@ -441,12 +447,12 @@ public final class Game {
         let r = Router.route(from: p, to: Place.harborEntrance) ?? [Place.harborEntrance]
         return Router.length(from: p, r) / (Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot)
     }
-    private func goHome() {
+    func goHome() {
         state.plan = nil; state.boat.phase = .returning
         state.boat.route = Router.route(from: state.boat.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
     }
     /// Move along the route. True on arrival.
-    private func follow(_ distance: Double, speed: Double) -> Bool {
+    func follow(_ distance: Double, speed: Double) -> Bool {
         var left = distance
         if state.boat.phase == .transit, let p = state.plan, !state.boat.route.isEmpty {       // the start point drifts too
             state.boat.route[state.boat.route.count - 1] = frame(p, state.clock) + p.path[0]
@@ -592,9 +598,8 @@ public final class Game {
         state.boat.position = state.truth.position; state.boat.speedKnots = 0
         let line = !state.truth.alive(t) ? "foundLost" : state.truth.exhaustion > t ? "foundWell" : "foundPoor"
         let id = say(line); checked("the paddler", isPaddler: true)
-        state.phone?.mode = .over
-        ask(id, [Reply(label: line == "foundLost" ? "Meet them at the dock" : "Send an ambulance to the dock", line: line == "foundLost" ? "rogerLost" : "rogerFound", effect: .none)])
-        state.boat.phase = .recovering; state.boat.until = t + 5 * 60
+        state.boat.phase = .recovering; state.boat.until = t + 5 * 60; state.boat.route = []
+        begin(0, line == "foundLost" ? 2 : line == "foundWell" ? 0 : 1, call: id)
     }
     /// After a false alarm the boat rejoins its leg where it left it.
     private func clampToPath(_ p: SearchPlan) -> Vec {
@@ -612,6 +617,7 @@ public final class Game {
         let b = state.boat
         if isClosed { return (false, "The case is closed.") }
         switch o {
+        case .medic: return medicAvailable()
         case .launch:
             if b.phase == .refueling { return (false, "Refueling. Ready at \(Clock.text(b.until)).") }
             return b.phase == .moored ? (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.") : (false, "Already under way.")
@@ -639,6 +645,7 @@ public final class Game {
         guard available(o).allowed else { return }
         let t = state.clock
         switch o {
+        case .medic: askLanding()
         case .launch:
             if state.log.launched == nil { state.log.launched = t }
             say("launch")
@@ -705,7 +712,7 @@ public final class Game {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
         let r = p.replies[i]
         state.prompt = nil
-        say(r.line)
+        if r.line != "medicAsk" { say(r.line) }        // that one needs its words filled in
         switch r.effect {
         case .none: break
         case .checkKayak: state.log.kayakChecked = state.clock; schedule(.kayakRoger, in: 4); schedule(.kayak, in: Tuning.kayakCheckMinutes * 60)
@@ -715,6 +722,9 @@ public final class Game {
         case .beach: state.patrol?.nearKayak = false
         case .kayakArea: state.patrol?.nearKayak = true
         case .askView: schedule(.see, in: 12)
+        case .ludington: callAmbulance(to: .ludington)
+        case .pentwater: callAmbulance(to: .pentwater)
+        case .manistee: callAmbulance(to: .manistee)
         case .sayAgain: schedule(.repeatCall, in: 5, p.messageID)
         default: phoneReply(r.effect)
         }
@@ -860,6 +870,7 @@ public final class Game {
         case .suspendRoger: say("suspendRoger")
         case .mayday, .counting, .see, .repeatCall: handleRadio(s)
         case .patrolAnswer, .patrolStatus: handlePatrol(s.event, s.value)
+        case .medicYes, .medicTell, .medicRoger: handleMedic(s.event)
         default: handlePhone(s)
         }
     }
