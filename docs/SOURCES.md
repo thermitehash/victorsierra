@@ -64,6 +64,7 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | The county's 911 center | Mason-Oceana 911 | [911 log in the local paper](https://www.masoncountypress.com/2026/08/05/mason-oceana-911-log-tuesday-aug-5-2026/) | Yes |
 | An ambulance meets the boat at Station Ludington | `Handover.swift` | [2018 rescue release](https://content.govdelivery.com/accounts/USDHSCG/bulletins/1f98199): "met by EMS" there. The county boat has docked there since 2026 (Mason County Press, above) | Yes |
 | The crew gives the patient's condition and the station calls the local emergency services | `Handover.swift` | Boat Crew Seamanship Manual, COMDTINST M16114.5C, chapter 5, A.1 | Yes |
+| How a patient is described: conscious and alert, semiconscious or unresponsive, breathing or not, signs of hypothermia | `Script.swift` | Boat Crew Seamanship Manual, COMDTINST M16114.5C, chapter 5, A.1.b (level of consciousness) and E.9 to E.12 (hypothermia). Field stages: [Wilderness Medical Society guideline](https://www.aafp.org/pubs/afp/issues/2020/1101/p571.html). Heather asked for medical terms | Yes for the terms. The exact sentences are a guess |
 | Meeting at Pentwater or Manistee, ambulance minutes, first aid and dock times, the order of the calls | `Handover.swift` | None found | Guess |
 | A sighting is called in with a bearing and yards, a quarter out at most | `Game.swift` | Boat Crew Seamanship Manual for the form. The error is not from a source | Guess |
 | The boat's number, 29500 | Radio lines | None found | Guess |
