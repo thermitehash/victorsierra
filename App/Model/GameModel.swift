@@ -351,6 +351,16 @@ final class GameModel {
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        if name == "patrol" || name == "askpatrol" {
+            g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
+            if name == "askpatrol" { rate = .paused; screen = .reply; return }
+            g.perform(.harborOne)
+            if let q = g.state.prompt, q.replies[0].line == "patrolBeach" { g.reply(1) }
+            if let p = g.suggestion() { g.order(p.plan) }
+            for _ in 0..<400 where !g.isClosed && g.helpers.filter({ $0.phase == .searching }).count < 2 { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
+            for _ in 0..<60 where !g.isClosed { g.advance(10) }
+            g.perform(.patrol); g.advance(10); rate = .paused; return
+        }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
         if name == "plan" || name == "intro" { openPlanner(); return }

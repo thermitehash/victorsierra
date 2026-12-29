@@ -48,7 +48,7 @@ enum Spotting {
     /// Width of water, in metres, a small boat effectively sweeps for one person.
     static func sweepWidth(_ w: Weather, _ t: Double, lifeJacket: Double, bright: Bool = true) -> Double {
         let wind = w.windKnots(t), seas = w.seasFeet(t)
-        var s = Tuning.sweepPerson * (1 + (Tuning.sweepLifeJacket - 1) * lifeJacket)
+        var s = Tuning.sweepPerson(visibilityNM: w.visibilityNM) * (1 + (Tuning.sweepLifeJacket - 1) * lifeJacket)
         if lifeJacket > 0, bright { s *= 1 + (Tuning.sweepBrightClothing - 1) * lifeJacket }
         // Published steps, joined smoothly so a one-knot change never jumps the result.
         func fade(_ x: Double, _ a: Double, _ b: Double) -> Double { min(max((x - a) / (b - a), 0), 1) }

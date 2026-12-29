@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Speaker: String, Codable, CaseIterable, Sendable {
-    case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console
+    case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -14,6 +14,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .caller: "911 CALLER"
         case .instructor: "INSTRUCTOR"
         case .console: "CONSOLE"
+        case .patrol: "MARINE PATROL"
+        case .harborOne: "HARBOR ONE"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -50,6 +52,9 @@ public enum Script {
         "clothes": ["a wetsuit", "shorts and a T-shirt"],
         "junk": ["a drifting log", "a loose fender", "a bunch of old balloons", "a raft of gulls"],
         "view": ["the lighthouse, it's pretty far off", "the beach, but I can't get any closer", "just water, I can't see the shore"],
+        "fuel": ["three quarters", "half", "one quarter"],
+        "how": ["Awake and talking", "Alive, barely responding", "No signs of life, CPR started"],
+        "endurance": ["under one hour", "one hour", "two hours", "three hours or more"],
         "tower": ["south", "north"],
         // A 911 caller, by how far gone they are, and the same things said by the county. The order matches `Landmarks.Sight`.
         "sees": ["a tall lighthouse, white with a black middle, a long way off", "a tall white and black lighthouse, it's pretty close", "a little white lighthouse at the end of a pier", "some big sandy bluffs", "the beach, but I can't get to it", "a lighthouse, I don't know which one", "a light flashing, way off", "just water, I can't see land"],
@@ -111,6 +116,10 @@ public enum Script {
         Line("rogerLost", .station, "Two nine, Station Ludington, roger. We'll meet you at the dock. Out."),
         Line("recall", .station, "Two nine, Station Ludington. Return to station. Over."),
         Line("returning", .rescue29, "Station, two nine, roger. Returning to station. Out."),
+        Line("fuelState", .rescue29, "Station, two nine. Operations normal. Fuel is at {fuel:fuel}. Over."),
+        Line("endurance", .rescue29, "Station, two nine. On-scene endurance is {endurance:endurance}. Over."),
+        Line("low", .rescue29, "Station, two nine. We have about thirty minutes left to search, then we head in. Over."),
+        Line("crewLimit", .rescue29, "Station, two nine. We're at our crew hours limit, returning to station. Over."),
         Line("fuel", .rescue29, "Station, two nine. We're down to our fuel reserve and returning to station. Over."),
         Line("weather", .rescue29, "Station, two nine. Seas are {seas:seas} and past our limit. We're coming in. Over."),
         Line("ready", .rescue29, "Station, two nine. We're fueled, the crew has been relieved, and we're ready to go again."),
@@ -118,6 +127,32 @@ public enum Script {
         Line("refuseWeather", .rescue29, "Station, two nine, unable. It's past our limits outside, with seas at {seas:seas}. We'll be ready when it eases. Over."),
         Line("refuseShoal", .rescue29, "Station, two nine, unable. Part of that search is on land or in water too shallow for us. Request a new plan. Over."),
         Line("refuseFuel", .rescue29, "Station, two nine, unable. We don't have the fuel to finish that and get home. Request a shorter search. Over."),
+        Line("refuseHours", .rescue29, "Station, two nine, unable. That's past our crew hours limit. Request a shorter search. Over."),
+        // The sheriff's boat, which can be asked but not ordered
+        Line("patrolAsk", .station, "Marine Patrol, Station Ludington. We have a kayaker missing off Ludington. Can you help us look? Over."),
+        Line("patrolYes", .patrol, "Station Ludington, Marine Patrol. We can help. Leaving the harbor in ten minutes. Where do you want us? Over."),
+        Line("patrolNo", .patrol, "Station Ludington, Marine Patrol. Sorry, we don't have a crew right now. Over."),
+        Line("patrolRough", .patrol, "Station Ludington, Marine Patrol. It's too rough for us. Call back if it eases. Over."),
+        Line("patrolBeach", .station, "Marine Patrol, Station Ludington. Please search close to the beach. Over."),
+        Line("patrolKayak", .station, "Marine Patrol, Station Ludington. Please search around the kayak. Over."),
+        Line("patrolOut", .patrol, "Station Ludington, Marine Patrol. Clear of the harbor, two aboard. Fuel is at {fuel:fuel}. Over."),
+        Line("patrolAskStatus", .station, "Marine Patrol, Station Ludington. Request your status. Over."),
+        Line("patrolStatus", .patrol, "Station Ludington, Marine Patrol. Nothing yet, still searching. Fuel is at {fuel:fuel}. Over."),
+        Line("patrolHome", .patrol, "Station Ludington, Marine Patrol. Nothing sighted. Low on fuel, heading in. Over."),
+        Line("patrolWell", .patrol, "Station Ludington, Marine Patrol. We have your paddler. Awake and talking. Heading in. Over."),
+        Line("patrolPoor", .patrol, "Station Ludington, Marine Patrol. We have your paddler. Alive, barely responding. Heading in. Over."),
+        Line("patrolLost", .patrol, "Station Ludington, Marine Patrol. We have recovered your paddler. No signs of life. CPR started, heading in. Over."),
+        Line("patrolRoger", .station, "Marine Patrol, Station Ludington, roger. We'll meet you at the dock. Out."),
+        // The city's boat, which keeps to the harbor and the beaches beside it
+        Line("harborAsk", .station, "Harbor One, Station Ludington. We have a kayaker missing off Ludington. Can you check close in? Over."),
+        Line("harborYes", .harborOne, "Station Ludington, Harbor One. Will do. We'll search the beaches near the harbor. Over."),
+        Line("harborNo", .harborOne, "Station Ludington, Harbor One. Sorry, no crew right now. Over."),
+        Line("harborRough", .harborOne, "Station Ludington, Harbor One. It's too rough for us. Over."),
+        Line("harborAskStatus", .station, "Harbor One, Station Ludington. Request your status. Over."),
+        Line("harborStatus", .harborOne, "Station Ludington, Harbor One. Nothing yet, still searching. Fuel is at {fuel:fuel}. Over."),
+        Line("harborHome", .harborOne, "Station Ludington, Harbor One. Nothing sighted. Low on fuel, heading in. Over."),
+        Line("harborFound", .harborOne, "Station Ludington, Harbor One. We have your paddler. {how:how}. Heading in. Over."),
+        Line("harborRoger", .station, "Harbor One, Station Ludington, roger. We'll meet you at the dock. Out."),
         // Sector
         Line("window", .sector, "Station Ludington, Sector Lake Michigan. By our numbers the survival window is closing. Let us know when you're ready to make a recommendation. Over."),
         Line("rogerSector", .station, "Sector, Station Ludington, roger. We're still searching. Over."),

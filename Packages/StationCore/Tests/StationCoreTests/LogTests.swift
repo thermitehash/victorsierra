@@ -58,7 +58,7 @@ final class LogTests: XCTestCase {
     func testEveryoneYouAskAnswersSoon() {
         let asks = ["askKayak", "callCounty", "launch", "search", "recall", "askLink", "takeCall", "askRelay", "askCount", "askSee", "sayAgain", "phSee", "phWear", "phTime", "phAgain"]
         var met = Set<String>(), said = Set<String>()
-        for (edition, seeds) in [(Edition.phone, [1, 2, 5, 7, 11, 12] as [UInt64]), (.radio, [1, 2, 3, 4])] { for s in seeds {
+        for (edition, seeds) in [(Edition.phone, [1, 2, 5, 7, 11, 12, 13, 14, 17, 19] as [UInt64]), (.radio, [1, 2, 3, 4])] { for s in seeds {
             let g = Game(seed: s, edition: edition); g.reply(0); g.perform(.launch); g.perform(.county)
             var pick = Int(s)
             for _ in 0..<(100 * 12) where !g.isClosed {
@@ -213,5 +213,132 @@ final class DriftingPlanTests: XCTestCase {
         let old = #"{"kind":"victorSierra","center":{"x":1,"y":2},"reference":0,"heading":30,"spacing":900,"length":0,"width":0}"#
         let p = try JSONDecoder().decode(SearchPlan.self, from: Data(old.utf8))
         XCTAssertNil(p.passes); XCTAssertEqual(p.path.count, 10)
+    }
+}
+
+final class FuelTests: XCTestCase {
+    func testFasterBurnsMore() {
+        for k in stride(from: 0.0, to: 40, by: 1) { XCTAssertGreaterThan(Tuning.gallonsPerHour(k + 1), Tuning.gallonsPerHour(k)) }
+        XCTAssertEqual(Tuning.fuelGallons / Tuning.gallonsPerHour(25) * 25, 200, accuracy: 2)     // the published range
+    }
+    /// The crew says how much fuel they have on scene, warns before the limit, then heads home with fuel to spare.
+    func testCrewReportsFuelAndGoesHomeInTime() {
+        var warned = 0
+        for s in UInt64(1)...8 {
+            let g = Game(seed: s, edition: .kayak); g.reply(0); g.perform(.launch)
+            for _ in 0..<40 where g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+            guard g.state.boat.phase == .standingBy else { continue }
+            let p = SearchPlan(kind: .victorSierra, center: g.kayak.position + Vec(-9000, 0), reference: g.clock, heading: 0, spacing: Unit.nm)
+            g.order(p); var last = 1.0
+            for _ in 0..<720 where !g.isClosed && ![.returning, .refueling, .moored].contains(g.state.boat.phase) {
+                g.advance(60); if g.state.prompt != nil { g.reply(0) }
+                XCTAssertLessThanOrEqual(g.fuelLeft, last); last = g.fuelLeft
+                if g.state.boat.phase == .standingBy { g.order(SearchPlan(kind: .victorSierra, center: g.state.boat.position, reference: g.clock, heading: 0, spacing: Unit.nm / 2)) }
+            }
+            let lines = g.state.messages.map(\.line)
+            if let i = lines.firstIndex(of: "onScene") { XCTAssertEqual(lines[i + 1], "endurance", "seed \(s)") }
+            guard let home = lines.lastIndex(where: { $0 == "crewLimit" || $0 == "fuel" }) else { continue }
+            warned += 1
+            XCTAssertLessThan(lines.firstIndex(of: "low") ?? .max, home); XCTAssertEqual(lines.filter { $0 == "low" }.count, 1)
+            while g.state.boat.phase == .returning { g.advance(60) }
+            XCTAssertGreaterThan(g.fuelLeft, 0.15)
+        }
+        XCTAssertGreaterThan(warned, 0)
+    }
+    func testRunningOutOfFuelSendsThemHome() {
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.reply(0); g.perform(.launch)
+        for _ in 0..<40 where !g.state.boat.isOut { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        XCTAssertTrue(g.state.boat.isOut); g.state.boat.gallons = 84; g.advance(60)
+        XCTAssertEqual(g.state.boat.phase, .returning); XCTAssertTrue(g.state.messages.contains { $0.line == "fuel" })
+    }
+}
+
+final class PatrolTests: XCTestCase {
+    /// Runs a case where the station only asks the patrol, and gives back the lines heard.
+    private func ask(_ seed: UInt64, first: Bool = false, near: Int = 0, _ each: (Game) -> Void = { _ in }) -> Game {
+        let g = Game(seed: seed, edition: .kayak, isFirst: first); g.reply(1); g.perform(.patrol)
+        for _ in 0..<900 where !g.isClosed {
+            g.advance(60)
+            if let q = g.state.prompt { g.reply(q.replies.count > near && q.replies[0].line == "patrolBeach" ? near : 0) }
+            each(g)
+            if let p = g.state.patrol, [.home, .noCrew, .tooRough].contains(p.phase) { break }
+        }
+        return g
+    }
+    func testTheyAnswerAndDecideForThemselves() {
+        var ends: [String: Int] = [:]
+        for s in UInt64(1)...40 {
+            let g = ask(s), lines = g.state.messages.map(\.line), i = lines.firstIndex(of: "patrolAsk")!
+            let answer = lines[(i + 1)...].first { $0.hasPrefix("patrol") }
+            XCTAssertTrue(["patrolYes", "patrolNo", "patrolRough"].contains(answer), "seed \(s)")
+            ends[answer ?? "none", default: 0] += 1
+            if g.state.weather.month == 10 { XCTAssertEqual(answer, "patrolNo") }
+            if answer != "patrolYes" { XCTAssertFalse(g.available(.patrol).allowed) }
+        }
+        XCTAssertGreaterThan(ends["patrolYes"] ?? 0, 8); XCTAssertGreaterThan(ends["patrolNo"] ?? 0, 3)
+    }
+    /// They search in deep enough water, report their fuel, and go home with some left. Their searching narrows the likely area.
+    func testTheySearchReportAndGoHome() {
+        var home = 0, found = 0, reported = 0
+        for s in UInt64(1)...30 {
+            var last = 1.0
+            let g = ask(s, near: Int(s % 2)) { g in
+                guard let p = g.state.patrol, p.isOut else { return }
+                if p.phase != .recovering { XCTAssertGreaterThan(SeaChart.ludington.depth(p.position), 0, "seed \(s)") }
+                XCTAssertLessThanOrEqual(p.fuelLeft, last); last = p.fuelLeft
+            }
+            let lines = g.state.messages.map(\.line)
+            guard lines.contains("patrolOut") else { continue }
+            if lines.contains("patrolStatus") { reported += 1 }
+            if lines.contains("patrolHome") { home += 1; XCTAssertGreaterThan(g.state.patrol!.fuelLeft, 0.15); XCTAssertGreaterThan(g.searched, 0) }
+            if let i = lines.firstIndex(where: { ["patrolWell", "patrolPoor", "patrolLost"].contains($0) }) {
+                found += 1; XCTAssertEqual(g.state.outcome, ["patrolWell": .foundWell, "patrolPoor": .foundPoor, "patrolLost": .foundDeceased][lines[i]], "seed \(s)")
+            }
+        }
+        XCTAssertGreaterThan(home, 2); XCTAssertGreaterThan(found, 1); XCTAssertGreaterThan(reported, 2)
+    }
+    func testTheFirstCaseMeetsThem() {
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.perform(.patrol); g.reply(1)
+        for _ in 0..<90 where g.state.patrol?.phase != .searching { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        XCTAssertEqual(g.state.patrol?.phase, .searching)
+        g.perform(.patrol); g.advance(10); XCTAssertEqual(g.state.messages.last?.line, "patrolStatus")
+    }
+    /// Harbor One answers without a question, keeps near the harbor, and can make the rescue too.
+    func testHarborOneStaysNearTheHarbor() {
+        var out = 0, found = 0
+        for s in UInt64(1)...30 {
+            let g = Game(seed: s, edition: .kayak); g.reply(1); g.perform(.harborOne); g.advance(10)
+            XCTAssertTrue(["harborYes", "harborNo", "harborRough"].contains(g.state.messages.last?.line), "seed \(s)")
+            for _ in 0..<400 where !g.isClosed && [.asked, .preparing, .transit, .searching, .recovering, .returning].contains(g.state.harborOne?.phase) {
+                g.advance(60); if g.state.prompt != nil { g.reply(0) }
+                if let p = g.helpers.first, p.phase != .recovering { XCTAssertLessThan(p.position.distance(to: Place.harborEntrance), 6000, "seed \(s)"); XCTAssertGreaterThan(SeaChart.ludington.depth(p.position), 0) }
+            }
+            let lines = g.state.messages.map(\.line)
+            if lines.contains("harborHome") || lines.contains("harborRough") { out += 1 }
+            if lines.contains("harborFound") { found += 1; XCTAssertTrue([.foundWell, .foundPoor, .foundDeceased].contains(g.state.outcome)) }
+        }
+        XCTAssertGreaterThan(out, 3)
+        print("Harbor One finds", found, "of 30")
+    }
+    /// Both out at once with the station's own boat: one rescue, one ending.
+    func testAllThreeBoatsTogether() {
+        for s in UInt64(0)...8 {
+            let g = Game(seed: s, edition: .phone, isFirst: s == 0); g.perform(.patrol); g.perform(.harborOne)
+            _ = AutoPlay.run(g); let lines = g.state.messages.map(\.line)
+            XCTAssertTrue(g.isClosed)
+            XCTAssertLessThanOrEqual(lines.filter { ["foundWell", "foundPoor", "foundLost", "patrolWell", "patrolPoor", "patrolLost", "harborFound"].contains($0) }.count, 1, "seed \(s)")
+        }
+    }
+    /// Saves from before the patrol, and saves with it out, both open and carry on.
+    func testSavesWithAndWithoutThePatrol() throws {
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.perform(.patrol)
+        for _ in 0..<40 { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        let back = Game(state: try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(g.state)))
+        XCTAssertEqual(back.state.patrol, g.state.patrol)
+        for _ in 0..<20 { g.advance(60); back.advance(60) }
+        XCTAssertEqual(back.state.patrol, g.state.patrol); XCTAssertEqual(back.state.boat, g.state.boat)
+        var old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Game(seed: 3, edition: .phone).state)) as! [String: Any]
+        old["patrol"] = nil; old["harborOne"] = nil
+        XCTAssertNil(try JSONDecoder().decode(GameState.self, from: JSONSerialization.data(withJSONObject: old)).patrol)
     }
 }

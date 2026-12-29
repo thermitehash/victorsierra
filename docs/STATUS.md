@@ -8,7 +8,7 @@
 | 4 | A chart of the whole width of the lake, waves that zoom with it, a chart that moves to each event, a radio that slides away, and the real Station Ludington | commit [`897f966`](https://github.com/thermitehash/victorsierra/tree/897f966d58751446be13a678d51fbc11e666d345) |
 | 5 | Fixes from playing build 4: calls that play by themselves, words that follow the voice, a crash in the plan controls, and a Victor Sierra that starts down the drift | commit [`f400917`](https://github.com/thermitehash/victorsierra/tree/f400917925ede81022c01e7c2c158fc1b2782d80) |
 | 6 | Fixes from playing build 5: everyone you ask answers right away, the boat heads out after launch with a countdown over the station, and search plans you can turn, snap and change with the radio away | commit [`114f44f`](https://github.com/thermitehash/victorsierra/tree/114f44f3a5c84aa01433bef74082ca41ba671d65) |
-| 7 | Search plans drawn as the real path over the drifting water, a second Victor Sierra pass, and a choice of what to search next | not uploaded yet |
+| 7 | Search plans drawn as the real path over the drifting water, a second Victor Sierra pass, a choice of what to search next, fuel by speed with radio reports, and two local boats to ask for help | not uploaded yet |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 

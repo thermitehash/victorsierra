@@ -32,12 +32,13 @@ public enum Tuning {
 
     // MARK: Spotting people from a small boat
 
-    /// Sweep width for a person in the water by day, no life jacket, calm. SOURCE, to be rechecked: Coast Guard search planning tables.
-    static let sweepPerson = 0.20 * Unit.nm
+    /// Sweep width for a person in the water by day, from a small boat, calm: 0.2 miles in 1 to 3 miles of visibility, 0.3 in 5 or more.
+    /// SOURCE: SAR Addendum M16130.2D, table H-19.
+    static func sweepPerson(visibilityNM v: Double) -> Double { (0.2 + 0.1 * min(max((v - 3) / 2, 0), 1)) * Unit.nm }
     static let sweepLifeJacket = 1.35        // GUESS
     static let sweepBrightClothing = 1.15   // GUESS
     static let sweepNight = 0.3             // GUESS, searchlight and night glasses together
-    /// SOURCE, to be rechecked: wind over 15 kt or seas over 3 ft halve it; over 25 kt or 5 ft quarter it.
+    /// SOURCE: the same manual, table H-10: wind over 15 kt or seas over 3 ft halve it; over 25 kt or 5 ft quarter it.
     static let sweepModerate = 0.5
     static let sweepRough = 0.25
     /// Chance of seeing someone the boat passes right over: 1 - exp(-this). GUESS.
@@ -47,15 +48,40 @@ public enum Tuning {
 
     // MARK: The 29-foot boat
 
-    /// SOURCE: Coast Guard fact sheet lists over 40 knots, and 6-foot seas as the limit.
+    /// SOURCE: data sheet "Nominal 29 Ft RB-S II Information": 6-foot seas, 25 knots of wind, 45 knots at most, 25 cruising.
     static let boatSeaLimitFeet = 6.0
-    static let boatWindLimitKnots = 30.0    // GUESS
+    static let boatWindLimitKnots = 25.0
     /// SOURCE: Station Annapolis gives an average near 10 minutes from the call to launching (SpinSheet, node 120397). The limit
     /// is 30 minutes (Search and Rescue Manual Addendum, CI 16130.2G, PPO-7).
     static let launchMinutes = 10.0
     static let kayakCheckMinutes = 2.0      // GUESS: how long a boat takes to look over a kayak beside it
-    static let enduranceHours = 6.0         // GUESS
+    /// Hours a crew may stay out in a day. SOURCE: BOAT Manual volume I, M16114.32A, page 2-50, boats under 30 feet.
+    static func crewHours(seasFeet s: Double) -> Double { s < 4 ? 8 : 6 }
+    /// Gallons aboard. SOURCE: the same data sheet: 110-gallon tanks and 200 nautical miles at 25 knots. Tanks are kept near 95 percent
+    /// (BOAT Manual volume II, M16114.33, engineer tasks for other boats).
+    static let fuelGallons = 105.0
+    static let fuelReserve = 0.2            // GUESS: share of the tank kept back
+    /// Gallons an hour by speed. The 25-knot figure follows from the range above. The others are GUESSES around it.
+    static func gallonsPerHour(_ knots: Double) -> Double {
+        let table: [(Double, Double)] = [(0, 1.5), (6, 3.5), (10, 7), (12, 8), (25, 13.1), (32, 20), (40, 32)]
+        guard let i = table.indices.dropLast().first(where: { knots <= table[$0 + 1].0 }) else { return table.last!.1 }
+        let (a, b) = (table[i], table[i + 1]); return a.1 + (b.1 - a.1) * (knots - a.0) / (b.0 - a.0)
+    }
+    static let lowWarningMinutes = 30.0     // GUESS: how long before turning back the crew says so
     static let turnaroundMinutes = 45.0     // GUESS
+
+    // MARK: The sheriff's Marine Patrol, and the city's Harbor One
+    // SOURCE: Mason County Press, June 13 and July 5, 2025, and May 11, 2026: a 25-foot boat for Lake Michigan, one full-time and
+    // five seasonal deputies, two aboard on a patrol, June to August busiest, and a night rescue. No published hours, limits, tank or call sign.
+    /// Chance a crew is free, by month and by day or night. Off the water from October to April. GUESS.
+    static func patrolFree(month: Int, dark: Bool) -> Double { (6...8).contains(month) ? (dark ? 0.5 : 0.85) : month == 5 || month == 9 ? (dark ? 0.3 : 0.6) : 0 }
+    static let patrolMinutes = 10.0         // GUESS: from the harbor, with the crew nearby
+    static let patrolGallons = 100.0        // GUESS
+    /// SOURCE for Harbor One: city of Ludington, Marine Patrol page: a 26-foot fire and police boat with twin 225s that works in and
+    /// around the harbor. Its limits, tank and hours aren't published, so it shares the numbers here. GUESS.
+    static let harborSeaLimitFeet = 4.0
+    static let patrolLookout = 0.8          // GUESS: two people watch less water than four
+
     static let datumDriftLeadMinutes = 5.0
     /// The search that follows a Victor Sierra: lane width in sweep widths, and the largest expanding square.
     static let nextLanes = 1.0, squareLargestNM = 5.0   // GUESS

@@ -86,7 +86,7 @@ Things to tell me:
 7. Slide the radio away while planning. Turn the plan by a corner, drag its ring onto the kayak, change its size, and send it from the strip at the bottom.
 8. Ask the instructor from the key beside ORDERS, and from the cap key on the chart.
 
-## Build 7, search plans that move with the water
+## Build 7, search plans that move with the water, fuel, and boats to ask for help
 
 1. Plan a Victor Sierra. The path on the chart should be stretched down the drift, with a lighter second pass turned thirty degrees.
 2. Send it and watch. The solid line the boat leaves should follow the dashed path you were shown.
@@ -94,4 +94,9 @@ Things to tell me:
 4. Near the end, 29500 asks for an expanding square or parallel tracks. Pick one. In another case, don't answer: they should start the square.
 5. Try to plan close to the beach with an onshore wind. The crew should refuse if the plan would drift into the shallows.
 6. Look at the hatching where the boat has searched. The thin part should drift with the water.
-7. Turn a stretched plan by a corner. Does it still feel easy to grab?
+7. Turn a stretched plan by a corner. The circles are smaller but catch a finger from just as far. Does it still feel easy to grab?
+8. Slide the radio away while planning. The keys are along the top and the words along the bottom, with the plan between them.
+9. When 29500 starts a search it should say how long it can stay. On a long search it calls "operations normal" with its fuel as that drops, then warns you about thirty minutes before it must go in.
+10. In ORDERS, call Marine Patrol. They may say no. If they come, ask them to search the beach or around the kayak, then call again for their status.
+11. Call Harbor One too. It stays near the harbor. Both boats show on the chart as green triangles with their names.
+12. Do the two new voices sound right next to the others?

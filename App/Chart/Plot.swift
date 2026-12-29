@@ -111,7 +111,7 @@ struct Plot {
     private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
         let (rest, leg) = g.planAhead; guard rest.count > 1, let plan = g.state.plan else { return }
         let now = legsNow(plan, leg, rest.count)
-        if now < rest.count - 1 { c.stroke(path(Array(rest[now...]), s), with: .color(Ink.blue.opacity(0.5)), style: StrokeStyle(lineWidth: 1, lineJoin: .round, dash: [2, 3])) }
+        if now < rest.count - 1 { c.stroke(path(Array(rest[now...]), s), with: .color(Ink.blue.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [3, 2.5])) }
         c.stroke(path(Array(rest[...now]), s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5]))
         // On plotters a monitored route has a circle at each turn.
         let sym = SeaLook.symbols(view.zoom)
@@ -135,18 +135,18 @@ struct Plot {
         let plan = g.flown(d), all = g.groundTrack(plan).points, p = Array(all[...legsNow(plan, 1, all.count)])
         if p.count < all.count {
             let again = path(Array(all[(p.count - 1)...]), s)
-            c.stroke(again, with: .color(Ink.paper.opacity(0.6)), style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
-            c.stroke(again, with: .color(Ink.blue.opacity(0.6)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [2, 3]))
+            c.stroke(again, with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineJoin: .round))
+            c.stroke(again, with: .color(Ink.blue.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round, dash: [3, 2.5]))
         }
         c.stroke(path([d.center, p[0]], s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1, dash: [1.5, 2.5]))
         c.stroke(path(p, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         c.stroke(path(p, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round, dash: [6, 3]))
         legNumbers(&c, s, p, count: d.kind == .victorSierra ? 9 : 4)
         kayakMark(&c, view.point(g.kayak.position, s))
-        // Round grips to turn it by.
+        // Round grips to turn it by. They look small, but a finger catches one from 32 points away.
         for k in d.corners {
-            let a = view.point(p[k], s), r = CGRect(x: a.x - 6.5, y: a.y - 6.5, width: 13, height: 13)
-            c.fill(Path(ellipseIn: r), with: .color(Ink.paper)); c.stroke(Path(ellipseIn: r), with: .color(Ink.blue), lineWidth: 2.2)
+            let a = view.point(p[k], s), r = CGRect(x: a.x - 3.5, y: a.y - 3.5, width: 7, height: 7)
+            c.fill(Path(ellipseIn: r), with: .color(Ink.paper)); c.stroke(Path(ellipseIn: r), with: .color(Ink.blue), lineWidth: 1.6)
         }
         let q = view.point(d.center, s)
         c.stroke(Path(ellipseIn: CGRect(x: q.x - 15, y: q.y - 15, width: 30, height: 30)), with: .color(Ink.blue), lineWidth: 1.4)
@@ -178,6 +178,7 @@ struct Plot {
         list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: "KAYAK \(Clock.text(g.kayak.time))", second: "Found here, empty", color: Ink.red))
         let b = g.state.boat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
+        for p in g.helpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
@@ -242,6 +243,8 @@ struct Plot {
         }
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses.
+        // These boats belong to someone else, so each is always the plain mark a plotter gives another vessel.
+        for p in g.helpers { c.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.state.boat, q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         if sym < 1 {

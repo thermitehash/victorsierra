@@ -32,7 +32,7 @@ struct TableView: View {
                     .clipped()
                 if away, model.screen == .plan {
                     Planner(tone: Tone(night: model.isNight(system: scheme == .dark)), isBar: true)
-                        .frame(width: g.size.width, height: g.size.height - 12, alignment: .bottom).transition(.opacity)
+                        .frame(width: g.size.width, height: g.size.height).transition(.opacity)
                 }
                 ChartKeys()
                     .frame(width: 220, height: g.size.height, alignment: .topTrailing)

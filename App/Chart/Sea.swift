@@ -63,6 +63,16 @@ extension GraphicsContext {
         c.stroke(Path { $0.move(to: CGPoint(x: -r, y: y)); $0.addLine(to: CGPoint(x: r, y: y)); $0.move(to: CGPoint(x: 0, y: y - r)); $0.addLine(to: CGPoint(x: 0, y: y + r)) }, with: .color(black), lineWidth: 0.75)
     }
 
+    /// Another vessel reporting its position (same circular): a sharp triangle with a heading line and a dashed course line.
+    mutating func otherVessel(at q: CGPoint, heading: Double, vector: Double) {
+        var c = self; c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(heading))
+        let ink = Color(red: 0.05, green: 0.36, blue: 0.24)
+        let hull = Path { $0.move(to: CGPoint(x: 0, y: -9)); $0.addLine(to: CGPoint(x: 4.8, y: 7)); $0.addLine(to: CGPoint(x: -4.8, y: 7)); $0.closeSubpath() }
+        c.stroke(Path { $0.move(to: CGPoint(x: 0, y: -9)); $0.addLine(to: CGPoint(x: 0, y: -18)) }, with: .color(ink), lineWidth: 1)
+        if vector > 18 { c.stroke(Path { $0.move(to: CGPoint(x: 0, y: -18)); $0.addLine(to: CGPoint(x: 0, y: -vector)) }, with: .color(ink), style: StrokeStyle(lineWidth: 1.4, dash: [3.2, 3.6])) }
+        c.fill(hull, with: .color(Color(red: 0.93, green: 0.95, blue: 0.9))); c.stroke(hull, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineJoin: .miter))
+    }
+
     /// Event mark (same circular): a rectangle with a diagonal line, explained by the label beside it. For the empty kayak.
     mutating func eventMark(at q: CGPoint) {
         let black = Color(red: 0.09, green: 0.094, blue: 0.106)

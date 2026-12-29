@@ -87,6 +87,18 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 | Every action has a button | Dragging and pinching stay shortcuts, so a keyboard, trackpad or Pencil works too |
 | Saved cases carry a version number | A case can then move between devices, or survive an update, without breaking |
 
+## Build 7: fuel, and other people's boats
+
+Heather, December 29, 2026: "Track fuel for all rescue assets and have them report via radio status when appropriate. Add ludington harbor patrol as a non controlled asset to interact with." Heather then picked both real boats, the sheriff's Marine Patrol and the city's Harbor One.
+
+- Faster running burns more. A crew goes home for fuel or for its hours, whichever comes first.
+- 29500 gives its endurance when a search starts, its fuel when that drops a quarter, and a warning before it leaves.
+- The station asks the other two boats and never orders them. They can say no, and they choose their own track and when to stop.
+- They can make the rescue. Their searching counts in the likely area like any other.
+- They aren't graded, because whether they come is luck.
+- Asking never changes anything else in the case, so two players on the same case still meet the same one.
+- In the first case the Marine Patrol always has a crew, so a new player meets them.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
@@ -99,4 +111,4 @@ Heather, December 28, 2026, after asking what the red shape at the harbor was: t
 ## Left out on purpose
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
-- Helicopters, other boats, and more kinds of calls. Also phase 3.
+- Helicopters and more kinds of calls. Also phase 3.
