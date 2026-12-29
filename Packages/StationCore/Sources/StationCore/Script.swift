@@ -81,7 +81,7 @@ public enum Script {
         Line("rogerCounty", .station, "County, Station Ludington. Copy all, thank you."),
         Line("safe", .county, "Station Ludington, County. Good news. Your paddler is safe ashore. They swam in, walked to a house, and called us. Cold, but fine."),
         Line("wasHome", .county, "Station Ludington, County. Good news. We found the owner at home. The kayak blew off the beach and they never knew it was gone."),
-        Line("broadcast", .station, "Pan-pan, pan-pan, pan-pan. All stations, all stations, all stations. This is Station Ludington, Station Ludington, Station Ludington. Break. An empty yellow kayak was found adrift off Ludington. A person may be in the water. Vessels in the area are asked to keep a sharp lookout, assist if possible, and report all sightings to Station Ludington. Out."),
+        Line("broadcast", .station, "Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break. An empty yellow kayak was found adrift off Ludington. A person may be in the water. Vessels in the area are asked to keep a sharp lookout, assist if possible, and report all sightings to Station Ludington. Out."),
         Line("sighted", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We saw someone paddling a yellow kayak at about {time:#}, about {miles:count} miles {direction:direction} of {mark:mark}. Over."),
         Line("rogerKestrel", .station, "Kestrel, Station Ludington, roger. That helps, thank you. Station Ludington, out."),
         // The boat

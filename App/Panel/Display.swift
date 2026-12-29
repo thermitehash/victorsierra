@@ -196,7 +196,6 @@ struct OrdersList: View {
                     let a = g.available(o)
                     Row(title: o.title, note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
                 } }
-                Row(title: "Ask your instructor", note: "Short lessons that fit this case. Time stops.", tone: tone, id: "instructor") { model.openLessons() }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
     }

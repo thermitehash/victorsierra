@@ -263,7 +263,7 @@ final class GameModel {
         let new = ids.filter { !heard.contains($0) }
         if !new.isEmpty { career.heard = (career.heard ?? []) + new; store.save(career) }
     }
-    func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons }
+    func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons; radioAway = false }
     func open(_ l: Lesson) { pauseForLesson(); lesson = l; step = 0; screen = .lesson; teach() }
     /// The lesson that fits the plan on the chart.
     func openBestLesson() { if let l = lessonList.first { open(l) } }

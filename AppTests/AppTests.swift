@@ -162,6 +162,11 @@ final class AppTests: XCTestCase {
         m.closeLessons(); XCTAssertEqual(m.screen, .plan); XCTAssertTrue(m.radioIsAway, "the radio goes back where it was")
         m.setKind(kind); m.setKind(other); XCTAssertEqual(m.screen, .plan)
     }
+    func testTheInstructorCanBeAskedFromTheChart() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.toggleRadio(); m.openLessons()
+        XCTAssertEqual(m.screen, .lessons); XCTAssertFalse(m.radioIsAway, "the lessons are on the radio's screen"); XCTAssertEqual(m.rate, .paused); XCTAssertFalse(m.lessonList.isEmpty)
+        m.closeLessons(); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live)
+    }
     func testAnOrderStartsAPausedClock() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.setRate(.paused); m.perform(.county)
         XCTAssertEqual(m.rate, .live)

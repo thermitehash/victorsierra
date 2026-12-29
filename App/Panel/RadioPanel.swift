@@ -55,7 +55,9 @@ struct RadioPanel: View {
         case .home: model.hasCase ? Key(title: "CONTINUE") { model.continueCase() } : Key(title: "NEW CASE") { model.newCase() }
         case .log:
             if model.review != nil { Key(title: "REVIEW", flashing: true) { model.screen = .review } }
-            else { Key(title: "REPLY", enabled: model.game?.state.prompt != nil, flashing: model.game?.state.prompt != nil) { model.screen = .reply } }
+            // Someone waiting for an answer comes first. Otherwise this key asks the instructor.
+            else if model.game?.state.prompt != nil { Key(title: "REPLY", flashing: true) { model.screen = .reply } }
+            else { Key(title: "INSTRUCTOR") { model.openLessons() } }
         case .plan: Key(title: "SEND", enabled: model.draft != nil) { model.sendPlan() }
         case .review: Key(title: "DONE") { model.putAwayReview() }
         case .confirmSuspend: Key(title: "SUSPEND") { model.suspend() }
@@ -85,7 +87,7 @@ struct RadioPanel: View {
     private func bigKey(_ r: CGRect, _ k: Key, _ tone: Tone, id: String) -> some View {
         Button(action: k.action) {
             Text(k.title).font(.radio(21, bold: true)).foregroundStyle(tone.legend.opacity(k.enabled ? 1 : 0.35))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 5).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(Pressed(corner: 7)).disabled(!k.enabled)
         .overlay { if k.flashing { Glow(color: tone.amber).allowsHitTesting(false) } }

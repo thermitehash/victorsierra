@@ -58,12 +58,13 @@ Heather asked for and approved these on December 28, 2026.
 | An order or a reply starts a paused clock | Otherwise nobody can answer | `GameModel.swift` |
 | Nobody says what the crew is wearing | Heather: "Uniforms don't need to be said as being worn" | `Script.swift` |
 | Everyone who is asked for something answers within 20 seconds, even if the result takes longer | Heather: "When I ask second wind to look the kayak over why don't they respond!" | `Game.swift`, `Script.swift` |
-| The urgent broadcast follows the handbook: each group three times, the station's name three times, then "break", in a calm voice with a clear gap after each "pan-pan" | Heather: "Pan pan spacing isn't realistic and voice it too urgent" | `Script.swift`, recordings |
+| The urgent broadcast says "pan-pan" three times, then who is called and who is calling once each, in a steady voice with a clear gap after each "pan-pan". The handbook says each three times | Heather: "Only needs calling and receiving stations once" and "Pan pan b" | `Script.swift`, recordings |
 | With no plan yet, the boat heads for the kayak's reported position. An orange box over the station counts down to launch | Heather: "Why do I not see the boat start heading towards the site after I launch it?" and "Put countdown over its launch location in Orange box?" | `Game.swift`, `Plot.swift` |
 | Hearing an old call again, a lesson or leaving the app no longer drops the calls still waiting | Heather did not hear 29500 answer the launch | `GameModel.swift`, `RadioVoice.swift` |
 | No chance of success on screen during a case. The game still works it out, and the review shows it | Heather: "Shouldn't have a live probability of finding percentage" and "Can know in background" | `Display.swift`, `Review.swift` |
 | A plan turns by any corner, with the angle by the finger, and catches on the kayak or the datum. With the radio away, its controls sit along the bottom of the chart | Heather, after build 5 | `ChartView.swift`, `Display.swift` |
 | The instructor explains the chart markings and each pattern the first time they appear, with a skip | Heather: "Instructor should explain each on first load" | `Lesson.swift`, `GameModel.swift` |
+| The instructor has their own key beside ORDERS, which turns into REPLY while someone waits, and a key on the chart | Heather: "Asking instructor shouldn't be under orders but it's own top menu" | `RadioPanel.swift`, `ChartKeys.swift` |
 | County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
 | Victor Sierra's first leg points down the expected drift, or north if there is almost none. A second one in a row is turned 30° right | The search guide in `SOURCES.md` | `Game.swift` |
 

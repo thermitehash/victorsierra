@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The two rubber keys on the chart's right edge: slide the radio away or back, and return to the last event.
+/// The rubber keys on the chart's right edge: slide the radio away or back, return to the last event, and ask the instructor.
 struct ChartKeys: View {
     @Environment(GameModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -14,6 +14,7 @@ struct ChartKeys: View {
                     key(model.radioIsAway ? "chevron.left" : "chevron.right", tone, lit: call != nil, id: "radio", name: model.radioIsAway ? "Bring the radio back" : "Slide the radio away") { model.toggleRadio() }
                 }
                 key("scope", tone, lit: !model.centered, id: "recenter", name: model.centered ? "Show the whole search" : "Return to the last event") { model.recenter() }
+                if ![.lesson, .lessons].contains(model.screen) { key("graduationcap.fill", tone, lit: false, id: "instructor", name: "Ask your instructor. Time stops") { model.openLessons() } }
             }
             .padding(.top, 14).padding(.trailing, 10)
         }
