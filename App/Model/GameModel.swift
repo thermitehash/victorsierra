@@ -119,7 +119,7 @@ final class GameModel {
         radio.stop(); held = []; spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
     }
-    func continueCase() { screen = .log; rate = .paused }
+    func continueCase() { screen = .log; rate = .live }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
@@ -129,10 +129,14 @@ final class GameModel {
     func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
     func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
-    /// Time and the voice stop while another app is in front, and go on from the same place. Leaving can be reported twice.
-    func leave() { save(); radio.pause(); if rate != .paused { awayRate = rate; rate = .paused } }
-    func resume() { lastTick = Date(); if let r = awayRate { rate = r; awayRate = nil }; radio.resume() }
-    @ObservationIgnored private var awayRate: Rate?
+    /// Only another app stops the case. A banner, Notification Center or the app switcher makes the app inactive for a moment.
+    func follow(_ phase: ScenePhase) {
+        switch phase { case .background: leave(); case .active: resume(); default: break }
+    }
+    /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
+    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = true; rate = .paused } }
+    func resume() { lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
+    @ObservationIgnored private var wasRunning = false
 
     // MARK: Events on the chart
 
@@ -352,7 +356,7 @@ final class GameModel {
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
-        if name == "clocks" { g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
+        if name == "clocks" { g.perform(.launch); g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         if name == "patrol" || name == "askpatrol" {
             g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }

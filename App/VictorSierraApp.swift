@@ -11,7 +11,7 @@ struct VictorSierraApp: App {
                 .environment(model)
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
-                .onChange(of: phase) { _, now in if now != .active { model.leave() } else { model.resume() } }
+                .onChange(of: phase) { _, now in model.follow(now) }
         }
     }
 }

@@ -62,10 +62,10 @@ public struct Lesson: Identifiable, Sendable {
             g.datum.map { "The kayak was found at \(Clock.text(g.kayak.time)). The datum is now \(miles($0.distance(to: g.kayak.position))) miles from there." }
         }),
         Lesson(id: "datum", title: "What is a datum?", steps: [
-            "Datum is the word for our best estimate of where they are right now. On your chart, it is the small square.",
+            "Datum means the most likely place they are right now, after correcting for drift. On your chart, it is the small square.",
             "We start at the last place we trust, then add the drift since then. Wind and current keep moving them. So the datum keeps moving too.",
             "It is an estimate, not a sighting. They could be anywhere in the red area. The more time goes by, the less sure we are, and the wider we search.",
-        ], sources: ["National SAR Supplement glossary"], priority: { _, _ in 56 }, here: { g, _ in
+        ], sources: ["Auxiliary search and rescue fundamentals 013-07"], priority: { _, _ in 56 }, here: { g, _ in
             g.datum.map { let c = Clock.coordinate($0); return "At \(Clock.text(g.clock)) the datum is \(c.0) north, \(c.1) west." } ?? "There is no datum right now. The likely area may be ashore."
         }),
         Lesson(id: "pattern", title: "Which pattern to use", steps: [

@@ -107,7 +107,9 @@ Things to tell me:
 2. Zoom in and out with Marine Patrol, Harbor One and Second Wind showing. They are gray boats up close and green triangles farther out, changing at the same zoom as 29500.
 3. In the first case, take the suggested Victor Sierra. It should have room for both passes.
 4. While someone is talking, go to another app and come back. The call should go on from about where it stopped, not start over.
-5. Launch 29500, then leave during the orange countdown and come back. The countdown should go on by itself, at the same speed. A case you paused stays paused.
+5. Launch 29500, then go to another app during the orange countdown and come back. The case should go on by itself, live. A case you paused stays paused. Pulling down Notification Center should not stop it at all.
 6. Call Marine Patrol. When they agree to come, a gray countdown shows by the station until they leave the harbor. Harbor One gets its own. With 29500 getting ready too, the boxes stack and none covers another.
-7. Listen to the calls to Marine Patrol and Harbor One. They should sound like a station talking to another agency.
+7. Listen to the calls to Marine Patrol and Harbor One. They should sound like a station talking to another agency. Neither boat gives its fuel. Each says once when it has about thirty minutes left to search.
 8. Tap the instructor and pick "What is a datum?"
+9. Tap MENU, then CONTINUE. The case should start live, not paused. It should also be live when you reopen the app and tap CONTINUE.
+10. Open the instructor and close it. The case should go back to the speed it had.

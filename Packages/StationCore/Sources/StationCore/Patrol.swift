@@ -18,7 +18,9 @@ public struct Patrol: Codable, Equatable, Sendable {
     /// What the station asked for. With no answer they search near the beach, where they know the water.
     var nearKayak = false
     /// The boat has been out on other work, so the tank is not full.
-    var gallons = 0.0, toldFuel = 0
+    var gallons = 0.0
+    /// Set once they have said their time is short. Older saves have no value.
+    var saidLow: Bool?
     var sweeps: [Sweep] = []
     init(_ o: Owner) { owner = o }
     public var isOut: Bool { [.transit, .searching, .recovering, .returning].contains(phase) }
@@ -54,7 +56,7 @@ extension Game {
     func handlePatrol(_ e: Scheduled.Event, _ value: Int) {
         guard let o = Patrol.Owner(rawValue: value), var p = state[keyPath: o.place] else { return }
         if e == .patrolStatus {
-            if [.transit, .searching].contains(p.phase) { reportPatrol(o) }
+            if [.transit, .searching].contains(p.phase) { say(o.line + "Status") }
             return
         }
         // Its own dice, so asking never changes what else happens in the case. The first case always has a crew, to meet them.
@@ -68,10 +70,6 @@ extension Game {
         state[keyPath: o.place] = p
         if o == .city { say("harborYes"); return }
         ask(say("patrolYes"), [Reply(label: "Close to the beach", line: "patrolBeach", effect: .beach), Reply(label: "Around the kayak", line: "patrolKayak", effect: .kayakArea)])
-    }
-    private func reportPatrol(_ o: Patrol.Owner) {
-        guard let p = state[keyPath: o.place] else { return }
-        state[keyPath: o.place]!.toldFuel = Self.fuelStep(p.fuelLeft); say(o.line + "Status", Self.fuelWord(p.fuelLeft))
     }
 
     /// Where the patrol looks: two lanes along the beach, or a square around where the kayak was found. Harbor One
@@ -107,12 +105,12 @@ extension Game {
         case .preparing:
             guard t >= p.until else { return }
             p.path = patrolPath(nearKayak: p.nearKayak, o); p.leg = 0; p.position = Place.harborEntrance
-            p.phase = p.path.isEmpty ? .home : .transit; p.toldFuel = Self.fuelStep(p.fuelLeft)
+            p.phase = p.path.isEmpty ? .home : .transit
             state[keyPath: place] = p
             guard o == .sheriff else { return }
             // The question about where to look is closed once they leave.
             if state.prompt?.replies.contains(where: { $0.effect == .beach }) == true { state.prompt = nil }
-            if p.phase == .transit { say("patrolOut", Self.fuelWord(p.fuelLeft)) }
+            if p.phase == .transit { say("patrolOut") }
             return
         case .recovering:
             if t >= p.until { let v = state.truth; close(v.alive(p.until) ? (v.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
@@ -142,9 +140,12 @@ extension Game {
         guard state[keyPath: place]!.phase != .recovering else { return }
         let way = Router.route(from: p.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
         let need = Router.length(from: p.position, way) / (fast * Unit.knot) / 3600 * Tuning.gallonsPerHour(fast)
-        if isRough(o) || p.gallons - need < Tuning.patrolGallons * Tuning.fuelReserve {
+        let spare = p.gallons - need - Tuning.patrolGallons * Tuning.fuelReserve
+        if isRough(o) || spare < 0 {
             state[keyPath: place]!.phase = .returning; state[keyPath: place]!.route = way; say(o.line + (isRough(o) ? "Rough" : "Home"))
-        } else if Self.fuelStep(p.fuelLeft) > p.toldFuel { reportPatrol(o) }
+        } else if p.phase == .searching, p.saidLow != true, spare / Tuning.gallonsPerHour(slow) * 60 < Tuning.lowWarningMinutes {
+            state[keyPath: place]!.saidLow = true; say(o.line + "Low")       // at once, if they came out with less than that
+        }
     }
     /// The same spotting curve as the station's own boat, with fewer eyes aboard.
     private func lookFromPatrol(_ run: Double, _ place: WritableKeyPath<GameState, Patrol?>) {

@@ -309,13 +309,36 @@ final class PatrolTests: XCTestCase {
             }
             let lines = g.state.messages.map(\.line)
             guard lines.contains("patrolOut") else { continue }
-            if lines.contains("patrolStatus") { reported += 1 }
+            if lines.contains("patrolLow") { reported += 1 }
             if lines.contains("patrolHome") { home += 1; XCTAssertGreaterThan(g.state.patrol!.fuelLeft, 0.15); XCTAssertGreaterThan(g.searched, 0) }
             if let i = lines.firstIndex(where: { ["patrolWell", "patrolPoor", "patrolLost"].contains($0) }) {
                 found += 1; XCTAssertEqual(g.state.outcome, ["patrolWell": .foundWell, "patrolPoor": .foundPoor, "patrolLost": .foundDeceased][lines[i]], "seed \(s)")
             }
         }
         XCTAssertGreaterThan(home, 2); XCTAssertGreaterThan(found, 1); XCTAssertGreaterThan(reported, 2)
+    }
+    /// Heather, December 29: they say nothing about fuel, only once that their time is short.
+    func testTheyWarnOnceBeforeGoingInAndNeverGiveTheirFuel() {
+        var warned = [0, 0]
+        for s in UInt64(1)...30 {
+            let g = Game(seed: s, edition: .kayak); g.reply(1); g.perform(.patrol); g.perform(.harborOne)
+            for _ in 0..<400 where !g.isClosed { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+            for (i, name) in ["patrol", "harbor"].enumerated() {
+                let said = g.state.messages.filter { $0.line.hasPrefix(name) }, lines = said.map(\.line)
+                for m in said where m.line != name + "Home" { XCTAssertFalse(m.text.lowercased().contains("fuel"), m.text) }
+                XCTAssertLessThanOrEqual(lines.filter { $0 == name + "Low" }.count, 1, "seed \(s)")
+                guard let home = said.first(where: { $0.line == name + "Home" }) else { continue }
+                guard let low = said.first(where: { $0.line == name + "Low" }) else { XCTFail("\(name) went in without a warning, seed \(s)"); continue }
+                XCTAssertLessThan(low.time, home.time); XCTAssertLessThan(home.time - low.time, 45 * 60, "seed \(s)"); warned[i] += 1
+            }
+        }
+        XCTAssertGreaterThan(warned[0], 2); XCTAssertGreaterThan(warned[1], 2); print("Warned:", warned)
+    }
+    /// A case saved by build 7 has a fuel step that is no longer used, and no warning.
+    func testBuild7PatrolsStillOpen() throws {
+        var p = Patrol(.sheriff); p.gallons = 40
+        var d = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any]); d["saidLow"] = nil; d["toldFuel"] = 2
+        XCTAssertEqual(try JSONDecoder().decode(Patrol.self, from: JSONSerialization.data(withJSONObject: d)), p)
     }
     func testTheFirstCaseMeetsThem() {
         let g = Game(seed: 0, edition: .kayak, isFirst: true); g.perform(.patrol); g.reply(1)

@@ -170,9 +170,31 @@ final class AppTests: XCTestCase {
     func testTheLaunchClockGoesOnAfterAnotherApp() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.perform(.launch); m.setRate(.live)
         XCTAssertNotNil(m.game?.launchCountdown)
-        m.leave(); m.leave(); XCTAssertEqual(m.rate, .paused)
-        m.resume(); XCTAssertEqual(m.rate, .live)
-        m.setRate(.paused); m.leave(); m.resume(); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
+        m.follow(.inactive); XCTAssertEqual(m.rate, .live, "a banner does not stop the case")
+        m.follow(.background); m.follow(.background); XCTAssertEqual(m.rate, .paused)
+        let left = m.game!.launchCountdown!
+        m.follow(.inactive); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5)); XCTAssertLessThan(m.game!.launchCountdown!, left - 0.5, "the countdown goes on")
+        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        m.setRate(.paused); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
+    }
+    /// Heather, December 29: "Auto pauses too often. Should go live when you tap a continue."
+    func testContinueStartsTheCaseLive() {
+        let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.setRate(.paused); m.save()
+        let again = GameModel(store: s, arguments: []); XCTAssertTrue(again.hasCase); XCTAssertEqual(again.screen, .home)
+        again.continueCase(); XCTAssertEqual(again.rate, .live); XCTAssertEqual(again.screen, .log)
+        let clock = again.game!.clock; again.screen = .home       // the menu
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6)); XCTAssertEqual(again.game!.clock, clock, "the case waits under the menu")
+        again.continueCase(); XCTAssertEqual(again.rate, .live)
+    }
+    func testTheInstructorGivesBackTheSpeed() {
+        let m = GameModel(store: store(), arguments: []); m.newCase()
+        for r in [Rate.live, .fast, .paused] {
+            m.setRate(.live); if r != .live { m.setRate(r) }
+            m.openLessons(); XCTAssertEqual(m.rate, .paused); m.open(m.lessonList[0]); XCTAssertEqual(m.rate, .paused)
+            m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "still with the instructor")
+            m.closeLessons(); XCTAssertEqual(m.rate, r)
+        }
     }
     func testTheFirstLegTurnsBothWays() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"])
