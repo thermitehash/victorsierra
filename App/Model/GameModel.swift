@@ -68,6 +68,10 @@ final class GameModel {
 
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
+        #if DEBUG
+        // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
+        if let r = Self.heldRate, game?.isClosed == false { rate = r }
+        #endif
         speak(); follow()
         let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
         metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
@@ -81,6 +85,9 @@ final class GameModel {
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
     }
+    #if DEBUG
+    private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
+    #endif
     /// A boat turns at most twelve degrees a second of case time, and always takes a moment on the screen. GUESS, for looks only.
     private func swing(_ g: Game, _ dt: Double) {
         var now: [Int: Double] = [:]

@@ -11,7 +11,7 @@ struct Display: View {
             switch model.screen {
             case .home: Home(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
-            case .reply: header; rule; replies
+            case .reply: title("REPLY"); replies
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
@@ -84,7 +84,9 @@ struct Display: View {
                 VStack(spacing: 5) {
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
-                        Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
+                        // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
+                        let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)") { model.reply(i) }
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }
@@ -296,7 +298,8 @@ struct Planner: View {
                 HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
                 PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
-                Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).accessibilityIdentifier("onScene")
+                // A crew that can't do it has no time on scene, and what they say needs the room.
+                if objection == nil { Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("onScene") }
                 ScrollView {
                     Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
                 }
