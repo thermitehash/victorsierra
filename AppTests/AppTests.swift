@@ -30,6 +30,17 @@ final class AppTests: XCTestCase {
             } }
         }
     }
+    func testATappedBoatShowsInTheSidebar() {
+        let m = GameModel(store: store(), arguments: ["-scene", "ship"]), p = m.game!.shownBoat.position
+        XCTAssertEqual(m.screen, .ship); XCTAssertEqual(m.card?.ship, .ours); XCTAssertTrue(m.isFollowing)
+        XCTAssertEqual(m.ship(near: p, reach: 50, beside: .zero), .ours); XCTAssertNil(m.ship(near: p + Vec(0, 90000), reach: 50, beside: .zero))
+        // The orders and an answer come back to the boat, not to the log.
+        m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); XCTAssertEqual(m.screen, .ship)
+        m.isFollowing = false; XCTAssertNil(m.followedPosition); XCTAssertNotNil(m.card)
+        // It slides the radio in when it was away.
+        m.toggleRadio(); XCTAssertTrue(m.radioIsAway); m.show(.kayak); XCTAssertFalse(m.radioIsAway); XCTAssertEqual(m.card?.ship, .kayak)
+        m.closeShip(); XCTAssertEqual(m.screen, .log); XCTAssertNil(m.card)
+    }
     func testTheScreenOffersTheNextSearch() {
         let m = GameModel(store: store(), arguments: ["-scene", "next"])
         XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Expanding square", "Parallel tracks"])
