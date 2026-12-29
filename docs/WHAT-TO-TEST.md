@@ -82,3 +82,5 @@ Things to tell me:
 3. Broadcast to all vessels. Is the pan-pan call paced like the real one, and calm enough?
 4. Launch without a plan. An orange box over the station should count down from ten minutes, then the boat should head for the kayak.
 5. Tap an old call to hear it again while another is waiting. The waiting one should still play afterward.
+6. Plan a search. The instructor should explain the markings and the pattern once. SKIP should go straight to the plan.
+7. Slide the radio away while planning. Turn the plan by a corner, drag its ring onto the kayak, change its size, and send it from the strip at the bottom.

@@ -24,7 +24,7 @@ extension Game {
                            points: asks.reduce(0) { $0 + (short && $1.1 == nil ? 6 : fade(minutes($1.1), 12, 60, 8)) }, outOf: 24))
         let ratio = l.plans.isEmpty ? 0 : l.plans.reduce(0) { $0 + min(1, $1.best > 0.001 ? $1.chance / $1.best : 1) } / Double(l.plans.count)
         let early = l.plans.isEmpty && (outcome == .safeAshore || outcome == .neverLaunched)
-        items.append(.init(title: "Search plans", note: early ? "The case closed before a search was needed." : l.plans.isEmpty ? "You never sent a search plan." : "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((ratio * 100).rounded()))% as good as the best one available at the time." + (l.refusals > 0 ? " The crew turned down \(l.refusals)." : ""),
+        items.append(.init(title: "Search plans", note: early ? "The case closed before a search was needed." : l.plans.isEmpty ? "You never sent a search plan." : "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((ratio * 100).rounded()))% as good as the best one available at the time. \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water." + (l.refusals > 0 ? " The crew turned down \(l.refusals)." : ""),
                            points: early ? 36 : max(0, Int((36 * min(1, ratio / 0.9)).rounded()) - 3 * l.refusals), outOf: 36))
         items.append(.init(title: "Keeping the search moving", note: l.idle < 600 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders.", points: fade(l.idle / 60, 8, 60, 10), outOf: 10))
         if let s = l.suspended {

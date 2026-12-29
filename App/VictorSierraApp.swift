@@ -20,6 +20,7 @@ struct VictorSierraApp: App {
 struct TableView: View {
     @Environment(GameModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var lessMotion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { g in
@@ -29,6 +30,10 @@ struct TableView: View {
                 ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
                     .frame(width: g.size.width, height: g.size.height)
                     .clipped()
+                if away, model.screen == .plan {
+                    Planner(tone: Tone(night: model.isNight(system: scheme == .dark)), isBar: true)
+                        .frame(width: g.size.width, height: g.size.height - 12, alignment: .bottom).transition(.opacity)
+                }
                 ChartKeys()
                     .frame(width: 220, height: g.size.height, alignment: .topTrailing)
                     .offset(x: (away ? g.size.width - 6 : open) - 220)

@@ -92,7 +92,8 @@ final class GameModel {
         hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
     }
     /// The entry being heard again, and the calls to come back to after a lesson or another app.
-    @ObservationIgnored private var replaying: Int?, held: [Message] = []
+    @ObservationIgnored private var replaying: Int?
+    @ObservationIgnored private var held: [Message] = []
     private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
     private func release() { let calls = held; held = []; if !calls.isEmpty { radio.say(calls) } }
 
@@ -218,8 +219,21 @@ final class GameModel {
         guard let game else { return }
         advice = game.suggestion()
         draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.victorSierraHeading, spacing: Unit.nm) }
-        if draft != nil { screen = .plan }
+        if draft != nil { screen = .plan; introduce() }
     }
+    /// Turns the plan so its first leg points this way.
+    func turn(to heading: Double) { guard var p = draft else { return }; p.heading = normalizedDegrees(heading.rounded()); draft = p }
+    /// Places a plan can be centered on, all known to the station.
+    var snapPoints: [Vec] { game.map { g in [g.kayak.position] + [g.datum, g.lastSeen?.position].compactMap { $0 } } ?? [] }
+    /// Moves the plan, catching on a known place within reach. True when it catches on one it was not on before.
+    @discardableResult
+    func movePlan(to p: Vec, reach: Double = 0) -> Bool {
+        guard var d = draft, let game else { return false }
+        let near = snapPoints.filter { $0.distance(to: p) <= reach }.min { $0.distance(to: p) < $1.distance(to: p) }, old = d.center
+        d.center = near ?? p; d.reference = game.clock; draft = d
+        return near.map { $0 != old } ?? false
+    }
+    func dropPlan() { draft = nil; screen = radioIsAway ? .log : .orders }
 
     /// The draft stays on the chart during a lesson about it.
     var isPlanning: Bool { draft != nil && [.plan, .lesson, .lessons].contains(screen) }
@@ -235,6 +249,20 @@ final class GameModel {
     var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
+    /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
+    @ObservationIgnored private var coming: [Lesson] = []
+    @ObservationIgnored private var wasAway = false
+    private(set) var isIntroducing = false
+    private func introduce() {
+        guard screen == .plan, let k = draft?.kind else { return }
+        coming = [Lesson.markings, Lesson.id(for: k)].filter { !heard.contains($0) }.compactMap(Lesson.byID)
+        guard let first = coming.first else { return }
+        isIntroducing = true; wasAway = radioAway; radioAway = false; open(first)
+    }
+    private func markHeard(_ ids: [String]) {
+        let new = ids.filter { !heard.contains($0) }
+        if !new.isEmpty { career.heard = (career.heard ?? []) + new; store.save(career) }
+    }
     func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons }
     func open(_ l: Lesson) { pauseForLesson(); lesson = l; step = 0; screen = .lesson; teach() }
     /// The lesson that fits the plan on the chart.
@@ -242,10 +270,18 @@ final class GameModel {
     func nextStep() {
         guard let l = lesson else { return }
         if step + 1 < l.steps.count { step += 1; teach(); return }
-        if !heard.contains(l.id) { career.heard = (career.heard ?? []) + [l.id]; store.save(career) }
+        markHeard([l.id])
+        if isIntroducing {
+            coming.removeFirst()
+            if let n = coming.first { lesson = n; step = 0; teach() } else { closeLessons() }
+            return
+        }
         radio.stop(); lesson = nil; screen = .lessons
     }
-    func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release() }
+    func closeLessons() {
+        if isIntroducing { markHeard(coming.map(\.id)); coming = []; isIntroducing = false; radioAway = wasAway }
+        radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release()
+    }
     private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
@@ -258,7 +294,7 @@ final class GameModel {
         case .expandingSquare: p.spacing = lane; p.width = lane * 4
         case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
         }
-        p.kind = k; draft = p
+        p.kind = k; draft = p; introduce()
     }
     /// Turns the first leg by tens of degrees. The draft is copied out and put back: reading it while changing it stops the app.
     func turnFirstLeg(_ by: Double) {
@@ -284,6 +320,8 @@ final class GameModel {
     /// Opens straight to a screen, for the automatic screenshots.
     private func showScene(_ name: String) {
         defer { read = (0, 0); if game?.isClosed == false { noticeEvents() } }
+        // Pictures of the planner are not covered by the first-time talks, except the one that shows them.
+        if name != "intro" { career.heard = [Lesson.markings] + PatternKind.allCases.map(Lesson.id) }
         if name == "home" { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
@@ -315,10 +353,11 @@ final class GameModel {
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
-        if name == "plan" { openPlanner(); return }
+        if name == "plan" || name == "intro" { openPlanner(); return }
         if name == "lessons" { openPlanner(); openLessons(); return }
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
         if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
+        if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
         g.order(g.suggestion()!.plan)
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {

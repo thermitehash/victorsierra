@@ -97,6 +97,27 @@ final class LogTests: XCTestCase {
             if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), 5, "seed \(s)"); XCTAssertEqual(g.state.boat.speedKnots, 0) }
         }
     }
+    func testCornersTurnWithThePlan() {
+        for k in PatternKind.allCases {
+            var p = SearchPlan(kind: k, center: .zero, reference: 0, heading: 20, spacing: 500, length: 4000, width: 2000); let a = p.corners
+            XCTAssertGreaterThanOrEqual(a.count, 4); p.heading = 65
+            for (x, y) in zip(a, p.corners) { XCTAssertLessThan(x.rotated(clockwise: 45).distance(to: y), 0.01, "\(k)") }
+        }
+    }
+    /// Nothing the player reads during a case gives the chance of success. The numbers wait for the review.
+    func testNoChancesAreShownDuringACase() {
+        let g = Game(seed: 0, edition: .phone, isFirst: true)
+        _ = AutoPlay.run(g) { g in
+            guard !g.isClosed, Int(g.clock) % 600 == 0 else { return }
+            let s = g.suggestion()
+            var read = g.orders.map { g.available($0).note }
+            read.append(s?.why ?? "")
+            for l in g.lessons(for: s?.plan) { read += l.steps; read.append(g.note(l, for: s?.plan) ?? "") }
+            read += g.state.messages.suffix(3).map(\.text)
+            for t in read { XCTAssertFalse(t.contains("%"), t) }
+        }
+        if !g.state.log.plans.isEmpty { XCTAssertTrue(g.review()!.items.contains { $0.note.contains("% chance") }) }
+    }
     func testTheKayakIsAlwaysCheckedAndReported() {
         for s in UInt64(1)...25 {
             let g = Game(seed: s, edition: .phone); g.reply(0); g.advance(10)

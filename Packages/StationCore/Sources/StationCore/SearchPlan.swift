@@ -60,6 +60,15 @@ public struct SearchPlan: Codable, Equatable, Sendable {
             return pts.map { $0.rotated(clockwise: heading) }
         }
     }
+    /// The outer corners, relative to the center. The player turns the plan by dragging one.
+    public var corners: [Vec] {
+        let p = path
+        switch kind {
+        case .victorSierra: return stride(from: 0.0, to: 360, by: 60).map { Vec.polar(heading + $0, spacing) }
+        case .expandingSquare: return Array(p.suffix(4))
+        case .parallelTrack: return p.count > 2 ? [p[0], p[1], p[p.count - 2], p[p.count - 1]] : p
+        }
+    }
     public var totalLength: Double { zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } }
     public var legCount: Int { path.count - 1 }
 }

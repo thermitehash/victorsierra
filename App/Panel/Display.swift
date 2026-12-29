@@ -93,7 +93,7 @@ struct Display: View {
             let w = g.survivalWindow
             VStack(alignment: .leading, spacing: 7) {
                 Text("Active searching stops and the case closes.")
-                Text("Searched so far: \(percent(g.searched)) of the likely water.").foregroundStyle(tone.amber)
+                Text(g.state.track.isEmpty ? "The boat hasn't searched any water yet." : "The blue lines on the chart show where the boat has searched.").foregroundStyle(tone.amber)
                 Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).")
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
             }.font(.radio(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8)
@@ -101,7 +101,6 @@ struct Display: View {
     }
 }
 
-func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 /// "2 to 6 hours", in whole or half hours.
 func hours(_ r: ClosedRange<Double>) -> String {
     func f(_ h: Double) -> String { let q = (max(h, 0) * 2).rounded() / 2; return q >= 10 || q == q.rounded() ? "\(Int(q))" : String(format: "%.1f", q) }
@@ -244,33 +243,48 @@ struct LessonView: View {
 /// Search planning: the station suggests, the player adjusts and sends.
 struct Planner: View {
     let tone: Tone
+    /// The same controls in a strip along the bottom of the chart, for when the radio is away.
+    var isBar = false
     @Environment(GameModel.self) private var model
     var body: some View {
-        if let g = model.game, let d = model.draft {
+        if isBar { bar } else if let g = model.game, let d = model.draft {
             let e = g.estimate(d), objection = g.objection(to: d)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon) }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
-                HStack(spacing: 1) {
-                    ForEach(PatternKind.allCases, id: \.self) { k in
-                        Button { model.setKind(k) } label: {
-                            Text(k == .victorSierra ? "Victor\nSierra" : k == .expandingSquare ? "Expanding\nsquare" : "Parallel\ntracks").font(.radio(12, bold: true)).multilineTextAlignment(.center).lineSpacing(-2)
-                                .frame(maxWidth: .infinity, minHeight: 34).background(d.kind == k ? tone.amber : tone.key, ignoresSafeAreaEdges: []).foregroundStyle(d.kind == k ? tone.back : tone.text)
-                        }.buttonStyle(.plain).accessibilityLabel(k.name).accessibilityAddTraits(d.kind == k ? .isSelected : [])
-                    }
-                }
+                PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(percent(e.chance)).font(.radio(20, bold: true)).foregroundStyle(tone.amber).accessibilityIdentifier("chance")
-                    Text("chance of finding them, if they're in the water").font(.radio(11.5)).foregroundStyle(tone.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
-                Text("On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Fuel for \(String(format: "%.1f", g.fuelHoursLeft)) h.").font(.radio(12))
+                Text("On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Fuel for \(String(format: "%.1f", g.fuelHoursLeft)) h.").font(.radio(12)).accessibilityIdentifier("onScene")
                 ScrollView {
-                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }.padding(.horizontal, 9)
         } else {
             Text("No useful search is possible right now. The likely area may be ashore, or the boat may need fuel.").font(.radio(15)).padding(9)
         }
+    }
+    @ViewBuilder private var bar: some View {
+        if let g = model.game, let d = model.draft {
+            let e = g.estimate(d), objection = g.objection(to: d)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(objection ?? "On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2)
+                HStack(spacing: 6) {
+                    PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
+                    word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
+                    if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
+                    if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
+                    Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
+                }
+                HStack(spacing: 6) {
+                    sizes(d).environment(\.stepperHeight, 40)
+                    Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
+                }
+            }
+            .padding(9).frame(width: 520).background(tone.back.opacity(0.95), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(tone.text)
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13), lineWidth: 0.8)).contentShape(Rectangle())
+        }
+    }
+    private func word(_ t: String, _ id: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Text(t).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, minHeight: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
     @ViewBuilder private func sizes(_ d: SearchPlan) -> some View {
         let nm = Unit.nm
@@ -281,7 +295,7 @@ struct Planner: View {
             case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.05 * nm * $0, 0.1 * nm, nm) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, 0.25 * nm * $0, 0.5 * nm, 8 * nm) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, 0.25 * nm * $0, 0.25 * nm, 6 * nm) }
             }
         }
-        if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) } }
+        if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) }.frame(maxWidth: isBar ? 105 : .infinity) }
     }
     private func turn(_ d: SearchPlan) -> some View {
         Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { model.turnFirstLeg($0) }
@@ -289,14 +303,32 @@ struct Planner: View {
     private func miles(_ m: Double) -> String { String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm" }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
 }
+struct PatternPicker: View {
+    let tone: Tone, kind: PatternKind
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach(PatternKind.allCases, id: \.self) { k in
+                Button { model.setKind(k) } label: {
+                    Text(k == .victorSierra ? "Victor\nSierra" : k == .expandingSquare ? "Expanding\nsquare" : "Parallel\ntracks").font(.radio(12, bold: true)).multilineTextAlignment(.center).lineSpacing(-2)
+                        .frame(maxWidth: .infinity, minHeight: 34).background(kind == k ? tone.amber : tone.key, ignoresSafeAreaEdges: []).foregroundStyle(kind == k ? tone.back : tone.text)
+                }.buttonStyle(.plain).accessibilityLabel(k.name).accessibilityAddTraits(kind == k ? .isSelected : [])
+            }
+        }
+    }
+}
 struct Stepper2: View {
     let name: String, text: String, tone: Tone
+    @Environment(\.stepperHeight) private var height
     let change: (Double) -> Void
     var body: some View {
         HStack(spacing: 0) {
             key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
-        }.frame(height: 29).background(tone.key, ignoresSafeAreaEdges: [])
+        }.frame(height: height).background(tone.key, ignoresSafeAreaEdges: [])
         .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
     }
-    private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: 21, height: 29).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
+    private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: height > 30 ? 30 : 21, height: height).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
 }
+/// Stepper keys are bigger on the chart, where there is room for a thumb.
+private struct StepperHeight: EnvironmentKey { static let defaultValue: CGFloat = 29 }
+extension EnvironmentValues { var stepperHeight: CGFloat { get { self[StepperHeight.self] } set { self[StepperHeight.self] = newValue } } }

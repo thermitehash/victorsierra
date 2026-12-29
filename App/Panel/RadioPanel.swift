@@ -71,13 +71,14 @@ struct RadioPanel: View {
         case .home: Key(title: "SETTINGS") { model.screen = .settings }
         case .log: model.review != nil ? Key(title: "DONE") { model.putAwayReview() } : Key(title: "ORDERS") { model.screen = .orders }
         case .review: Key(title: "CHART") { model.screen = .log }
-        case .plan, .confirmSuspend: Key(title: "BACK") { model.screen = .orders; model.draft = nil }
+        case .plan: Key(title: "BACK") { model.dropPlan() }
+        case .confirmSuspend: Key(title: "BACK") { model.screen = .orders; model.draft = nil }
         case .confirmClear: Key(title: "KEEP") { model.screen = .settings }
         case .settings: Key(title: "ABOUT") { model.screen = .about }
         case .record, .about: Key(title: "HOME") { model.screen = .home }
         case .reply: Key(title: "ORDERS") { model.screen = .orders }
         case .lessons: Key(title: "", enabled: false) {}
-        case .lesson: Key(title: "CLOSE") { model.closeLessons() }
+        case .lesson: Key(title: model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }
         case .orders: Key(title: "MENU") { model.save(); model.rate = .paused; model.screen = .home }
         }
     }

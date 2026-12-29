@@ -20,10 +20,13 @@ final class CaseUITests: XCTestCase {
             if !ready { primary.tap() }
         }
         XCTAssertTrue(ready); order.tap()
-        XCTAssertTrue(app.staticTexts["chance"].waitForExistence(timeout: 5))
+        // The instructor explains the markings and each pattern the first time. SKIP goes back to the plan.
+        func skipTalk() { XCTAssertTrue(app.staticTexts["lessonText"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["lessonText"].firstMatch.exists); XCTAssertEqual(secondary.label, "SKIP"); secondary.tap() }
+        skipTalk(); XCTAssertTrue(app.descendants(matching: .any)["onScene"].firstMatch.waitForExistence(timeout: 5))
+        var met: Set<String> = [app.buttons["Victor Sierra"].firstMatch.isSelected ? "Victor Sierra" : app.buttons["Parallel tracks"].firstMatch.isSelected ? "Parallel tracks" : "Expanding square"]
         // Every plan control, up and down, for every pattern.
         for pattern in ["Expanding square", "Parallel tracks", "Victor Sierra"] {
-            app.buttons[pattern].firstMatch.tap()
+            app.buttons[pattern].firstMatch.tap(); if met.insert(pattern).inserted { skipTalk() }
             for name in ["RADIUS", "LANES", "SIZE", "LONG", "WIDE", "FIRST LEG"] {
                 let s = app.descendants(matching: .any)["step-\(name)"].firstMatch
                 guard s.exists else { continue }
