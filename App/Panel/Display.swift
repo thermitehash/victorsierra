@@ -11,6 +11,7 @@ struct Display: View {
             switch model.screen {
             case .home: Home(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
+            case .ship: ShipView(tone: tone)
             case .reply: header; rule; replies
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
@@ -137,8 +138,9 @@ struct SoftKeys: View {
                 + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.newCase() }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
+        case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
         case .reply: return [back { model.pressReply() }]
-        case .orders: return [back { model.screen = .log }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
+        case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
         case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]
         case .confirmSuspend: return [back { model.screen = .orders }, go("SUSPEND") { model.suspend() }]
         case .lessons: return [back { model.closeLessons() }]

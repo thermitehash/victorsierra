@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, log, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson }
+enum Screen: Equatable { case home, log, ship, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -78,6 +78,7 @@ final class GameModel {
         if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
         noticeEvents()
         if called { callArrived() }
+        if followed != nil, card == nil { closeShip() }        // back at its dock
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
     }
@@ -120,8 +121,8 @@ final class GameModel {
     private func callArrived() {
         lastCall = Date()
         if rate != .paused { rate = .live }
-        if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = .log } }       // the search is over
-        if screen == .orders || screen == .reply { screen = draft == nil ? .log : .plan }
+        if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
+        if screen == .orders || screen == .reply { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
@@ -143,7 +144,7 @@ final class GameModel {
     func continueCase() { screen = .log; rate = .live }
     private func finish() {
         guard let game, let r = game.review() else { return }
-        review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
+        review = r; rate = .paused; screen = .log; draft = nil; followed = nil; radioAway = false
         career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
     }
     func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
@@ -171,13 +172,30 @@ final class GameModel {
     @ObservationIgnored private var lastContact: Contact?
     @ObservationIgnored private var lastLanding: Landing?
 
-    func recenter() { followed = nil; recenterTaps += 1 }
+    func recenter() { isFollowing = false; recenterTaps += 1 }
 
-    /// The boat whose card is open. The chart keeps it at the same place on the screen until the card is closed or the chart is dragged.
-    var followed: Ship?
+    /// The boat on the radio's screen. The chart keeps it at the same place until the page is closed or the chart is dragged.
+    private(set) var followed: Ship?
+    var isFollowing = false
+    /// The page to go back to: the plan being drawn, the boat being looked at, or the log.
+    private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
+    /// Shows a boat that was tapped, sliding the radio in if it was away.
+    func show(_ s: Ship) {
+        guard hasCase, !isPlanning, [.log, .ship, .orders, .reply].contains(screen) else { return }
+        followed = s; isFollowing = true; radioAway = false; screen = .ship
+    }
+    func closeShip() { followed = nil; isFollowing = false; if screen == .ship { screen = .log } }
+    /// What to show under the boat: the call being heard, one waiting for an answer, or in a build without voices the latest for a while.
+    var callNow: Message? {
+        _ = beat
+        if let onAir, onAir.id >= 0 { return onAir }
+        guard let s = game?.state else { return nil }
+        if let p = s.prompt { return s.messages.first { $0.id == p.messageID } }
+        return AppInfo.hasVoices || Date().timeIntervalSince(lastCall) > 15 ? nil : s.messages.last
+    }
     var card: BoatCard? { _ = beat; return followed.flatMap { game?.card($0) } }
     /// Where the followed boat is drawn this instant.
-    var followedPosition: Vec? { _ = pulse; return followed.flatMap { game?.card($0)?.position } }
+    var followedPosition: Vec? { _ = pulse; return !isFollowing ? nil : followed.flatMap { game?.card($0)?.position } }
     /// The nearest boat within reach of a tap, in meters. The boats near the kayak are told apart by where each is drawn.
     func ship(near p: Vec, reach: Double, beside: Vec) -> Ship? {
         guard let g = game else { return nil }
@@ -249,9 +267,9 @@ final class GameModel {
     // MARK: The big keys
 
     /// REPLY shows who is waiting for an answer, and a second press goes back. A plan being drawn is kept.
-    func pressReply() { screen = screen == .reply ? (draft == nil ? .log : .plan) : .reply }
+    func pressReply() { screen = screen == .reply ? base : .reply }
     /// ORDERS opens the list, and a second press goes back.
-    func pressOrders() { if screen == .orders { screen = .log } else { draft = nil; screen = .orders } }
+    func pressOrders() { if screen == .orders { screen = base } else { draft = nil; screen = .orders } }
 
     // MARK: Orders
 
@@ -261,11 +279,11 @@ final class GameModel {
         case .search: openPlanner()
         case .suspend: screen = .confirmSuspend
         case .medic: game.perform(o); screen = .reply; beat += 1
-        default: game.perform(o); wake(); noticeEvents(); screen = .log; beat += 1; save()
+        default: game.perform(o); wake(); noticeEvents(); screen = base; beat += 1; save()
         }
     }
     func suspend() { game?.perform(.suspend); beat += 1; if game?.isClosed == true { finish() } }
-    func reply(_ i: Int) { game?.reply(i); wake(); noticeEvents(); screen = draft == nil ? .log : .plan; beat += 1; save() }
+    func reply(_ i: Int) { game?.reply(i); wake(); noticeEvents(); screen = base; beat += 1; save() }
     func openMenu() { save(); rate = .paused; screen = .home }
     /// Speaking on the radio starts a paused clock, or the answer would never come.
     private func wake() { if rate == .paused { rate = .live } }
@@ -273,7 +291,7 @@ final class GameModel {
         guard let game else { return }
         advice = game.suggestion()
         draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: Unit.nm) }
-        if draft != nil { screen = .plan; introduce() }
+        if draft != nil { followed = nil; isFollowing = false; screen = .plan; introduce() }
     }
     /// Turns the plan so its first leg points this way.
     func turn(to heading: Double) { guard var p = draft else { return }; p.heading = normalizedDegrees(heading.rounded()); draft = p }
@@ -423,6 +441,7 @@ final class GameModel {
         }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
+        if name == "ship" { show(.ours); return }
         if name == "plan" || name == "intro" { openPlanner(); return }
         if name == "lessons" { openPlanner(); openLessons(); return }
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
