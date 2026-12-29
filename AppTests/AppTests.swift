@@ -35,6 +35,12 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Expanding square", "Parallel tracks"])
         XCTAssertEqual(m.game?.state.plan?.passes, 2)
     }
+    func testAPlanIsShownBetweenTheBars() {
+        let s = CGSize(width: 874, height: 402); var v = Viewport(); let c = v.center
+        let p = [c + Vec(-2500, -1200), c + Vec(2500, 1200)]
+        v.show(p, least: 3000, in: s, top: Planner.topBar, bottom: Planner.bottomBar)
+        for y in p.map({ v.point($0, s).y }) { XCTAssertGreaterThan(y, Planner.topBar); XCTAssertLessThan(y, s.height - Planner.bottomBar) }
+    }
     func testTheRadioSlidesAwayAndSaysWhoIsCalling() {
         let m = GameModel(store: store(), arguments: []); m.toggleRadio(); XCTAssertFalse(m.radioIsAway, "the menus need it")
         m.newCase(); XCTAssertNotNil(m.game?.state.prompt); m.toggleRadio()

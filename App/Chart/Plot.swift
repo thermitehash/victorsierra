@@ -111,7 +111,7 @@ struct Plot {
     private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
         let (rest, leg) = g.planAhead; guard rest.count > 1, let plan = g.state.plan else { return }
         let now = legsNow(plan, leg, rest.count)
-        if now < rest.count - 1 { c.stroke(path(Array(rest[now...]), s), with: .color(Ink.blue.opacity(0.5)), style: StrokeStyle(lineWidth: 1, lineJoin: .round, dash: [2, 3])) }
+        if now < rest.count - 1 { c.stroke(path(Array(rest[now...]), s), with: .color(Ink.blue.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [3, 2.5])) }
         c.stroke(path(Array(rest[...now]), s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5]))
         // On plotters a monitored route has a circle at each turn.
         let sym = SeaLook.symbols(view.zoom)
@@ -135,18 +135,18 @@ struct Plot {
         let plan = g.flown(d), all = g.groundTrack(plan).points, p = Array(all[...legsNow(plan, 1, all.count)])
         if p.count < all.count {
             let again = path(Array(all[(p.count - 1)...]), s)
-            c.stroke(again, with: .color(Ink.paper.opacity(0.6)), style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
-            c.stroke(again, with: .color(Ink.blue.opacity(0.6)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [2, 3]))
+            c.stroke(again, with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineJoin: .round))
+            c.stroke(again, with: .color(Ink.blue.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round, dash: [3, 2.5]))
         }
         c.stroke(path([d.center, p[0]], s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1, dash: [1.5, 2.5]))
         c.stroke(path(p, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         c.stroke(path(p, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round, dash: [6, 3]))
         legNumbers(&c, s, p, count: d.kind == .victorSierra ? 9 : 4)
         kayakMark(&c, view.point(g.kayak.position, s))
-        // Round grips to turn it by.
+        // Round grips to turn it by. They look small, but a finger catches one from 32 points away.
         for k in d.corners {
-            let a = view.point(p[k], s), r = CGRect(x: a.x - 6.5, y: a.y - 6.5, width: 13, height: 13)
-            c.fill(Path(ellipseIn: r), with: .color(Ink.paper)); c.stroke(Path(ellipseIn: r), with: .color(Ink.blue), lineWidth: 2.2)
+            let a = view.point(p[k], s), r = CGRect(x: a.x - 3.5, y: a.y - 3.5, width: 7, height: 7)
+            c.fill(Path(ellipseIn: r), with: .color(Ink.paper)); c.stroke(Path(ellipseIn: r), with: .color(Ink.blue), lineWidth: 1.6)
         }
         let q = view.point(d.center, s)
         c.stroke(Path(ellipseIn: CGRect(x: q.x - 15, y: q.y - 15, width: 30, height: 30)), with: .color(Ink.blue), lineWidth: 1.4)

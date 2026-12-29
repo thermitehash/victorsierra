@@ -80,7 +80,7 @@ struct Display: View {
         if let g = model.game, let p = g.state.prompt {
             ScrollView {
                 VStack(spacing: 5) {
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : 3).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
                     }
@@ -242,7 +242,7 @@ struct LessonView: View {
 /// Search planning: the station suggests, the player adjusts and sends.
 struct Planner: View {
     let tone: Tone
-    /// The same controls in a strip along the bottom of the chart, for when the radio is away.
+    /// The same controls over the chart, for when the radio is away: keys along the top, words along the bottom.
     var isBar = false
     @Environment(GameModel.self) private var model
     var body: some View {
@@ -264,22 +264,34 @@ struct Planner: View {
     @ViewBuilder private var bar: some View {
         if let g = model.game, let d = model.draft {
             let e = g.estimate(d), objection = g.objection(to: d)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2)
-                HStack(spacing: 6) {
-                    PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
-                    word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
-                    if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
-                    if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
-                    Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
+                        word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
+                        if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
+                        if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
+                        Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
+                    }
+                    HStack(spacing: 6) {
+                        sizes(d).environment(\.stepperHeight, 40)
+                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
+                    }
                 }
-                HStack(spacing: 6) {
-                    sizes(d).environment(\.stepperHeight, 40)
-                    Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
-                }
-            }
-            .padding(9).frame(width: 520).background(tone.back.opacity(0.95), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(tone.text)
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13), lineWidth: 0.8)).contentShape(Rectangle())
+                .modifier(Slab(tone: tone))
+                Spacer(minLength: 0)
+                Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(Slab(tone: tone)).accessibilityIdentifier("bar-text")
+            }.padding(.vertical, 12)
+        }
+    }
+    /// How much of the chart each bar covers, with its margin.
+    static let topBar: CGFloat = 124, bottomBar: CGFloat = 62
+    private struct Slab: ViewModifier {
+        let tone: Tone
+        func body(content: Content) -> some View {
+            content.padding(9).frame(width: 520).background(tone.back.opacity(0.95), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(tone.text)
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13), lineWidth: 0.8)).contentShape(Rectangle())
         }
     }
     private func length(_ e: (chance: Double, onScene: Double, minutes: Double, passes: Int), _ d: SearchPlan) -> String {

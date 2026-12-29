@@ -94,4 +94,5 @@ Things to tell me:
 4. Near the end, 29500 asks for an expanding square or parallel tracks. Pick one. In another case, don't answer: they should start the square.
 5. Try to plan close to the beach with an onshore wind. The crew should refuse if the plan would drift into the shallows.
 6. Look at the hatching where the boat has searched. The thin part should drift with the water.
-7. Turn a stretched plan by a corner. Does it still feel easy to grab?
+7. Turn a stretched plan by a corner. The circles are smaller but catch a finger from just as far. Does it still feel easy to grab?
+8. Slide the radio away while planning. The keys are along the top and the words along the bottom, with the plan between them.
