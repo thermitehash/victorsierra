@@ -46,4 +46,15 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(primary.waitForExistence(timeout: 20)); XCTAssertEqual(primary.label, "CONTINUE")
     }
+    /// Heather, December 29: coming back from another app must not leave the case stopped.
+    @MainActor func testTheCaseGoesOnAfterAnotherApp() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let primary = app.buttons["primary"], live = app.buttons["time1"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 20)); primary.tap()          // NEW CASE
+        XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected); sleep(4)       // part of the first call
+        XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)); sleep(3)
+        app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected, "still live"); sleep(3)
+        app.buttons["time0"].tap(); XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(app.buttons["time0"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["time0"].isSelected, "the player paused it")
+    }
 }

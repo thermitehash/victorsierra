@@ -111,3 +111,11 @@ Things to tell me:
 6. Speed time up to 60 and 240 and watch the boats, turns included. They should glide. Tell me if the phone gets warm.
 7. Zoom in as close as it goes. The shoreline round Ludington should be sharp.
 8. Listen to times in the calls from the county, the sailing vessel, Sector and 29500. Do they sound natural, with no gap inside a time?
+9. While someone is talking, go to another app and come back. The call should go on from about where it stopped, not start over.
+10. Launch 29500, then go to another app during the orange countdown and come back. The case should go on by itself, live. A case you paused stays paused. Pulling down Notification Center should not stop it at all.
+11. Call Marine Patrol. When they agree to come, a gray countdown shows by the station until they leave the harbor. Harbor One gets its own. With 29500 getting ready too, the boxes stack and none covers another.
+12. Listen to the calls to Marine Patrol and Harbor One. They should sound like a station talking to another agency. Neither boat gives its fuel. Each says once when it has about thirty minutes left to search.
+13. Tap the instructor and pick "What is a datum?"
+14. Tap MENU, then CONTINUE. The case should start live, not paused. It should also be live when you reopen the app and tap CONTINUE.
+15. Open the instructor and close it. The case should go back to the speed it had.
+16. When a crew calls in something in the water, a red question mark should appear on the chart with the call. After they check it, it says what it was.

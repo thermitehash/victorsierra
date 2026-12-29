@@ -158,6 +158,49 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(heard, [calls[0].id, calls[1].id, nil]); print("RADIO engine ran: \(radio.isReady)")
         XCTAssertEqual(radio.wordsSaid, 0)
     }
+    func testACallGoesOnFromWhereItWasAfterAnotherApp() async throws {
+        let g = Game(seed: 4, edition: .radio), call = try XCTUnwrap(g.state.messages.first { !$0.speaker.isSilent })
+        let radio = RadioVoice(load: { _ in (0..<24_000).map { Float(sin(Double($0) * 0.25) * 0.05) } })
+        var log: [Int?] = []; let quiet = expectation(description: "quiet"); radio.onChange = { log.append($0?.id); if $0 == nil { quiet.fulfill() } }
+        radio.say([call])
+        for _ in 0..<200 where (radio.heard ?? 0) < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        radio.pause(); radio.pause()        // leaving is reported twice
+        let at = try XCTUnwrap(radio.heard); XCTAssertGreaterThanOrEqual(at, 2)
+        try await Task.sleep(for: .seconds(1.5)); XCTAssertEqual(radio.heard, at, "it waits")
+        radio.resume(); let back = try XCTUnwrap(radio.heard)
+        XCTAssertGreaterThan(back, at - 0.6, "it does not start over"); XCTAssertLessThan(back, at + 0.2)
+        await fulfillment(of: [quiet], timeout: 60)
+        XCTAssertEqual(log, [call.id, nil], "the call was given once")
+    }
+    func testTheLaunchClockGoesOnAfterAnotherApp() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.perform(.launch); m.setRate(.live)
+        XCTAssertNotNil(m.game?.launchCountdown)
+        m.follow(.inactive); XCTAssertEqual(m.rate, .live, "a banner does not stop the case")
+        m.follow(.background); m.follow(.background); XCTAssertEqual(m.rate, .paused)
+        let left = m.game!.launchCountdown!
+        m.follow(.inactive); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5)); XCTAssertLessThan(m.game!.launchCountdown!, left - 0.5, "the countdown goes on")
+        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        m.setRate(.paused); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
+    }
+    /// Heather, December 29: "Auto pauses too often. Should go live when you tap a continue."
+    func testContinueStartsTheCaseLive() {
+        let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.setRate(.paused); m.save()
+        let again = GameModel(store: s, arguments: []); XCTAssertTrue(again.hasCase); XCTAssertEqual(again.screen, .home)
+        again.continueCase(); XCTAssertEqual(again.rate, .live); XCTAssertEqual(again.screen, .log)
+        let clock = again.game!.clock; again.screen = .home       // the menu
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6)); XCTAssertEqual(again.game!.clock, clock, "the case waits under the menu")
+        again.continueCase(); XCTAssertEqual(again.rate, .live)
+    }
+    func testTheInstructorGivesBackTheSpeed() {
+        let m = GameModel(store: store(), arguments: []); m.newCase()
+        for r in [Rate.live, .fast, .paused] {
+            m.setRate(.live); if r != .live { m.setRate(r) }
+            m.openLessons(); XCTAssertEqual(m.rate, .paused); m.open(m.lessonList[0]); XCTAssertEqual(m.rate, .paused)
+            m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "still with the instructor")
+            m.closeLessons(); XCTAssertEqual(m.rate, r)
+        }
+    }
     func testTheFirstLegTurnsBothWays() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"])
         for k in PatternKind.allCases {

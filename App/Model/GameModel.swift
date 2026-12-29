@@ -111,7 +111,7 @@ final class GameModel {
         guard AppInfo.hasVoices else { return }
         hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
     }
-    /// The entry being heard again, and the calls to come back to after a lesson or another app.
+    /// The entry being heard again, and the calls to come back to after a lesson.
     @ObservationIgnored private var replaying: Int?
     @ObservationIgnored private var held: [Message] = []
     private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
@@ -139,7 +139,7 @@ final class GameModel {
         radio.stop(); held = []; spoken = 0; game = g; facing = [:]; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
     }
-    func continueCase() { screen = .log; rate = .paused }
+    func continueCase() { screen = .log; rate = .live }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
@@ -149,8 +149,14 @@ final class GameModel {
     func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
     func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
-    func leave() { save(); hold(); if rate != .paused { rate = .paused } }
-    func resume() { lastTick = Date(); if lesson == nil, screen != .lessons { release() } }
+    /// Only another app stops the case. A banner, Notification Center or the app switcher makes the app inactive for a moment.
+    func follow(_ phase: ScenePhase) {
+        switch phase { case .background: leave(); case .active: resume(); default: break }
+    }
+    /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
+    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = true; rate = .paused } }
+    func resume() { lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
+    @ObservationIgnored private var wasRunning = false
 
     // MARK: Events on the chart
 
@@ -370,7 +376,13 @@ final class GameModel {
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
+        if name == "clocks" { g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
+        if name == "outbound" {
+            for _ in 0..<60 where !g.state.boat.isOut { g.advance(30); if g.state.prompt != nil { g.reply(0) } }
+            g.advance(240); rate = .paused; return
+        }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        if name == "homebound" { g.advance(480); g.perform(.recall); g.advance(60); rate = .paused; return }
         if name == "patrol" || name == "askpatrol" {
             g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
             if name == "askpatrol" { rate = .paused; screen = .reply; return }
@@ -390,7 +402,9 @@ final class GameModel {
         if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
         var sent = g.suggestion()!.plan
         if name == "pass2" || name == "next" { sent.center += Vec(-5000, 0) }     // empty water, so the search runs its course
+        if name == "transit" { sent.center += Vec(-2500, 0) }
         g.order(sent)
+        if name == "transit" { g.advance(260); rate = .paused; return }
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {
             for _ in 0..<900 where !g.isClosed && !(g.state.weather.seasFeet(g.clock) > 4.8 && g.state.boat.phase == .searching) {

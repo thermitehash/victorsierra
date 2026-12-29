@@ -56,6 +56,7 @@ Heather asked for and approved these on December 28, 2026.
 | Every call plays by itself, in and out, one after another. Fast time no longer cuts off a call | Heather: "Messages should auto play audio as they come in or go out" | `RadioVoice.swift` |
 | Words appear as they are said, and the page follows them. On a repeat the words ahead are faint | Heather: "Should scroll text with live audio" | `Display.swift` |
 | An order or a reply starts a paused clock | Otherwise nobody can answer | `GameModel.swift` |
+| The case stops by itself only for the home menu, another app, the instructor and the end. CONTINUE and coming back make it live, unless the player had paused it before leaving | Heather, December 29: "Auto pauses too often. Should go live when you tap a continue." | `GameModel.swift` |
 | Nobody says what the crew is wearing | Heather: "Uniforms don't need to be said as being worn" | `Script.swift` |
 | Everyone who is asked for something answers within 20 seconds, even if the result takes longer | Heather: "When I ask second wind to look the kayak over why don't they respond!" | `Game.swift`, `Script.swift` |
 | The urgent broadcast says "pan-pan" three times, then who is called and who is calling once each, in a steady voice with a clear gap after each "pan-pan". The handbook says each three times | Heather: "Only needs calling and receiving stations once" and "Pan pan b" | `Script.swift`, recordings |
@@ -90,6 +91,8 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 ## Build 7: fuel, and other people's boats
 
 Heather, December 29, 2026: "Track fuel for all rescue assets and have them report via radio status when appropriate. Add ludington harbor patrol as a non controlled asset to interact with." Heather then picked both real boats, the sheriff's Marine Patrol and the city's Harbor One.
+
+Later that day: "Marine patrol doesn't need to report fuel when leaving harbor. Just have them tell when they have limited time left to search." So neither local boat gives its fuel. Each says once that it has about thirty minutes left. 29500 still reports its own.
 
 - Faster running burns more. A crew goes home for fuel or for its hours, whichever comes first.
 - 29500 gives its endurance when a search starts, its fuel when that drops a quarter, and a warning before it leaves.
