@@ -355,7 +355,7 @@ final class GameModel {
             g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
             if name == "askpatrol" { rate = .paused; screen = .reply; return }
             g.perform(.harborOne)
-            if let q = g.state.prompt, q.replies[0].label == "Close to the beach" { g.reply(1) }
+            if let q = g.state.prompt, g.state.messages[q.messageID].line == "patrolYes" { g.reply(1) }
             if let p = g.suggestion() { g.order(p.plan) }
             for _ in 0..<400 where !g.isClosed && g.helpers.filter({ $0.phase == .searching }).count < 2 { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
             for _ in 0..<60 where !g.isClosed { g.advance(10) }
