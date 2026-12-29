@@ -98,13 +98,16 @@ Things to tell me:
 8. Slide the radio away while planning. The keys are along the top and the words along the bottom, with the plan between them.
 9. When 29500 starts a search it should say how long it can stay. On a long search it calls "operations normal" with its fuel as that drops, then warns you about thirty minutes before it must go in.
 10. In ORDERS, call Marine Patrol. They may say no. If they come, ask them to search the beach or around the kayak, then call again for their status.
-11. Call Harbor One too. It stays near the harbor. Both boats show on the chart with their names: gray boats up close, green triangles farther out, changing at the same zoom as 29500.
+11. Call Harbor One too. It stays near the harbor. Both boats show on the chart as green triangles with their names.
 12. Do the two new voices sound right next to the others?
 
-## Build 8, leaving and coming back
+## Build 8, every boat on the chart
 
-1. While someone is talking, go to another app and come back. The call should go on from about where it stopped, not start over.
-2. Launch 29500, then leave during the orange countdown and come back. The countdown should go on by itself, at the same speed. A case you paused stays paused.
-3. Call Marine Patrol. When they agree to come, a gray countdown shows by the station until they leave the harbor. Harbor One gets its own. With 29500 getting ready too, the boxes stack and none covers another.
-4. Listen to the calls to Marine Patrol and Harbor One. They should sound like a station talking to another agency.
-5. Tap the instructor and pick "What is a datum?"
+1. Start a case. Second Wind should lie beside the kayak, with its name, until it signs off. Then its mark shows the time of its last report and fades over about half an hour.
+2. Zoom in and out with Marine Patrol, Harbor One and Second Wind showing. They are gray boats up close and green triangles farther out, changing at the same zoom as 29500.
+3. In the first case, take the suggested Victor Sierra. It should have room for both passes.
+4. While someone is talking, go to another app and come back. The call should go on from about where it stopped, not start over.
+5. Launch 29500, then leave during the orange countdown and come back. The countdown should go on by itself, at the same speed. A case you paused stays paused.
+6. Call Marine Patrol. When they agree to come, a gray countdown shows by the station until they leave the harbor. Harbor One gets its own. With 29500 getting ready too, the boxes stack and none covers another.
+7. Listen to the calls to Marine Patrol and Harbor One. They should sound like a station talking to another agency.
+8. Tap the instructor and pick "What is a datum?"

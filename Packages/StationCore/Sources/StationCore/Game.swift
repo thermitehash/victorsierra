@@ -145,6 +145,15 @@ public final class Game {
     public var launchCountdown: Double? { state.boat.phase == .preparing ? max(0, state.boat.until - state.clock) : nil }
     /// Where the kayak was reported. That report is known to the player's side.
     public var kayak: (position: Vec, time: Double) { (state.truth.kayakPosition, state.truth.kayakFound) }
+    /// The boat that found the kayak. It stays beside it until it has signed off. After that the station only knows where it last
+    /// was, so that mark fades. `heard` is its last call, and `strength` runs from 1 to 0.
+    public var finder: (isHere: Bool, heard: Double, strength: Double)? {
+        guard let last = state.messages.last(where: { $0.speaker == .fishingBoat || ["thanks", "rogerKayak"].contains($0.line) }) else { return nil }
+        let asked = state.prompt.flatMap { p in state.messages.first { $0.id == p.messageID } }?.speaker == .fishingBoat
+        if asked || state.queue.contains(where: { $0.event == .kayakRoger || $0.event == .kayak }) { return (true, last.time, 1) }
+        let gone = state.clock - last.time, left = 1 - (gone - 15 * 60) / (15 * 60)
+        return left > 0 ? (false, last.time, min(left, 1)) : nil
+    }
     /// The best estimate, or nil if every guess is ashore.
     public var datum: Vec? { belief.summary()?.center }
     /// Length and width of the likely area.
@@ -675,8 +684,8 @@ public final class Game {
                 if shift > 0 { p.center.x -= 1200 }
                 guard (10 * 60...budget).contains(timing(p).search), objectionLine(p) == nil else { continue }
                 let c = evaluate(p, sample: pts), score = c - 0.02 * timing(p).search / 3600
-                // The first case teaches Victor Sierra, so it gets the nod when it is close.
-                let bonus = p.kind == .victorSierra ? (state.isFirst && state.log.plans.isEmpty ? 3.0 : 1.05) : 1
+                // The first case teaches Victor Sierra, so it gets the nod when it is close, above all one with room for both passes.
+                let bonus = p.kind == .victorSierra ? (state.isFirst && state.log.plans.isEmpty ? (flown(p).passes == 2 ? 3.0 : 1.5) : 1.05) : 1
                 if best == nil || score * bonus > best!.2 { best = (p, c, score * bonus) }
             }
             if best != nil { break }
