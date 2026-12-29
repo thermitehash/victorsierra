@@ -4,8 +4,8 @@ final class CaseUITests: XCTestCase {
     /// Play the opening the way a person would: take the call, launch, plan, send.
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
-        let primary = app.buttons["primary"], secondary = app.buttons["secondary"]
-        XCTAssertTrue(primary.waitForExistence(timeout: 20)); primary.tap()          // NEW CASE
+        let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertFalse(primary.isEnabled); go.tap()          // NEW CASE
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
@@ -17,11 +17,11 @@ final class CaseUITests: XCTestCase {
             // Pause first: a radio call closes the orders page, and at speed one can land between looking and tapping.
             app.buttons["time0"].tap()
             secondary.tap(); ready = order.waitForExistence(timeout: 2) && order.isEnabled
-            if !ready { primary.tap() }
+            if !ready { secondary.tap() }        // ORDERS again closes the list
         }
         XCTAssertTrue(ready); order.tap()
         // The instructor explains the markings and each pattern the first time. SKIP goes back to the plan.
-        func skipTalk() { XCTAssertTrue(app.staticTexts["lessonText"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["lessonText"].firstMatch.exists); XCTAssertEqual(secondary.label, "SKIP"); secondary.tap() }
+        func skipTalk() { XCTAssertTrue(app.staticTexts["lessonText"].waitForExistence(timeout: 5) || app.descendants(matching: .any)["lessonText"].firstMatch.exists); XCTAssertEqual(back.label, "SKIP"); back.tap() }
         skipTalk(); XCTAssertTrue(app.descendants(matching: .any)["onScene"].firstMatch.waitForExistence(timeout: 5))
         var met: Set<String> = [app.buttons["Victor Sierra"].firstMatch.isSelected ? "Victor Sierra" : app.buttons["Parallel tracks"].firstMatch.isSelected ? "Parallel tracks" : "Expanding square"]
         // Every plan control, up and down, for every pattern.
@@ -35,7 +35,8 @@ final class CaseUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["step-FIRST LEG"].firstMatch.exists, pattern)
         }
         app.buttons["useAdvice"].firstMatch.tap(); XCTAssertEqual(app.state, .runningForeground)
-        primary.tap()         // SEND
+        XCTAssertEqual([primary.label, secondary.label], ["REPLY", "ORDERS"], "the big keys never change")
+        go.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
         // Put the radio away and bring it back.
         app.buttons["radio"].tap(); app.buttons["recenter"].tap()
@@ -44,13 +45,13 @@ final class CaseUITests: XCTestCase {
         app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5)); sleep(1); XCTAssertTrue(secondary.isHittable)
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
-        XCTAssertTrue(primary.waitForExistence(timeout: 20)); XCTAssertEqual(primary.label, "CONTINUE")
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
     /// Heather, December 29: coming back from another app must not leave the case stopped.
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
-        let primary = app.buttons["primary"], live = app.buttons["time1"]
-        XCTAssertTrue(primary.waitForExistence(timeout: 20)); primary.tap()          // NEW CASE
+        let go = app.buttons["go"].firstMatch, live = app.buttons["time1"]
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // NEW CASE
         XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected); sleep(4)       // part of the first call
         XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)); sleep(3)
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected, "still live"); sleep(3)

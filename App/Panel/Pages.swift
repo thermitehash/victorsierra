@@ -4,8 +4,8 @@ import StationCore
 extension Outcome {
     var ending: String {
         switch self {
-        case .foundWell: "The paddler is aboard, cold and talking."
-        case .foundPoor: "The paddler is aboard, alive and on the way to the hospital."
+        case .foundWell: "The paddler is with the medics, cold and talking."
+        case .foundPoor: "The paddler is with the medics, alive and on the way to the hospital."
         case .foundDeceased: "The paddler was recovered and did not survive."
         case .safeAshore: "The paddler made it ashore and is safe."
         case .neverLaunched: "Nobody was ever in the water. The kayak blew off a beach."
@@ -35,7 +35,6 @@ struct Home: View {
                 Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(model.career.records.count) case\(model.career.records.count == 1 ? "" : "s") on your record.").font(.radio(15))
             }
             Spacer(minLength: 4)
-            if !model.career.records.isEmpty { Row(title: "Case record", note: nil, tone: tone, id: "record") { model.screen = .record }.padding(.bottom, 5) }
             Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)
         }.padding(9).frame(maxHeight: .infinity, alignment: .top)
     }

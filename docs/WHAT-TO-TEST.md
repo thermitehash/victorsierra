@@ -119,3 +119,5 @@ Things to tell me:
 14. Tap MENU, then CONTINUE. The case should start live, not paused. It should also be live when you reopen the app and tap CONTINUE.
 15. Open the instructor and close it. The case should go back to the speed it had.
 16. When a crew calls in something in the water, a red question mark should appear on the chart with the call. After they check it, it says what it was.
+17. When the paddler is aboard, tap REPLY and pick where the ambulance meets the boat. The boat should run in, and the case closes once the medics have the patient.
+18. REPLY and ORDERS should never change their names. At the end of a case, is it clear what to tap?

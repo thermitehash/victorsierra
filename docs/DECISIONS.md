@@ -112,6 +112,14 @@ Heather, December 29, 2026: "Military times are rarely read as single digits but
 - The Boat Crew Seamanship Manual only says a time is written as four digits, and that numbers in general are said digit by digit. Heather's way wins for times.
 - Positions, bearings and headings are still said digit by digit, as the manual says.
 
+## Build 8: sightings, the ambulance and the radio keys
+
+- A crew's sighting goes on the chart with the call, at the bearing and the yards they give, which can be a quarter out. It shows a question mark and never hints at what it is until they have looked. The boat goes over to look, then back to where it left the pattern. Marine Patrol and Harbor One only call when they have the paddler.
+- With someone aboard, the player calls County and picks where the boat meets an ambulance: Station Ludington, or the nearer of Pentwater and Manistee. The local boats always come to Station Ludington. If nobody calls, the crew calls from the dock and the review says so. The time taken and the harbor picked are graded. How the person is never is.
+- Radio lines say "ambulance", never the name of the real service or hospital, because those are trademarks.
+- The two big keys always say REPLY and ORDERS. Everything else is a button on the radio's screen, with back on the left and the way forward on the right.
+- The finest chart pictures cover the whole chart, 20 MB as WebP. The 50 meter shoreline data still sets the closest zoom.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."

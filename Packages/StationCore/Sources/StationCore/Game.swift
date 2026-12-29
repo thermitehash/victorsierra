@@ -65,6 +65,8 @@ public struct Contact: Codable, Equatable, Sendable {
     /// What it turned out to be, in the crew's words. Nil until they have looked.
     public internal(set) var what: String?
     public internal(set) var isPaddler = false
+    /// "a drifting log" is DRIFTING LOG on the chart.
+    public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
     public var by: String { ["29500", "Marine Patrol", "Harbor One"][boat] }
 }
 
@@ -99,7 +101,7 @@ public struct GameState: Codable, Equatable {
     /// Where 29500, the Marine Patrol and Harbor One have been since each left the dock, in that order. Optional so older saves still open.
     var trails: [[Vec]]?
     /// Everything crews have sighted, oldest first. Optional so older saves still open.
-    var contacts: [Contact]?
+    public internal(set) var contacts: [Contact]?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
     /// One of the boats has the paddler.

@@ -63,6 +63,10 @@ extension Game {
         guard let r = Router.route(from: from, to: l.position) else { return nil }
         return max(state.clock, h.found + Self.aboard) + Router.length(from: from, r) / speed
     }
+    /// Where the boat with the patient is, as the chart draws it.
+    public var rescuer: Vec? { state.handover.map { h in h.boat == 0 ? shownBoat.position : shownHelpers.first { $0.owner == (h.boat == 1 ? .sheriff : .city) }?.position ?? position(of: h.boat) } }
+    /// When the ambulance is expected at the landing, from County, and whether it is there.
+    public var ambulance: (landing: Landing, due: Double, isThere: Bool)? { state.handover.flatMap { h in h.landing.flatMap { l in h.ambulance.map { (l, $0, h.isThere) } } } }
     private func position(of boat: Int) -> Vec { boat == 0 ? state.boat.position : (boat == 1 ? state.patrol : state.harborOne)?.position ?? state.boat.position }
     func askLanding() {
         guard let h = state.handover else { return }

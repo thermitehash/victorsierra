@@ -60,6 +60,10 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Calling another boat: its call sign, "this is", ours, the message, then "over". "This is" may be left out once in contact | Radio lines | Radiotelephone Handbook, CGTTP 6-01.1B, sections 3.m, 3.n and 4.a, and appendix A | Yes. It has no example of asking another agency for help, so "request you" and giving the situation before the request are a guess |
 | Datum: the most probable location of the search object, corrected for movement over time | `Lesson.swift` | [Auxiliary search and rescue fundamentals, 013-07](https://wow.uscgaux.info/Uploads_wowII/013-07/SARfund.pdf). The SAR Addendum itself could not be opened | Yes |
 | The county's 911 center | Mason-Oceana 911 | [911 log in the local paper](https://www.masoncountypress.com/2026/08/05/mason-oceana-911-log-tuesday-aug-5-2026/) | Yes |
+| An ambulance meets the boat at Station Ludington | `Handover.swift` | [2018 rescue release](https://content.govdelivery.com/accounts/USDHSCG/bulletins/1f98199): "met by EMS" there. The county boat has docked there since 2026 (Mason County Press, above) | Yes |
+| The crew gives the patient's condition and the station calls the local emergency services | `Handover.swift` | Boat Crew Seamanship Manual, COMDTINST M16114.5C, chapter 5, A.1 | Yes |
+| Meeting at Pentwater or Manistee, ambulance minutes, first aid and dock times, the order of the calls | `Handover.swift` | None found | Guess |
+| A sighting is called in with a bearing and yards, a quarter out at most | `Game.swift` | Boat Crew Seamanship Manual for the form. The error is not from a source | Guess |
 | The boat's number, 29500 | Radio lines | None found | Guess |
 | Look of the waves, rocking and wake for each sea state | `Sea.swift` | Tuned by eye. Drawn for looks, not to the chart's scale | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
