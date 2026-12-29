@@ -131,6 +131,7 @@ final class AppTests: XCTestCase {
         radio.onChange = { heard.append($0?.id); if $0 == nil { quiet.fulfill() } }
         radio.say(calls)
         await fulfillment(of: [quiet], timeout: 60)
+        try? await Task.sleep(for: .seconds(3))       // the clock behind the last call must not report again
         XCTAssertEqual(heard, [calls[0].id, calls[1].id, nil]); print("RADIO engine ran: \(radio.isReady)")
         XCTAssertEqual(radio.wordsSaid, 0)
     }
