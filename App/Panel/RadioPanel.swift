@@ -49,44 +49,17 @@ struct RadioPanel: View {
         .frame(width: Panel.size.width, height: Panel.size.height)
     }
 
+    /// The two big keys never change their names or what they do. Everything else is a button on the screen. See `SoftKeys`.
     private struct Key { let title: String; var enabled = true; var flashing = false; let action: () -> Void }
+    private var isWorking: Bool { model.hasCase && ![.home, .settings, .record, .about, .confirmClear, .lesson, .lessons].contains(model.screen) }
     private var primary: Key {
-        switch model.screen {
-        case .home: model.hasCase ? Key(title: "CONTINUE") { model.continueCase() } : Key(title: "NEW CASE") { model.newCase() }
-        case .log:
-            if model.review != nil { Key(title: "REVIEW", flashing: true) { model.screen = .review } }
-            // Someone waiting for an answer comes first. Otherwise this key asks the instructor.
-            else if model.game?.state.prompt != nil { Key(title: "REPLY", flashing: true) { model.screen = .reply } }
-            else { Key(title: "INSTRUCTOR") { model.openLessons() } }
-        case .plan: Key(title: "SEND", enabled: model.draft != nil) { model.sendPlan() }
-        case .review: Key(title: "DONE") { model.putAwayReview() }
-        case .confirmSuspend: Key(title: "SUSPEND") { model.suspend() }
-        case .confirmClear: Key(title: "CLEAR ALL") { model.clearEverything() }
-        case .settings, .record, .about: Key(title: "BACK") { model.screen = .home }
-        case .reply, .orders: Key(title: "BACK") { model.screen = .log }
-        case .lessons: Key(title: "BACK") { model.closeLessons() }
-        case .lesson: Key(title: "NEXT") { model.nextStep() }
-        }
+        let waits = isWorking && model.game?.state.prompt != nil
+        return Key(title: "REPLY", enabled: waits || isWorking && model.screen == .reply, flashing: waits && model.screen != .reply) { model.pressReply() }
     }
-    private var secondary: Key {
-        switch model.screen {
-        case .home: Key(title: "SETTINGS") { model.screen = .settings }
-        case .log: model.review != nil ? Key(title: "DONE") { model.putAwayReview() } : Key(title: "ORDERS") { model.screen = .orders }
-        case .review: Key(title: "CHART") { model.screen = .log }
-        case .plan: Key(title: "BACK") { model.dropPlan() }
-        case .confirmSuspend: Key(title: "BACK") { model.screen = .orders; model.draft = nil }
-        case .confirmClear: Key(title: "KEEP") { model.screen = .settings }
-        case .settings: Key(title: "ABOUT") { model.screen = .about }
-        case .record, .about: Key(title: "HOME") { model.screen = .home }
-        case .reply: Key(title: "ORDERS") { model.screen = .orders }
-        case .lessons: Key(title: "", enabled: false) {}
-        case .lesson: Key(title: model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }
-        case .orders: Key(title: "MENU") { model.save(); model.rate = .paused; model.screen = .home }
-        }
-    }
+    private var secondary: Key { Key(title: "ORDERS", enabled: isWorking) { model.pressOrders() } }
     private func bigKey(_ r: CGRect, _ k: Key, _ tone: Tone, id: String) -> some View {
         Button(action: k.action) {
-            Text(k.title).font(.radio(21, bold: true)).foregroundStyle(tone.legend.opacity(k.enabled ? 1 : 0.35))
+            Text(k.title).font(.radio(21, bold: true)).foregroundStyle(tone.legend.opacity(k.enabled ? 1 : 0.28))
                 .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 5).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(Pressed(corner: 7)).disabled(!k.enabled)

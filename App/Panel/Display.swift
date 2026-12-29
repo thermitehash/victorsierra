@@ -10,8 +10,9 @@ struct Display: View {
         VStack(spacing: 0) {
             switch model.screen {
             case .home: Home(tone: tone)
-            case .log: header; rule; LogView(tone: tone); if let g = model.game { conditions(g) }; speeds
-            case .reply: header; rule; replies
+            case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
+            case .ship: ShipView(tone: tone)
+            case .reply: title("REPLY"); replies
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
@@ -23,6 +24,8 @@ struct Display: View {
             case .about: title("ABOUT"); AboutView(tone: tone)
             case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. It can't be undone.")
             }
+            Spacer(minLength: 0)
+            SoftKeys(tone: tone)
         }
         .frame(width: Panel.display.width, height: Panel.display.height, alignment: .top)
         // Without this, a plain color spreads to the edge of the phone and covers the knobs.
@@ -82,7 +85,9 @@ struct Display: View {
                 VStack(spacing: 5) {
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
-                        Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
+                        // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
+                        let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)") { model.reply(i) }
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }
@@ -105,6 +110,49 @@ struct Display: View {
 func hours(_ r: ClosedRange<Double>) -> String {
     func f(_ h: Double) -> String { let q = (max(h, 0) * 2).rounded() / 2; return q >= 10 || q == q.rounded() ? "\(Int(q))" : String(format: "%.1f", q) }
     let a = f(r.lowerBound), b = f(r.upperBound); return a == b ? "about \(a) hours" : "\(a) to \(b) hours"
+}
+
+/// The buttons along the bottom of the radio's screen, for what can be done on this page. Back is always on the left and the
+/// way forward always on the right, in amber.
+struct SoftKeys: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    private struct Soft: Identifiable { let id: String, title: String; var main = false, enabled = true; let act: () -> Void }
+    var body: some View {
+        let keys = self.keys
+        if !keys.isEmpty {
+            HStack(spacing: 5) {
+                ForEach(keys) { k in
+                    Button(action: k.act) {
+                        Text(k.title).font(.radio(14, bold: true)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 32)
+                            .background(RoundedRectangle(cornerRadius: 4).fill(k.main ? tone.amber : tone.key)).foregroundStyle(k.main ? tone.back : tone.text).contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(!k.enabled).opacity(k.enabled ? 1 : 0.4).accessibilityIdentifier(k.id)
+                }
+            }.padding(.horizontal, 7).padding(.vertical, 4)
+        }
+    }
+    private var keys: [Soft] {
+        func back(_ t: String = "BACK", _ act: @escaping () -> Void) -> Soft { Soft(id: "back", title: t, act: act) }
+        func go(_ t: String, enabled: Bool = true, _ act: @escaping () -> Void) -> Soft { Soft(id: "go", title: t, main: true, enabled: enabled, act: act) }
+        switch model.screen {
+        case .home:
+            return [back("SETTINGS") { model.screen = .settings }] + (model.career.records.isEmpty ? [] : [Soft(id: "record", title: "RECORD") { model.screen = .record }])
+                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.newCase() }]
+        case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
+        case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
+        case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
+        case .reply: return [back { model.pressReply() }]
+        case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
+        case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]
+        case .confirmSuspend: return [back { model.screen = .orders }, go("SUSPEND") { model.suspend() }]
+        case .lessons: return [back { model.closeLessons() }]
+        case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
+        case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
+        case .record: return [back { model.screen = .home }]
+        case .about: return [back { model.screen = .settings }]
+        case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
+        }
+    }
 }
 
 struct SignalBars: View {
@@ -252,7 +300,8 @@ struct Planner: View {
                 HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
                 PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
-                Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).accessibilityIdentifier("onScene")
+                // A crew that can't do it has no time on scene, and what they say needs the room.
+                if objection == nil { Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("onScene") }
                 ScrollView {
                     Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
                 }

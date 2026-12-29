@@ -43,6 +43,8 @@ public enum Tuning {
     static let sweepRough = 0.25
     /// Chance of seeing someone the boat passes right over: 1 - exp(-this). GUESS.
     static let detectionPeak = 2.3
+    /// How far off a crew says something is. Lookouts report the bearing and the range in yards (Boat Crew Seamanship Manual).
+    static let sightingYards = [100.0, 200, 300, 400, 500, 700, 1000]
     /// False sightings an hour while searching. GUESS.
     static let falseSightingsPerHour = 0.45
 

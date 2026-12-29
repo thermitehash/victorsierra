@@ -14,10 +14,17 @@ final class RadioVoice {
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
     /// The words of the call being heard, and when each is said.
     private var script: [(text: String, start: Double)] = [], began: Date?
+    /// The whole sound of the call being heard, and how far into it the radio was paused.
+    private var whole: AVAudioPCMBuffer?, stoppedAt: Double?
+    /// Another app is in front, or the phone has taken the speaker, for a call or an alarm.
+    private var isAway = false, isInterrupted = false
+    var isPaused: Bool { isAway || isInterrupted }
+    /// Seconds of this call heard so far. Nil until its sound starts.
+    var heard: Double? { stoppedAt ?? began.map { Date().timeIntervalSince($0) } }
     /// How many words of this call have been said, for the log to follow. Zero until its sound starts.
     var wordsSaid: Int {
-        guard let began else { return 0 }
-        let t = Date().timeIntervalSince(began) - AVAudioSession.sharedInstance().outputLatency
+        guard let heard else { return 0 }
+        let t = heard - AVAudioSession.sharedInstance().outputLatency
         return script.prefix { $0.start <= t + 0.08 }.count
     }
     var waiting: [Int] { queue.map(\.id) }
@@ -31,13 +38,36 @@ final class RadioVoice {
 
     init(load: @escaping @Sendable (String) -> [Float]? = { RadioVoice.recording($0) }) {
         self.load = load
-        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.stop() } }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            let type = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, reason = n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            MainActor.assumeIsolated { self?.interrupted(began: type == AVAudioSession.InterruptionType.began.rawValue, asleep: reason == 1) }
+        }
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.speakerChanged() } }
     }
     /// Headphones came or went, which stops the engine. Say the interrupted call again.
     private func speakerChanged() {
-        guard isReady, !engine.isRunning, let now = playing else { return }
+        guard isReady, !isPaused, !engine.isRunning, let now = playing else { return }
         let rest = [now] + queue; stop(); say(rest)
+    }
+
+    /// Reason 1 is old news: the app was asleep, which `pause` has already dealt with.
+    private func interrupted(began: Bool, asleep: Bool) {
+        guard !(began && asleep) else { return }
+        if began { freeze(); isInterrupted = true } else if isInterrupted { isInterrupted = false; thaw() }
+    }
+    /// Holds the call where it is while another app is in front.
+    func pause() { freeze(); isAway = true }
+    /// Goes on from the same place. The phone does not always say that an interruption is over, so coming back ends it.
+    func resume() { guard isPaused else { return }; isAway = false; isInterrupted = false; thaw() }
+    private func freeze() {
+        guard !isPaused, playing != nil else { return }
+        stoppedAt = heard; began = nil; turn += 1; if isReady { player.stop() }
+    }
+    private func thaw() {
+        guard !isPaused else { return }
+        guard let now = playing else { if !queue.isEmpty { next() }; return }
+        guard let t = stoppedAt, whole != nil else { queue.insert(now, at: 0); playing = nil; next(); return }      // its sound had not begun
+        turn += 1; sound(from: max(0, t - 0.4), turn)       // back a little, so no word is lost
     }
 
     /// False in a public build, which has no recordings. The game then plays in text.
@@ -57,16 +87,16 @@ final class RadioVoice {
     func say(_ messages: [Message]) {
         queue += messages.filter { !$0.speaker.isSilent }
         if queue.count > 8 { queue.removeFirst(queue.count - 8) }     // when time runs fast, only the latest calls matter
-        if playing == nil { next() }
+        if playing == nil, !isPaused { next() }
     }
     /// Calls nobody has heard to the end, starting with the one being heard.
     var unheard: [Message] { (playing.map { [$0] } ?? []) + queue }
     /// Cuts this call short and goes on to the next.
-    func skip() { guard playing != nil else { return }; if isReady { player.stop() }; next() }
-    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; if isReady { player.stop() }; onChange(nil) }
+    func skip() { guard playing != nil, !isPaused else { return }; if isReady { player.stop() }; next() }
+    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; whole = nil; stoppedAt = nil; if isReady { player.stop() }; onChange(nil) }
 
     private func next() {
-        began = nil; script = []
+        began = nil; script = []; whole = nil; stoppedAt = nil
         guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); return }       // the last call's clock is off too
         let m = queue.removeFirst()
         playing = m; turn += 1; let mine = turn
@@ -78,11 +108,19 @@ final class RadioVoice {
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
                 guard let samples, self.start(), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
-                self.script = words; self.play(b, mine); self.watch(b, mine)
+                self.script = words; self.whole = b; self.sound(from: 0, mine)
             }
         }
     }
-    private func play(_ b: AVAudioPCMBuffer, _ mine: Int) {
+    private func sound(from t: Double, _ mine: Int) {
+        guard start(), let whole, let b = t > 0 ? Self.rest(of: whole, from: t) : whole else { playing = nil; next(); return }
+        stoppedAt = nil; play(b, from: t, mine); watch(b, from: t, mine)
+    }
+    nonisolated static func rest(of b: AVAudioPCMBuffer, from t: Double) -> AVAudioPCMBuffer? {
+        let skip = Int(t * b.format.sampleRate), n = Int(b.frameLength) - skip
+        return n > 0 ? buffer(Array(UnsafeBufferPointer(start: b.floatChannelData![0] + skip, count: n)), b.format) : nil
+    }
+    private func play(_ b: AVAudioPCMBuffer, from t: Double, _ mine: Int) {
         player.stop()       // one left over from a stopped engine would stay silent
         attempt += 1; let this = attempt
         player.scheduleBuffer(b, completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -92,16 +130,16 @@ final class RadioVoice {
                 guard self.turn == mine, self.attempt == this else { return }; self.next()
             }
         }
-        player.play(); began = Date()
+        player.play(); began = Date().addingTimeInterval(-t)
     }
     /// The phone does not always say that a call has ended, or that its sound never began. One lost report must not hold up
     /// every call after it, as it could in builds 2 to 4. So check that the sound is moving, and move on by the clock.
-    private func watch(_ b: AVAudioPCMBuffer, _ mine: Int) {
+    private func watch(_ b: AVAudioPCMBuffer, from t: Double, _ mine: Int) {
         let length = Double(b.frameLength) / RadioSound.sampleRate
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard let self, self.turn == mine else { return }
-            if !self.isSounding { self.engine.stop(); if self.start() { self.play(b, mine) } }
+            if !self.isSounding { self.engine.stop(); if self.start() { self.play(b, from: t, mine) } }
             try? await Task.sleep(for: .seconds(length + 1.2))
             guard self.turn == mine else { return }; self.next()
         }

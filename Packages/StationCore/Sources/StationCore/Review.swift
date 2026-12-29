@@ -31,6 +31,12 @@ extension Game {
             let pastWindow = s.hoursInWater > s.windowHours, thorough = s.unseen < 0.25
             let pts = pastWindow && thorough ? 10 : pastWindow || thorough ? 6 : 0
             items.append(.init(title: "Knowing when to stop", note: "You stopped with \(Int(((1 - s.unseen) * 100).rounded()))% of the likely water searched, \(pastWindow ? "after" : "before") the published survival window closed." + (pts == 0 ? " There was still reason to keep looking." : ""), points: pts, outOf: 10))
+        } else if let h = state.handover {
+            // Only the choices count, never how the person was.
+            let wait = h.asked.map { ($0 - h.found) / 60 }, late = max(0, ((h.picked ?? 0) - (h.best ?? 0)) / 60)
+            let where_ = h.landing.map(\.name) ?? ""
+            items.append(.init(title: "Meeting the ambulance", note: wait == nil ? "You never called County, so the crew called for an ambulance from the dock." : "You called County \(Int(wait!.rounded())) minutes after they were aboard. " + (late < 3 ? "\(where_) was the quickest place to meet." : "Another harbor would have been about \(Int(late.rounded())) minutes quicker than \(where_)."),
+                               points: wait == nil ? 0 : fade(wait, 4, 20, 5) + fade(late, 3, 20, 5), outOf: 10))
         } else {
             items.append(.init(title: "Knowing when to stop", note: "You kept the case open until it was resolved.", points: 10, outOf: 10))
         }

@@ -56,6 +56,7 @@ Heather asked for and approved these on December 28, 2026.
 | Every call plays by itself, in and out, one after another. Fast time no longer cuts off a call | Heather: "Messages should auto play audio as they come in or go out" | `RadioVoice.swift` |
 | Words appear as they are said, and the page follows them. On a repeat the words ahead are faint | Heather: "Should scroll text with live audio" | `Display.swift` |
 | An order or a reply starts a paused clock | Otherwise nobody can answer | `GameModel.swift` |
+| The case stops by itself only for the home menu, another app, the instructor and the end. CONTINUE and coming back make it live, unless the player had paused it before leaving | Heather, December 29: "Auto pauses too often. Should go live when you tap a continue." | `GameModel.swift` |
 | Nobody says what the crew is wearing | Heather: "Uniforms don't need to be said as being worn" | `Script.swift` |
 | Everyone who is asked for something answers within 20 seconds, even if the result takes longer | Heather: "When I ask second wind to look the kayak over why don't they respond!" | `Game.swift`, `Script.swift` |
 | The urgent broadcast says "pan-pan" three times, then who is called and who is calling once each, in a steady voice with a clear gap after each "pan-pan". The handbook says each three times | Heather: "Only needs calling and receiving stations once" and "Pan pan b" | `Script.swift`, recordings |
@@ -91,6 +92,8 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 
 Heather, December 29, 2026: "Track fuel for all rescue assets and have them report via radio status when appropriate. Add ludington harbor patrol as a non controlled asset to interact with." Heather then picked both real boats, the sheriff's Marine Patrol and the city's Harbor One.
 
+Later that day: "Marine patrol doesn't need to report fuel when leaving harbor. Just have them tell when they have limited time left to search." So neither local boat gives its fuel. Each says once that it has about thirty minutes left. 29500 still reports its own.
+
 - Faster running burns more. A crew goes home for fuel or for its hours, whichever comes first.
 - 29500 gives its endurance when a search starts, its fuel when that drops a quarter, and a warning before it leaves.
 - The station asks the other two boats and never orders them. They can say no, and they choose their own track and when to stop.
@@ -98,6 +101,24 @@ Heather, December 29, 2026: "Track fuel for all rescue assets and have them repo
 - They aren't graded, because whether they come is luck.
 - Asking never changes anything else in the case, so two players on the same case still meet the same one.
 - In the first case the Marine Patrol always has a crew, so a new player meets them.
+
+## Build 8: how times are said
+
+Heather, December 29, 2026: "Military times are rarely read as single digits but pairs. Ex 1111 is not 1-1-1-1 but 11-11. Only spell out one digit at a time when difficult to hear."
+
+- 1111 is "eleven eleven", 0905 is "oh-nine oh-five", 1300 is "thirteen hundred", 0900 is "oh-nine hundred".
+- One digit at a time, with "zero" for 0, on a poor signal or when a call is repeated.
+- The hour after midnight is also said one digit at a time. That is a guess.
+- The Boat Crew Seamanship Manual only says a time is written as four digits, and that numbers in general are said digit by digit. Heather's way wins for times.
+- Positions, bearings and headings are still said digit by digit, as the manual says.
+
+## Build 8: sightings, the ambulance and the radio keys
+
+- A crew's sighting goes on the chart with the call, at the bearing and the yards they give, which can be a quarter out. It shows a question mark and never hints at what it is until they have looked. The boat goes over to look, then back to where it left the pattern. Marine Patrol and Harbor One only call when they have the paddler.
+- With someone aboard, the player calls County and picks where the boat meets an ambulance: Station Ludington, or the nearer of Pentwater and Manistee. The local boats always come to Station Ludington. If nobody calls, the crew calls from the dock and the review says so. The time taken and the harbor picked are graded. How the person is never is.
+- Radio lines say "ambulance", never the name of the real service or hospital, because those are trademarks.
+- The two big keys always say REPLY and ORDERS. Everything else is a button on the radio's screen, with back on the left and the way forward on the right.
+- The finest chart pictures cover the whole chart, 20 MB as WebP. The 50 meter shoreline data still sets the closest zoom.
 
 ## Planned: tap a chart symbol
 

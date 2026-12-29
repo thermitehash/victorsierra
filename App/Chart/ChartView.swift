@@ -4,16 +4,38 @@ import StationCore
 /// Art cut from the approved chart table renders.
 @MainActor
 enum Art {
+    /// Unpacked once and kept that way. Otherwise the phone unpacks the file again for every frame it is drawn in, which runs it hot.
     static func load(_ name: String, _ ext: String) -> UIImage {
         guard let p = Bundle.main.path(forResource: name, ofType: ext), let i = UIImage(contentsOfFile: p) else { assertionFailure("Missing art \(name)"); return UIImage() }
-        return i
+        return i.preparingForDisplay() ?? i
     }
+    /// Cuts a sheet into frames. Each is copied into a small picture of its own: a piece that points into the sheet unpacks the
+    /// whole sheet again whenever it is drawn, which kept the processor busy whenever a boat moved.
     static func frames(_ name: String, _ columns: Int, _ rows: Int) -> [Image] {
         guard let sheet = load(name, "png").cgImage else { return [] }
         let w = sheet.width / columns, h = sheet.height / rows
-        return (0..<(columns * rows)).compactMap { sheet.cropping(to: CGRect(x: $0 % columns * w, y: $0 / columns * h, width: w, height: h)).map { Image(decorative: $0, scale: 3) } }
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false; format.preferredRange = .standard
+        let cut = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format)
+        return (0..<(columns * rows)).compactMap { n in
+            guard let piece = sheet.cropping(to: CGRect(x: n % columns * w, y: n / columns * h, width: w, height: h)) else { return nil }
+            return cut.image { _ in UIImage(cgImage: piece).draw(at: .zero) }.cgImage.map { Image(decorative: $0, scale: 3) }
+        }
     }
-    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), water = Image(uiImage: load("water-mask", "png")), sea = Image(uiImage: load("sea", "png"))
+    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), sea = Image(uiImage: load("sea", "png"))
+    /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
+    /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
+    static let water: [(at: CGRect, image: Image)] = {
+        guard let whole = load("water-mask", "png").cgImage else { return [] }
+        let side = 256, lap = 2, k = printed.width / CGFloat(whole.width), all = CGRect(x: 0, y: 0, width: whole.width, height: whole.height)
+        return stride(from: 0, to: whole.height, by: side).flatMap { y in stride(from: 0, to: whole.width, by: side).compactMap { x in
+            let r = CGRect(x: x - lap, y: y - lap, width: side + 2 * lap, height: side + 2 * lap).intersection(all)
+            guard let piece = whole.cropping(to: r), let c = CGContext(data: nil, width: Int(r.width), height: Int(r.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            c.draw(piece, in: CGRect(origin: .zero, size: r.size))
+            return c.makeImage().map { (CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), Image(decorative: $0, scale: 1)) }
+        } }
+    }()
+    /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
+    static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
@@ -38,6 +60,8 @@ enum Art {
 struct Viewport: Equatable {
     /// Points per metre at zoom 1, from the approved picture: 48.5 points to a nautical mile.
     static let base = 48.5 / Unit.nm
+    /// As near as the chart goes. The shoreline is measured every 50 metres, so nearer than this it would only show corners.
+    static let closest = 5.0
     var center = Place.harborEntrance + Vec(-7000, 5200)
     var zoom = 1.0
     var scale: Double { Self.base * zoom }
@@ -55,7 +79,7 @@ struct Viewport: Equatable {
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
         let c = SeaChart.ludington
-        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), 3.2)
+        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), Self.closest)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
         center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
     }
@@ -65,6 +89,8 @@ enum Ink {
     static let red = Color(red: 0.525, green: 0.125, blue: 0.06), blue = Color(red: 0.063, green: 0.16, blue: 0.415), black = Color(red: 0.09, green: 0.094, blue: 0.106)
     static let print = Color(red: 0.137, green: 0.114, blue: 0.094)
     static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
+    /// The boats that belong to someone else.
+    static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {
@@ -86,6 +112,8 @@ struct ChartView: View {
     @State private var grab = Grab.chart
     /// Where the finger is while it turns the plan.
     @State private var turningAt: CGPoint?
+    /// Where the followed boat was when the chart last slid.
+    @State private var slidFor: Vec?
 
     var body: some View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
@@ -93,24 +121,38 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } }
-        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; zoomForPictures() }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } }
+        .onChange(of: model.followedPosition) { _, new in follow(new) }
+        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
         // An event moves the chart, but never out from under a finger or a plan being drawn. The key then glows instead.
-        .onChange(of: model.events) { if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
+        .onChange(of: model.events) { if model.isFollowing { model.centered = false } else if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
         .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
         // The bars along the top and bottom need room, so the plan moves between them.
         .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
         // The chart stays put on the table while the radio slides over it.
-        .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() } }
+        .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
+        .onChange(of: model.isFollowing) { keepInSight() }
         .accessibilityElement()
         .accessibilityLabel("Chart of Lake Michigan off Ludington")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
     }
 
+    /// The chart slides under the boat, so it stays where it was on the screen. It moves a whole pixel at a time,
+    /// because every slide draws the entire chart again.
+    private func follow(_ p: Vec?) {
+        guard let p, let from = slidFor, from.distance(to: p) < 3000, dragStart == nil, pinchStart == nil, !model.isPlanning else { slidFor = p; return }
+        guard from.distance(to: p) * view.scale >= 1.0 / 3 else { return }
+        view.center += p - from; view.settle(size); slidFor = p
+    }
+    /// The boat being followed comes back into sight when the radio slides over it.
+    private func keepInSight() {
+        guard let p = model.followedPosition, !CGRect(origin: .zero, size: size).insetBy(dx: 60, dy: 50).contains(view.point(p, size)) else { return }
+        move { $0.center = p; $0.settle(size) }
+    }
     private var still: Bool { lessMotion || ProcessInfo.processInfo.isLowPowerModeEnabled }
     private func move(slowly: Bool = true, _ change: (inout Viewport) -> Void) {
         var v = view; change(&v)
@@ -126,11 +168,11 @@ struct ChartView: View {
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
         move { $0.show(p, least: away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
-    /// "-zoom 1.25" for screenshots: the boat, that close.
+    /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {
         #if DEBUG
         let z = UserDefaults.standard.double(forKey: "zoom")
-        if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position; view.settle(size) }
+        if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position + Vec(-UserDefaults.standard.double(forKey: "west"), -UserDefaults.standard.double(forKey: "south")); view.settle(size) }
         #endif
     }
 
@@ -149,7 +191,7 @@ struct ChartView: View {
                     model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
                     if let now = model.draft?.heading, Int(now / 10) != Int(before / 10) { UISelectionFeedbackGenerator().selectionChanged() }
                     return
-                case .chart: model.centered = false
+                case .chart: model.centered = false; model.isFollowing = false
                 }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
@@ -190,6 +232,11 @@ struct ChartView: View {
         var s = "Kayak found at \(k.0) north, \(k.1) west. "
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
+        for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
+        if let f = g.finder { s += f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard))." }
+        if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) found \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
+        if let a = g.ambulance { s += a.isThere ? " The ambulance is waiting at \(a.landing.name)." : " An ambulance is due at \(a.landing.name) at \(Clock.text(a.due))." }
+        if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }

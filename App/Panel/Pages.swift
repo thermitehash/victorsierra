@@ -4,8 +4,8 @@ import StationCore
 extension Outcome {
     var ending: String {
         switch self {
-        case .foundWell: "The paddler is aboard, cold and talking."
-        case .foundPoor: "The paddler is aboard, alive and on the way to the hospital."
+        case .foundWell: "The paddler is with the medics, conscious and being treated for hypothermia."
+        case .foundPoor: "The paddler is with the medics, alive and on the way to the hospital."
         case .foundDeceased: "The paddler was recovered and did not survive."
         case .safeAshore: "The paddler made it ashore and is safe."
         case .neverLaunched: "Nobody was ever in the water. The kayak blew off a beach."
@@ -14,7 +14,7 @@ extension Outcome {
     }
     var short: String {
         switch self {
-        case .foundWell: "Found, talking"; case .foundPoor: "Found alive"; case .foundDeceased: "Recovered"; case .safeAshore: "Safe ashore"; case .neverLaunched: "Nobody aboard"; case .suspended: "Suspended"
+        case .foundWell: "Found, conscious"; case .foundPoor: "Found alive"; case .foundDeceased: "Recovered"; case .safeAshore: "Safe ashore"; case .neverLaunched: "Nobody aboard"; case .suspended: "Suspended"
         }
     }
 }
@@ -35,7 +35,6 @@ struct Home: View {
                 Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(model.career.records.count) case\(model.career.records.count == 1 ? "" : "s") on your record.").font(.radio(15))
             }
             Spacer(minLength: 4)
-            if !model.career.records.isEmpty { Row(title: "Case record", note: nil, tone: tone, id: "record") { model.screen = .record }.padding(.bottom, 5) }
             Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)
         }.padding(9).frame(maxHeight: .infinity, alignment: .top)
     }
@@ -111,7 +110,7 @@ struct AboutView: View {
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
+                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

@@ -127,6 +127,19 @@ final class PhoneTests: XCTestCase {
             }
         }
     }
+    func testTheDatumHasItsOwnLesson() {
+        let g = Game(seed: 0, edition: .phone, isFirst: true), l = Lesson.byID("datum")!
+        XCTAssertTrue(g.lessons().map(\.id).contains("datum")); XCTAssertTrue(g.note(l)!.contains("north"))
+    }
+    func testEveryBoatGettingReadyHasACountdown() {
+        let g = Game(seed: 0, edition: .phone, isFirst: true); g.reply(0); XCTAssertTrue(g.helperCountdowns.isEmpty)
+        g.perform(.patrol); g.perform(.harborOne)
+        for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }
+        XCTAssertEqual(g.helperCountdowns.map(\.owner), [.sheriff, .city])
+        let before = g.helperCountdowns[0].seconds; g.advance(30); XCTAssertEqual(g.helperCountdowns[0].seconds, before - 30, accuracy: 0.01)
+        for _ in 0..<20 where g.helperCountdowns.contains(where: { $0.owner == .sheriff }) { g.advance(60) }       // a call can cut one short
+        XCTAssertFalse(g.helperCountdowns.contains { $0.owner == .sheriff }); XCTAssertTrue(g.helpers.contains { $0.owner == .sheriff })
+    }
     func testLessonsFollowTheCase() {
         let g = Game(seed: 0, edition: .phone, isFirst: true), ids = g.lessons().map(\.id)
         XCTAssertEqual(ids.first, "start"); XCTAssertFalse(ids.contains("phone")); XCTAssertFalse(ids.contains("again")); XCTAssertFalse(ids.contains("bearings"))
