@@ -4,7 +4,9 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 
 | Choice | Why | Change it in |
 | --- | --- | --- |
-| The station is called "Station Sable" | It had to be fictional and quick to say on the radio | `Script.swift` |
+| The station is the real Station Ludington, played as if it had a crew. The real one has had none since 2022, and the About page says so | Heather, December 29, 2026: "Use real coast guard station, locations, names, radio call signs, capabilities as possible" | `Script.swift`, `Pages.swift` |
+| The boat is 29500, "two nine" for short | Boats go by their number. No published number for Ludington's boat was found, so this one is invented | `Script.swift` |
+| People, vessels and cases are always fictional | Heather, December 29, 2026: "People should always be fictional" | |
 | Live is real time. Fast is 60×, and a second press gives 240× | A real search takes hours. Any call drops back to live | `GameModel.swift` |
 | The first case is always the same and gentle. It suggests Victor Sierra first | It teaches the pattern the game is named for | `Truth.swift`, `Weather.swift` |
 | After that, every case gets random weather, season and paddler | Rule 12 | `Weather.swift` |

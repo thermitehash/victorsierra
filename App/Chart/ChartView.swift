@@ -156,7 +156,7 @@ struct ChartView: View {
         let k = Clock.coordinate(g.kayak.position)
         var s = "Kayak found at \(k.0) north, \(k.1) west. "
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
-        s += "Rescue 29 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
+        s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         return s
     }
 }
