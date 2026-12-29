@@ -4,7 +4,7 @@ import StationCore
 extension Outcome {
     var ending: String {
         switch self {
-        case .foundWell: "The paddler is with the medics, cold and talking."
+        case .foundWell: "The paddler is with the medics, conscious and being treated for hypothermia."
         case .foundPoor: "The paddler is with the medics, alive and on the way to the hospital."
         case .foundDeceased: "The paddler was recovered and did not survive."
         case .safeAshore: "The paddler made it ashore and is safe."
@@ -14,7 +14,7 @@ extension Outcome {
     }
     var short: String {
         switch self {
-        case .foundWell: "Found, talking"; case .foundPoor: "Found alive"; case .foundDeceased: "Recovered"; case .safeAshore: "Safe ashore"; case .neverLaunched: "Nobody aboard"; case .suspended: "Suspended"
+        case .foundWell: "Found, conscious"; case .foundPoor: "Found alive"; case .foundDeceased: "Recovered"; case .safeAshore: "Safe ashore"; case .neverLaunched: "Nobody aboard"; case .suspended: "Suspended"
         }
     }
 }
