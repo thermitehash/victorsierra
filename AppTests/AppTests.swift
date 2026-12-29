@@ -68,10 +68,15 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
         XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
     }
+    func testTheChartHasFinePicturesCloseIn() {
+        for x in Tile.close { for y in Tile.closeRows { XCTAssertNotNil(Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "jpg")) } }
+        var v = Viewport(); v.zoom = 9; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
+        XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
+    }
     func testDepthsNeverCrowdAndMatchTheRules() {
         XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())
         struct Square: Hashable { let x: Int, y: Int }
-        for z in [0.16, 0.5, 1, 2, 3.2] {
+        for z in [0.16, 0.5, 1, 2, 3.2, Viewport.closest] {
             let gap = 34 / z; var near: [Square: [Sounding]] = [:], count = 0
             for a in Sounding.all where a.zoom <= z {
                 let q = Square(x: Int(a.x / gap), y: Int(a.y / gap)); count += 1

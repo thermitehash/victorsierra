@@ -38,6 +38,8 @@ enum Art {
 struct Viewport: Equatable {
     /// Points per metre at zoom 1, from the approved picture: 48.5 points to a nautical mile.
     static let base = 48.5 / Unit.nm
+    /// As near as the chart goes. The shoreline is measured every 50 metres, so nearer than this it would only show corners.
+    static let closest = 5.0
     var center = Place.harborEntrance + Vec(-7000, 5200)
     var zoom = 1.0
     var scale: Double { Self.base * zoom }
@@ -55,7 +57,7 @@ struct Viewport: Equatable {
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
         let c = SeaChart.ludington
-        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), 3.2)
+        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), Self.closest)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
         center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
     }

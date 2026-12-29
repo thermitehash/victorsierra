@@ -2,23 +2,27 @@
 shoreline, hills, depth lines, grid. They are tiles, chart-LEVEL-COLUMN-ROW.jpg, sharper at each level, so only what is on the screen loads. Everything that should stay one size on the screen comes out separately:
 soundings.json (where each depth is printed, and from what zoom), one picture per place name, and the compass rose.
 Real shoreline and depths. Style follows the approved look "A1" (chart table).
-Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR"""
+Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR [close]
+With "close" it draws only level 3, the waters round Ludington for looking closely: 192 points across, with finer lines."""
 import json, math, sys, base64, subprocess, io, os
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from skimage import measure
-work, fonts, out = sys.argv[1:4]
+work, fonts, out = sys.argv[1:4]; close = sys.argv[4:] == ['close']
 g = np.load(f'{work}/grid.npz'); M = json.load(open(f'{work}/grid.json')); depth, elev, lake = g['depth'], g['elev'], g['lake']
 U = 48.5 * M['CELL'] / 1852            # chart units per grid cell: 48.5 units to a nautical mile
 H, W = depth.shape; CW, CH = W * U, H * U; PX = 3
 xy = lambda lat, lon: ((lon - M['LON0']) * M['KX'] / M['CELL'] * U, (M['LAT1'] - lat) * M['KY'] / M['CELL'] * U)
 def path(field, lev, pad, minlen=30, tol=.5, up=1):
     f = np.pad(field.astype(float), 1, constant_values=pad); f = nd.zoom(f, up, order=1) if up > 1 else f; d = ''
+    n = 2 if close else 1
     for c in measure.find_contours(f, lev):
         if len(c) < minlen: continue
         c = measure.approximate_polygon(c / up, tol / up if up > 1 else tol)
-        if len(c) > 3: d += 'M' + 'L'.join(f'{(q[1] - .5) * U:.1f} {(q[0] - .5) * U:.1f}' for q in c) + 'Z'
+        if close:       # round the corners, which show from this near
+            for _ in range(2): p, q = c[:-1], c[1:]; c = np.stack([p * .75 + q * .25, p * .25 + q * .75], 1).reshape(-1, 2); c = np.vstack([c, c[:1]])
+        if len(c) > 3: d += 'M' + 'L'.join(f'{(q[1] - .5) * U:.{n}f} {(q[0] - .5) * U:.{n}f}' for q in c) + 'Z'
     return d
 sm = nd.gaussian_filter(lake.astype(float), .8)
 land = path(1 - sm, .5, 0, 40, .35)
@@ -99,20 +103,20 @@ fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFe
 css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
 full = f'width="{CW:.1f}" height="{CH:.1f}"'; frame = f'M0 0H{CW:.1f}V{CH:.1f}H0Z'
 folds = ''.join(f'M{CW*k/10:.0f} 0V{CH:.0f}' for k in range(1, 10)) + ''.join(f'M0 {CH*k/8:.0f}H{CW:.0f}' for k in range(1, 8))
-def sheet(x, y, w, h):
+def sheet(x, y, w, h, f=1):       # f makes lines finer
     part = f'x="{x}" y="{y}" width="{w}" height="{h}"'
     return f'''<svg width="{w}" height="{h}" viewBox="{x} {y} {w} {h}" xmlns="http://www.w3.org/2000/svg" style="display:block"><defs>
 <filter id="paper" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 1.5 -.62"/></filter>
-<filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .14  0 0 0 0 .08  0 0 0 .5 -.2"/></filter>
+<filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="{.8/f}" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .14  0 0 0 0 .08  0 0 0 .5 -.2"/></filter>
 <clipPath id="L"><path d="{land}" clip-rule="evenodd"/></clipPath><clipPath id="in"><rect x="4" y="4" width="{CW-8:.0f}" height="{CH-8:.0f}"/></clipPath></defs>
 <path d="{frame}" fill="#d1d9c4"/><path d="{deep[60]}" fill="#e4e1c8" fill-rule="evenodd"/><path d="{deep[120]}" fill="#ece1c4" fill-rule="evenodd"/>
-<g clip-path="url(#in)" fill="none" stroke="{ink}" stroke-width=".55" stroke-dasharray=".5 2.4" stroke-linecap="round">{''.join(f'<path d="{d}"/>' for d in deep.values())}</g>
-<g fill="none" stroke="#2b4a55">{''.join(f'<path d="{d}" stroke-width="{.6-.06*i}" opacity="{.85-.1*i}"/>' for i, d in enumerate(wl))}</g>
+<g clip-path="url(#in)" fill="none" stroke="{ink}" stroke-width="{.55*f}" stroke-dasharray="{.5*f} {2.4*f}" stroke-linecap="round">{''.join(f'<path d="{d}"/>' for d in deep.values())}</g>
+<g fill="none" stroke="#2b4a55">{''.join(f'<path d="{d}" stroke-width="{(.6-.06*i)*f}" opacity="{.85-.1*i}"/>' for i, d in enumerate(wl))}</g>
 <path d="{land}" fill="#eadcb8" fill-rule="evenodd"/>
 <g clip-path="url(#L)"><image href="data:image/png;base64,{shade(x, y, w, h)}" {part} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
-<path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width=".5"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="1.1"/>
-<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="1.6" fill="none"/>
-<path d="{grid}" stroke="{ink}" stroke-width=".4" opacity=".6"/>
+<path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width="{.5*f}"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="{1.1*f}"/>
+<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>
+<path d="{grid}" stroke="{ink}" stroke-width="{.4*f}" opacity=".6"/>
 <rect {part} filter="url(#paper)" opacity=".42"/><rect {part} filter="url(#grain)" opacity=".5"/>
 <path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''
 
@@ -139,6 +143,16 @@ names = {
     'manitowoc': town(44.0886, -87.6576, 'Manitowoc', -1), 'two-rivers': town(44.1539, -87.5692, 'Two Rivers', -1), 'kewaunee': town(44.4583, -87.5031, 'Kewaunee', -1), 'sheboygan': town(43.7508, -87.7145, 'Sheboygan', -1)}
 KEEP = [n[:6] for n in names.values()] + [(*l, 22, 12, 8, 12) for l in LIGHTS]
 from concurrent.futures import ThreadPoolExecutor
+def paler(name, m):        # as in the approved picture
+    a = np.asarray(Image.open(f'{work}/{name}.png').convert('RGB')).astype(np.float32)[m:-m, m:-m]
+    l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
+    return Image.fromarray(np.clip(a, 0, 255).astype('u1'))
+if close:
+    x0, y0 = (int(v // 192) for v in xy(44.17, -86.92)); x1, y1 = (int(v // 192) for v in xy(43.78, -86.40)); m = 2 / 6      # 2 pixels all round, so no seam shows
+    todo = [(i, j) for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)]
+    with ThreadPoolExecutor(4) as ex: list(ex.map(lambda t: shoot(f'close-{t[0]}-{t[1]}', sheet(t[0] * 192 - 4, t[1] * 192 - 4, 200, 200, .5), 200, 200, 6, False), todo))
+    for i, j in todo: paler(f'close-{i}-{j}', 22).save(f'{out}/chart-3-{i}-{j}.jpg', quality=78)
+    print(len(todo), 'close tiles'); sys.exit()
 PART, MARGIN = 768, 4       # drawn in parts, each with a margin that hides the joins
 parts = [(i, j) for j in range(math.ceil(CH / PART)) for i in range(math.ceil(CW / PART))]
 jobs = [(f'part-{i}-{j}', sheet(i * PART - MARGIN, j * PART - MARGIN, PART + 2 * MARGIN, PART + 2 * MARGIN), PART + 2 * MARGIN, PART + 2 * MARGIN, PX, False) for i, j in parts]
@@ -147,12 +161,9 @@ for n_, (x, y, l, u, r, d, body, _) in names.items():
     jobs.append((f'name-{n_}', f'<svg width="{l+r}" height="{u+d}" viewBox="{-l} {-u} {l+r} {u+d}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}">{body}</g></svg>', l + r, u + d, 6, True))
 with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: shoot(*j), jobs))
 for f in os.listdir(out):
-    if f.startswith('chart-') and f.endswith('.jpg'): os.remove(f'{out}/{f}')
+    if f.startswith('chart-') and not f.startswith('chart-3') and f.endswith('.jpg'): os.remove(f'{out}/{f}')
 whole = Image.new('RGB', (math.ceil(CW / PART) * PART * PX, math.ceil(CH / PART) * PART * PX))
-for i, j in parts:                           # paler, as in the approved picture
-    a = np.asarray(Image.open(f'{work}/part-{i}-{j}.png').convert('RGB')).astype(np.float32)[MARGIN * PX:-MARGIN * PX, MARGIN * PX:-MARGIN * PX]
-    l = a.mean(-1, keepdims=True); a = (l + (a - l) * .80) * 1.07; a = np.where(a > 225, 225 + 28 * (1 - np.exp(-(a - 225) / 28)), a)
-    whole.paste(Image.fromarray(np.clip(a, 0, 255).astype('u1')), (i * PART * PX, j * PART * PX))
+for i, j in parts: whole.paste(paler(f'part-{i}-{j}', MARGIN * PX), (i * PART * PX, j * PART * PX))
 whole = whole.crop((0, 0, round(CW * PX), round(CH * PX)))
 # Level 0 is the whole chart in one picture. Levels 1 and 2 are 1,152 pixel tiles, 768 and 384 points across. Each tile
 # carries 2 more pixels all round so that no seam shows.
