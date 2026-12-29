@@ -150,8 +150,10 @@ final class GameModel {
         case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, 6000)
         case .phone:
             guard let a = g.phoneAreas.last else { return places(.search) }
-            let around = a.toward.map { d in stride(from: d - Tuning.cellHalfWidth, through: d + Tuning.cellHalfWidth, by: 10) } ?? stride(from: 0, through: 350, by: 10)
-            return (around.map { a.center + Vec.polar($0, a.radius) } + (a.toward == nil ? [] : [a.center]), 6000)
+            var angles: [Double] = Array(stride(from: 0.0, through: 350.0, by: 10.0)), points: [Vec] = []
+            if let d = a.toward { angles = Array(stride(from: d - Tuning.cellHalfWidth, through: d + Tuning.cellHalfWidth, by: 10.0)); points = [a.center] }
+            points += angles.map { a.center + Vec.polar($0, a.radius) }
+            return (points, 6000)
         case .bearings:
             guard let t = g.bearings.last?.time else { return places(.search) }
             return (g.bearings.filter { t - $0.time < 120 }.flatMap { [$0.from, $0.from + Vec.polar($0.degrees, 15000)] }, 6000)

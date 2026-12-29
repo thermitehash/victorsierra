@@ -95,7 +95,7 @@ struct ChartView: View {
         .onChange(of: model.events) { if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
         .onChange(of: model.isPlanning) { _, on in if on, let d = model.draft { move { $0.show(d.path.map { $0 + d.center }, least: 6000, in: size) }; model.centered = false } }
         // The chart stays put on the table while the radio slides over it.
-        .onChange(of: size) { old, new in view.center.x += (new.width - old.width) / 2 / view.scale; view.settle(size) }
+        .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size) }
         .accessibilityElement()
         .accessibilityLabel("Chart of Lake Michigan off Ludington")
         .accessibilityValue(spokenSummary)

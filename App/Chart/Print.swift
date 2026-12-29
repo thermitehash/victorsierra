@@ -51,11 +51,13 @@ struct Print: View {
         }, with: .color(Color(red: 0.64, green: 0.14, blue: 0.42).opacity(0.85)))
         c.fill(Path(ellipseIn: CGRect(x: q.x - 2, y: q.y - 2, width: 4, height: 4)), with: .color(Ink.print))
     }
-    private static let latitudes = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { m in
-        (at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: "\(m / 60)° \(String(format: "%02d", m % 60))′", minute: m)
+    private struct Mark { let at: Vec, text: String, minute: Int }
+    private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
+    private static let latitudes: [Mark] = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { (m: Int) -> Mark in
+        Mark(at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
     }
-    private static let longitudes = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { m in
-        (at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: "\(m / 60)° \(String(format: "%02d", m % 60))′", minute: m)
+    private static let longitudes: [Mark] = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { (m: Int) -> Mark in
+        Mark(at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
     }
 }
 
