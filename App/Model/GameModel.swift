@@ -427,6 +427,7 @@ final class GameModel {
         let rough = name.hasPrefix("rough"); waterTime = 7
         let g = Game(seed: rough ? 42 : 0, edition: AppInfo.edition, isFirst: !rough); start(g)
         if name == "open" { rate = .paused; return }
+        if name == "shipkayak" { rate = .paused; show(.kayak); return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
         if name == "clocks" { g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
@@ -436,7 +437,7 @@ final class GameModel {
         }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         if name == "homebound" { g.advance(480); g.perform(.recall); g.advance(60); rate = .paused; return }
-        if name == "patrol" || name == "askpatrol" {
+        if name == "patrol" || name == "askpatrol" || name == "shippatrol" {
             g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
             if name == "askpatrol" { rate = .paused; screen = .reply; return }
             g.perform(.harborOne)
@@ -444,11 +445,13 @@ final class GameModel {
             if let p = g.suggestion() { g.order(p.plan) }
             for _ in 0..<400 where !g.isClosed && g.helpers.filter({ $0.phase == .searching }).count < 2 { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
             for _ in 0..<60 where !g.isClosed { g.advance(10) }
-            g.perform(.patrol); g.advance(10); rate = .paused; return
+            g.perform(.patrol); g.advance(10); rate = .paused; if name == "shippatrol" { show(.sheriff) }; return
         }
         rate = .paused; draft = nil
+        // County has called back about the car.
+        if name == "deputy" { for _ in 0..<400 where !g.isClosed && !g.landVehicles.contains(where: { $0.kind == .deputy }) { g.advance(10); if g.state.prompt != nil { g.reply(0) } }; return }
         if name == "orders" { screen = .orders; return }
-        if name == "ship" { show(.ours); return }
+        if name == "ship" { g.advance(300); show(.ours); return }
         if name == "plan" || name == "intro" { openPlanner(); return }
         if name == "lessons" { openPlanner(); openLessons(); return }
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
@@ -478,11 +481,11 @@ final class GameModel {
             return
         }
         // A sighting being checked, somebody aboard, and the run in to the ambulance.
-        if name == "sighting" || name == "aboard" || name == "handover" {
+        if ["sighting", "aboard", "handover", "shipcall", "drive"].contains(name) {
             func done() -> Bool { name == "sighting" ? g.contacts.last.map { $0.what == nil } ?? false : g.state.handover != nil }
             for _ in 0..<5000 where !g.isClosed && !done() { g.advance(10); if g.state.prompt != nil, !done() { g.reply(0) }
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) } }
-            if name == "aboard" { screen = .reply } else if name == "handover" { g.reply(0); for _ in 0..<600 where !g.isClosed && g.ambulance?.isThere != true { g.advance(10) } }
+            if name == "aboard" { screen = .reply } else if name == "shipcall" { show(.ours) } else if name == "drive" { g.reply(0); for _ in 0..<600 where !g.isClosed && (g.ambulance.map { $0.due - g.clock > 150 } ?? true) { g.advance(10) } } else if name == "handover" { g.reply(0); for _ in 0..<600 where !g.isClosed && g.ambulance?.isThere != true { g.advance(10) } }
             rate = .paused; return
         }
         while !g.isClosed { g.advance(60); if g.state.prompt != nil { g.reply(0) }

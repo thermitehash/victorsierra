@@ -38,18 +38,21 @@ struct Paper: View {
     @State private var tiles = Tiles()
 
     var body: some View {
-        let need = Tile.needed(view, size, full), ready = tiles.ready
-        Canvas { c, _ in
-            let o = view.point(SeaChart.ludington.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
-            c.draw(Art.chart, in: CGRect(x: o.x, y: o.y, width: Art.printed.width * z, height: Art.printed.height * z))
-            for (t, i) in ready.sorted(by: { $0.key.level < $1.key.level }) {
-                let r = t.rect, q = CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z)
-                if t.level <= (need.first?.level ?? 0), q.intersects(window) { c.draw(i, in: q) }
-            }
+        let need = Tile.needed(view, size, full), level = need.first?.level ?? 0
+        let o = view.point(SeaChart.ludington.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
+        func place(_ r: CGRect) -> CGRect { CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z) }
+        let shown = tiles.ready.filter { $0.key.level <= level && place($0.key.rect).intersects(window) }.sorted { $0.key.level < $1.key.level }
+        // Pictures that only move, not a canvas: following a boat slides the chart many times a second, and a canvas repaints it all.
+        return ZStack(alignment: .topLeading) {
+            lay(Art.chart, place(CGRect(origin: .zero, size: Art.printed)))
+            ForEach(shown, id: \.key) { t, i in lay(i, place(t.rect)) }
         }
+        .frame(width: full.width, height: full.height, alignment: .topLeading).clipped()
+        .transaction { $0.animation = nil }        // the sheet already works out every step of a slide
         .onChange(of: need, initial: true) { tiles.load(need) }
         .allowsHitTesting(false)
     }
+    private func lay(_ i: Image, _ r: CGRect) -> some View { i.resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).transition(.identity) }
 }
 
 /// One square of the printed chart. `tools/chart/make_chart.py` cuts them.

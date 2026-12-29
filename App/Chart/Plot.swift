@@ -216,6 +216,10 @@ struct Plot {
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
         // Lettering keeps clear of the pieces standing on the chart.
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
+        taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
+        // and of the printed names.
+        let corner = view.point(SeaChart.ludington.corner, s)
+        for n in Art.names where n.zoom <= view.zoom { taken.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
         block(stationSpot, 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)

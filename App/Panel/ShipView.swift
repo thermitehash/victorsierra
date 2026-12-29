@@ -11,9 +11,10 @@ struct ShipView: View {
                 HStack { Text(c.name).foregroundStyle(tone.amber).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
                 rule
                 HStack(spacing: 8) {
-                    picture(c.ship).frame(width: 74, height: 60).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true)
+                    picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(2)
+                        // A call coming in needs the room below, so what kind of boat it is steps aside.
+                        if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(1).minimumScaleFactor(0.75) }
                         Text(c.state).font(.radio(15, bold: true)).lineLimit(2).minimumScaleFactor(0.8)
                     }.fixedSize(horizontal: false, vertical: true)
                 }
@@ -44,6 +45,6 @@ struct ShipView: View {
         }.accessibilityIdentifier("ship-call")
     }
     @ViewBuilder private func picture(_ s: Ship) -> some View {
-        Image(uiImage: Art.load(s == .kayak ? "card-kayak" : "card-boat", "png")).resizable().scaledToFit().padding(4).saturation(s == .sheriff || s == .city || s == .finder ? 0 : 1)
+        (s == .kayak ? Art.cardKayak : Art.cardBoat).resizable().scaledToFit().padding(4).saturation(s == .sheriff || s == .city || s == .finder ? 0 : 1)
     }
 }

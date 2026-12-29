@@ -34,6 +34,8 @@ enum Art {
             return c.makeImage().map { (CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), Image(decorative: $0, scale: 1)) }
         } }
     }()
+    /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
+    static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
@@ -110,6 +112,8 @@ struct ChartView: View {
     @State private var grab = Grab.chart
     /// Where the finger is while it turns the plan.
     @State private var turningAt: CGPoint?
+    /// Where the followed boat was when the chart last slid.
+    @State private var slidFor: Vec?
 
     var body: some View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
@@ -118,9 +122,8 @@ struct ChartView: View {
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } }
-        // The chart slides under the boat, so it stays where it was on the screen.
-        .onChange(of: model.followedPosition) { old, new in if let old, let new, old.distance(to: new) < 3000, dragStart == nil, pinchStart == nil, !model.isPlanning { view.center += new - old; view.settle(size) } }
-        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; zoomForPictures() }
+        .onChange(of: model.followedPosition) { _, new in follow(new) }
+        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
@@ -138,6 +141,13 @@ struct ChartView: View {
         .accessibilityIdentifier("chart")
     }
 
+    /// The chart slides under the boat, so it stays where it was on the screen. It moves a whole pixel at a time,
+    /// because every slide draws the entire chart again.
+    private func follow(_ p: Vec?) {
+        guard let p, let from = slidFor, from.distance(to: p) < 3000, dragStart == nil, pinchStart == nil, !model.isPlanning else { slidFor = p; return }
+        guard from.distance(to: p) * view.scale >= 1.0 / 3 else { return }
+        view.center += p - from; view.settle(size); slidFor = p
+    }
     /// The boat being followed comes back into sight when the radio slides over it.
     private func keepInSight() {
         guard let p = model.followedPosition, !CGRect(origin: .zero, size: size).insetBy(dx: 60, dy: 50).contains(view.point(p, size)) else { return }
