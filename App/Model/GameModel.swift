@@ -47,7 +47,7 @@ final class GameModel {
         if let s = store.loadCase() { game = Game(state: s); read = (s.messages.count, s.evidence.count) }
         spoken = game?.state.messages.count ?? 0
         radio.volume = settings.volume; radio.squelch = settings.squelch
-        radio.onChange = { [weak self] in self?.onAir = $0; self?.follow() }
+        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
@@ -77,7 +77,7 @@ final class GameModel {
     private func speak() {
         guard let all = game?.state.messages, all.count > spoken else { return }
         let new = all[spoken...]; spoken = all.count
-        if AppInfo.hasVoices { if isReplay { radio.stop() }; isReplay = false; radio.say(Array(new)); follow() }
+        if AppInfo.hasVoices { radio.say(Array(new)); if isReplay, onAir != nil { radio.skip() }; follow() }
     }
     /// Keeps the log in step with the voice.
     private func follow() {
@@ -86,7 +86,16 @@ final class GameModel {
         if w != waiting { waiting = w }
     }
     /// Hear one entry again, as it came in.
-    func hear(_ m: Message) { guard AppInfo.hasVoices else { return }; radio.stop(); isReplay = true; radio.say([m]) }
+    /// Calls still waiting come after it. Through build 5 they were dropped, so an answer could go unheard.
+    func hear(_ m: Message) {
+        guard AppInfo.hasVoices else { return }
+        hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
+    }
+    /// The entry being heard again, and the calls to come back to after a lesson or another app.
+    @ObservationIgnored private var replaying: Int?
+    @ObservationIgnored private var held: [Message] = []
+    private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
+    private func release() { let calls = held; held = []; if !calls.isEmpty { radio.say(calls) } }
 
     private func callArrived() {
         lastCall = Date()
@@ -107,7 +116,7 @@ final class GameModel {
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
     private func start(_ g: Game) {
-        radio.stop(); spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        radio.stop(); held = []; spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
     }
     func continueCase() { screen = .log; rate = .paused }
@@ -116,12 +125,12 @@ final class GameModel {
         review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
         career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
     }
-    func putAwayReview() { radio.stop(); game = nil; review = nil; screen = .home; beat += 1 }
-    func clearEverything() { radio.stop(); store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
+    func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
     func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
-    func leave() { save(); radio.stop(); if rate != .paused { rate = .paused } }
-    func resume() { lastTick = Date() }
+    func leave() { save(); hold(); if rate != .paused { rate = .paused } }
+    func resume() { lastTick = Date(); if lesson == nil, screen != .lessons { release() } }
 
     // MARK: Events on the chart
 
@@ -137,7 +146,7 @@ final class GameModel {
     private func noticeEvents() {
         guard let s = game?.state, s.messages.count != read.messages || s.evidence.count != read.evidence else { return }
         var f: Focus?
-        if s.boat.isOut, s.messages.dropFirst(read.messages).contains(where: { $0.speaker == .rescue29 }) { f = .boat }
+        if s.boat.isOut || s.boat.phase == .preparing, s.messages.dropFirst(read.messages).contains(where: { $0.speaker == .rescue29 }) { f = .boat }
         for e in s.evidence.dropFirst(read.evidence) {
             switch e {
             case .seen: f = .seen
@@ -210,8 +219,21 @@ final class GameModel {
         guard let game else { return }
         advice = game.suggestion()
         draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.victorSierraHeading, spacing: Unit.nm) }
-        if draft != nil { screen = .plan }
+        if draft != nil { screen = .plan; introduce() }
     }
+    /// Turns the plan so its first leg points this way.
+    func turn(to heading: Double) { guard var p = draft else { return }; p.heading = normalizedDegrees(heading.rounded()); draft = p }
+    /// Places a plan can be centered on, all known to the station.
+    var snapPoints: [Vec] { game.map { g in [g.kayak.position] + [g.datum, g.lastSeen?.position].compactMap { $0 } } ?? [] }
+    /// Moves the plan, catching on a known place within reach. True when it catches on one it was not on before.
+    @discardableResult
+    func movePlan(to p: Vec, reach: Double = 0) -> Bool {
+        guard var d = draft, let game else { return false }
+        let near = snapPoints.filter { $0.distance(to: p) <= reach }.min { $0.distance(to: p) < $1.distance(to: p) }, old = d.center
+        d.center = near ?? p; d.reference = game.clock; draft = d
+        return near.map { $0 != old } ?? false
+    }
+    func dropPlan() { draft = nil; screen = radioIsAway ? .log : .orders }
 
     /// The draft stays on the chart during a lesson about it.
     var isPlanning: Bool { draft != nil && [.plan, .lesson, .lessons].contains(screen) }
@@ -226,19 +248,41 @@ final class GameModel {
     var heard: Set<String> { Set(career.heard ?? []) }
     var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
     /// The case waits while the instructor talks.
-    private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused } }
-    func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons }
+    private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
+    /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
+    @ObservationIgnored private var coming: [Lesson] = []
+    @ObservationIgnored private var wasAway = false
+    private(set) var isIntroducing = false
+    private func introduce() {
+        guard screen == .plan, let k = draft?.kind else { return }
+        coming = [Lesson.markings, Lesson.id(for: k)].filter { !heard.contains($0) }.compactMap(Lesson.byID)
+        guard let first = coming.first else { return }
+        isIntroducing = true; wasAway = radioAway; radioAway = false; open(first)
+    }
+    private func markHeard(_ ids: [String]) {
+        let new = ids.filter { !heard.contains($0) }
+        if !new.isEmpty { career.heard = (career.heard ?? []) + new; store.save(career) }
+    }
+    func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons; radioAway = false }
     func open(_ l: Lesson) { pauseForLesson(); lesson = l; step = 0; screen = .lesson; teach() }
     /// The lesson that fits the plan on the chart.
     func openBestLesson() { if let l = lessonList.first { open(l) } }
     func nextStep() {
         guard let l = lesson else { return }
         if step + 1 < l.steps.count { step += 1; teach(); return }
-        if !heard.contains(l.id) { career.heard = (career.heard ?? []) + [l.id]; store.save(career) }
+        markHeard([l.id])
+        if isIntroducing {
+            coming.removeFirst()
+            if let n = coming.first { lesson = n; step = 0; teach() } else { closeLessons() }
+            return
+        }
         radio.stop(); lesson = nil; screen = .lessons
     }
-    func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate }
-    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { isReplay = true; radio.say([l.message(step)]) } }
+    func closeLessons() {
+        if isIntroducing { markHeard(coming.map(\.id)); coming = []; isIntroducing = false; radioAway = wasAway }
+        radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release()
+    }
+    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
@@ -250,7 +294,7 @@ final class GameModel {
         case .expandingSquare: p.spacing = lane; p.width = lane * 4
         case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
         }
-        p.kind = k; draft = p
+        p.kind = k; draft = p; introduce()
     }
     /// Turns the first leg by tens of degrees. The draft is copied out and put back: reading it while changing it stops the app.
     func turnFirstLeg(_ by: Double) {
@@ -276,6 +320,8 @@ final class GameModel {
     /// Opens straight to a screen, for the automatic screenshots.
     private func showScene(_ name: String) {
         defer { read = (0, 0); if game?.isClosed == false { noticeEvents() } }
+        // Pictures of the planner are not covered by the first-time talks, except the one that shows them.
+        if name != "intro" { career.heard = [Lesson.markings] + PatternKind.allCases.map(Lesson.id) }
         if name == "home" { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
@@ -303,13 +349,15 @@ final class GameModel {
         let g = Game(seed: rough ? 42 : 0, edition: AppInfo.edition, isFirst: !rough); start(g)
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
+        if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
-        if name == "plan" { openPlanner(); return }
+        if name == "plan" || name == "intro" { openPlanner(); return }
         if name == "lessons" { openPlanner(); openLessons(); return }
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
         if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
+        if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
         g.order(g.suggestion()!.plan)
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {

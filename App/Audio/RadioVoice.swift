@@ -59,6 +59,10 @@ final class RadioVoice {
         if queue.count > 8 { queue.removeFirst(queue.count - 8) }     // when time runs fast, only the latest calls matter
         if playing == nil { next() }
     }
+    /// Calls nobody has heard to the end, starting with the one being heard.
+    var unheard: [Message] { (playing.map { [$0] } ?? []) + queue }
+    /// Cuts this call short and goes on to the next.
+    func skip() { guard playing != nil else { return }; if isReady { player.stop() }; next() }
     func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; if isReady { player.stop() }; onChange(nil) }
 
     private func next() {

@@ -50,7 +50,10 @@ public enum Tuning {
     /// SOURCE: Coast Guard fact sheet lists over 40 knots, and 6-foot seas as the limit.
     static let boatSeaLimitFeet = 6.0
     static let boatWindLimitKnots = 30.0    // GUESS
-    static let launchMinutes = 12.0         // GUESS
+    /// SOURCE: Station Annapolis gives an average near 10 minutes from the call to launching (SpinSheet, node 120397). The limit
+    /// is 30 minutes (Search and Rescue Manual Addendum, CI 16130.2G, PPO-7).
+    static let launchMinutes = 10.0
+    static let kayakCheckMinutes = 2.0      // GUESS: how long a boat takes to look over a kayak beside it
     static let enduranceHours = 6.0         // GUESS
     static let turnaroundMinutes = 45.0     // GUESS
     static let datumDriftLeadMinutes = 5.0

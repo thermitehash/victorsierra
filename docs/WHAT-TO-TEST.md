@@ -74,3 +74,14 @@ Things to tell me:
 3. Ask County to check the beaches. They should answer at once and call back in about twenty minutes of game time.
 4. Plan a search and press FIRST LEG up and down. Try the other plan controls too.
 5. Look at a Victor Sierra plan. Its first leg should point the way the person would drift.
+
+## Build 6, answers
+
+1. Ask Second Wind to check the kayak. They should answer at once, then report in about two minutes of game time.
+2. Launch 29500. They should answer at once, call when they are outside the harbor, and call again when they are on scene.
+3. Broadcast to all vessels. Is the pan-pan call paced like the real one, and calm enough?
+4. Launch without a plan. An orange box over the station should count down from ten minutes, then the boat should head for the kayak.
+5. Tap an old call to hear it again while another is waiting. The waiting one should still play afterward.
+6. Plan a search. The instructor should explain the markings and the pattern once. SKIP should go straight to the plan.
+7. Slide the radio away while planning. Turn the plan by a corner, drag its ring onto the kayak, change its size, and send it from the strip at the bottom.
+8. Ask the instructor from the key beside ORDERS, and from the cap key on the chart.

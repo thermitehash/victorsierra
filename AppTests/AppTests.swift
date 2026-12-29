@@ -143,6 +143,30 @@ final class AppTests: XCTestCase {
             for _ in 0..<40 { m.turnFirstLeg(-1) }; XCTAssertEqual(m.draft!.heading, was, accuracy: 0.01)
         }
     }
+    func testAPlanCatchesOnTheKayakAndTurnsToAnyDegree() {
+        let m = GameModel(store: store(), arguments: ["-scene", "plan"]), k = m.game!.kayak.position
+        XCTAssertTrue(m.movePlan(to: k + Vec(150, 80), reach: 300)); XCTAssertEqual(m.draft!.center, k)
+        XCTAssertFalse(m.movePlan(to: k + Vec(90, 0), reach: 300), "one tick when it catches, not a stream of them"); XCTAssertEqual(m.draft!.center, k)
+        m.movePlan(to: k + Vec(9000, 9000), reach: 300); XCTAssertEqual(m.draft!.center, k + Vec(9000, 9000))
+        m.turn(to: 372.4); XCTAssertEqual(m.draft!.heading, 12); m.turn(to: -10); XCTAssertEqual(m.draft!.heading, 350)
+        m.movePlan(to: k); m.toggleRadio(); XCTAssertTrue(m.radioIsAway); m.sendPlan(); XCTAssertNil(m.draft); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.radioIsAway)
+        XCTAssertTrue(m.game!.state.messages.contains { $0.line == "search" })
+    }
+    func testTheInstructorExplainsEachPatternOnce() {
+        let s = store(), m = GameModel(store: s, arguments: ["-scene", "intro"]); XCTAssertEqual(m.screen, .lesson); XCTAssertTrue(m.isIntroducing)
+        XCTAssertEqual(m.lesson?.id, Lesson.markings); let kind = m.draft!.kind
+        for _ in m.lesson!.steps { m.nextStep() }; XCTAssertEqual(m.lesson?.id, Lesson.id(for: kind))
+        m.closeLessons(); XCTAssertEqual(m.screen, .plan); XCTAssertFalse(m.isIntroducing); XCTAssertTrue(s.loadCareer().heard!.contains(Lesson.id(for: kind)))
+        let other = PatternKind.allCases.first { $0 != kind }!
+        m.toggleRadio(); m.setKind(other); XCTAssertEqual(m.lesson?.id, Lesson.id(for: other)); XCTAssertFalse(m.radioIsAway)
+        m.closeLessons(); XCTAssertEqual(m.screen, .plan); XCTAssertTrue(m.radioIsAway, "the radio goes back where it was")
+        m.setKind(kind); m.setKind(other); XCTAssertEqual(m.screen, .plan)
+    }
+    func testTheInstructorCanBeAskedFromTheChart() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.toggleRadio(); m.openLessons()
+        XCTAssertEqual(m.screen, .lessons); XCTAssertFalse(m.radioIsAway, "the lessons are on the radio's screen"); XCTAssertEqual(m.rate, .paused); XCTAssertFalse(m.lessonList.isEmpty)
+        m.closeLessons(); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live)
+    }
     func testAnOrderStartsAPausedClock() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.setRate(.paused); m.perform(.county)
         XCTAssertEqual(m.rate, .live)

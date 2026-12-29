@@ -21,7 +21,36 @@ public struct Lesson: Identifiable, Sendable {
 
     private static func miles(_ m: Double) -> String { String(format: "%.1f", m / Unit.nm) }
 
+    /// The lesson that explains one search pattern. It plays the first time that pattern is on the chart.
+    public static func id(for k: PatternKind) -> String { "kind-\(k.rawValue)" }
+    public static let markings = "markings"
+    private static func about(_ k: PatternKind, _ steps: [String]) -> Lesson {
+        Lesson(id: id(for: k), title: k.name, steps: steps, sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 30 : p!.kind == k ? 52 : 20 }, here: { _, _ in k.use })
+    }
+
     public static let all: [Lesson] = [
+        Lesson(id: markings, title: "Reading your search chart", steps: [
+            "The red line goes around the water where they probably are. The darker red inside it is more likely still. The small square is our best estimate.",
+            "The red circle is where the kayak was found. The blue dashes are the path the boat will take. The blue numbers are the legs, in order. The small black numbers are depth, in fathoms and feet.",
+            "Drag the blue ring to move the plan. It catches on the kayak and on the best estimate. Drag any round corner to turn it.",
+        ], sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 35 : 54 }, here: { g, _ in
+            g.likelySize.map { "The red area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }),
+        about(.victorSierra, [
+            "This is a Victor Sierra. The boat runs three triangles that meet at one point. It crosses that point three times.",
+            "Use it when the area is small and you trust the position. It covers the middle well. It covers the edges poorly.",
+            "The radius is how far each leg goes. The first leg points down the drift. The boat follows a marker buoy, so the pattern drifts as they do.",
+        ]),
+        about(.expandingSquare, [
+            "This is an expanding square. The boat starts at the center and turns right at every corner. The legs get longer as it works outward.",
+            "Use it when they are probably close to one point, but you are not sure. The middle gets searched first.",
+            "Lanes is the distance between legs. Size is how far out the square goes. Closer lanes miss less and take longer.",
+        ]),
+        about(.parallelTrack, [
+            "These are parallel tracks. The boat runs long, even lanes, side by side, from one edge to the other.",
+            "Use them when the area is large or the position is rough. Every part gets the same coverage.",
+            "Set how far apart the lanes are, how long they are, and how wide the whole box is. Point the long side along the drift.",
+        ]),
         Lesson(id: "start", title: "Where to start", steps: [
             "Start with the last place we know they were. Note the time. Everything after that is drift.",
             "Wind moves them. Current moves them. Add both to that last place and you have your best estimate. That is the datum. It is the small square on your chart.",
@@ -39,7 +68,7 @@ public struct Lesson: Identifiable, Sendable {
         Lesson(id: "lanes", title: "How far apart to search", steps: [
             "A head in the water is small. The strip your crew can cover in one pass is the sweep width. Wind, waves and darkness make it narrower.",
             "Close lanes miss less, but cover less water. Wide lanes cover more water, and miss more. You are choosing between the two.",
-            "Each extra pass over the same water adds less than the one before. When the chance stops rising, move to new water.",
+            "Each extra pass over the same water adds less than the one before. After two or three passes, move to new water.",
         ], sources: ["Search theory report ADA397065"], priority: { _, p in p.map { $0.kind == .victorSierra ? 40 : 58 } ?? 45 }, here: { g, p in
             "The sweep width is about \(String(format: "%.2f", g.sweepWidth / Unit.nm)) miles right now." + (p.map { $0.kind == .victorSierra ? "" : " Your lanes are \(String(format: "%.2f", $0.spacing / Unit.nm)) miles apart." } ?? "")
         }),
@@ -48,7 +77,7 @@ public struct Lesson: Identifiable, Sendable {
             "Searched does not mean empty. A boat can pass close to a person and not see them.",
             "If you still trust the position, search it again. Turn the second Victor Sierra thirty degrees to the right. The new legs fall between the old ones.",
         ], sources: ["SAR guide 070-11", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
-            "If they're in the water, your searching so far had a \(Int((g.searched * 100).rounded()))% chance of finding them."
+            "The hatching is thinner where the boat has already looked."
         }),
         Lesson(id: "phone", title: "Reading a phone location", steps: [
             "Some phones send a position. Some only give us the tower that took the call. A tower can mean miles of water.",

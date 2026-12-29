@@ -62,6 +62,7 @@ struct Viewport: Equatable {
 enum Ink {
     static let red = Color(red: 0.525, green: 0.125, blue: 0.06), blue = Color(red: 0.063, green: 0.16, blue: 0.415), black = Color(red: 0.09, green: 0.094, blue: 0.106)
     static let print = Color(red: 0.137, green: 0.114, blue: 0.094)
+    static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {
@@ -79,10 +80,14 @@ struct ChartView: View {
     @State private var view = Viewport()
     @State private var dragStart: Viewport?
     @State private var pinchStart: Viewport?
-    @State private var movingPlan = false
+    private enum Grab { case chart, plan, corner(from: Double, heading: Double) }
+    @State private var grab = Grab.chart
+    /// Where the finger is while it turns the plan.
+    @State private var turningAt: CGPoint?
 
     var body: some View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
+        .overlay(alignment: .topLeading) { if let q = turningAt, let d = model.draft { angle(d, q) } }
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
@@ -125,21 +130,27 @@ struct ChartView: View {
             .onChanged { g in
                 if dragStart == nil {
                     dragStart = view
-                    if model.screen == .plan, let c = Plot(model: model, view: view, night: false, still: true).draftCenter {
-                        let q = view.point(c, size); movingPlan = hypot(q.x - g.startLocation.x, q.y - g.startLocation.y) < 40
-                    }
+                    grab = grabbed(g.startLocation)
                 }
                 guard let d = dragStart, pinchStart == nil else { return }
-                if !movingPlan { model.centered = false }
-                if movingPlan { moveDraft(to: view.position(g.location, size)); return }
+                switch grab {
+                case .plan: moveDraft(to: view.position(g.location, size)); return
+                case .corner(let from, let heading):
+                    guard let c = model.draft?.center else { return }
+                    let before = model.draft?.heading ?? 0
+                    model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
+                    if let now = model.draft?.heading, Int(now / 10) != Int(before / 10) { UISelectionFeedbackGenerator().selectionChanged() }
+                    return
+                case .chart: model.centered = false
+                }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
-            .onEnded { _ in dragStart = nil; movingPlan = false }
+            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil }
     }
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { g in
-                if pinchStart == nil { pinchStart = view; model.centered = false }
+                if pinchStart == nil { pinchStart = view; model.centered = false; turningAt = nil }
                 guard let p = pinchStart else { return }
                 let fixed = p.position(g.startLocation, size)
                 view.zoom = p.zoom * g.magnification; view.settle(size)
@@ -148,8 +159,21 @@ struct ChartView: View {
             .onEnded { _ in pinchStart = nil; dragStart = nil }
     }
     private func moveDraft(to p: Vec) {
-        guard var d = model.draft, let g = model.game else { return }
-        d.center = p; d.reference = g.clock; model.draft = d
+        if model.movePlan(to: p, reach: 22 / Double(view.scale)) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+    }
+    /// What a finger landing here takes hold of: the nearest corner, the plan's ring, or the chart.
+    private func grabbed(_ q: CGPoint) -> Grab {
+        guard model.screen == .plan, let d = model.draft else { return .chart }
+        func far(_ p: Vec) -> CGFloat { let a = view.point(p, size); return hypot(a.x - q.x, a.y - q.y) }
+        let ring = far(d.center), corner = d.corners.map { far($0 + d.center) }.min() ?? .infinity
+        if corner < 32, corner < ring { return .corner(from: d.center.bearing(to: view.position(q, size)), heading: d.heading) }
+        return ring < 40 ? .plan : .chart
+    }
+    /// The first leg's heading, just above the finger.
+    private func angle(_ d: SearchPlan, _ q: CGPoint) -> some View {
+        VStack(spacing: -2) { Text("FIRST LEG").font(.radio(11, bold: true)).opacity(0.8); Text(String(format: "%03d°", Int(d.heading.rounded()) % 360)).font(.radio(28, bold: true)).monospacedDigit() }
+            .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 5).background(Ink.blue, in: RoundedRectangle(cornerRadius: 8))
+            .position(x: min(max(q.x, 56), size.width - 56), y: q.y > 110 ? q.y - 66 : q.y + 72).allowsHitTesting(false)
     }
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }

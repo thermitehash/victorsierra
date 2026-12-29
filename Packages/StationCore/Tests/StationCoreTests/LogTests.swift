@@ -57,4 +57,72 @@ final class LogTests: XCTestCase {
             if g.state.log.plans.last?.kind == .victorSierra { XCTAssertEqual(g.victorSierraHeading, normalizedDegrees(g.driftHeading + 30)) }
         }
     }
+    /// Whoever you ask says something back within 20 seconds, so a request never seems to be ignored.
+    func testEveryoneYouAskAnswersSoon() {
+        let asks = ["askKayak", "callCounty", "launch", "search", "recall", "askLink", "takeCall", "askRelay", "askCount", "askSee", "sayAgain", "phSee", "phWear", "phTime", "phAgain"]
+        var met = Set<String>(), said = Set<String>()
+        for (edition, seeds) in [(Edition.phone, [1, 2, 5, 7, 11, 12] as [UInt64]), (.radio, [1, 2, 3, 4])] { for s in seeds {
+            let g = Game(seed: s, edition: edition); g.reply(0); g.perform(.launch); g.perform(.county)
+            var pick = Int(s)
+            for _ in 0..<(100 * 12) where !g.isClosed {
+                g.advance(5)
+                if let p = g.state.prompt {       // ask what has not been asked yet, then take turns
+                    let new = p.replies.indices.first { asks.contains(p.replies[$0].line) && !said.contains(p.replies[$0].line) }
+                    let i = new ?? pick % p.replies.count; said.insert(p.replies[i].line); g.reply(i); pick += 1
+                }
+                if g.available(.locate).allowed { g.perform(.locate) }
+                if g.state.boat.phase == .standingBy, g.state.plan == nil, g.state.log.plans.count < 2, let p = g.suggestion() { g.order(p.plan) }
+                if g.state.boat.phase == .searching, g.state.log.plans.count == 2, g.clock > g.state.opened + 4000 { g.perform(.recall) }
+            }
+            for (i, m) in g.state.messages.enumerated() where asks.contains(m.line) && m.time + 20 < g.clock {
+                met.insert(m.line)
+                XCTAssertTrue(g.state.messages[(i + 1)...].contains { $0.speaker != .station && $0.time <= m.time + 20 }, "\(edition) seed \(s): nobody answered \(m.line)")
+            }
+        } }
+        XCTAssertEqual(Set(asks).subtracting(met).subtracting(["sayAgain", "phAgain"]), [], "never asked in these cases")
+    }
+    /// With no plan yet the boat heads for the kayak, answers the launch, and says when it gets there.
+    func testTheBoatHeadsForTheKayakWithoutAPlan() {
+        for s in UInt64(0)...8 {
+            let g = Game(seed: s, edition: .phone, isFirst: s == 0); g.reply(1); g.perform(.launch)
+            guard let left = g.launchCountdown else { continue }
+            XCTAssertEqual(left, Tuning.launchMinutes * 60, accuracy: 0.01)
+            func run(_ seconds: Double) { let end = g.clock + seconds; while g.clock < end, !g.isClosed { g.advance(1); if g.state.prompt?.replies.count == 1 { g.reply(0) } } }
+            run(12); XCTAssertTrue(g.state.messages.contains { $0.line == "mustering" }, "seed \(s)")
+            run(Tuning.launchMinutes * 60); XCTAssertNil(g.launchCountdown)
+            guard g.state.boat.phase == .standingBy else { continue }
+            let far = g.state.boat.position.distance(to: g.kayak.position)
+            run(120); if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), far, "seed \(s)") }
+            for _ in 0..<90 where g.state.boat.phase == .standingBy && !g.state.messages.contains(where: { $0.line == "atKayak" }) { run(60) }
+            if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), 5, "seed \(s)"); XCTAssertEqual(g.state.boat.speedKnots, 0) }
+        }
+    }
+    func testCornersTurnWithThePlan() {
+        for k in PatternKind.allCases {
+            var p = SearchPlan(kind: k, center: .zero, reference: 0, heading: 20, spacing: 500, length: 4000, width: 2000); let a = p.corners
+            XCTAssertGreaterThanOrEqual(a.count, 4); p.heading = 65
+            for (x, y) in zip(a, p.corners) { XCTAssertLessThan(x.rotated(clockwise: 45).distance(to: y), 0.01, "\(k)") }
+        }
+    }
+    /// Nothing the player reads during a case gives the chance of success. The numbers wait for the review.
+    func testNoChancesAreShownDuringACase() {
+        let g = Game(seed: 0, edition: .phone, isFirst: true)
+        _ = AutoPlay.run(g) { g in
+            guard !g.isClosed, Int(g.clock) % 600 == 0 else { return }
+            let s = g.suggestion()
+            var read = g.orders.map { g.available($0).note }
+            read.append(s?.why ?? "")
+            for l in g.lessons(for: s?.plan) { read += l.steps; read.append(g.note(l, for: s?.plan) ?? "") }
+            read += g.state.messages.suffix(3).map(\.text)
+            for t in read { XCTAssertFalse(t.contains("%"), t) }
+        }
+        if !g.state.log.plans.isEmpty { XCTAssertTrue(g.review()!.items.contains { $0.note.contains("% chance") }) }
+    }
+    func testTheKayakIsAlwaysCheckedAndReported() {
+        for s in UInt64(1)...25 {
+            let g = Game(seed: s, edition: .phone); g.reply(0); g.advance(10)
+            XCTAssertEqual(g.state.messages.last?.line, "kayakRoger"); g.advance(125)
+            XCTAssertTrue(g.state.messages.contains { $0.line == "kayak" }, "seed \(s)")
+        }
+    }
 }
