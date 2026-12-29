@@ -98,5 +98,5 @@ Things to tell me:
 8. Slide the radio away while planning. The keys are along the top and the words along the bottom, with the plan between them.
 9. When 29500 starts a search it should say how long it can stay. On a long search it calls "operations normal" with its fuel as that drops, then warns you about thirty minutes before it must go in.
 10. In ORDERS, call Marine Patrol. They may say no. If they come, ask them to search the beach or around the kayak, then call again for their status.
-11. Call Harbor One too. It stays near the harbor. Both boats show on the chart as green triangles with their names.
+11. Call Harbor One too. It stays near the harbor. Both boats show on the chart with their names: gray boats up close, green triangles farther out, changing at the same zoom as 29500.
 12. Do the two new voices sound right next to the others?

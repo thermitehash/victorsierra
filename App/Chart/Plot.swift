@@ -242,9 +242,7 @@ struct Plot {
             for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
         }
         guard let g = model.game else { return }
-        // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses.
-        // These boats belong to someone else, so each is always the plain mark a plotter gives another vessel.
-        for p in g.helpers { c.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
+        // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.state.boat, q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         if sym < 1 {
@@ -252,15 +250,23 @@ struct Plot {
                 l.opacity = 1 - sym
                 let roll = SeaLook.roll(w, clock: clock, heading: 315, at: time, phase: 1, gain: 1.2)
                 float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) })
+                // Someone else's boat is the same model in gray, so the orange one is always 29500.
+                for p in g.helpers {
+                    let o = view.point(p.position, s), rock = SeaLook.roll(w, clock: clock, heading: p.heading, at: time, phase: p.owner == .city ? 2 : 3)
+                    float(&l, at: o, under: { wake(&$0, o, p.heading, p.speedKnots, time ?? 0) }, piece: { b, at in
+                        b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: p.heading, roll: rock, at: at, size: SeaLook.boatFrame) }
+                    })
+                }
                 guard boat.isOut else { return }
                 let rock = SeaLook.roll(w, clock: clock, heading: boat.heading, at: time)
-                float(&l, at: q, under: { wake(&$0, q, boat, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: boat.heading, roll: rock, at: $1, size: SeaLook.boatFrame) })
+                float(&l, at: q, under: { wake(&$0, q, boat.heading, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: boat.heading, roll: rock, at: $1, size: SeaLook.boatFrame) })
             }
         }
         if sym > 0 {
             c.drawLayer { l in
                 l.opacity = sym
                 l.eventMark(at: empty)
+                for p in g.helpers { l.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
                 if boat.isOut { l.rescueVessel(at: q, heading: boat.heading, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
             }
         }
@@ -273,12 +279,12 @@ struct Plot {
         }
         under(&c); piece(&c, q)
     }
-    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ boat: Boat, _ time: Double) {
-        let look = SeaLook.wake(boat.speedKnots); guard look.opacity > 0, !Art.wake.isEmpty else { return }
+    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ heading: Double, _ knots: Double, _ time: Double) {
+        let look = SeaLook.wake(knots); guard look.opacity > 0, !Art.wake.isEmpty else { return }
         c.drawLayer { l in
             l.opacity = look.opacity * (night ? 0.6 : 1)
             if night { l.addFilter(.colorMultiply(Color(red: 0.62, green: 0.68, blue: 0.75))) }
-            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(boat.heading)); l.scaleBy(x: 1, y: look.length)
+            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading)); l.scaleBy(x: 1, y: look.length)
             l.draw(Art.wake[Int(time * 12) % Art.wake.count], in: CGRect(origin: CGPoint(x: -SeaLook.wakeCentre.x, y: -SeaLook.wakeCentre.y), size: SeaLook.wakeFrame))
         }
     }
