@@ -75,7 +75,7 @@ final class RadioVoice {
         b.frameLength = b.frameCapacity; s.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress!, count: s.count) }
         return b
     }
-    /// The finished sound of one message, or nil if any of its recordings are missing.
+    /// The finished sound of one message, or nil if any of its recordings are missing. Lessons have numbers below zero.
     nonisolated static func sound(for m: Message, squelch: Double, load: (String) -> [Float]? = RadioVoice.recording) -> [Float]? {
         var pieces: [[[Float]]] = []
         for p in m.pieces {
@@ -83,7 +83,7 @@ final class RadioVoice {
             for name in Script.clips(m.speaker, p) { guard let c = load(name) else { return nil }; clips.append(c) }
             pieces.append(clips)
         }
-        return RadioSound.render(.init(pieces: pieces, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(m.id) &* 977 &+ 5))
+        return RadioSound.render(.init(pieces: pieces, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(bitPattern: Int64(m.id)) &* 977 &+ 5))
     }
     nonisolated static func recording(_ name: String) -> [Float]? { Bundle.main.url(forResource: name, withExtension: "m4a").flatMap(samples) }
     nonisolated static func samples(_ url: URL) -> [Float]? {

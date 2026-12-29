@@ -104,6 +104,11 @@ final class AppTests: XCTestCase {
         XCTAssertNotNil(RadioVoice.buffer(s, AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!))
     }
     /// Runs in full only in a build that has the recordings.
+    /// The public copy has no recordings, so this gives the lessons a tone to say. Build 3 stopped here on a phone.
+    func testEveryLessonCanBeHeard() throws {
+        let tone = (0..<4_800).map { Float(sin(Double($0) * 0.25) * 0.05) }
+        for l in Lesson.all { for i in l.steps.indices { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.sound(for: l.message(i), squelch: 0.2, load: { _ in tone }), l.id).count, 1_000) } }
+    }
     func testEveryRecordingIsPresentAndReadable() throws {
         try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
         for r in Script.recordings { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }

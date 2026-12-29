@@ -79,10 +79,10 @@ struct Plot {
         c.stroke(inner, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.8, dash: [4, 2.5]))
     }
     private func bearings(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
-        for b in g.bearings {
+        for (i, b) in g.bearings.enumerated() {
             let a = b.from, e = a + Vec.polar(b.degrees, 45000)
             c.stroke(path([a, e], s), with: .color(Ink.black.opacity(0.75)), style: StrokeStyle(lineWidth: 0.9, dash: [9, 2.5, 2, 2.5]))
-            let q = view.point(a + Vec.polar(b.degrees, 9000), s)
+            let q = view.point(a + Vec.polar(b.degrees, 7000 + Double(i / 2 % 3) * 3500), s)
             letters(&c, "\(String(format: "%03d", Int(b.degrees))) at \(Clock.text(b.time))", q, Ink.black, 10)
         }
     }
