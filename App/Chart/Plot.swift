@@ -190,7 +190,7 @@ struct Plot {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
-        if let left = g.launchCountdown { taken.append(countdown(&c, s, left)) }
+        taken += countdowns(&c, s, (g.launchCountdown.map { [("29500", $0, Ink.orange)] } ?? []) + g.helperCountdowns.map { ($0.owner.name, $0.seconds, Ink.gray) })
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
@@ -215,15 +215,24 @@ struct Plot {
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
     }
-    /// An orange box above the station while the crew gets the boat ready. Returns the space it takes.
-    private func countdown(_ c: inout GraphicsContext, _ s: CGSize, _ left: Double) -> CGRect {
-        let n = Int(left.rounded(.up)), q = view.point(stationSpot, s), lift = 14 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
-        let one = c.resolve(Text("29500 GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
-        let w = one.measure(in: s).width + 16, h: CGFloat = 40, r = CGRect(x: q.x - w / 2, y: q.y - lift - h, width: w, height: h)
-        c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 7)) }, with: .color(Ink.orange))
-        c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.orange)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
-        c.draw(one, at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(two, at: CGPoint(x: r.midX, y: r.minY + 26))
-        return r
+    /// A box above the station for each crew getting a boat ready, in that boat's color. When the station is off the chart, they wait
+    /// at the edge nearest it. Returns the space they take.
+    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)]) -> [CGRect] {
+        guard !list.isEmpty else { return [] }
+        let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 14 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
+        let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, foot = min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
+        return list.enumerated().map { i, item in
+            let n = Int(item.left.rounded(.up))
+            let one = c.resolve(Text("\(item.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
+            let w = one.measure(in: s).width + 16, x = min(max(q.x, w / 2 + 64), s.width - w / 2 - 76)       // clear of the camera and the keys
+            let r = CGRect(x: x - w / 2, y: foot - h - CGFloat(i) * step, width: w, height: h)
+            if i == 0, foot == q.y - lift, x == q.x {
+                c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 7)) }, with: .color(item.color))
+            }
+            c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(item.color)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
+            c.draw(one, at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(two, at: CGPoint(x: r.midX, y: r.minY + 26))
+            return r
+        }
     }
     private func letters(_ c: inout GraphicsContext, _ t: String, _ q: CGPoint, _ color: Color, _ size: CGFloat) {
         let r = c.resolve(Text(t).font(.plot(size, bold: true)).foregroundColor(color)), m = r.measure(in: CGSize(width: 300, height: 40))

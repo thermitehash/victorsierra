@@ -153,6 +153,27 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(heard, [calls[0].id, calls[1].id, nil]); print("RADIO engine ran: \(radio.isReady)")
         XCTAssertEqual(radio.wordsSaid, 0)
     }
+    func testACallGoesOnFromWhereItWasAfterAnotherApp() async throws {
+        let g = Game(seed: 4, edition: .radio), call = try XCTUnwrap(g.state.messages.first { !$0.speaker.isSilent })
+        let radio = RadioVoice(load: { _ in (0..<24_000).map { Float(sin(Double($0) * 0.25) * 0.05) } })
+        var log: [Int?] = []; let quiet = expectation(description: "quiet"); radio.onChange = { log.append($0?.id); if $0 == nil { quiet.fulfill() } }
+        radio.say([call])
+        for _ in 0..<200 where (radio.heard ?? 0) < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        radio.pause(); radio.pause()        // leaving is reported twice
+        let at = try XCTUnwrap(radio.heard); XCTAssertGreaterThanOrEqual(at, 2)
+        try await Task.sleep(for: .seconds(1.5)); XCTAssertEqual(radio.heard, at, "it waits")
+        radio.resume(); let back = try XCTUnwrap(radio.heard)
+        XCTAssertGreaterThan(back, at - 0.6, "it does not start over"); XCTAssertLessThan(back, at + 0.2)
+        await fulfillment(of: [quiet], timeout: 60)
+        XCTAssertEqual(log, [call.id, nil], "the call was given once")
+    }
+    func testTheLaunchClockGoesOnAfterAnotherApp() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.perform(.launch); m.setRate(.live)
+        XCTAssertNotNil(m.game?.launchCountdown)
+        m.leave(); m.leave(); XCTAssertEqual(m.rate, .paused)
+        m.resume(); XCTAssertEqual(m.rate, .live)
+        m.setRate(.paused); m.leave(); m.resume(); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
+    }
     func testTheFirstLegTurnsBothWays() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"])
         for k in PatternKind.allCases {

@@ -28,6 +28,10 @@ public struct Patrol: Codable, Equatable, Sendable {
 extension Game {
     /// The other boats that are out helping.
     public var helpers: [Patrol] { [state.patrol, state.harborOne].compactMap { $0 }.filter(\.isOut) }
+    /// The other boats still getting ready, and the seconds until each leaves the harbor. Their crews gave the time by radio.
+    public var helperCountdowns: [(owner: Patrol.Owner, seconds: Double)] {
+        [state.patrol, state.harborOne].compactMap { $0 }.filter { $0.phase == .preparing }.map { ($0.owner, max(0, $0.until - state.clock)) }
+    }
     private func isRough(_ o: Patrol.Owner) -> Bool {
         state.weather.seasFeet(state.clock) > (o == .city ? Tuning.harborSeaLimitFeet : Tuning.boatSeaLimitFeet) || state.weather.windKnots(state.clock) > Tuning.boatWindLimitKnots
     }

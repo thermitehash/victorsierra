@@ -65,6 +65,8 @@ enum Ink {
     static let red = Color(red: 0.525, green: 0.125, blue: 0.06), blue = Color(red: 0.063, green: 0.16, blue: 0.415), black = Color(red: 0.09, green: 0.094, blue: 0.106)
     static let print = Color(red: 0.137, green: 0.114, blue: 0.094)
     static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
+    /// The boats that belong to someone else.
+    static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {
@@ -190,6 +192,7 @@ struct ChartView: View {
         var s = "Kayak found at \(k.0) north, \(k.1) west. "
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
+        for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }
