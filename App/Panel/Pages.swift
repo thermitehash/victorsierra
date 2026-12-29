@@ -110,7 +110,7 @@ struct AboutView: View {
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
+                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
