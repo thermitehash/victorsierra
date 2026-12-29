@@ -101,7 +101,7 @@ Things to tell me:
 11. Call Harbor One too. It stays near the harbor. Both boats show on the chart as green triangles with their names.
 12. Do the two new voices sound right next to the others?
 
-## Build 8, every boat on the chart
+## Build 8, bringing them home
 
 1. Start a case. Second Wind should lie beside the kayak, with its name, until it signs off. Then its mark shows the time of its last report and fades over about half an hour.
 2. Zoom in and out with Marine Patrol, Harbor One and Second Wind showing. They are gray boats up close and green triangles farther out, changing at the same zoom as 29500.
@@ -120,4 +120,5 @@ Things to tell me:
 15. Open the instructor and close it. The case should go back to the speed it had.
 16. When a crew calls in something in the water, a red question mark should appear on the chart with the call. After they check it, it says what it was.
 17. When the paddler is aboard, tap REPLY and pick where the ambulance meets the boat. The boat should run in, and the case closes once the medics have the patient.
-18. REPLY and ORDERS should never change their names. At the end of a case, is it clear what to tap?
+18. Listen to how the crews and the station describe the paddler. Do the medical terms sound right?
+19. REPLY and ORDERS should never change their names. At the end of a case, is it clear what to tap?
