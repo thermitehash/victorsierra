@@ -113,3 +113,4 @@ Things to tell me:
 8. Tap the instructor and pick "What is a datum?"
 9. Tap MENU, then CONTINUE. The case should start live, not paused. It should also be live when you reopen the app and tap CONTINUE.
 10. Open the instructor and close it. The case should go back to the speed it had.
+11. Watch the line ahead of 29500. It should show the way to the kayak, to the start of your plan, and home.

@@ -356,8 +356,13 @@ final class GameModel {
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
-        if name == "clocks" { g.perform(.launch); g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
+        if name == "clocks" { g.perform(.patrol); g.perform(.harborOne); for _ in 0..<12 where g.helperCountdowns.count < 2 { g.advance(10) }; rate = .paused; return }
+        if name == "outbound" {
+            for _ in 0..<60 where !g.state.boat.isOut { g.advance(30); if g.state.prompt != nil { g.reply(0) } }
+            g.advance(240); rate = .paused; return
+        }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        if name == "homebound" { g.perform(.recall); g.advance(120); rate = .paused; return }
         if name == "patrol" || name == "askpatrol" {
             g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
             if name == "askpatrol" { rate = .paused; screen = .reply; return }
@@ -377,7 +382,9 @@ final class GameModel {
         if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
         var sent = g.suggestion()!.plan
         if name == "pass2" || name == "next" { sent.center += Vec(-5000, 0) }     // empty water, so the search runs its course
+        if name == "transit" { sent.center += Vec(-4000, 5000) }
         g.order(sent)
+        if name == "transit" { g.advance(90); rate = .paused; return }
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {
             for _ in 0..<900 where !g.isClosed && !(g.state.weather.seasFeet(g.clock) > 4.8 && g.state.boat.phase == .searching) {

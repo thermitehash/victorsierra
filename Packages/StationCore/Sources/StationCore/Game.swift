@@ -175,6 +175,13 @@ public final class Game {
         return ([at] + run(p, from: at - frame(p, state.clock), leg: b.leg, at: state.clock).points, b.leg)
     }
     public var planPath: [Vec] { planAhead.points }
+    /// The way 29500 means to go before and after its search: to the kayak, to the start of the plan, or home. Empty while it searches or waits.
+    public var courseAhead: [Vec] {
+        guard !isClosed, state.boat.isOut, !state.boat.route.isEmpty else { return [] }
+        // The plan is drawn where its water will be when the boat arrives, so the way there ends at that point.
+        let end = state.boat.phase == .transit ? planPath.first : nil
+        return [state.boat.position] + (end.map { state.boat.route.dropLast() + [$0] } ?? state.boat.route)
+    }
     /// Where a plan will really take the boat. The pattern is even on the water, but the water moves while the boat runs it,
     /// so over the ground it stretches. Uses only the drift the station expects. `centers` is where the middle is at each point.
     public func groundTrack(_ p: SearchPlan) -> (points: [Vec], centers: [Vec]) {

@@ -38,6 +38,17 @@ final class LogTests: XCTestCase {
             let p = g.suggestion()!.plan; XCTAssertEqual(p.kind, .victorSierra); XCTAssertEqual(g.flown(p).passes, 2, "busy \(busy), \(p.spacing / Unit.nm) nm")
         }
     }
+    /// The chart shows where 29500 is going whenever it is under way: to the kayak, to the plan and home.
+    func testTheCourseShowsOnEveryPassage() {
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.reply(1); XCTAssertTrue(g.courseAhead.isEmpty, "at the dock")
+        g.perform(.launch); for _ in 0..<60 where !g.state.boat.isOut { g.advance(60) }
+        XCTAssertEqual(g.courseAhead.first, g.state.boat.position); XCTAssertEqual(g.courseAhead.last, g.kayak.position)
+        let p = g.suggestion()!.plan; XCTAssertTrue(g.order(p)); XCTAssertEqual(g.state.boat.phase, .transit)
+        g.advance(60); XCTAssertEqual(g.courseAhead.last, g.planPath[0])
+        for _ in 0..<200 where g.state.boat.phase != .searching { g.advance(60) }
+        XCTAssertTrue(g.courseAhead.isEmpty, "the search itself is drawn instead"); XCTAssertGreaterThan(g.planPath.count, 1)
+        g.perform(.recall); g.advance(60); XCTAssertEqual(g.courseAhead.last, Place.harborEntrance)
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }
