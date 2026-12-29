@@ -63,7 +63,7 @@ final class RadioVoice {
 
     private func next() {
         began = nil; script = []
-        guard !queue.isEmpty else { playing = nil; onChange(nil); return }
+        guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); return }       // the last call's clock is off too
         let m = queue.removeFirst()
         playing = m; turn += 1; let mine = turn
         let level = squelch, load = load

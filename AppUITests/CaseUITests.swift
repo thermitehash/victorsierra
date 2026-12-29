@@ -8,7 +8,8 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue(primary.waitForExistence(timeout: 20)); primary.tap()          // NEW CASE
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         secondary.tap(); app.buttons["order-launch"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.waitForExistence(timeout: 5) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.exists)
+        // With recordings, an order waits its turn behind the calls before it.
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.exists)
         // Run fast until the boat is outside and asks for a plan.
         let order = app.buttons["order-search"]; var ready = false
         for _ in 0..<40 where !ready {
