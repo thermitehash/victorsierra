@@ -66,12 +66,15 @@ final class CaseTests: XCTestCase {
         XCTAssertNotNil(g.objection(to: land)); XCTAssertFalse(g.order(land)); XCTAssertNil(g.state.plan)
         XCTAssertEqual(g.state.messages.last?.line, "refuseShoal")
         let far = SearchPlan(kind: .parallelTrack, center: SeaChart.ludington.position(latitude: 44, longitude: -86.75), reference: g.clock, heading: 0, spacing: 300, length: 14000, width: 9000)
-        XCTAssertFalse(g.order(far)); XCTAssertEqual(g.state.messages.last?.line, "refuseFuel")
+        XCTAssertFalse(g.order(far)); XCTAssertEqual(g.state.messages.last?.line, "refuseHours")
+        g.state.boat.gallons = 80
+        let long = SearchPlan(kind: .parallelTrack, center: g.kayak.position + Vec(-9000, 0), reference: g.clock, heading: 0, spacing: 400, length: 5000, width: 3000)
+        XCTAssertFalse(g.order(long)); XCTAssertEqual(g.state.messages.last?.line, "refuseFuel")
     }
     func testBoatComesHomeOnReserveFuel() {
         let g = Game(seed: 0, edition: .kayak, isFirst: true); g.perform(.launch)
-        for _ in 0..<(7 * 60) { g.advance(60) }
-        XCTAssertTrue(g.state.messages.contains { $0.line == "fuel" || $0.line == "weather" })
+        for _ in 0..<(9 * 60) { g.advance(60) }
+        XCTAssertTrue(g.state.messages.contains { $0.line == "crewLimit" || $0.line == "fuel" || $0.line == "weather" })
         XCTAssertFalse(g.state.boat.isOut)
     }
     func testBearingsNarrowTheSearch() {

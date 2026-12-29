@@ -70,7 +70,8 @@ final class RulesTests: XCTestCase {
         }
         XCTAssertEqual(area, sweep, accuracy: 6)
         let day = Spotting.sweepWidth(steady(5, from: 90), 12 * 3600, lifeJacket: 0)
-        XCTAssertEqual(day, 0.2 * Unit.nm, accuracy: 1)
+        XCTAssertEqual(day, 0.3 * Unit.nm, accuracy: 1)
+        XCTAssertEqual(Tuning.sweepPerson(visibilityNM: 3), 0.2 * Unit.nm, accuracy: 1)
         XCTAssertLessThan(Spotting.sweepWidth(steady(20, from: 90), 12 * 3600, lifeJacket: 0), day * 0.55)
         XCTAssertLessThan(Spotting.sweepWidth(steady(5, from: 90), 2 * 3600, lifeJacket: 0), day * 0.35, "night")
         XCTAssertGreaterThan(Spotting.sweepWidth(steady(5, from: 90), 12 * 3600, lifeJacket: 1), day)

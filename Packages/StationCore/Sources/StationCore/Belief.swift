@@ -42,7 +42,7 @@ struct Belief {
     private(set) var unseen = 1.0
 
     /// `sweeps` is every ten seconds of searching so far.
-    static func build(kayak: Vec, found: Double, now: Double, weather: Weather, evidence: [Evidence], sweeps: [Sweep], seed: UInt64) -> Belief {
+    static func build(kayak: Vec, found: Double, now: Double, weather: Weather, evidence: [Evidence], sweeps: [Sweep], others: [[Sweep]] = [], seed: UInt64) -> Belief {
         var r = SeededRandom(seed: seed), b = Belief()
         let chart = SeaChart.ludington
         var early = found - 5 * 3600, late = found - 600, jacket: Bool? = nil
@@ -89,13 +89,13 @@ struct Belief {
         }
         // Replay drift, bearings and searching up to now, a minute at a time.
         let heard = evidence.compactMap { e in e.moment.map { ($0, e) } }.sorted { $0.0 < $1.0 }
-        var log = sweeps[...]
+        var logs = ([sweeps] + others).map { $0[...] }
         var t = (early / 60).rounded(.down) * 60
         while t < now {
             let next = min(t + 60, now)
-            var chunk: [Sweep] = []
-            while let s = log.first, s.time <= next { chunk.append(s); log.removeFirst() }
-            b.step(from: t, to: next, weather: weather, sweeps: chunk)
+            var chunks = [[Sweep]](repeating: [], count: logs.count)
+            for k in logs.indices { while let s = logs[k].first, s.time <= next { chunks[k].append(s); logs[k].removeFirst() } }
+            b.step(from: t, to: next, weather: weather, sweeps: chunks)
             for (at, e) in heard where at > t && at <= next { b.apply(e, weather, &r) }
             t = next
         }
@@ -105,10 +105,11 @@ struct Belief {
     }
     private var searchFactor = 1.0
 
-    mutating func step(from t: Double, to next: Double, weather: Weather, sweeps: [Sweep]) {
+    /// `sweeps` holds one list for each boat.
+    mutating func step(from t: Double, to next: Double, weather: Weather, sweeps: [[Sweep]]) {
         let chart = SeaChart.ludington
         var before = 0.0, after = 0.0
-        let far = sweeps.isEmpty ? 0 : 6 * (sweeps.map(\.width).max()! / Spotting.shape) + 200
+        let boats = sweeps.compactMap { s in s.first.map { (first: $0.position, far: 6 * (s.map(\.width).max()! / Spotting.shape) + 900, sweeps: s) } }
         for i in guesses.indices {
             var g = guesses[i]
             before += g.weight
@@ -116,13 +117,14 @@ struct Belief {
             guard !g.ashore, next > g.separated else { continue }
             let old = g.position, new = old + g.drifter.displacement(weather, max(t, g.separated), next)
             if chart.isWater(new) { g.position = new } else { g.ashore = true }
-            guard let first = sweeps.first, abs(first.position.x - old.x) < far + 700, abs(first.position.y - old.y) < far + 700 else { continue }
-            var h = 0.0
-            for s in sweeps {
-                let p = old + (g.position - old) * ((s.time - t) / max(next - t, 1)), d = s.position - p
-                h += Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: s.run, sweep: s.width)
+            for b in boats where abs(b.first.x - old.x) < b.far && abs(b.first.y - old.y) < b.far {
+                var h = 0.0
+                for s in b.sweeps {
+                    let p = old + (g.position - old) * ((s.time - t) / max(next - t, 1)), d = s.position - p
+                    h += Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: s.run, sweep: s.width)
+                }
+                g.weight *= exp(-h)
             }
-            g.weight *= exp(-h)
         }
         if before > 0 { searchFactor *= after / before; unseen = searchFactor }
         time = next

@@ -66,7 +66,11 @@ Heather asked for and approved these on December 28, 2026.
 | The instructor explains the chart markings and each pattern the first time they appear, with a skip | Heather: "Instructor should explain each on first load" | `Lesson.swift`, `GameModel.swift` |
 | The instructor has their own key beside ORDERS, which turns into REPLY while someone waits, and a key on the chart | Heather: "Asking instructor shouldn't be under orders but it's own top menu" | `RadioPanel.swift`, `ChartKeys.swift` |
 | County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
-| Victor Sierra's first leg points down the expected drift, or north if there is almost none. A second one in a row is turned 30° right | The search guide in `SOURCES.md` | `Game.swift` |
+| Victor Sierra's first leg points down the expected drift, or north if there is almost none | The search guide in `SOURCES.md` | `Game.swift` |
+| Every plan is drawn as its real path over the ground, stretched by the drift the station expects and never the true drift. The shallow-water check follows that path, and the thin hatching over searched water drifts too | Heather: "moves with the current. So it doesn't look like the path you're drawing on the chart. This is a serious flaw." | `Game.swift`, `Plot.swift` |
+| All three patterns move with the water. For parallel tracks this is a guess | Most water searches follow a moving datum. No source found for parallel tracks alone | `Game.swift` |
+| A Victor Sierra is run twice, the second pass turned 30° right around the same marker. If the second pass would reach shallow water or run out of fuel, it is run once | Heather: "Victor Sierra is a repeating pattern not just a one and done" | `SearchPlan.swift`, `Game.swift` |
+| Near the end, the crew asks which search is next: expanding square or parallel tracks. With no answer they start the square. They keep going until there is a new plan, the search is finished or they reach their limits | Heather: "Should be choice of expanding square or parallel track" | `Game.swift`, `Script.swift` |
 
 ## Planned for later: iPad
 
@@ -83,6 +87,18 @@ Heather, December 28, 2026: "don't build it yet, but plan ipad support as develo
 | Every action has a button | Dragging and pinching stay shortcuts, so a keyboard, trackpad or Pencil works too |
 | Saved cases carry a version number | A case can then move between devices, or survive an update, without breaking |
 
+## Build 7: fuel, and other people's boats
+
+Heather, December 29, 2026: "Track fuel for all rescue assets and have them report via radio status when appropriate. Add ludington harbor patrol as a non controlled asset to interact with." Heather then picked both real boats, the sheriff's Marine Patrol and the city's Harbor One.
+
+- Faster running burns more. A crew goes home for fuel or for its hours, whichever comes first.
+- 29500 gives its endurance when a search starts, its fuel when that drops a quarter, and a warning before it leaves.
+- The station asks the other two boats and never orders them. They can say no, and they choose their own track and when to stop.
+- They can make the rescue. Their searching counts in the likely area like any other.
+- They aren't graded, because whether they come is luck.
+- Asking never changes anything else in the case, so two players on the same case still meet the same one.
+- In the first case the Marine Patrol always has a crew, so a new player meets them.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
@@ -95,4 +111,4 @@ Heather, December 28, 2026, after asking what the red shape at the harbor was: t
 ## Left out on purpose
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
-- Helicopters, other boats, and more kinds of calls. Also phase 3.
+- Helicopters and more kinds of calls. Also phase 3.

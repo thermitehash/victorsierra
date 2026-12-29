@@ -34,6 +34,8 @@ enum RadioPath {
         case .caller: cell(from: s.truth.position, seed: s.seed)
         case .sector: 0.95
         case .rescue29: quality(from: s.boat.position, height: 4, watts: 25, seed: s.seed)
+        case .patrol: quality(from: s.patrol?.position ?? Place.harborEntrance, height: 3, watts: 25, seed: s.seed)
+        case .harborOne: quality(from: s.harborOne?.position ?? Place.harborEntrance, height: 3, watts: 25, seed: s.seed)
         case .fishingBoat: quality(from: s.truth.kayakPosition, height: 5, watts: 25, seed: s.seed)
         case .sailboat: quality(from: s.truth.seenPoint, height: 14, watts: 25, seed: s.seed)
         case .paddler: quality(from: s.truth.position, height: 0.5, watts: 5, seed: s.seed)

@@ -80,7 +80,7 @@ struct Display: View {
         if let g = model.game, let p = g.state.prompt {
             ScrollView {
                 VStack(spacing: 5) {
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : 3).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         Row(title: r.label, note: nil, tone: tone, id: "reply\(i)") { model.reply(i) }
                     }
@@ -242,17 +242,17 @@ struct LessonView: View {
 /// Search planning: the station suggests, the player adjusts and sends.
 struct Planner: View {
     let tone: Tone
-    /// The same controls in a strip along the bottom of the chart, for when the radio is away.
+    /// The same controls over the chart, for when the radio is away: keys along the top, words along the bottom.
     var isBar = false
     @Environment(GameModel.self) private var model
     var body: some View {
         if isBar { bar } else if let g = model.game, let d = model.draft {
             let e = g.estimate(d), objection = g.objection(to: d)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon) }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
+                HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
                 PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
-                Text("On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Fuel for \(String(format: "%.1f", g.fuelHoursLeft)) h.").font(.radio(12)).accessibilityIdentifier("onScene")
+                Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).accessibilityIdentifier("onScene")
                 ScrollView {
                     Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -264,23 +264,39 @@ struct Planner: View {
     @ViewBuilder private var bar: some View {
         if let g = model.game, let d = model.draft {
             let e = g.estimate(d), objection = g.objection(to: d)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(objection ?? "On scene \(Clock.text(e.onScene)), takes \(Int(e.minutes.rounded())) min. Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2)
-                HStack(spacing: 6) {
-                    PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
-                    word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
-                    if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
-                    if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
-                    Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
+                        word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
+                        if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
+                        if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
+                        Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
+                    }
+                    HStack(spacing: 6) {
+                        sizes(d).environment(\.stepperHeight, 40)
+                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
+                    }
                 }
-                HStack(spacing: 6) {
-                    sizes(d).environment(\.stepperHeight, 40)
-                    Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
-                }
-            }
-            .padding(9).frame(width: 520).background(tone.back.opacity(0.95), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(tone.text)
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13), lineWidth: 0.8)).contentShape(Rectangle())
+                .modifier(Slab(tone: tone))
+                Spacer(minLength: 0)
+                Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(Slab(tone: tone)).accessibilityIdentifier("bar-text")
+            }.padding(.vertical, 12)
         }
+    }
+    /// How much of the chart each bar covers, with its margin.
+    static let topBar: CGFloat = 124, bottomBar: CGFloat = 62
+    private struct Slab: ViewModifier {
+        let tone: Tone
+        func body(content: Content) -> some View {
+            content.padding(9).frame(width: 520).background(tone.back.opacity(0.95), in: RoundedRectangle(cornerRadius: 9)).foregroundStyle(tone.text)
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13), lineWidth: 0.8)).contentShape(Rectangle())
+        }
+    }
+    private func length(_ e: (chance: Double, onScene: Double, minutes: Double, passes: Int), _ d: SearchPlan) -> String {
+        let m = Int(e.minutes.rounded())
+        return d.kind != .victorSierra ? "takes \(m) min" : e.passes == 2 ? "\(m) min a pass, run twice" : "\(m) min, one pass only"
     }
     private func word(_ t: String, _ id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Text(t).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, minHeight: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier(id)

@@ -218,7 +218,7 @@ final class GameModel {
     func openPlanner() {
         guard let game else { return }
         advice = game.suggestion()
-        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.victorSierraHeading, spacing: Unit.nm) }
+        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: Unit.nm) }
         if draft != nil { screen = .plan; introduce() }
     }
     /// Turns the plan so its first leg points this way.
@@ -290,7 +290,7 @@ final class GameModel {
         guard var p = draft, p.kind != k else { return }
         let lane = 0.3 * Unit.nm
         switch k {
-        case .victorSierra: p.spacing = Unit.nm; if let game { p.heading = game.victorSierraHeading }
+        case .victorSierra: p.spacing = Unit.nm; if let game { p.heading = game.driftHeading }
         case .expandingSquare: p.spacing = lane; p.width = lane * 4
         case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
         }
@@ -351,6 +351,16 @@ final class GameModel {
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
         if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        if name == "patrol" || name == "askpatrol" {
+            g.perform(.patrol); for _ in 0..<6 where g.state.messages.last?.line != "patrolYes" { g.advance(10) }
+            if name == "askpatrol" { rate = .paused; screen = .reply; return }
+            g.perform(.harborOne)
+            if let q = g.state.prompt, g.state.messages[q.messageID].line == "patrolYes" { g.reply(1) }
+            if let p = g.suggestion() { g.order(p.plan) }
+            for _ in 0..<400 where !g.isClosed && g.helpers.filter({ $0.phase == .searching }).count < 2 { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
+            for _ in 0..<60 where !g.isClosed { g.advance(10) }
+            g.perform(.patrol); g.advance(10); rate = .paused; return
+        }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }
         if name == "plan" || name == "intro" { openPlanner(); return }
@@ -358,7 +368,9 @@ final class GameModel {
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
         if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
         if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
-        g.order(g.suggestion()!.plan)
+        var sent = g.suggestion()!.plan
+        if name == "pass2" || name == "next" { sent.center += Vec(-5000, 0) }     // empty water, so the search runs its course
+        g.order(sent)
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {
             for _ in 0..<900 where !g.isClosed && !(g.state.weather.seasFeet(g.clock) > 4.8 && g.state.boat.phase == .searching) {
@@ -366,6 +378,11 @@ final class GameModel {
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
             }
             settings.chart = name == "roughnight" ? .night : .day; return
+        }
+        if name == "pass2" || name == "next" {
+            let line = name == "pass2" ? "secondPass" : "askNext"
+            for _ in 0..<900 where !g.isClosed && !g.state.messages.contains(where: { $0.line == line }) { g.advance(10); if g.state.prompt != nil, g.state.messages.last?.line != line { g.reply(0) } }
+            rate = .paused; screen = name == "next" ? .reply : .log; return
         }
         if name == "search" || name == "night" {
             for _ in 0..<22 where !g.isClosed { g.advance(60) }

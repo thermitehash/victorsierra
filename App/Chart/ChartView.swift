@@ -44,10 +44,12 @@ struct Viewport: Equatable {
     func point(_ p: Vec, _ s: CGSize) -> CGPoint { CGPoint(x: s.width / 2 + (p.x - center.x) * scale, y: s.height / 2 - (p.y - center.y) * scale) }
     func position(_ q: CGPoint, _ s: CGSize) -> Vec { Vec(center.x + (q.x - s.width / 2) / scale, center.y - (q.y - s.height / 2) / scale) }
     /// Fit these places in the window with some room round them, and never less than `least` metres across.
-    mutating func show(_ p: [Vec], least: Double, in s: CGSize) {
+    /// `top` and `bottom` are covered by bars, so the points go between them.
+    mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), s.height / (max(t - b, least) * 1.4)) / Self.base, 0.3), 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), 1.9)
+        center.y += Double(top - bottom) / (2 * scale)
         settle(s)
     }
     /// Keep paper under the whole window.
@@ -80,7 +82,7 @@ struct ChartView: View {
     @State private var view = Viewport()
     @State private var dragStart: Viewport?
     @State private var pinchStart: Viewport?
-    private enum Grab { case chart, plan, corner(from: Double, heading: Double) }
+    private enum Grab { case chart, plan, corner(about: Vec, from: Double, heading: Double) }
     @State private var grab = Grab.chart
     /// Where the finger is while it turns the plan.
     @State private var turningAt: CGPoint?
@@ -92,15 +94,17 @@ struct ChartView: View {
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } }
-        .onAppear { look(at: model.focus, slowly: false); zoomForPictures() }
+        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
         // An event moves the chart, but never out from under a finger or a plan being drawn. The key then glows instead.
         .onChange(of: model.events) { if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
-        .onChange(of: model.isPlanning) { _, on in if on, let d = model.draft { move { $0.show(d.path.map { $0 + d.center }, least: 6000, in: size) }; model.centered = false } }
+        .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
+        // The bars along the top and bottom need room, so the plan moves between them.
+        .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
         // The chart stays put on the table while the radio slides over it.
-        .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size) }
+        .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() } }
         .accessibilityElement()
         .accessibilityLabel("Chart of Lake Michigan off Ludington")
         .accessibilityValue(spokenSummary)
@@ -116,6 +120,11 @@ struct ChartView: View {
         guard let (p, least) = model.places(f) else { if model.game == nil { move(slowly: slowly) { $0 = Viewport(); $0.settle(size) } }; return }
         move(slowly: slowly) { $0.show(p, least: least, in: size) }
         model.centered = f == model.focus
+    }
+    private func showPlan() {
+        guard let g = model.game, let d = model.draft else { return }
+        let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
+        move { $0.show(p, least: away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close.
     private func zoomForPictures() {
@@ -135,8 +144,7 @@ struct ChartView: View {
                 guard let d = dragStart, pinchStart == nil else { return }
                 switch grab {
                 case .plan: moveDraft(to: view.position(g.location, size)); return
-                case .corner(let from, let heading):
-                    guard let c = model.draft?.center else { return }
+                case .corner(let c, let from, let heading):
                     let before = model.draft?.heading ?? 0
                     model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
                     if let now = model.draft?.heading, Int(now / 10) != Int(before / 10) { UISelectionFeedbackGenerator().selectionChanged() }
@@ -163,17 +171,18 @@ struct ChartView: View {
     }
     /// What a finger landing here takes hold of: the nearest corner, the plan's ring, or the chart.
     private func grabbed(_ q: CGPoint) -> Grab {
-        guard model.screen == .plan, let d = model.draft else { return .chart }
+        guard model.screen == .plan, let d = model.draft, let track = model.game?.groundTrack(d) else { return .chart }
         func far(_ p: Vec) -> CGFloat { let a = view.point(p, size); return hypot(a.x - q.x, a.y - q.y) }
-        let ring = far(d.center), corner = d.corners.map { far($0 + d.center) }.min() ?? .infinity
-        if corner < 32, corner < ring { return .corner(from: d.center.bearing(to: view.position(q, size)), heading: d.heading) }
+        let ring = far(d.center), near = d.corners.min { far(track.points[$0]) < far(track.points[$1]) }
+        // Turn about the middle as it will be when the boat reaches that corner.
+        if let k = near, far(track.points[k]) < 32, far(track.points[k]) < ring { let c = track.centers[k]; return .corner(about: c, from: c.bearing(to: view.position(q, size)), heading: d.heading) }
         return ring < 40 ? .plan : .chart
     }
     /// The first leg's heading, just above the finger.
     private func angle(_ d: SearchPlan, _ q: CGPoint) -> some View {
         VStack(spacing: -2) { Text("FIRST LEG").font(.radio(11, bold: true)).opacity(0.8); Text(String(format: "%03d°", Int(d.heading.rounded()) % 360)).font(.radio(28, bold: true)).monospacedDigit() }
             .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 5).background(Ink.blue, in: RoundedRectangle(cornerRadius: 8))
-            .position(x: min(max(q.x, 56), size.width - 56), y: q.y > 110 ? q.y - 66 : q.y + 72).allowsHitTesting(false)
+            .position(x: min(max(q.x, 56), size.width - 56), y: q.y > (model.radioIsAway ? Planner.topBar + 100 : 110) ? q.y - 66 : q.y + 72).allowsHitTesting(false)
     }
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }
@@ -181,6 +190,7 @@ struct ChartView: View {
         var s = "Kayak found at \(k.0) north, \(k.1) west. "
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
+        for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }
 }

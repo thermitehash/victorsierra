@@ -40,16 +40,19 @@ public struct Lesson: Identifiable, Sendable {
             "This is a Victor Sierra. The boat runs three triangles that meet at one point. It crosses that point three times.",
             "Use it when the area is small and you trust the position. It covers the middle well. It covers the edges poorly.",
             "The radius is how far each leg goes. The first leg points down the drift. The boat follows a marker buoy, so the pattern drifts as they do.",
+            "On the water it is an even star. The water moves, so the chart shows it stretched. After one pass, the boat turns thirty degrees right and runs it again.",
         ]),
         about(.expandingSquare, [
             "This is an expanding square. The boat starts at the center and turns right at every corner. The legs get longer as it works outward.",
             "Use it when they are probably close to one point, but you are not sure. The middle gets searched first.",
             "Lanes is the distance between legs. Size is how far out the square goes. Closer lanes miss less and take longer.",
+            "The water moves while the boat searches, so the path slants on the chart. On the water, the lines are straight.",
         ]),
         about(.parallelTrack, [
             "These are parallel tracks. The boat runs long, even lanes, side by side, from one edge to the other.",
             "Use them when the area is large or the position is rough. Every part gets the same coverage.",
             "Set how far apart the lanes are, how long they are, and how wide the whole box is. Point the long side along the drift.",
+            "The water moves while the boat searches, so the path slants on the chart. On the water, the lines are straight.",
         ]),
         Lesson(id: "start", title: "Where to start", steps: [
             "Start with the last place we know they were. Note the time. Everything after that is drift.",
@@ -75,9 +78,13 @@ public struct Lesson: Identifiable, Sendable {
         Lesson(id: "again", title: "Searching again", steps: [
             "You searched and found nothing. That is still information. They are less likely to be in that water. The best place to look has moved.",
             "Searched does not mean empty. A boat can pass close to a person and not see them.",
-            "If you still trust the position, search it again. Turn the second Victor Sierra thirty degrees to the right. The new legs fall between the old ones.",
         ], sources: ["SAR guide 070-11", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
             "The hatching is thinner where the boat has already looked."
+        }),
+        Lesson(id: "next", title: "After the Victor Sierra", steps: [
+            "After two passes, search wider. An expanding square works out from the marker buoy. Parallel tracks cover a bigger box evenly.",
+        ], sources: ["Sidmouth Lifeboat procedure 57.5.4"], priority: { g, _ in g.state.boat.saidNext ? 90 : 0 }, here: { g, _ in
+            g.likelySize.map { "The red area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
         }),
         Lesson(id: "phone", title: "Reading a phone location", steps: [
             "Some phones send a position. Some only give us the tower that took the call. A tower can mean miles of water.",

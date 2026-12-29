@@ -30,6 +30,8 @@ public struct SearchPlan: Codable, Equatable, Sendable {
     public var spacing: Double
     /// Lane length and total width for parallel tracks; size for an expanding square.
     public var length: Double, width: Double
+    /// How many times the crew runs it. Set when the plan is sent; a Victor Sierra is normally run twice. Missing means once.
+    public var passes: Int?
 
     public init(kind: PatternKind, center: Vec, reference: Double, heading: Double, spacing: Double, length: Double = 0, width: Double = 0) {
         self.kind = kind; self.center = center; self.reference = reference; self.heading = heading
@@ -40,8 +42,11 @@ public struct SearchPlan: Codable, Equatable, Sendable {
     public var path: [Vec] {
         switch kind {
         case .victorSierra:
-            let p = { (a: Double) in Vec.polar(self.heading + a, self.spacing) }
-            return [.zero, p(0), p(60), .zero, p(240), p(300), .zero, p(120), p(180), .zero]
+            // The second pass turns thirty degrees right, so its legs fall between the first ones. SOURCE: SAR guide 070-11.
+            return [.zero] + (0..<(passes ?? 1)).flatMap { n -> [Vec] in
+                let p = { (a: Double) in Vec.polar(self.heading + Double(n) * 30 + a, self.spacing) }
+                return [p(0), p(60), .zero, p(240), p(300), .zero, p(120), p(180), .zero]
+            }
         case .expandingSquare:
             var pts = [Vec.zero], leg = 0
             let legs = max(4, Int((width / max(spacing, 1)).rounded()) * 2)
@@ -60,15 +65,17 @@ public struct SearchPlan: Codable, Equatable, Sendable {
             return pts.map { $0.rotated(clockwise: heading) }
         }
     }
-    /// The outer corners, relative to the center. The player turns the plan by dragging one.
-    public var corners: [Vec] {
-        let p = path
+    /// Which points of the path are outer corners. The player turns the plan by dragging one.
+    public var corners: [Int] {
+        let n = path.count
         switch kind {
-        case .victorSierra: return stride(from: 0.0, to: 360, by: 60).map { Vec.polar(heading + $0, spacing) }
-        case .expandingSquare: return Array(p.suffix(4))
-        case .parallelTrack: return p.count > 2 ? [p[0], p[1], p[p.count - 2], p[p.count - 1]] : p
+        case .victorSierra: return [1, 2, 4, 5, 7, 8]
+        case .expandingSquare: return Array(max(0, n - 4)..<n)
+        case .parallelTrack: return n > 2 ? [0, 1, n - 2, n - 1] : Array(0..<n)
         }
     }
+    /// Legs in one pass of a Victor Sierra.
+    public static let sectorLegs = 9
     public var totalLength: Double { zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } }
     public var legCount: Int { path.count - 1 }
 }

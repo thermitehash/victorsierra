@@ -49,7 +49,7 @@ extension Game {
 
     private var talking: Bool {
         let t = state.truth, now = state.clock
-        return t.ashoreAt == nil && now < t.exhaustion && now < (t.phoneUntil ?? 0) && state.outcome == nil && state.boat.phase != .recovering && state.phone?.mode != .over
+        return t.ashoreAt == nil && now < t.exhaustion && now < (t.phoneUntil ?? 0) && state.outcome == nil && !state.isRescued && state.phone?.mode != .over
     }
     private var signal: Double { RadioPath.cell(from: state.truth.position, seed: state.seed) }
     /// Cold and tired, they say less.
@@ -76,7 +76,7 @@ extension Game {
     private func phoneRings() {
         guard state.phone!.mode == .idle else { return }
         guard talking, state.phone!.calls < Tuning.phoneCalls else {
-            if state.phone!.calls > 0, state.outcome == nil, state.boat.phase != .recovering { state.phone!.mode = .over; say("noAnswer") }
+            if state.phone!.calls > 0, state.outcome == nil, !state.isRescued { state.phone!.mode = .over; say("noAnswer") }
             return
         }
         let q = signal

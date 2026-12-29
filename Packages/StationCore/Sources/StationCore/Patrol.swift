@@ -1,0 +1,161 @@
+import Foundation
+
+/// A boat that belongs to someone else: the county sheriff's Marine Patrol, or the city's Harbor One. The station can ask for help
+/// but gives no orders. Each crew decides whether to come, how to search, and when to go home.
+public struct Patrol: Codable, Equatable, Sendable {
+    public enum Owner: Int, Codable, CaseIterable, Sendable {
+        case sheriff, city
+        public var name: String { self == .sheriff ? "MARINE PATROL" : "HARBOR ONE" }
+        /// How the radio lines for this boat begin.
+        var line: String { self == .sheriff ? "patrol" : "harbor" }
+        var place: WritableKeyPath<GameState, Patrol?> { self == .sheriff ? \.patrol : \.harborOne }
+    }
+    public let owner: Owner
+    public enum Phase: String, Codable, Sendable { case asked, preparing, transit, searching, recovering, returning, home, noCrew, tooRough }
+    public internal(set) var phase: Phase = .asked
+    public internal(set) var position = Place.harborEntrance, heading = 270.0, speedKnots = 0.0
+    var until = 0.0, route: [Vec] = [], path: [Vec] = [], leg = 0
+    /// What the station asked for. With no answer they search near the beach, where they know the water.
+    var nearKayak = false
+    /// The boat has been out on other work, so the tank is not full.
+    var gallons = 0.0, toldFuel = 0
+    var sweeps: [Sweep] = []
+    init(_ o: Owner) { owner = o }
+    public var isOut: Bool { [.transit, .searching, .recovering, .returning].contains(phase) }
+    public var fuelLeft: Double { gallons / Tuning.patrolGallons }
+}
+
+extension Game {
+    /// The other boats that are out helping.
+    public var helpers: [Patrol] { [state.patrol, state.harborOne].compactMap { $0 }.filter(\.isOut) }
+    private func isRough(_ o: Patrol.Owner) -> Bool {
+        state.weather.seasFeet(state.clock) > (o == .city ? Tuning.harborSeaLimitFeet : Tuning.boatSeaLimitFeet) || state.weather.windKnots(state.clock) > Tuning.boatWindLimitKnots
+    }
+
+    func patrolAvailable(_ o: Patrol.Owner) -> (allowed: Bool, note: String) {
+        guard let p = state[keyPath: o.place] else { return (true, o == .city ? "The city's boat. It stays near the harbor." : "The sheriff's boat. You can ask, but they decide.") }
+        switch p.phase {
+        case .asked, .preparing: return (false, p.phase == .asked ? "Waiting for their answer." : "They leave the harbor at about \(Clock.text(p.until)).")
+        case .transit, .searching: return (true, "Ask how their search is going.")
+        case .recovering: return (false, "They have the paddler.")
+        case .returning, .home: return (false, "They have gone in for fuel.")
+        case .noCrew: return (false, "They have no crew available.")
+        case .tooRough: return isRough(o) ? (false, "Too rough for their boat.") : (true, "It has eased. You can ask again.")
+        }
+    }
+    func callPatrol(_ o: Patrol.Owner) {
+        if let p = state[keyPath: o.place], p.isOut { say(o.line + "AskStatus"); schedule(.patrolStatus, in: 6, o.rawValue); return }
+        state[keyPath: o.place] = Patrol(o); say(o.line + "Ask"); schedule(.patrolAnswer, in: 8, o.rawValue)
+    }
+    func handlePatrol(_ e: Scheduled.Event, _ value: Int) {
+        guard let o = Patrol.Owner(rawValue: value), var p = state[keyPath: o.place] else { return }
+        if e == .patrolStatus {
+            if [.transit, .searching].contains(p.phase) { reportPatrol(o) }
+            return
+        }
+        // Its own dice, so asking never changes what else happens in the case. The first case always has a crew, to meet them.
+        var r = SeededRandom(seed: (state.seed ^ 0x5041_5452_4f4c) &+ UInt64(value) &* 104_729)
+        let free = r.chance(Tuning.patrolFree(month: state.weather.month, dark: state.weather.isDark(state.clock))) || state.isFirst
+        if !free { state[keyPath: o.place]!.phase = .noCrew; say(o.line + "No"); return }
+        if isRough(o) { state[keyPath: o.place]!.phase = .tooRough; say(o.line + "Rough"); return }
+        // A question that is still open comes first.
+        if o == .sheriff, let q = state.prompt, q.replies.contains(where: { $0.effect != .none && $0.effect != .sayAgain }) { schedule(.patrolAnswer, in: 20, value); return }
+        p.phase = .preparing; p.until = state.clock + Tuning.patrolMinutes * 60; p.gallons = Tuning.patrolGallons * r.uniform(0.5, 0.85)
+        state[keyPath: o.place] = p
+        if o == .city { say("harborYes"); return }
+        ask(say("patrolYes"), [Reply(label: "Close to the beach", line: "patrolBeach", effect: .beach), Reply(label: "Around the kayak", line: "patrolKayak", effect: .kayakArea)])
+    }
+    private func reportPatrol(_ o: Patrol.Owner) {
+        guard let p = state[keyPath: o.place] else { return }
+        state[keyPath: o.place]!.toldFuel = Self.fuelStep(p.fuelLeft); say(o.line + "Status", Self.fuelWord(p.fuelLeft))
+    }
+
+    /// Where the patrol looks: two lanes along the beach, or a square around where the kayak was found. Harbor One
+    /// keeps to the beaches beside the harbor. Only water deep enough for it.
+    func patrolPath(nearKayak: Bool, _ o: Patrol.Owner = .sheriff) -> [Vec] {
+        let c = SeaChart.ludington
+        var want: [Vec] = []
+        if nearKayak {
+            let gap = max(Spotting.sweepWidth(state.weather, state.clock, lifeJacket: 0.5), 0.1 * Unit.nm)
+            want = SearchPlan(kind: .expandingSquare, center: .zero, reference: state.clock, heading: driftHeading, spacing: gap, width: 2 * Unit.nm).path.map { kayak.position + $0 }
+        } else {
+            let middle = o == .city ? Place.harborEntrance : datum ?? kayak.position, half = o == .city ? 4 : 6      // each step is 700 m
+            for (offshore, way) in [(350.0, 1.0), (800, -1)] {
+                for k in -half...half {
+                    var q = Vec(middle.x, middle.y + Double(k) * way * 700)
+                    while c.isWater(q), q.x < middle.x + 40_000 { q.x += 50 }
+                    want.append(q - Vec(offshore, 0))
+                }
+            }
+        }
+        var path: [Vec] = []
+        for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(Place.harborEntrance), let r = Router.route(from: last, to: q) { path += r } }
+        return path
+    }
+
+    func movePatrol(_ dt: Double, _ o: Patrol.Owner) {
+        let place = o.place
+        guard var p = state[keyPath: place] else { return }
+        let t = state.clock, seas = state.weather.seasFeet(t)
+        let fast = Tuning.transitKnots(seasFeet: seas), slow = Tuning.searchKnots(seasFeet: seas)
+        switch p.phase {
+        case .asked, .home, .noCrew, .tooRough: return
+        case .preparing:
+            guard t >= p.until else { return }
+            p.path = patrolPath(nearKayak: p.nearKayak, o); p.leg = 0; p.position = Place.harborEntrance
+            p.phase = p.path.isEmpty ? .home : .transit; p.toldFuel = Self.fuelStep(p.fuelLeft)
+            state[keyPath: place] = p
+            guard o == .sheriff else { return }
+            // The question about where to look is closed once they leave.
+            if state.prompt?.replies.contains(where: { $0.effect == .beach }) == true { state.prompt = nil }
+            if p.phase == .transit { say("patrolOut", Self.fuelWord(p.fuelLeft)) }
+            return
+        case .recovering:
+            if t >= p.until { let v = state.truth; close(v.alive(p.until) ? (v.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
+            return
+        case .transit, .searching, .returning: break
+        }
+        p.speedKnots = p.phase == .searching ? slow : fast
+        p.gallons -= dt / 3600 * Tuning.gallonsPerHour(p.speedKnots)
+        var left = p.speedKnots * Unit.knot * dt; let run = left
+        while left > 0 {
+            let goal: Vec
+            if p.phase == .returning {
+                guard let next = p.route.first else { p.phase = isRough(o) ? .tooRough : .home; p.speedKnots = 0; break }
+                goal = next
+            } else { goal = p.path[p.leg] }
+            let d = p.position.distance(to: goal)
+            if d > 1 { p.heading = p.position.bearing(to: goal) }
+            if d > left { p.position += (goal - p.position) * (left / d); break }
+            p.position = goal; left -= d
+            if p.phase == .returning { p.route.removeFirst(); continue }
+            p.phase = .searching; p.leg += 1
+            if p.leg >= p.path.count { p.path.reverse(); p.leg = min(1, p.path.count - 1); if p.path.count < 2 { break } }     // back the way they came
+        }
+        state[keyPath: place] = p
+        guard [.transit, .searching].contains(p.phase) else { return }
+        lookFromPatrol(run, place)
+        guard state[keyPath: place]!.phase != .recovering else { return }
+        let way = Router.route(from: p.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
+        let need = Router.length(from: p.position, way) / (fast * Unit.knot) / 3600 * Tuning.gallonsPerHour(fast)
+        if isRough(o) || p.gallons - need < Tuning.patrolGallons * Tuning.fuelReserve {
+            state[keyPath: place]!.phase = .returning; state[keyPath: place]!.route = way; say(o.line + (isRough(o) ? "Rough" : "Home"))
+        } else if Self.fuelStep(p.fuelLeft) > p.toldFuel { reportPatrol(o) }
+    }
+    /// The same spotting curve as the station's own boat, with fewer eyes aboard.
+    private func lookFromPatrol(_ run: Double, _ place: WritableKeyPath<GameState, Patrol?>) {
+        let t = state.clock, w = state.weather, p = state[keyPath: place]!, factor = Tuning.patrolLookout * (p.phase == .transit ? 0.4 : 1), v = state.truth
+        let known = state.evidence.compactMap { if case .wearsLifeJacket(let j) = $0 { j ? 1.0 : 0.0 } else { nil } }.last ?? 0.5
+        state[keyPath: place]!.sweeps.append(Sweep(time: t, position: p.position, run: run, width: Spotting.sweepWidth(w, t, lifeJacket: known) * factor))
+        // Once the station's boat is closing on someone, it makes the rescue.
+        guard v.onSurface(t), !state.isRescued, state.boat.phase != .investigating else { return }
+        let d = v.position - p.position
+        let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: v.lifeJacket ? 1 : 0) * factor)
+        guard h > 0, state.random.chance(1 - exp(-h)) else { return }
+        state[keyPath: place]!.phase = .recovering; state[keyPath: place]!.until = t + 5 * 60; state[keyPath: place]!.position = v.position; state[keyPath: place]!.speedKnots = 0
+        state.phone?.mode = .over
+        let how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
+        let id = p.owner == .city ? say("harborFound", ["how": Script.lists["how"]![how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])
+        ask(id, [Reply(label: "Meet them at the dock", line: p.owner.line + "Roger", effect: .none)])
+    }
+}
