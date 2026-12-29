@@ -99,6 +99,16 @@ Heather, December 29, 2026: "Track fuel for all rescue assets and have them repo
 - Asking never changes anything else in the case, so two players on the same case still meet the same one.
 - In the first case the Marine Patrol always has a crew, so a new player meets them.
 
+## Build 8: how times are said
+
+Heather, December 29, 2026: "Military times are rarely read as single digits but pairs. Ex 1111 is not 1-1-1-1 but 11-11. Only spell out one digit at a time when difficult to hear."
+
+- 1111 is "eleven eleven", 0905 is "oh-nine oh-five", 1300 is "thirteen hundred", 0900 is "oh-nine hundred".
+- One digit at a time, with "zero" for 0, on a poor signal or when a call is repeated.
+- The hour after midnight is also said one digit at a time. That is a guess.
+- The Boat Crew Seamanship Manual only says a time is written as four digits, and that numbers in general are said digit by digit. Heather's way wins for times.
+- Positions, bearings and headings are still said digit by digit, as the manual says.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."

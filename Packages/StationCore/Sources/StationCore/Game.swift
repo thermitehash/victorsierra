@@ -877,6 +877,9 @@ public final class Game {
             let drop = max(0, (0.65 - quality) * 1.5)
             for i in m.pieces.indices where i > 0 && Script.spoken(m.pieces[i].text).count > 0 && state.random.chance(drop) { lost.append(i) }
         }
+        // A time that is hard to hear is read one digit at a time.
+        let pieces = again || quality < 0.65 ? Script.slowly(m.pieces) : m.pieces
+        let m = Message(id: m.id, time: m.time, speaker: m.speaker, line: m.line, pieces: pieces, quality: m.quality, lost: m.lost)
         let id = state.messages.count
         let clean = Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: 1, lost: [])
         state.messages.append(Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: quality, lost: lost))

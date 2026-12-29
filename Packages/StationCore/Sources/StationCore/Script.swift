@@ -23,7 +23,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     public var isSilent: Bool { self == .console }
 }
 
-/// One spoken line, written once. Text in braces is filled in: `{name:list}` from a word list, `{name:#}` as spoken digits.
+/// One spoken line, written once. Text in braces is filled in: `{name:list}` from a word list, `{name:#}` as spoken digits, `{name:@}` as a time.
 /// Voices are recorded per fixed stretch of words, per list entry and per digit, then joined, so transcript and audio always agree.
 public struct Line: Sendable {
     public let id: String, speaker: Speaker, template: String
@@ -32,7 +32,7 @@ public struct Line: Sendable {
 
 /// A recorded stretch of a line.
 public struct Piece: Codable, Equatable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case words, digits }
+    public enum Kind: String, Codable, Sendable { case words, digits, time }
     public let kind: Kind, text: String
 }
 
@@ -80,14 +80,14 @@ public enum Script {
         // Telephone and broadcast
         Line("callCounty", .station, "County, this is Station Ludington. We have an empty kayak adrift offshore. Please check the launch sites for a vehicle with an empty rack."),
         Line("countyRoger", .county, "Copy, Station Ludington. Sending a deputy to check the beaches now. We'll call you back in about twenty minutes."),
-        Line("car", .county, "Station Ludington, County. We have a car with an empty kayak rack at {site:launch}. The parking slip says {time:#}. We're finding the family now."),
+        Line("car", .county, "Station Ludington, County. We have a car with an empty kayak rack at {site:launch}. The parking slip says {time:@}. We're finding the family now."),
         Line("noCar", .county, "Station Ludington, County. We've checked all the launch sites. There's no car with a kayak rack at any of them."),
         Line("family", .county, "Station Ludington, County. We reached the family. {habit:habit}, and today they went out in {clothes:clothes}."),
         Line("rogerCounty", .station, "County, Station Ludington. Copy all, thank you."),
         Line("safe", .county, "Station Ludington, County. Good news. Your paddler is safe ashore. They swam in, walked to a house, and called us. Cold, but fine."),
         Line("wasHome", .county, "Station Ludington, County. Good news. We found the owner at home. The kayak blew off the beach and they never knew it was gone."),
         Line("broadcast", .station, "Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break. An empty yellow kayak was found adrift off Ludington. A person may be in the water. Vessels in the area are asked to keep a sharp lookout, assist if possible, and report all sightings to Station Ludington. Out."),
-        Line("sighted", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We saw someone paddling a yellow kayak at about {time:#}, about {miles:count} miles {direction:direction} of {mark:mark}. Over."),
+        Line("sighted", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We saw someone paddling a yellow kayak at about {time:@}, about {miles:count} miles {direction:direction} of {mark:mark}. Over."),
         Line("rogerKestrel", .station, "Kestrel, Station Ludington, roger. That helps, thank you. Station Ludington, out."),
         // The boat
         Line("launch", .station, "Two nine five zero zero, Station Ludington. Launch for a person in the water and head for the kayak. Search plan to follow. Over."),
@@ -96,7 +96,7 @@ public enum Script {
         Line("needPlan", .rescue29, "Station, two nine. Underway and clear of the breakwaters, heading for the kayak's position. Ready to copy your search plan. Over."),
         Line("atKayak", .rescue29, "Station, two nine. We're at the kayak's position, standing by for your search plan. Over."),
         Line("search", .station, "Two nine, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
-        Line("searchRoger", .rescue29, "Station, two nine, roger, {pattern:pattern}. We'll be on scene at {time:#}. Over."),
+        Line("searchRoger", .rescue29, "Station, two nine, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
         Line("onScene", .rescue29, "Station, two nine. On scene. Datum marker buoy is in the water. Starting the search. Over."),
         Line("halfway", .rescue29, "Station, two nine. Halfway through the pattern, nothing sighted. Over."),
         Line("secondPass", .rescue29, "Station, two nine. First pass complete, nothing sighted. Coming right thirty degrees for a second pass. Over."),
@@ -167,7 +167,7 @@ public enum Script {
         Line("rogerPaddler", .station, "Person in the water, Station Ludington. Stay with your gear, keep your knees up, and save your battery. A boat is on its way. Over."),
         Line("sayAgain", .station, "Station calling Station Ludington, you are broken and weak. Say again. Over."),
         // A 911 call. The county states what it has and leaves the judging to the station.
-        Line("phoneFix", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
+        Line("phoneFix", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. At {time:@}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
         Line("phoneTower", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. All we have is the cell tower. It's the {cell:cell}."),
         Line("phoneNone", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. We're not getting a location."),
         Line("takeCall", .station, "County, Station Ludington. Put them through, please."),
@@ -177,7 +177,7 @@ public enum Script {
         Line("relaySee", .county, "Station Ludington, County. The caller can see {sees:seesRelay}."),
         Line("relayTime", .county, "Station Ludington, County. They think they've been in the water {span:span}. They've hung up to save the battery."),
         Line("lostCall", .county, "Station Ludington, County. We lost the call. We're trying them back."),
-        Line("backFix", .county, "Station Ludington, County. I have your kayaker back on the line. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
+        Line("backFix", .county, "Station Ludington, County. I have your kayaker back on the line. At {time:@}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
         Line("backNone", .county, "Station Ludington, County. I have your kayaker back on the line. No location this time."),
         Line("noAnswer", .county, "Station Ludington, County. The phone's going straight to voicemail."),
         Line("callHello", .caller, "Hello? Hi. I fell out of my kayak, and it blew away from me. I'm in the lake. I can't get to shore."),
@@ -201,20 +201,20 @@ public enum Script {
         Line("phAgain", .station, "You cut out on me. Say that one more time?"),
         Line("askLink", .station, "Sector Lake Michigan, Station Ludington. Please text a location link to the kayaker's phone. Over."),
         Line("linkRoger", .sector, "Station Ludington, Sector, roger. Sending it now. Over."),
-        Line("linkFix", .sector, "Station Ludington, Sector. They opened the link. At {time:#}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}. Over."),
+        Line("linkFix", .sector, "Station Ludington, Sector. They opened the link. At {time:@}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}. Over."),
         Line("linkNone", .sector, "Station Ludington, Sector. The link hasn't been opened. Over."),
         Line("thankSector", .station, "Sector, Station Ludington, roger, thank you. Out."),
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
 
-    enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String) }
+    enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String), time(slot: String) }
     static func parts(_ template: String) -> [Part] {
         var out: [Part] = [], rest = Substring(template)
         while let open = rest.firstIndex(of: "{"), let close = rest[open...].firstIndex(of: "}") {
             if open > rest.startIndex { out.append(.fixed(String(rest[..<open]))) }
             let f = rest[rest.index(after: open)..<close].split(separator: ":")
-            out.append(f[1] == "#" ? .digits(slot: String(f[0])) : .list(slot: String(f[0]), list: String(f[1])))
+            out.append(f[1] == "@" ? .time(slot: String(f[0])) : f[1] == "#" ? .digits(slot: String(f[0])) : .list(slot: String(f[0]), list: String(f[1])))
             rest = rest[rest.index(after: close)...]
         }
         if !rest.isEmpty { out.append(.fixed(String(rest))) }
@@ -226,6 +226,7 @@ public enum Script {
             switch p {
             case .fixed(let s): return Piece(kind: .words, text: s)
             case .digits(let slot): return Piece(kind: .digits, text: values[slot]!)
+            case .time(let slot): return Piece(kind: .time, text: values[slot]!)
             case .list(let slot, let list):
                 precondition(lists[list]!.contains(values[slot]!), "\(values[slot]!) is not in the \(list) list")
                 return Piece(kind: .words, text: values[slot]!)
@@ -238,6 +239,20 @@ public enum Script {
         s.trimmingCharacters(in: CharacterSet(charactersIn: " ,.;")).replacingOccurrences(of: "  ", with: " ")
     }
     public static let digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "."]
+    /// How a time is said, from Heather: in pairs, "eleven eleven", "oh-nine oh-five", "thirteen hundred". One digit at a time, with
+    /// "zero" for 0, is only for a poor signal or a repeat, and for the hour after midnight, which has no pair. GUESS for that hour.
+    static func timeWords(_ speaker: Speaker, _ t: String) -> [String] {
+        let one = t.compactMap(\.wholeNumberValue); guard one.count == 4, one[0] + one[1] > 0 else { return one.map { "digit \($0)" } }
+        func pair(_ a: Int, _ b: Int) -> [String] {
+            if a == 0 { return ["oh \(b)"] }
+            if a == 1 || b == 0 { return ["\(a)\(b)"] }
+            return ["\(a)0", counts.contains(speaker) || b == 9 ? "\(b)" : "digit \(b)"]       // "niner" is only for single digits
+        }
+        return pair(one[0], one[1]) + (one[2] + one[3] == 0 ? ["hundred"] : pair(one[2], one[3]))
+    }
+    static func slowly(_ p: [Piece]) -> [Piece] { p.map { $0.kind == .time ? Piece(kind: .digits, text: $0.text) : $0 } }
+    /// Speakers whose counts are already recorded as plain words, which their times can use.
+    private static let counts = Set(lines.filter { $0.template.contains(":count}") }.map(\.speaker))
     /// File name for a recording. It depends only on the speaker and the words.
     public static func clipName(_ speaker: Speaker, _ words: String) -> String {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -249,6 +264,7 @@ public enum Script {
         switch piece.kind {
         case .words: let s = spoken(piece.text); return s.isEmpty ? [] : [clipName(speaker, s)]
         case .digits: return piece.text.filter { digits.contains(String($0)) }.map { clipName(speaker, "digit " + String($0)) }
+        case .time: return timeWords(speaker, piece.text).map { clipName(speaker, $0) }
         }
     }
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
@@ -264,6 +280,9 @@ public enum Script {
                 case .fixed(let s): add(l.speaker, spoken(s))
                 case .list(_, let list): for w in lists[list]! { add(l.speaker, spoken(w)) }
                 case .digits: for d in digits { add(l.speaker, "digit " + d) }
+                case .time:
+                    for d in digits { add(l.speaker, "digit " + d) }
+                    for m in 0..<1440 { for w in timeWords(l.speaker, String(format: "%02d%02d", m / 60, m % 60)) { add(l.speaker, w) } }
                 }
             }
         }
@@ -316,7 +335,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         for (p, o) in zip(parts, old) {
             switch p {
             case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: s))
-            case .digits: guard o.kind == .digits else { return self }; new.append(o)
+            case .digits, .time: guard o.kind != .words else { return self }; new.append(o)
             case .list(_, let list):
                 let was = Script.formerLaunchSites.firstIndex(of: o.text)
                 new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.lists["launch"]![was!]) : o)

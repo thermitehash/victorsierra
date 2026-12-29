@@ -81,6 +81,21 @@ final class LogTests: XCTestCase {
         XCTAssertLessThan(a, 1.1); XCTAssertLessThan(b, 1.1)
         XCTAssertEqual(slow.state.boat.position, fast.state.boat.position); XCTAssertEqual(slow.state.messages.map(\.line), fast.state.messages.map(\.line))
     }
+    /// Times are said in pairs, as Heather hears them on the radio.
+    func testTimesAreSaidInPairs() {
+        let c = { Script.timeWords(.county, $0) }, r = { Script.timeWords(.rescue29, $0) }
+        XCTAssertEqual(c("1111"), ["11", "11"]); XCTAssertEqual(c("0905"), ["oh 9", "oh 5"]); XCTAssertEqual(c("1300"), ["13", "hundred"])
+        XCTAssertEqual(c("0900"), ["oh 9", "hundred"]); XCTAssertEqual(c("1305"), ["13", "oh 5"]); XCTAssertEqual(c("1345"), ["13", "40", "digit 5"])
+        XCTAssertEqual(r("1349"), ["13", "40", "9"]); XCTAssertEqual(c("2040"), ["20", "40"]); XCTAssertEqual(c("0015"), ["digit 0", "digit 0", "digit 1", "digit 5"])
+        let all = Set(Script.recordings.map(\.name))
+        for m in 0..<1440 { for n in Script.clips(.sector, Piece(kind: .time, text: String(format: "%02d%02d", m / 60, m % 60))) { XCTAssertTrue(all.contains(n)) } }
+        // On a poor signal, or when asked again, one digit at a time.
+        let hard = Script.slowly([Piece(kind: .words, text: "at "), Piece(kind: .time, text: "0905")])
+        XCTAssertEqual(hard.map(\.kind), [.words, .digits]); XCTAssertEqual(Script.clips(.county, hard[1]), ["0", "9", "0", "5"].map { Script.clipName(.county, "digit " + $0) })
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.reply(1); g.perform(.county)
+        for _ in 0..<60 where !g.state.messages.contains(where: { $0.line == "car" }) { g.advance(60) }
+        XCTAssertEqual(g.state.messages.first { $0.line == "car" }?.pieces.contains { $0.kind == .time }, true)
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }

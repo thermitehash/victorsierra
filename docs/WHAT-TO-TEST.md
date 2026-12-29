@@ -108,3 +108,6 @@ Things to tell me:
 3. In the first case, take the suggested Victor Sierra. It should have room for both passes.
 4. Watch the line ahead of 29500. It should show the way to the kayak, to the start of your plan, and home.
 5. Look behind 29500, Marine Patrol and Harbor One. A faint line should show where each has been. Second Wind has none, because it only gave its position by radio.
+6. Speed time up to 60 and 240 and watch the boats, turns included. They should glide. Tell me if the phone gets warm.
+7. Zoom in as close as it goes. The shoreline round Ludington should be sharp.
+8. Listen to times in the calls from the county, the sailing vessel, Sector and 29500. Do they sound natural, with no gap inside a time?
