@@ -154,6 +154,7 @@ extension Game {
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: v.lifeJacket ? 1 : 0) * factor)
         guard h > 0, state.random.chance(1 - exp(-h)) else { return }
         state[keyPath: place]!.phase = .recovering; state[keyPath: place]!.until = t + 5 * 60; state[keyPath: place]!.position = v.position; state[keyPath: place]!.speedKnots = 0
+        state.contacts = contacts + [Contact(boat: p.owner == .sheriff ? 1 : 2, time: t, position: v.position, what: "the paddler", isPaddler: true)]
         state.phone?.mode = .over
         let how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
         let id = p.owner == .city ? say("harborFound", ["how": Script.lists["how"]![how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])

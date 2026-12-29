@@ -96,6 +96,31 @@ final class LogTests: XCTestCase {
         for _ in 0..<60 where !g.state.messages.contains(where: { $0.line == "car" }) { g.advance(60) }
         XCTAssertEqual(g.state.messages.first { $0.line == "car" }?.pieces.contains { $0.kind == .time }, true)
     }
+    /// Heather: "When boat sees something in the water it should be immediately plotted."
+    func testSightingsArePlottedAtOnce() {
+        var junk = [Double](), people = [Double](), patrols = 0
+        for seed in UInt64(1)...60 {
+            let g = Game(seed: seed, edition: .kayak); g.reply(1); g.perform(.launch); g.perform(.patrol)
+            var before = 0, last = g.state.boat.position
+            for _ in 0..<4000 where !g.isClosed {
+                g.advance(10)
+                if g.state.prompt != nil { g.reply(0) }
+                if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
+                if g.state.boat.isOut { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260, "seed \(seed)"); last = g.state.boat.position } else { last = Place.harborEntrance }
+                if g.contacts.count > before {
+                    before = g.contacts.count; let c = g.contacts.last!
+                    if c.boat != 0 { patrols += 1; XCTAssertTrue(c.isPaddler); continue }
+                    // On the chart with the call itself, and nothing said about what it is.
+                    XCTAssertEqual(g.state.messages.last { $0.speaker == .rescue29 }?.line, "sighting"); XCTAssertNil(c.what); XCTAssertFalse(c.isPaddler)
+                    let d = c.position.distance(to: g.state.boat.position)
+                    if g.state.falseSighting { junk.append(d) } else { people.append(d); XCTAssertNotEqual(c.position, g.state.truth.position) }
+                }
+            }
+            for c in g.contacts.dropLast() { XCTAssertNotNil(c.what); XCTAssertFalse(c.isPaddler) }
+        }
+        XCTAssertLessThan(abs(junk.reduce(0, +) / Double(junk.count) - people.reduce(0, +) / Double(max(people.count, 1))), 90)
+        XCTAssertGreaterThan(junk.count, 10); XCTAssertGreaterThan(people.count, 10)
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }

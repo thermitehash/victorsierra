@@ -19,6 +19,8 @@ public struct Boat: Codable, Equatable, Sendable {
     var saidHalfway = false, saidWeather = false
     /// What to run after the Victor Sierra, and whether the crew has asked. Optional so older saves still open.
     var next: PatternKind?, asked: Bool?
+    /// Where the thing in the water is that the crew is going to look at, and the place on the pattern they left to do it.
+    var spot: Vec?, leftOff: Vec?
     var saidNext: Bool { asked == true }
     public var isOut: Bool { ![.moored, .preparing, .refueling].contains(phase) }
 }
@@ -53,6 +55,18 @@ public enum Order: String, CaseIterable, Sendable {
     }
 }
 
+/// Something a crew has called in from the water, where they said it was. Nothing here comes from the truth: the bearing and
+/// the distance are the crew's own, and until they have looked, it says only that there is something there.
+public struct Contact: Codable, Equatable, Sendable {
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One.
+    public let boat: Int
+    public internal(set) var time: Double, position: Vec
+    /// What it turned out to be, in the crew's words. Nil until they have looked.
+    public internal(set) var what: String?
+    public internal(set) var isPaddler = false
+    public var by: String { ["29500", "Marine Patrol", "Harbor One"][boat] }
+}
+
 /// Everything about a case in progress. This is the save file.
 public struct GameState: Codable, Equatable {
     /// Raised when a save changes shape. Anything added since version 1 must be optional, so older saves still open.
@@ -83,6 +97,8 @@ public struct GameState: Codable, Equatable {
     public internal(set) var patrol: Patrol?, harborOne: Patrol?
     /// Where 29500, the Marine Patrol and Harbor One have been since each left the dock, in that order. Optional so older saves still open.
     var trails: [[Vec]]?
+    /// Everything crews have sighted, oldest first. Optional so older saves still open.
+    var contacts: [Contact]?
     /// One of the boats has the paddler.
     var isRescued: Bool { boat.phase == .recovering || patrol?.phase == .recovering || harborOne?.phase == .recovering }
 }
@@ -227,6 +243,7 @@ public final class Game {
     public var bearings: [(from: Vec, degrees: Double, time: Double)] {
         state.evidence.compactMap { if case .bearing(let p, let d, let t, _) = $0 { (p, d, t) } else { nil } }
     }
+    public var contacts: [Contact] { state.contacts ?? [] }
     public var lastSeen: (position: Vec, time: Double)? {
         for case .seen(let p, let t, _) in state.evidence { return (p, t) }
         return nil
@@ -398,6 +415,7 @@ public final class Game {
         case .searching:
             search(slow * dt, speed: slow)
         case .investigating:
+            closeIn(dt)
             if t >= state.boat.until { resolveSighting() }
         case .recovering:
             if t >= state.boat.until { close(state.truth.alive(state.boat.until) ? (state.truth.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
@@ -512,7 +530,11 @@ public final class Game {
     private func falseAlarm(_ t: Double) {
         guard t >= state.nextFalseSighting else { return }
         state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
-        state.falseSighting = true; startSighting(state.random.uniform(0, 360))
+        state.falseSighting = true
+        let way = state.random.uniform(0, 360)
+        // Logs and gulls are noticed at the same distances as people, so the call gives nothing away. Kept off the case's own dice.
+        var r = SeededRandom(seed: state.seed ^ UInt64(t)); let far = Spotting.sweepWidth(state.weather, t, lifeJacket: 1) * r.uniform(0.1, 1.2)
+        startSighting(state.boat.position + Vec.polar(way, max(far, 60)))
     }
     /// Lookouts on deck. The same spotting curve thins the player's map and decides the real sighting.
     private func look(run: Double, factor: Double) {
@@ -523,24 +545,53 @@ public final class Game {
         guard p.onSurface(t), !state.isRescued else { return }
         let d = p.position - state.boat.position
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: p.lifeJacket ? 1 : 0) * factor)
-        if h > 0, state.random.chance(1 - exp(-h)) { state.falseSighting = false; startSighting(state.boat.position.bearing(to: p.position)) }
+        if h > 0, state.random.chance(1 - exp(-h)) { state.falseSighting = false; startSighting(p.position) }
     }
-    private func startSighting(_ bearing: Double) {
+    /// How far off it looks, in words the crew uses. By eye it can be a quarter out. GUESS.
+    static func yards(_ meters: Double) -> (index: Int, meters: Double) {
+        let i = Tuning.sightingYards.indices.min { abs(Tuning.sightingYards[$0] * 0.9144 - meters) < abs(Tuning.sightingYards[$1] * 0.9144 - meters) }!
+        return (i, Tuning.sightingYards[i] * 0.9144)
+    }
+    private func startSighting(_ spot: Vec) {
+        let from = state.boat.position, bearing = from.bearing(to: spot)
+        var r = SeededRandom(seed: state.seed &+ UInt64(state.clock)); let far = Self.yards(from.distance(to: spot) * r.uniform(0.75, 1.25))
+        state.contacts = contacts + [Contact(boat: 0, time: state.clock, position: from + Vec.polar(bearing.rounded(), far.meters))]
+        state.boat.spot = spot; state.boat.heading = bearing
+        state.boat.leftOff = state.boat.phase == .searching ? state.plan.map { from - frame($0, state.clock) } : nil
         if state.boat.phase == .transit { state.track.append([state.boat.position]) }
         state.boat.phase = .investigating; state.boat.speedKnots = 6; state.boat.until = state.clock + state.random.uniform(2, 4) * 60
-        say("sighting", ["bearing": three(bearing)])
+        say("sighting", ["bearing": three(bearing), "range": Script.lists["range"]![far.index]])
+    }
+    /// The boat goes over to what it saw, and afterwards back to the place where it left the pattern.
+    private func closeIn(_ dt: Double) {
+        if !state.falseSighting { state.boat.spot = state.truth.position }        // they have it in sight
+        guard let goal = state.boat.spot ?? state.plan.flatMap({ p in state.boat.leftOff.map { frame(p, state.clock) + $0 } }) else { return }
+        let d = state.boat.position.distance(to: goal), left = max(state.boat.until - state.clock + dt, dt); guard d > 1 else { return }
+        state.boat.heading = state.boat.position.bearing(to: goal); state.boat.speedKnots = d / left / Unit.knot
+        state.boat.position += (goal - state.boat.position) * min(dt / left, 1)
+    }
+    private func checked(_ what: String, isPaddler: Bool = false) {
+        guard var c = state.contacts?.popLast() else { return }
+        c.what = what; c.isPaddler = isPaddler; c.time = state.clock; c.position = state.boat.position; state.contacts!.append(c)
     }
     private func resolveSighting() {
         if state.falseSighting {
-            say("junk", ["junk": state.random.pick(Script.lists["junk"]!)])
+            if state.boat.spot != nil {
+                let what = state.random.pick(Script.lists["junk"]!); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
+                if let p = state.plan, let o = state.boat.leftOff {
+                    let d = state.boat.position.distance(to: frame(p, state.clock) + o)
+                    state.boat.until = state.clock + max(d / (Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot), 1); return
+                }
+            }
             state.boat.phase = .searching
-            if let p = state.plan { state.boat.position = clampToPath(p) }
+            if state.boat.leftOff == nil, let p = state.plan { state.boat.position = clampToPath(p) }       // a case saved before build 8
+            state.boat.leftOff = nil
             return
         }
         let t = state.clock
         state.boat.position = state.truth.position; state.boat.speedKnots = 0
         let line = !state.truth.alive(t) ? "foundLost" : state.truth.exhaustion > t ? "foundWell" : "foundPoor"
-        let id = say(line)
+        let id = say(line); checked("the paddler", isPaddler: true)
         state.phone?.mode = .over
         ask(id, [Reply(label: line == "foundLost" ? "Meet them at the dock" : "Send an ambulance to the dock", line: line == "foundLost" ? "rogerLost" : "rogerFound", effect: .none)])
         state.boat.phase = .recovering; state.boat.until = t + 5 * 60
