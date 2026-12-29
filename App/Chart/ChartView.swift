@@ -4,16 +4,36 @@ import StationCore
 /// Art cut from the approved chart table renders.
 @MainActor
 enum Art {
+    /// Unpacked once and kept that way. Otherwise the phone unpacks the file again for every frame it is drawn in, which runs it hot.
     static func load(_ name: String, _ ext: String) -> UIImage {
         guard let p = Bundle.main.path(forResource: name, ofType: ext), let i = UIImage(contentsOfFile: p) else { assertionFailure("Missing art \(name)"); return UIImage() }
-        return i
+        return i.preparingForDisplay() ?? i
     }
+    /// Cuts a sheet into frames. Each is copied into a small picture of its own: a piece that points into the sheet unpacks the
+    /// whole sheet again whenever it is drawn, which kept the processor busy whenever a boat moved.
     static func frames(_ name: String, _ columns: Int, _ rows: Int) -> [Image] {
         guard let sheet = load(name, "png").cgImage else { return [] }
         let w = sheet.width / columns, h = sheet.height / rows
-        return (0..<(columns * rows)).compactMap { sheet.cropping(to: CGRect(x: $0 % columns * w, y: $0 / columns * h, width: w, height: h)).map { Image(decorative: $0, scale: 3) } }
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false; format.preferredRange = .standard
+        let cut = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format)
+        return (0..<(columns * rows)).compactMap { n in
+            guard let piece = sheet.cropping(to: CGRect(x: n % columns * w, y: n / columns * h, width: w, height: h)) else { return nil }
+            return cut.image { _ in UIImage(cgImage: piece).draw(at: .zero) }.cgImage.map { Image(decorative: $0, scale: 3) }
+        }
     }
-    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), water = Image(uiImage: load("water-mask", "png")), sea = Image(uiImage: load("sea", "png"))
+    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), sea = Image(uiImage: load("sea", "png"))
+    /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
+    /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
+    static let water: [(at: CGRect, image: Image)] = {
+        guard let whole = load("water-mask", "png").cgImage else { return [] }
+        let side = 256, lap = 2, k = printed.width / CGFloat(whole.width), all = CGRect(x: 0, y: 0, width: whole.width, height: whole.height)
+        return stride(from: 0, to: whole.height, by: side).flatMap { y in stride(from: 0, to: whole.width, by: side).compactMap { x in
+            let r = CGRect(x: x - lap, y: y - lap, width: side + 2 * lap, height: side + 2 * lap).intersection(all)
+            guard let piece = whole.cropping(to: r), let c = CGContext(data: nil, width: Int(r.width), height: Int(r.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            c.draw(piece, in: CGRect(origin: .zero, size: r.size))
+            return c.makeImage().map { (CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), Image(decorative: $0, scale: 1)) }
+        } }
+    }()
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
@@ -138,11 +158,11 @@ struct ChartView: View {
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
         move { $0.show(p, least: away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
-    /// "-zoom 1.25" for screenshots: the boat, that close.
+    /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {
         #if DEBUG
         let z = UserDefaults.standard.double(forKey: "zoom")
-        if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position; view.settle(size) }
+        if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position + Vec(-UserDefaults.standard.double(forKey: "west"), -UserDefaults.standard.double(forKey: "south")); view.settle(size) }
         #endif
     }
 

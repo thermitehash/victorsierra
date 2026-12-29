@@ -9,7 +9,8 @@
 | 5 | Fixes from playing build 4: calls that play by themselves, words that follow the voice, a crash in the plan controls, and a Victor Sierra that starts down the drift | commit [`f400917`](https://github.com/thermitehash/victorsierra/tree/f400917925ede81022c01e7c2c158fc1b2782d80) |
 | 6 | Fixes from playing build 5: everyone you ask answers right away, the boat heads out after launch with a countdown over the station, and search plans you can turn, snap and change with the radio away | commit [`114f44f`](https://github.com/thermitehash/victorsierra/tree/114f44f3a5c84aa01433bef74082ca41ba671d65) |
 | 7 | Search plans drawn as the real path over the drifting water, a second Victor Sierra pass, a choice of what to search next, fuel by speed with radio reports, and two local boats to ask for help | commit [`97b0793`](https://github.com/thermitehash/victorsierra/tree/97b07932d4ffc4c9ffe85a8a12d2699fc394b14a) |
-| 8 | Second Wind shown beside the kayak, every boat turning into a symbol at the same zoom, and a first search with room for both passes | not uploaded yet |
+| 8 | An ambulance to meet the boat and hand the paddler over, radio keys that never change their names, sightings plotted as they are called in, every boat and its track on the chart, times said in pairs, formal calls between agencies, and a chart that is sharp everywhere | not uploaded yet |
+| 9 | Tap a boat to see it in the sidebar while the chart follows it, and land vehicles on the chart | not uploaded yet |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
@@ -17,6 +18,8 @@ Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the wor
 
 - These builds were checked on a simulator only, not on a real iPhone.
 - Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, builds 5 and 6 on the morning of December 29. Build 7 followed the same afternoon and is waiting for Heather's playtest.
-- Small flaw in build 7: with the radio showing, the lowest lane of a large plan can run off the screen until the chart is dragged.
+- Build 8 is waiting for the go-ahead to upload. Its drawing cost fell from about 130% to 40% of one processor core on a simulator. Heat on a real iPhone is not measured.
+- Small flaw in build 8: a boat checking a sighting covers part of its question mark.
+- Small flaw since build 7: with the radio showing, the lowest lane of a large plan can run off the screen until the chart is dragged.
 - Several realism numbers are guesses or need a second look at the source. `docs/SOURCES.md` marks each one.
 - `docs/DECISIONS.md` lists smaller choices that are easy to change.

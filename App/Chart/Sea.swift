@@ -82,6 +82,18 @@ extension GraphicsContext {
     }
 }
 
+/// Where there is water. It changes only when the chart moves, so the waves can run over it without drawing it again.
+private struct OpenWater: View, Equatable {
+    let view: Viewport, size: CGSize, full: CGSize
+    var body: some View {
+        Canvas { c, _ in
+            let o = view.point(SeaChart.ludington.corner, size)
+            let window = CGRect(origin: .zero, size: full), z = view.zoom
+            for w in Art.water { let q = CGRect(x: o.x + w.at.minX * z, y: o.y + w.at.minY * z, width: w.at.width * z, height: w.at.height * z); if q.intersects(window) { c.draw(w.image, in: q) } }
+        }
+    }
+}
+
 /// The moving water, between the chart picture and the ink. The mask is the open water, placed exactly like the chart picture.
 struct SeaLayer: View {
     let model: GameModel, view: Viewport, size: CGSize, full: CGSize, still: Bool
@@ -94,10 +106,7 @@ struct SeaLayer: View {
         let from = view.center - Self.middle, origin = CGPoint(x: from.x * Viewport.base, y: -from.y * Viewport.base)
         return Group {
             if fade > 0 {
-                Canvas { c, _ in
-                    let o = view.point(SeaChart.ludington.corner, size)
-                    c.draw(Art.water, in: CGRect(x: o.x, y: o.y, width: Art.printed.width * view.zoom, height: Art.printed.height * view.zoom))
-                }
+                OpenWater(view: view, size: size, full: full).equatable()
                 .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(view.zoom), .float(SeaLook.fine(view.zoom)),
                                                .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
                                                .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))

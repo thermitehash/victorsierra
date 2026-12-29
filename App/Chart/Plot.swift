@@ -208,8 +208,14 @@ struct Plot {
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
+<<<<<<< HEAD
         for k in g.contacts { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
         for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
+=======
+        // Once the case is closed, "At the end" marks the same place as where they were found.
+        for k in g.contacts where !(k.isPaddler && g.revealed != nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
+        if !g.isClosed, let a = g.ambulance { list.append(Label(at: view.point(a.landing.position, s), gap: 14, title: a.isThere ? "AMBULANCE WAITING" : "AMBULANCE DUE \(Clock.text(a.due))", second: a.landing.name, color: Ink.red)) }
+>>>>>>> claude/project-thread-sncf57
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
@@ -285,8 +291,8 @@ struct Plot {
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
-        var boat = g.shownBoat; boat.heading = model.eased(0, boat.heading)
-        let helpers = g.shownHelpers.map { p in var p = p; p.heading = model.eased(p.owner == .sheriff ? 1 : 2, p.heading); return p }
+        let boat = g.shownBoat, faces = model.eased(0, boat.heading)
+        let helpers = g.shownHelpers.map { (boat: $0, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading)) }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         if sym < 1 {
             c.drawLayer { l in
@@ -294,10 +300,10 @@ struct Plot {
                 let roll = SeaLook.roll(w, clock: clock, heading: 315, at: time, phase: 1, gain: 1.2)
                 float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) })
                 // Someone else's boat is the same model in gray, so the orange one is always 29500.
-                for p in helpers {
-                    let o = view.point(p.position, s), rock = SeaLook.roll(w, clock: clock, heading: p.heading, at: time, phase: p.owner == .city ? 2 : 3)
-                    float(&l, at: o, under: { wake(&$0, o, p.heading, p.speedKnots, time ?? 0) }, piece: { b, at in
-                        b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: p.heading, roll: rock, at: at, size: SeaLook.boatFrame) }
+                for (p, faces) in helpers {
+                    let o = view.point(p.position, s), rock = SeaLook.roll(w, clock: clock, heading: faces, at: time, phase: p.owner == .city ? 2 : 3)
+                    float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0) }, piece: { b, at in
+                        b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: at, size: SeaLook.boatFrame) }
                     })
                 }
                 if let f = g.finder {
@@ -308,8 +314,8 @@ struct Plot {
                     }
                 }
                 guard boat.isOut else { return }
-                let rock = SeaLook.roll(w, clock: clock, heading: boat.heading, at: time)
-                float(&l, at: q, under: { wake(&$0, q, boat.heading, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: boat.heading, roll: rock, at: $1, size: SeaLook.boatFrame) })
+                let rock = SeaLook.roll(w, clock: clock, heading: faces, at: time)
+                float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: $1, size: SeaLook.boatFrame) })
             }
         }
         if sym > 0 {
@@ -317,8 +323,8 @@ struct Plot {
                 l.opacity = sym
                 l.eventMark(at: empty)
                 if let f = g.finder { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
-                for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
-                if boat.isOut { l.rescueVessel(at: q, heading: boat.heading, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
+                for (p, faces) in helpers { l.otherVessel(at: view.point(p.position, s), heading: faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
+                if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
             }
         }
     }
