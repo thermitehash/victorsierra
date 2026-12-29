@@ -145,6 +145,19 @@ final class LogTests: XCTestCase {
         XCTAssertGreaterThan(ours, 20); XCTAssertGreaterThan(theirs, 20)
     }
 
+    func testLandVehiclesKeepToTheRoads() throws {
+        for l in Landing.allCases { let r = Roads.ambulance[l.rawValue]; XCTAssertLessThan(r.last!.distance(to: l.position), 1700, l.name); XCTAssertEqual(Roads.along(r, 0), r[0]); XCTAssertLessThan(Roads.along(r, 1).distance(to: r.last!), 1) }
+        let g = try XCTUnwrap((UInt64(1)...16).lazy.compactMap { self.aboard($0) }.first)
+        XCTAssertFalse(g.landVehicles.contains { $0.kind == .ambulance })
+        g.reply(0); var seen = 0, last: Vec?
+        for _ in 0..<400 where !g.isClosed {
+            g.advance(10)
+            guard let v = g.landVehicles.first(where: { $0.kind == .ambulance }) else { continue }
+            seen += 1; if let last { XCTAssertLessThan(v.position.distance(to: last), 260) }; last = v.position
+        }
+        XCTAssertGreaterThan(seen, 20); XCTAssertEqual(last, Roads.ambulance[0].last)
+    }
+
     func testTheAmbulanceMeetsTheBoat() throws {
         for l in Landing.allCases { XCTAssertGreaterThan(SeaChart.ludington.depth(l.position), 1.5, l.name); XCTAssertNotNil(Router.route(from: Place.harborEntrance, to: l.position), l.name) }
         var cases = 0

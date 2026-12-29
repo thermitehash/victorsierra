@@ -36,6 +36,7 @@ struct Plot {
             c.stroke(Path { $0.move(to: k); $0.addLine(to: q) }, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.9, dash: [3, 2.2]))
             datumMark(&c, q)
         }
+        if !model.isPlanning { for v in g.landVehicles { vehicle(&c, s, v) } }
         for k in g.contacts { sighting(&c, view.point(k.position, s), k) }
         if let seen = g.lastSeen {
             let q = view.point(seen.position, s)
@@ -63,6 +64,16 @@ struct Plot {
         c.fill(Path(ellipseIn: r.insetBy(dx: -1.5, dy: -1.5)), with: .color(Ink.paper.opacity(0.9)))
         c.stroke(Path(ellipseIn: r), with: .color(ink), lineWidth: k.what == nil ? 1.8 : 1.3)
         if k.what == nil { c.draw(Text("?").font(.plot(13, bold: true)).foregroundColor(ink), at: q) } else { c.fill(Path(ellipseIn: CGRect(x: q.x - 2.2, y: q.y - 2.2, width: 4.4, height: 4.4)), with: .color(ink)) }
+    }
+    /// A land vehicle where it should be by now, on the road it takes. A plain letter in a box: medical emblems are protected.
+    private func vehicle(_ c: inout GraphicsContext, _ s: CGSize, _ v: LandVehicle) {
+        if v.road.count > 1 {
+            c.stroke(path(v.road, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+            c.stroke(path(v.road, s), with: .color(Ink.red.opacity(0.75)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round, dash: [5, 3]))
+        }
+        let q = view.point(v.position, s), b = Path(roundedRect: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16), cornerRadius: 3), ink = v.kind == .ambulance ? Ink.red : Ink.black
+        c.fill(b, with: .color(ink)); c.stroke(b, with: .color(Ink.paper), lineWidth: 1.2)
+        c.draw(Text(v.kind == .ambulance ? "A" : "D").font(.plot(12, bold: true)).foregroundColor(Ink.paper), at: q)
     }
     private func datumMark(_ c: inout GraphicsContext, _ q: CGPoint) {
         let b = CGRect(x: q.x - 4.5, y: q.y - 4.5, width: 9, height: 9)
@@ -198,7 +209,7 @@ struct Plot {
         if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         for k in g.contacts { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
-        if !g.isClosed, let a = g.ambulance { list.append(Label(at: view.point(a.landing.position, s), gap: 14, title: a.isThere ? "AMBULANCE WAITING" : "AMBULANCE DUE \(Clock.text(a.due))", second: a.landing.name, color: Ink.red)) }
+        for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }

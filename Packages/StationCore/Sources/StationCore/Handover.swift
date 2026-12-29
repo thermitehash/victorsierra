@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a boat can meet an ambulance. All are real harbors with road access.
 /// SOURCE: an ambulance met the boat at Station Ludington in a 2018 rescue (content.govdelivery.com/accounts/USDHSCG/bulletins/1f98199).
-/// Pentwater and Manistee as other choices, and the minutes, are GUESSES.
+/// Pentwater and Manistee as other choices, and five minutes for a crew to set off, are GUESSES.
 public enum Landing: Int, Codable, CaseIterable, Sendable {
     case ludington, pentwater, manistee
     public var name: String { ["Station Ludington", "Pentwater", "Manistee"][rawValue] }
@@ -11,7 +11,9 @@ public enum Landing: Int, Codable, CaseIterable, Sendable {
     /// The harbor entrance, in water deep enough for the boat.
     public var position: Vec { [Place.harborEntrance, Place.c.position(latitude: 43.7822, longitude: -86.4475), Place.c.position(latitude: 44.2516, longitude: -86.3510)][rawValue] }
     /// From County's call until it is at the dock.
-    var ambulanceMinutes: Double { [9, 14, 11][rawValue] }
+    var ambulanceMinutes: Double { 5 + driveMinutes }
+    /// By the roads in `Roads`, at an ordinary speed for each class of road.
+    var driveMinutes: Double { [4, 12, 5][rawValue] }
 }
 
 /// From the moment someone is aboard until the medics have them.
