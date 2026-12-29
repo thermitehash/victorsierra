@@ -66,7 +66,11 @@ Heather asked for and approved these on December 28, 2026.
 | The instructor explains the chart markings and each pattern the first time they appear, with a skip | Heather: "Instructor should explain each on first load" | `Lesson.swift`, `GameModel.swift` |
 | The instructor has their own key beside ORDERS, which turns into REPLY while someone waits, and a key on the chart | Heather: "Asking instructor shouldn't be under orders but it's own top menu" | `RadioPanel.swift`, `ChartKeys.swift` |
 | County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
-| Victor Sierra's first leg points down the expected drift, or north if there is almost none. A second one in a row is turned 30° right | The search guide in `SOURCES.md` | `Game.swift` |
+| Victor Sierra's first leg points down the expected drift, or north if there is almost none | The search guide in `SOURCES.md` | `Game.swift` |
+| Every plan is drawn as its real path over the ground, stretched by the drift the station expects and never the true drift. The shallow-water check follows that path, and the thin hatching over searched water drifts too | Heather: "moves with the current. So it doesn't look like the path you're drawing on the chart. This is a serious flaw." | `Game.swift`, `Plot.swift` |
+| All three patterns move with the water. For parallel tracks this is a guess | Most water searches follow a moving datum. No source found for parallel tracks alone | `Game.swift` |
+| A Victor Sierra is run twice, the second pass turned 30° right around the same marker. If the second pass would reach shallow water or run out of fuel, it is run once | Heather: "Victor Sierra is a repeating pattern not just a one and done" | `SearchPlan.swift`, `Game.swift` |
+| Near the end, the crew asks which search is next: expanding square or parallel tracks. With no answer they start the square. They keep going until there is a new plan, the search is finished or they reach their limits | Heather: "Should be choice of expanding square or parallel track" | `Game.swift`, `Script.swift` |
 
 ## Planned for later: iPad
 

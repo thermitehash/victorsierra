@@ -218,7 +218,7 @@ final class GameModel {
     func openPlanner() {
         guard let game else { return }
         advice = game.suggestion()
-        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.victorSierraHeading, spacing: Unit.nm) }
+        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: Unit.nm) }
         if draft != nil { screen = .plan; introduce() }
     }
     /// Turns the plan so its first leg points this way.
@@ -290,7 +290,7 @@ final class GameModel {
         guard var p = draft, p.kind != k else { return }
         let lane = 0.3 * Unit.nm
         switch k {
-        case .victorSierra: p.spacing = Unit.nm; if let game { p.heading = game.victorSierraHeading }
+        case .victorSierra: p.spacing = Unit.nm; if let game { p.heading = game.driftHeading }
         case .expandingSquare: p.spacing = lane; p.width = lane * 4
         case .parallelTrack: p.spacing = lane; p.length = 3 * Unit.nm; p.width = 1.5 * Unit.nm
         }
@@ -358,7 +358,9 @@ final class GameModel {
         if name == "lesson" { openPlanner(); open(Lesson.byID("pattern")!); return }
         if name == "lanes" { openPlanner(); setKind(.parallelTrack); return }
         if name == "planbar" { openPlanner(); setKind(.parallelTrack); toggleRadio(); return }
-        g.order(g.suggestion()!.plan)
+        var sent = g.suggestion()!.plan
+        if name == "pass2" || name == "next" { sent.center += Vec(-5000, 0) }     // empty water, so the search runs its course
+        g.order(sent)
         while g.state.boat.phase != .searching { g.advance(30) }
         if rough {
             for _ in 0..<900 where !g.isClosed && !(g.state.weather.seasFeet(g.clock) > 4.8 && g.state.boat.phase == .searching) {
@@ -366,6 +368,11 @@ final class GameModel {
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
             }
             settings.chart = name == "roughnight" ? .night : .day; return
+        }
+        if name == "pass2" || name == "next" {
+            let line = name == "pass2" ? "secondPass" : "askNext"
+            for _ in 0..<900 where !g.isClosed && !g.state.messages.contains(where: { $0.line == line }) { g.advance(10); if g.state.prompt != nil, g.state.messages.last?.line != line { g.reply(0) } }
+            rate = .paused; screen = name == "next" ? .reply : .log; return
         }
         if name == "search" || name == "night" {
             for _ in 0..<22 where !g.isClosed { g.advance(60) }

@@ -30,6 +30,11 @@ final class AppTests: XCTestCase {
             } }
         }
     }
+    func testTheScreenOffersTheNextSearch() {
+        let m = GameModel(store: store(), arguments: ["-scene", "next"])
+        XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Expanding square", "Parallel tracks"])
+        XCTAssertEqual(m.game?.state.plan?.passes, 2)
+    }
     func testTheRadioSlidesAwayAndSaysWhoIsCalling() {
         let m = GameModel(store: store(), arguments: []); m.toggleRadio(); XCTAssertFalse(m.radioIsAway, "the menus need it")
         m.newCase(); XCTAssertNotNil(m.game?.state.prompt); m.toggleRadio()

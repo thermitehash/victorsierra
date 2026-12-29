@@ -85,3 +85,13 @@ Things to tell me:
 6. Plan a search. The instructor should explain the markings and the pattern once. SKIP should go straight to the plan.
 7. Slide the radio away while planning. Turn the plan by a corner, drag its ring onto the kayak, change its size, and send it from the strip at the bottom.
 8. Ask the instructor from the key beside ORDERS, and from the cap key on the chart.
+
+## Build 7, search plans that move with the water
+
+1. Plan a Victor Sierra. The path on the chart should be stretched down the drift, with a lighter second pass turned thirty degrees.
+2. Send it and watch. The solid line the boat leaves should follow the dashed path you were shown.
+3. Let it finish the first pass. 29500 should say so and start the second by itself.
+4. Near the end, 29500 asks for an expanding square or parallel tracks. Pick one. In another case, don't answer: they should start the square.
+5. Try to plan close to the beach with an onshore wind. The crew should refuse if the plan would drift into the shallows.
+6. Look at the hatching where the boat has searched. The thin part should drift with the water.
+7. Turn a stretched plan by a corner. Does it still feel easy to grab?

@@ -14,6 +14,9 @@ public struct Boat: Codable, Equatable, Sendable {
     /// Next corner in the search path.
     public internal(set) var leg = 0
     var saidHalfway = false, saidWeather = false
+    /// What to run after the Victor Sierra, and whether the crew has asked. Optional so older saves still open.
+    var next: PatternKind?, asked: Bool?
+    var saidNext: Bool { asked == true }
     public var isOut: Bool { ![.moored, .preparing, .refueling].contains(phase) }
 }
 
@@ -24,7 +27,7 @@ public enum Outcome: String, Codable, Sendable {
 /// A reply the player can tap.
 public struct Reply: Codable, Equatable, Sendable {
     public let label: String
-    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain, takeCall, relayCall, phoneSee, phoneWear, phoneTime, hangUp }
+    enum Effect: String, Codable { case none, checkKayak, countToTen, askView, sayAgain, takeCall, relayCall, phoneSee, phoneWear, phoneTime, hangUp, square, tracks }
     let line: String, effect: Effect
 }
 /// A call waiting for an answer.
@@ -144,7 +147,48 @@ public final class Game {
     public var searched: Double { 1 - belief.unseen }
     public var shareAshore: Double { belief.shareAshore }
     /// The current search path on the chart right now, moved along with the drift.
-    public var planPath: [Vec] { state.plan.map { p in p.path.map { $0 + frame(p, state.clock) } } ?? [] }
+    /// The rest of the ordered search, over the ground, and the number of its first leg.
+    public var planAhead: (points: [Vec], firstLeg: Int) {
+        guard let p = state.plan else { return ([], 1) }
+        let b = state.boat
+        guard [.searching, .investigating].contains(b.phase), b.leg > 0, b.leg < p.path.count else { return (groundTrack(p).points, 1) }
+        let at = b.phase == .searching ? b.position : clampToPath(p)
+        return ([at] + run(p, from: at - frame(p, state.clock), leg: b.leg, at: state.clock).points, b.leg)
+    }
+    public var planPath: [Vec] { planAhead.points }
+    /// Where a plan will really take the boat. The pattern is even on the water, but the water moves while the boat runs it,
+    /// so over the ground it stretches. Uses only the drift the station expects. `centers` is where the middle is at each point.
+    public func groundTrack(_ p: SearchPlan) -> (points: [Vec], centers: [Vec]) {
+        let start = state.clock + timing(p).transit, c = frame(p, start), rest = run(p, from: p.path[0], leg: 1, at: start)
+        return ([c + p.path[0]] + rest.points, [c] + rest.centers)
+    }
+    private func run(_ p: SearchPlan, from: Vec, leg: Int, at start: Double) -> (points: [Vec], centers: [Vec]) {
+        let speed = Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+        var t = start, last = from, points: [Vec] = [], centers: [Vec] = []
+        for q in p.path.dropFirst(leg) {
+            t += last.distance(to: q) / speed; last = q
+            let c = frame(p, t); centers.append(c); points.append(c + q)
+        }
+        return (points, centers)
+    }
+    /// The plan as the crew will run it. A Victor Sierra gets a second pass if the drift leaves it deep water and there is fuel.
+    public func flown(_ p: SearchPlan) -> SearchPlan {
+        guard p.kind == .victorSierra else { return p }
+        var twice = p; twice.passes = 2
+        return objectionLine(twice) == nil ? twice : p
+    }
+    /// Water the boat has looked at, moved to where that water is now, with the width it could see.
+    public var searchedWater: [(line: [Vec], width: Double)] {
+        var out: [(line: [Vec], width: Double)] = [], last = -1e9, width = 0.0
+        for (i, s) in state.sweeps.enumerated() {
+            let gap = s.time - last > 3 * Tuning.tick || abs(s.width - width) > 0.25 * max(width, 1)
+            last = s.time
+            if !gap, i % 3 != 0, i != state.sweeps.count - 1 { continue }
+            let q = s.position + Drifter.expectedPersonDrift(state.weather, s.time, state.clock)
+            if gap { out.append(([q], s.width)); width = s.width } else { out[out.count - 1].line.append(q) }
+        }
+        return out
+    }
     private func frame(_ p: SearchPlan, _ t: Double) -> Vec { p.center + Drifter.expectedPersonDrift(state.weather, p.reference, t) }
     /// Bearings the direction finder has reported.
     public var bearings: [(from: Vec, degrees: Double, time: Double)] {
@@ -247,7 +291,7 @@ public final class Game {
             if follow(transit * dt, speed: transit) { state.boat.speedKnots = 0; say("atKayak") } else { look(run: transit * dt, factor: 0.4) }
         case .transit:
             if follow(transit * dt, speed: transit) {
-                state.boat.phase = .searching; state.boat.leg = 1; state.boat.saidHalfway = false
+                state.boat.phase = .searching; state.boat.leg = 1; state.boat.saidHalfway = false; state.boat.asked = nil; state.boat.next = nil
                 state.track.append([state.boat.position]); say("onScene")
                 state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
             } else { look(run: transit * dt, factor: 0.4) }
@@ -316,15 +360,51 @@ public final class Game {
         guard state.boat.phase == .searching else { return }
         if state.boat.leg >= path.count {
             state.track[state.track.count - 1].append(state.boat.position)
+            if state.prompt?.replies.contains(where: { $0.effect == .square }) == true { state.prompt = nil }
+            if p.kind == .victorSierra, let next = follow(p) {
+                state.plan = next; state.boat.next = nil; state.boat.saidHalfway = false
+                say("nextUp", ["pattern": Self.word(next.kind)])
+                if next.kind == .expandingSquare { state.boat.leg = 1; state.track.append([state.boat.position]) } else { headForSearch() }
+                return
+            }
             state.plan = nil; state.boat.phase = .standingBy; state.boat.route = []; state.boat.speedKnots = 0
             let id = say("complete", ["seas": Self.feet(state.weather.seasFeet(t))])
             ask(id, [Reply(label: "Stand by for a new plan", line: "standBy", effect: .none)])
+        } else if p.passes == 2 {
+            if !state.boat.saidHalfway, state.boat.leg > SearchPlan.sectorLegs { state.boat.saidHalfway = true; say("secondPass") }
+            else if state.boat.leg >= path.count - 2, !state.boat.saidNext { askNext() }
+            else { falseAlarm(t) }
+        } else if p.kind == .victorSierra, state.boat.leg >= path.count - 2, !state.boat.saidNext { askNext()
         } else if !state.boat.saidHalfway, path.count > 5, state.boat.leg > path.count / 2 {
             state.boat.saidHalfway = true; say("halfway")
-        } else if t >= state.nextFalseSighting {
-            state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
-            state.falseSighting = true; startSighting(state.random.uniform(0, 360))
+        } else { falseAlarm(t) }
+    }
+    /// What follows a Victor Sierra that finds nothing. The player picks; with no answer it is the expanding square, so the boat never sits idle.
+    /// Either one runs around the same drifting marker, as large as deep water and fuel allow.
+    /// SOURCE: Sidmouth Lifeboat procedure 57.5.4 (UK) goes to an expanding square after the second pass. The choice is Heather's. No US source found.
+    private func follow(_ p: SearchPlan) -> SearchPlan? {
+        let first = state.boat.next ?? .expandingSquare
+        for k in [first, first == .expandingSquare ? .parallelTrack : .expandingSquare] {
+            let gap = nice(sweepWidth * Tuning.nextLanes), s = belief.summary()
+            var q = SearchPlan(kind: k, center: frame(p, state.clock), reference: state.clock, heading: driftHeading, spacing: gap, width: Tuning.squareLargestNM * Unit.nm)
+            if k == .parallelTrack {
+                q.heading = (s?.axis ?? driftHeading).rounded()
+                q.length = nice(max((s?.along ?? 0) * 3.2, 2 * p.spacing)); q.width = max(nice(max((s?.across ?? 0) * 3.2, 2 * p.spacing)), 2 * gap)
+            }
+            while q.width >= 2 * gap { if objectionLine(q) == nil { return q }; q.width -= gap; q.length *= 0.95 }
         }
+        return nil
+    }
+    private func askNext() {
+        // Someone in the water may be on the phone; ask once they have been answered.
+        if phoneInUse, state.prompt != nil { return }
+        state.boat.asked = true
+        ask(say("askNext"), [Reply(label: "Expanding square", line: "nextSquare", effect: .square), Reply(label: "Parallel tracks", line: "nextTracks", effect: .tracks)])
+    }
+    private func falseAlarm(_ t: Double) {
+        guard t >= state.nextFalseSighting else { return }
+        state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
+        state.falseSighting = true; startSighting(state.random.uniform(0, 360))
     }
     /// Lookouts on deck. The same spotting curve thins the player's map and decides the real sighting.
     private func look(run: Double, factor: Double) {
@@ -424,7 +504,7 @@ public final class Game {
     /// Why the crew would turn a plan down, or nil if they will take it.
     public func objection(to p: SearchPlan) -> String? { objectionLine(p).map { id, v in Script.pieces(id, v).1.map(\.text).joined() } }
     private func objectionLine(_ p: SearchPlan) -> (String, [String: String])? {
-        let f = frame(p, state.clock), pts = p.path.map { $0 + f }, c = SeaChart.ludington
+        let pts = groundTrack(p).points, c = SeaChart.ludington
         for (a, b) in zip(pts, pts.dropFirst()) where !c.isClear(from: a, to: b) { return ("refuseShoal", [:]) }
         guard Router.route(from: origin, to: pts[0]) != nil else { return ("refuseShoal", [:]) }
         let e = timing(p)
@@ -447,7 +527,7 @@ public final class Game {
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
         state.log.plans.append(.init(time: state.clock, chance: chance(p), best: suggestion()?.chance ?? 0, kind: p.kind))
-        state.plan = p
+        state.plan = flown(p)
         schedule(.searchRoger, in: 5)
         if state.boat.phase != .preparing { headForSearch() }
         return true
@@ -463,6 +543,8 @@ public final class Game {
         case .none: break
         case .checkKayak: state.log.kayakChecked = state.clock; schedule(.kayakRoger, in: 4); schedule(.kayak, in: Tuning.kayakCheckMinutes * 60)
         case .countToTen: schedule(.counting, in: 12)
+        case .square: state.boat.next = .expandingSquare
+        case .tracks: state.boat.next = .parallelTrack
         case .askView: schedule(.see, in: 12)
         case .sayAgain: schedule(.repeatCall, in: 5, p.messageID)
         default: phoneReply(r.effect)
@@ -473,8 +555,9 @@ public final class Game {
 
     /// Chance this plan finds a person who is in the water, and how long it takes.
     public func chance(_ p: SearchPlan) -> Double { evaluate(p, sample: sample(at: midTime(p))) }
-    public func estimate(_ p: SearchPlan) -> (chance: Double, onScene: Double, minutes: Double) {
-        let t = timing(p); return (chance(p), state.clock + t.transit, t.search / 60)
+    /// `minutes` is for one pass.
+    public func estimate(_ p: SearchPlan) -> (chance: Double, onScene: Double, minutes: Double, passes: Int) {
+        let t = timing(p); return (chance(p), state.clock + t.transit, t.search / 60, flown(p).passes ?? 1)
     }
     private func midTime(_ p: SearchPlan) -> Double { let t = timing(p); return state.clock + t.transit + t.search / 2 }
 
@@ -516,21 +599,19 @@ public final class Game {
         let d = Drifter.expectedPersonDrift(state.weather, state.clock, state.clock + 3600)
         return d.length < 90 ? 0 : normalizedDegrees(Vec.zero.bearing(to: d).rounded())
     }
-    /// Victor Sierra starts down the drift. A second one in a row turns thirty degrees right, so its legs fall between the old ones.
-    public var victorSierraHeading: Double { normalizedDegrees(driftHeading + (state.log.plans.last?.kind == .victorSierra ? 30 : 0)) }
 
     public func suggestion() -> (plan: SearchPlan, chance: Double, why: String)? {
         if let c = cachedSuggestion, abs(c.time - state.clock) < 30, c.evidence == state.evidence.count, c.phase == state.boat.phase { return (c.plan, c.chance, why(c.plan)) }
         guard let now = belief.summary() else { return nil }
         // Aim for where they will be when the boat gets there.
-        let lead = SearchPlan(kind: .victorSierra, center: now.center, reference: state.clock, heading: victorSierraHeading, spacing: Unit.nm)
+        let lead = SearchPlan(kind: .victorSierra, center: now.center, reference: state.clock, heading: driftHeading, spacing: Unit.nm)
         let t = midTime(lead), pts = sample(at: t)
         let total = pts.reduce(0) { $0 + $1.1 }; guard total > 0 else { return nil }
         let mean = pts.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total)
         let center = mean - Drifter.expectedPersonDrift(state.weather, state.clock, t)
         let sweep = Spotting.sweepWidth(state.weather, t, lifeJacket: state.evidence.contains(.wearsLifeJacket(true)) ? 1 : 0.5)
         var options: [SearchPlan] = []
-        for r in [0.5, 0.75, 1, 1.5, 2] { options.append(SearchPlan(kind: .victorSierra, center: center, reference: state.clock, heading: victorSierraHeading, spacing: r * Unit.nm)) }
+        for r in [0.5, 0.75, 1, 1.5, 2] { options.append(SearchPlan(kind: .victorSierra, center: center, reference: state.clock, heading: driftHeading, spacing: r * Unit.nm)) }
         for k in [1.0, 1.5, 2.2] { for legs in [3.0, 4, 5, 6] {
             let s = nice(sweep * k); options.append(SearchPlan(kind: .expandingSquare, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: s, width: s * legs))
         } }
@@ -562,7 +643,7 @@ public final class Game {
         let size = s.map { String(format: "%.1f by %.1f miles", $0.along * 4 / Unit.nm, $0.across * 4 / Unit.nm) } ?? "wide"
         let gone = belief.unseen < 0.97 ? " Water you've already searched counts for less, so the center has moved." : ""
         switch p.kind {
-        case .victorSierra: return "The likely area is about \(size). A Victor Sierra crosses the best estimate three times, where they are most likely to be. \(state.log.plans.last?.kind == .victorSierra ? "The first leg is turned thirty degrees from the drift, to fall between your last legs." : "The first leg points the way they are drifting.") The pattern drifts with the marker buoy, just as a person would.\(gone)"
+        case .victorSierra: return "The likely area is about \(size). A Victor Sierra crosses the best estimate three times, where they are most likely to be. The first leg points the way they are drifting.\(flown(p).passes == 2 ? " The crew then turns thirty degrees right and runs it again." : "") The pattern drifts with the marker buoy, just as a person would, so it looks stretched on the chart.\(gone)"
         case .expandingSquare: return "The likely area is about \(size). An expanding square covers the middle closely first, then works outward.\(gone)"
         case .parallelTrack: return "The likely area is about \(size), too wide to trust one point. Parallel tracks cover it evenly, along the way they would have drifted.\(gone)"
         }

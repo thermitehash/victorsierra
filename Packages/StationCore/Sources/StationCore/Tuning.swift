@@ -57,6 +57,8 @@ public enum Tuning {
     static let enduranceHours = 6.0         // GUESS
     static let turnaroundMinutes = 45.0     // GUESS
     static let datumDriftLeadMinutes = 5.0
+    /// The search that follows a Victor Sierra: lane width in sweep widths, and the largest expanding square.
+    static let nextLanes = 1.0, squareLargestNM = 5.0   // GUESS
     static func transitKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS
 

@@ -79,7 +79,9 @@ struct Plot {
             hatch(outer, 0); hatch(inner, 3)
             // The hatching thins where the boat has looked.
             h.blendMode = .destinationOut
-            for t in g.state.track { h.stroke(path(t, s), with: .color(.black.opacity(0.5)), style: StrokeStyle(lineWidth: max(6, 420 * view.scale), lineCap: .round, lineJoin: .round)) }
+            // That water has drifted since, so the thin places move with it.
+            let looked = g.searchedWater, widest = looked.map(\.width).max() ?? 1
+            for t in looked { h.stroke(path(t.line, s), with: .color(.black.opacity(0.5)), style: StrokeStyle(lineWidth: max(6, 420 * view.scale) * t.width / widest, lineCap: .round, lineJoin: .round)) }
         }
         c.stroke(outer, with: .color(Ink.red), lineWidth: 1.25)
         c.stroke(inner, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.8, dash: [4, 2.5]))
@@ -107,33 +109,43 @@ struct Plot {
         }
     }
     private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
-        let p = g.planPath; guard p.count > 1 else { return }
-        let from = g.state.boat.phase == .searching ? max(g.state.boat.leg, 1) : 1
-        var rest = Array(p[min(from, p.count - 1)...])
-        rest.insert(g.state.boat.phase == .searching ? g.state.boat.position : p[0], at: 0)
-        c.stroke(path(rest, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5]))
+        let (rest, leg) = g.planAhead; guard rest.count > 1, let plan = g.state.plan else { return }
+        let now = legsNow(plan, leg, rest.count)
+        if now < rest.count - 1 { c.stroke(path(Array(rest[now...]), s), with: .color(Ink.blue.opacity(0.5)), style: StrokeStyle(lineWidth: 1, lineJoin: .round, dash: [2, 3])) }
+        c.stroke(path(Array(rest[...now]), s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5]))
         // On plotters a monitored route has a circle at each turn.
         let sym = SeaLook.symbols(view.zoom)
         if sym > 0 { for q in rest.dropFirst().map({ view.point($0, s) }) { c.stroke(Path(ellipseIn: CGRect(x: q.x - 1.5, y: q.y - 1.5, width: 3, height: 3)), with: .color(Ink.blue.opacity(sym)), lineWidth: 1) } }
-        legNumbers(&c, s, p, count: g.state.plan?.kind == .victorSierra ? 9 : 6)
+        legNumbers(&c, s, rest, from: plan.kind == .victorSierra ? (leg - 1) % SearchPlan.sectorLegs + 1 : leg, count: plan.kind == .victorSierra ? now : 6)
     }
-    private func legNumbers(_ c: inout GraphicsContext, _ s: CGSize, _ p: [Vec], count: Int) {
+    /// How many of the legs ahead belong to the pass under way. A second pass is drawn lighter.
+    private func legsNow(_ p: SearchPlan, _ leg: Int, _ points: Int) -> Int {
+        p.kind == .victorSierra ? min(SearchPlan.sectorLegs - (leg - 1) % SearchPlan.sectorLegs, points - 1) : points - 1
+    }
+    private func legNumbers(_ c: inout GraphicsContext, _ s: CGSize, _ p: [Vec], from first: Int = 1, count: Int) {
         for i in 0..<min(count, p.count - 1) {
             let a = view.point(p[i], s), b = view.point(p[i + 1], s), l = hypot(b.x - a.x, b.y - a.y); guard l > 34 else { continue }
             let q = CGPoint(x: (a.x + b.x) / 2 + (b.y - a.y) / l * 8, y: (a.y + b.y) / 2 - (b.x - a.x) / l * 8)
             c.fill(Path(ellipseIn: CGRect(x: q.x - 6, y: q.y - 6, width: 12, height: 12)), with: .color(Ink.paper.opacity(0.75)))
-            c.draw(Text("\(i + 1)").font(.plot(9, bold: true)).foregroundColor(Ink.blue), at: q)
+            c.draw(Text("\(i + first)").font(.plot(9, bold: true)).foregroundColor(Ink.blue), at: q)
         }
     }
     private func draft(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ d: SearchPlan) {
-        let p = d.path.map { $0 + d.center }
+        // The real path over the ground. Each pass starts farther down the drift.
+        let plan = g.flown(d), all = g.groundTrack(plan).points, p = Array(all[...legsNow(plan, 1, all.count)])
+        if p.count < all.count {
+            let again = path(Array(all[(p.count - 1)...]), s)
+            c.stroke(again, with: .color(Ink.paper.opacity(0.6)), style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
+            c.stroke(again, with: .color(Ink.blue.opacity(0.6)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [2, 3]))
+        }
+        c.stroke(path([d.center, p[0]], s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1, dash: [1.5, 2.5]))
         c.stroke(path(p, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         c.stroke(path(p, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round, dash: [6, 3]))
         legNumbers(&c, s, p, count: d.kind == .victorSierra ? 9 : 4)
         kayakMark(&c, view.point(g.kayak.position, s))
         // Round grips to turn it by.
         for k in d.corners {
-            let a = view.point(k + d.center, s), r = CGRect(x: a.x - 6.5, y: a.y - 6.5, width: 13, height: 13)
+            let a = view.point(p[k], s), r = CGRect(x: a.x - 6.5, y: a.y - 6.5, width: 13, height: 13)
             c.fill(Path(ellipseIn: r), with: .color(Ink.paper)); c.stroke(Path(ellipseIn: r), with: .color(Ink.blue), lineWidth: 2.2)
         }
         let q = view.point(d.center, s)
