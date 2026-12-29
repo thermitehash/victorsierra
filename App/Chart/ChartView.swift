@@ -190,6 +190,7 @@ struct ChartView: View {
         var s = "Kayak found at \(k.0) north, \(k.1) west. "
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
+        if let f = g.finder { s += f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard))." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }

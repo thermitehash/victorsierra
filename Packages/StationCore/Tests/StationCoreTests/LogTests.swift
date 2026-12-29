@@ -18,6 +18,26 @@ final class LogTests: XCTestCase {
         XCTAssertTrue(new[2].text.hasPrefix("Two nine five zero zero, Station Ludington."))
         XCTAssertEqual(g.state.messages.map { $0.refreshed() }, g.state.messages, "a new case is unchanged")
     }
+    /// Second Wind stays by the kayak until it signs off, then only its last report is known, and that fades.
+    func testTheFinderStaysUntilItSignsOff() {
+        let g = Game(seed: 4, edition: .kayak); XCTAssertEqual(g.finder?.isHere, true)
+        g.reply(0); g.advance(60); XCTAssertEqual(g.finder?.isHere, true, "looking the kayak over")
+        for _ in 0..<60 where g.state.messages.last?.line != "kayak" { g.advance(10) }
+        XCTAssertEqual(g.finder?.isHere, true); g.reply(0)
+        XCTAssertEqual(g.finder?.isHere, false); XCTAssertEqual(g.finder?.strength, 1); let heard = g.finder?.heard
+        g.advance(22 * 60); XCTAssertEqual(g.finder?.heard, heard); XCTAssertLessThan(g.finder?.strength ?? 0, 0.6)
+        g.advance(10 * 60); XCTAssertNil(g.finder)
+        let h = Game(seed: 5, edition: .kayak); h.reply(1); XCTAssertEqual(h.finder?.isHere, false, "thanked and sent on its way")
+    }
+    /// The first case teaches Victor Sierra, so the suggested one leaves room for both passes, whatever was ordered on the way.
+    func testTheFirstSearchHasRoomForBothPasses() {
+        for busy in [false, true] {
+            let g = Game(seed: 0, edition: .phone, isFirst: true); g.reply(0); g.perform(.launch)
+            if busy { g.perform(.county); g.perform(.broadcast) }
+            for _ in 0..<200 where g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+            let p = g.suggestion()!.plan; XCTAssertEqual(p.kind, .victorSierra); XCTAssertEqual(g.flown(p).passes, 2, "busy \(busy), \(p.spacing / Unit.nm) nm")
+        }
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }
