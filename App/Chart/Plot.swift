@@ -166,6 +166,7 @@ struct Plot {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
+        if let left = g.launchCountdown { taken.append(countdown(&c, s, left)) }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
@@ -189,6 +190,16 @@ struct Plot {
             c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
+    }
+    /// An orange box above the station while the crew gets the boat ready. Returns the space it takes.
+    private func countdown(_ c: inout GraphicsContext, _ s: CGSize, _ left: Double) -> CGRect {
+        let n = Int(left.rounded(.up)), q = view.point(stationSpot, s), lift = 14 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
+        let one = c.resolve(Text("29500 GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
+        let w = one.measure(in: s).width + 16, h: CGFloat = 40, r = CGRect(x: q.x - w / 2, y: q.y - lift - h, width: w, height: h)
+        c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 7)) }, with: .color(Ink.orange))
+        c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.orange)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
+        c.draw(one, at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(two, at: CGPoint(x: r.midX, y: r.minY + 26))
+        return r
     }
     private func letters(_ c: inout GraphicsContext, _ t: String, _ q: CGPoint, _ color: Color, _ size: CGFloat) {
         let r = c.resolve(Text(t).font(.plot(size, bold: true)).foregroundColor(color)), m = r.measure(in: CGSize(width: 300, height: 40))

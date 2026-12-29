@@ -74,7 +74,7 @@ public struct GameState: Codable, Equatable {
 }
 
 struct Scheduled: Codable, Equatable {
-    enum Event: String, Codable { case kayak, countyRoger, car, noCar, family, safe, wasHome, sighted, mustering, searchRoger, returning, suspendRoger, mayday, counting, see, repeatCall
+    enum Event: String, Codable { case kayak, kayakRoger, relayRoger, countyRoger, car, noCar, family, safe, wasHome, sighted, mustering, searchRoger, returning, suspendRoger, mayday, counting, see, repeatCall
         case phoneCall, connect, callerSee, callerWear, callerTime, relayWear, relaySee, relayTime, linkRoger, linkResult }
     var time: Double, event: Event, value = 0
 }
@@ -128,6 +128,8 @@ public final class Game {
 
     public var clock: Double { state.clock }
     public var isClosed: Bool { state.outcome != nil }
+    /// Seconds until the crew has the boat away from the dock, while they are getting ready.
+    public var launchCountdown: Double? { state.boat.phase == .preparing ? max(0, state.boat.until - state.clock) : nil }
     /// Where the kayak was reported. That report is known to the player's side.
     public var kayak: (position: Vec, time: Double) { (state.truth.kayakPosition, state.truth.kayakFound) }
     /// The best estimate, or nil if every guess is ashore.
@@ -205,7 +207,7 @@ public final class Game {
         moveBoat(dt)
         if t.truncatingRemainder(dividingBy: 60) == 0 {
             belief.step(from: t - 60, to: t, weather: state.weather, sweeps: state.sweeps.suffix(6).filter { $0.time > t - 60 })
-            if state.boat.phase == .standingBy || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
+            if state.boat.phase == .standingBy && state.boat.route.isEmpty || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
             checkSurvivalWindow()
         }
         if let p = state.prompt, t >= p.expires { state.prompt = nil; if phoneInUse { dropCall() } }
@@ -236,12 +238,13 @@ public final class Game {
         case .preparing:
             if t >= state.boat.until {
                 state.boat.position = Place.harborEntrance
-                if state.plan != nil { say("underway"); headForSearch() } else { say("needPlan"); state.boat.phase = .standingBy; state.boat.speedKnots = 0 }
+                if state.plan != nil { say("underway"); headForSearch() } else { say("needPlan"); state.boat.phase = .standingBy; headForKayak() }
             }
         case .refueling:
             if t >= state.boat.until { state.boat.phase = .moored; state.boat.fuelUsed = 0; say("ready") }
-        case .standingBy:
-            break
+        case .standingBy:       // with no plan yet, close the distance rather than wait at the harbor
+            guard !state.boat.route.isEmpty else { break }
+            if follow(transit * dt, speed: transit) { state.boat.speedKnots = 0; say("atKayak") } else { look(run: transit * dt, factor: 0.4) }
         case .transit:
             if follow(transit * dt, speed: transit) {
                 state.boat.phase = .searching; state.boat.leg = 1; state.boat.saidHalfway = false
@@ -289,6 +292,7 @@ public final class Game {
         }
         return true
     }
+    private func headForKayak() { state.boat.route = Router.route(from: state.boat.position, to: kayak.position) ?? [] }
     private func headForSearch() {
         guard let p = state.plan else { return }
         state.boat.phase = .transit
@@ -312,7 +316,7 @@ public final class Game {
         guard state.boat.phase == .searching else { return }
         if state.boat.leg >= path.count {
             state.track[state.track.count - 1].append(state.boat.position)
-            state.plan = nil; state.boat.phase = .standingBy; state.boat.speedKnots = 0
+            state.plan = nil; state.boat.phase = .standingBy; state.boat.route = []; state.boat.speedKnots = 0
             let id = say("complete", ["seas": Self.feet(state.weather.seasFeet(t))])
             ask(id, [Reply(label: "Stand by for a new plan", line: "standBy", effect: .none)])
         } else if !state.boat.saidHalfway, path.count > 5, state.boat.leg > path.count / 2 {
@@ -375,7 +379,7 @@ public final class Game {
         case .search:
             if [.investigating, .recovering].contains(b.phase) { return (false, "The boat is checking a sighting.") }
             if b.phase == .returning || b.phase == .refueling { return (false, "The boat is heading in or refueling.") }
-            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? "29500 needs a plan." : "Replaces the current plan.")
+            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? (b.phase == .standingBy && !b.route.isEmpty ? "29500 is heading for the kayak." : "29500 needs a plan.") : "Replaces the current plan.")
         case .broadcast:
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:
@@ -399,7 +403,7 @@ public final class Game {
             let seas = state.weather.seasFeet(t)
             if seas > Tuning.boatSeaLimitFeet || state.weather.windKnots(t) > Tuning.boatWindLimitKnots { say("refuseWeather", ["seas": Self.feet(seas)]); return }
             state.boat.phase = .preparing; state.boat.until = t + Tuning.launchMinutes * 60
-            schedule(.mustering, in: 20)
+            schedule(.mustering, in: 5)
         case .search: break       // see `order(_:)`
         case .broadcast:
             state.log.broadcast = t; say("broadcast")
@@ -409,7 +413,7 @@ public final class Game {
             schedule(state.truth.fate == .neverLaunched ? .noCar : .car, in: state.random.uniform(14, 26) * 60)
         case .locate: askForLink()
         case .recall:
-            say("recall"); schedule(.returning, in: 10); goHome()
+            say("recall"); schedule(.returning, in: 5); goHome()
         case .suspend:
             let w = survivalWindow
             state.log.suspended = .init(time: t, unseen: belief.unseen, hoursInWater: w.hoursInWater.lowerBound, windowHours: w.survival.upperBound)
@@ -444,7 +448,7 @@ public final class Game {
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
         state.log.plans.append(.init(time: state.clock, chance: chance(p), best: suggestion()?.chance ?? 0, kind: p.kind))
         state.plan = p
-        schedule(.searchRoger, in: 12)
+        schedule(.searchRoger, in: 5)
         if state.boat.phase != .preparing { headForSearch() }
         return true
     }
@@ -457,10 +461,10 @@ public final class Game {
         say(r.line)
         switch r.effect {
         case .none: break
-        case .checkKayak: state.log.kayakChecked = state.clock; schedule(.kayak, in: 4 * 60)
+        case .checkKayak: state.log.kayakChecked = state.clock; schedule(.kayakRoger, in: 4); schedule(.kayak, in: Tuning.kayakCheckMinutes * 60)
         case .countToTen: schedule(.counting, in: 12)
         case .askView: schedule(.see, in: 12)
-        case .sayAgain: schedule(.repeatCall, in: 10, p.messageID)
+        case .sayAgain: schedule(.repeatCall, in: 5, p.messageID)
         default: phoneReply(r.effect)
         }
     }
@@ -575,6 +579,8 @@ public final class Game {
             say("kayak", ["paddle": r["paddle"]![t.separated.truncatingRemainder(dividingBy: 2) < 1 ? 0 : 1], "jacket": r["jacket"]![worn ? 0 : 1], "water": r["water"]![w]])
             offerRoger("rogerKayak", "Thank them")
             learn(.emptyFor([0...4200, 2400...7800, 5400...18000][w].map60()), worn ? .emptyFor(0...18000) : .wearsLifeJacket(false))
+        case .kayakRoger: say("kayakRoger")
+        case .relayRoger: say("relayRoger")
         case .countyRoger: say("countyRoger")
         case .car:
             let slip = t.launchTime - 300

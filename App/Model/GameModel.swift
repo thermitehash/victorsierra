@@ -47,7 +47,7 @@ final class GameModel {
         if let s = store.loadCase() { game = Game(state: s); read = (s.messages.count, s.evidence.count) }
         spoken = game?.state.messages.count ?? 0
         radio.volume = settings.volume; radio.squelch = settings.squelch
-        radio.onChange = { [weak self] in self?.onAir = $0; self?.follow() }
+        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
@@ -77,7 +77,7 @@ final class GameModel {
     private func speak() {
         guard let all = game?.state.messages, all.count > spoken else { return }
         let new = all[spoken...]; spoken = all.count
-        if AppInfo.hasVoices { if isReplay { radio.stop() }; isReplay = false; radio.say(Array(new)); follow() }
+        if AppInfo.hasVoices { radio.say(Array(new)); if isReplay, onAir != nil { radio.skip() }; follow() }
     }
     /// Keeps the log in step with the voice.
     private func follow() {
@@ -86,7 +86,15 @@ final class GameModel {
         if w != waiting { waiting = w }
     }
     /// Hear one entry again, as it came in.
-    func hear(_ m: Message) { guard AppInfo.hasVoices else { return }; radio.stop(); isReplay = true; radio.say([m]) }
+    /// Calls still waiting come after it. Through build 5 they were dropped, so an answer could go unheard.
+    func hear(_ m: Message) {
+        guard AppInfo.hasVoices else { return }
+        hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
+    }
+    /// The entry being heard again, and the calls to come back to after a lesson or another app.
+    @ObservationIgnored private var replaying: Int?, held: [Message] = []
+    private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
+    private func release() { let calls = held; held = []; if !calls.isEmpty { radio.say(calls) } }
 
     private func callArrived() {
         lastCall = Date()
@@ -107,7 +115,7 @@ final class GameModel {
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
     private func start(_ g: Game) {
-        radio.stop(); spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        radio.stop(); held = []; spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
     }
     func continueCase() { screen = .log; rate = .paused }
@@ -116,12 +124,12 @@ final class GameModel {
         review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
         career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
     }
-    func putAwayReview() { radio.stop(); game = nil; review = nil; screen = .home; beat += 1 }
-    func clearEverything() { radio.stop(); store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
+    func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
     func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
-    func leave() { save(); radio.stop(); if rate != .paused { rate = .paused } }
-    func resume() { lastTick = Date() }
+    func leave() { save(); hold(); if rate != .paused { rate = .paused } }
+    func resume() { lastTick = Date(); if lesson == nil, screen != .lessons { release() } }
 
     // MARK: Events on the chart
 
@@ -137,7 +145,7 @@ final class GameModel {
     private func noticeEvents() {
         guard let s = game?.state, s.messages.count != read.messages || s.evidence.count != read.evidence else { return }
         var f: Focus?
-        if s.boat.isOut, s.messages.dropFirst(read.messages).contains(where: { $0.speaker == .rescue29 }) { f = .boat }
+        if s.boat.isOut || s.boat.phase == .preparing, s.messages.dropFirst(read.messages).contains(where: { $0.speaker == .rescue29 }) { f = .boat }
         for e in s.evidence.dropFirst(read.evidence) {
             switch e {
             case .seen: f = .seen
@@ -226,7 +234,7 @@ final class GameModel {
     var heard: Set<String> { Set(career.heard ?? []) }
     var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
     /// The case waits while the instructor talks.
-    private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused } }
+    private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     func openLessons() { pauseForLesson(); lesson = nil; screen = .lessons }
     func open(_ l: Lesson) { pauseForLesson(); lesson = l; step = 0; screen = .lesson; teach() }
     /// The lesson that fits the plan on the chart.
@@ -237,8 +245,8 @@ final class GameModel {
         if !heard.contains(l.id) { career.heard = (career.heard ?? []) + [l.id]; store.save(career) }
         radio.stop(); lesson = nil; screen = .lessons
     }
-    func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate }
-    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { isReplay = true; radio.say([l.message(step)]) } }
+    func closeLessons() { radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release() }
+    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
@@ -303,6 +311,7 @@ final class GameModel {
         let g = Game(seed: rough ? 42 : 0, edition: AppInfo.edition, isFirst: !rough); start(g)
         if name == "open" { rate = .paused; return }
         g.reply(0); g.perform(.launch); g.perform(.county); g.perform(.broadcast)
+        if name == "launch" { while (g.launchCountdown ?? 0) > 582 { g.advance(1) }; rate = .paused; return }
         while g.state.boat.phase != .standingBy { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         rate = .paused; draft = nil
         if name == "orders" { screen = .orders; return }

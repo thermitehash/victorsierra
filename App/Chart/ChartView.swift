@@ -62,6 +62,7 @@ struct Viewport: Equatable {
 enum Ink {
     static let red = Color(red: 0.525, green: 0.125, blue: 0.06), blue = Color(red: 0.063, green: 0.16, blue: 0.415), black = Color(red: 0.09, green: 0.094, blue: 0.106)
     static let print = Color(red: 0.137, green: 0.114, blue: 0.094)
+    static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {

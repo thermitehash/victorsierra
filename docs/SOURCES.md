@@ -20,7 +20,8 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Spotting a person from a small boat | 0.20 nm sweep width, halved then quartered as wind and seas rise | Coast Guard search planning tables | No |
 | Life jacket, bright clothing, night | 1.35, 1.15 and 0.3 times | None found | Guess |
 | 29-foot boat | 6-foot sea limit, over 40 knots | [Coast Guard fact sheet](https://www.uscg.mil/Assets/Article/1825078) | No |
-| Boat working speeds, launch time, endurance, refueling | 32 and 12 knots, 12 min, 6 h, 45 min | None found | Guess |
+| Launch time | 10 min on average, 30 at most | [SpinSheet on Station Annapolis](https://spinsheet.com/node/120397), [Search and Rescue Manual Addendum, PPO-7](https://media.defense.gov/2022/Nov/02/2003107036/-1/-1/0/CI_16130_2G.PDF) | Yes, for another station |
+| Boat working speeds, endurance, refueling | 32 and 12 knots, 6 h, 45 min | None found | Guess |
 | Crew clothing by water temperature | Dry suits below 50°F, coveralls below 60°F | [Rescue and Survival Systems Manual](https://media.defense.gov/2020/Nov/03/2002528748/-1/-1/0/CIM_10470_10H.PDF) | No |
 | Sunrise and sunset | Formula | NOAA solar equations | Tested against known times |
 | Direction finding | About 2° | Rescue 21 published accuracy | No |
@@ -37,6 +38,7 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | How far away something shows | 1.17 × square root of height in feet, for each end | Standard horizon formula | No |
 | A swimmer's eye height, how far they recognize things, how often they name the wrong light | 1 ft, table in `Landmarks.swift`, 8% | None found | Guess |
 | Where the bluffs start | `Geo.swift` | Coast Pilot 6 says south of Ludington. The exact line is ours | Guess |
+| Urgent broadcast wording, said "pahn-pahn". The length of the gaps is a guess | `Script.swift` | [Radiotelephone Handbook, CGTTP 6-01.1B, section 8.b](https://www.cisa.gov/sites/default/files/publications/CGTTP_6-01_1B_Radiotelephone_Handbook.pdf) | Yes, except the gaps |
 | Which pattern to use, a first leg down the drift (north with no drift), a second Victor Sierra turned 30° right | `Lesson.swift`, `Game.swift` | [Coast Guard Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
 | Lessons: more coverage helps less and less | `Lesson.swift` | [Search theory report](https://apps.dtic.mil/sti/pdfs/ADA397065.pdf) | Yes |
 | Symbols for the rescue boat, the kayak and the search route | Search and rescue vessel, event mark, monitored route | [IMO SN.1/Circ.243/Rev.2](https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/IMO%20Documents%20related%20to/SN.1-Circ.243-Rev.2%20+%20Corr.1.pdf). Our own drawings. The colors are ours | Text only, not its drawings |

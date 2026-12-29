@@ -44,7 +44,7 @@ extension Game {
     func askForLink() {
         let now = state.clock
         state.phone?.linkSent = now; state.phone?.linkBack = nil; state.phone?.linkTries += 1
-        say("askLink"); schedule(.linkRoger, in: 12); schedule(.linkResult, in: state.random.uniform(100, 260))
+        say("askLink"); schedule(.linkRoger, in: 5); schedule(.linkResult, in: state.random.uniform(100, 260))
     }
 
     private var talking: Bool {
@@ -114,7 +114,7 @@ extension Game {
     func phoneReply(_ e: Reply.Effect) {
         switch e {
         case .takeCall: state.phone!.mode = .direct; schedule(.connect, in: 16)
-        case .relayCall: state.phone!.mode = .relayed; schedule(.relayWear, in: 75); schedule(.relaySee, in: 160); schedule(.relayTime, in: 240)
+        case .relayCall: state.phone!.mode = .relayed; schedule(.relayRoger, in: 4); schedule(.relayWear, in: 75); schedule(.relaySee, in: 160); schedule(.relayTime, in: 240)
         case .phoneSee: schedule(.callerSee, in: 9)
         case .phoneWear: schedule(.callerWear, in: 9)
         case .phoneTime: schedule(.callerTime, in: 9)
