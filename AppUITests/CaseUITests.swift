@@ -34,7 +34,9 @@ final class CaseUITests: XCTestCase {
         primary.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
         // Put the radio away and bring it back.
-        app.buttons["radio"].tap(); app.buttons["recenter"].tap(); XCTAssertFalse(secondary.exists && secondary.isHittable)
+        app.buttons["radio"].tap(); app.buttons["recenter"].tap()
+        // Asking whether a key past the edge can be tapped is itself an error, so look at where it is.
+        XCTAssertTrue(!secondary.exists || secondary.frame.minX >= app.frame.maxX, "the radio is off the screen")
         app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5)); sleep(1); XCTAssertTrue(secondary.isHittable)
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
