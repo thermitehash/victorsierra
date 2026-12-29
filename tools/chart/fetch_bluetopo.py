@@ -7,7 +7,7 @@ from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
 from rasterio.transform import from_origin
 from rasterio.warp import reproject
-B = (-86.95, 43.78, -86.33, 44.19)
+B = (-87.86, 43.41, -86.0, 44.59)
 db = sqlite3.connect(sys.argv[1])
 t = db.execute("select table_name, column_name from gpkg_geometry_columns").fetchone()
 cols = [c[1] for c in db.execute(f'pragma table_info("{t[0]}")')]; print(cols)
@@ -21,7 +21,7 @@ for r in rows:
         if d.get('GeoTIFF_Link'): hit.append(d)
 hit.sort(key=lambda d: -float(str(d['Resolution']).rstrip('m')))
 print(len(hit), [(d['tile'], d['Resolution']) for d in hit])
-L, T, S = 500000, 4895000, 25; W, H = 2200, 2000
+L, T, S = 429000, 4939000, 25; W, H = 6100, 5300
 tr = from_origin(L, T, S, S)
 def one(d):
     with rasterio.open('/vsicurl/' + d['GeoTIFF_Link']) as s:

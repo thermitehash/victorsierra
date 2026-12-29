@@ -7,7 +7,8 @@ enum SeaLook {
 
     // Zoom (Viewport.zoom, 48.5 pt per nautical mile at 1)
     static func symbols(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }          // 0 = floating boats and water, 1 = plotter symbols
-    static func waveScale(_ zoom: Double) -> Double { min(max(zoom, 0.7), 1.25) }
+    /// Waves are locked to the chart and zoom with it. Past this point a finer set of waves, half as long, takes over.
+    static func fine(_ zoom: Double) -> Double { smooth(1.4, 2.4, zoom) }
 
     // Frame sizes in points, the same at every zoom (the boat itself is 24 pt long, the kayak 14.4)
     static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
@@ -71,19 +72,25 @@ extension GraphicsContext {
     }
 }
 
-/// The moving water, between the chart picture and the ink. `mask` is the open water, placed exactly like the chart picture.
-struct SeaLayer<Mask: View>: View {
-    let model: GameModel, mask: Mask, size: CGSize, origin: CGPoint, zoom: Double, still: Bool
+/// The moving water, between the chart picture and the ink. The mask is the open water, placed exactly like the chart picture.
+struct SeaLayer: View {
+    let model: GameModel, view: Viewport, size: CGSize, full: CGSize, still: Bool
+    /// Waves are counted from here, near where cases happen, so a change of wind hardly slides them.
+    private static let middle = Place.harborEntrance + Vec(-9000, 4000)
     var body: some View {
         _ = model.beat
-        let fade = 1 - SeaLook.symbols(zoom), w = model.game?.state.weather, t = model.game?.clock ?? 0
+        let fade = 1 - SeaLook.symbols(view.zoom), w = model.game?.state.weather, t = model.game?.clock ?? 0
         let feet = w?.seasFeet(t) ?? 1.5, knots = w?.windKnots(t) ?? 8, a = ((w?.windFrom(t) ?? 240) + 180) * .pi / 180
+        let from = view.center - Self.middle, origin = CGPoint(x: from.x * Viewport.base, y: -from.y * Viewport.base)
         return Group {
             if fade > 0 {
-                mask.frame(width: size.width, height: size.height).clipped().compositingGroup()
-                    .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(SeaLook.waveScale(zoom)),
-                                                   .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
-                                                   .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))
+                Canvas { c, _ in
+                    let o = view.point(SeaChart.ludington.corner, size)
+                    c.draw(Art.water, in: CGRect(x: o.x, y: o.y, width: Art.printed.width * view.zoom, height: Art.printed.height * view.zoom))
+                }
+                .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(view.zoom), .float(SeaLook.fine(view.zoom)),
+                                               .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
+                                               .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))
             }
         }.allowsHitTesting(false)
     }

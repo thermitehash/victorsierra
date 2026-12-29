@@ -34,12 +34,12 @@ public enum Order: String, CaseIterable, Sendable {
     case launch, search, broadcast, county, locate, recall, suspend
     public var title: String {
         switch self {
-        case .launch: "Launch Rescue 29"
+        case .launch: "Launch 29500"
         case .search: "Plan a search"
         case .broadcast: "Broadcast to all vessels"
         case .county: "Ask County to check the beaches"
         case .locate: "Text a location link"
-        case .recall: "Bring Rescue 29 home"
+        case .recall: "Bring 29500 home"
         case .suspend: "Suspend the search"
         }
     }
@@ -377,7 +377,7 @@ public final class Game {
         case .search:
             if [.investigating, .recovering].contains(b.phase) { return (false, "The boat is checking a sighting.") }
             if b.phase == .returning || b.phase == .refueling { return (false, "The boat is heading in or refueling.") }
-            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? "Rescue 29 needs a plan." : "Replaces the current plan.")
+            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? "29500 needs a plan." : "Replaces the current plan.")
         case .broadcast:
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:

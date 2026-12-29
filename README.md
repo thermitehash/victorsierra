@@ -1,8 +1,8 @@
 # Victor Sierra
 
-An iPhone game where you run a small US Coast Guard station on Lake Michigan. You work the radio and the chart, plan searches and send crews. You never steer the boats.
+An iPhone game where you run a small rescue station on Lake Michigan. You work the radio and the chart, plan searches and send crews. You never steer the boats.
 
-**This is a game. Never use it for navigation or in a real emergency.** Its radio is simulated and it never transmits. The station, crews and cases are fictional. It is not affiliated with or endorsed by the United States Coast Guard.
+**This is a game. Never use it for navigation or in a real emergency.** Its radio is simulated and it never transmits. Station Ludington is a real place, but the people, vessels and cases are fictional. It is not affiliated with or endorsed by any government agency.
 
 "Victor Sierra" is a working title, after the sector search pattern.
 

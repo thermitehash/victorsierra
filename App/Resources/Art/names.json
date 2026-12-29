@@ -1,0 +1,107 @@
+{
+ "width": 3664.9973002159827,
+ "height": 3200.161987041037,
+ "note": "Chart points: 48.5 to a nautical mile, origin at the north-west corner. The picture sits with its anchor on (x, y).",
+ "names": [
+  {
+   "file": "name-big-sable",
+   "x": 2692.9,
+   "y": 1431.9,
+   "width": 114,
+   "height": 30,
+   "anchorX": 2,
+   "anchorY": 20,
+   "zoom": 0.3
+  },
+  {
+   "file": "name-little-sable",
+   "x": 2641.6,
+   "y": 2613.5,
+   "width": 124,
+   "height": 30,
+   "anchorX": 2,
+   "anchorY": 20,
+   "zoom": 0.3
+  },
+  {
+   "file": "name-hamlin-lake",
+   "x": 2800.5,
+   "y": 1463.1,
+   "width": 64,
+   "height": 34,
+   "anchorX": 32,
+   "anchorY": 14,
+   "zoom": 0.55
+  },
+  {
+   "file": "name-ludington",
+   "x": 2822.3,
+   "y": 1729.9,
+   "width": 87.8,
+   "height": 30,
+   "anchorX": 0,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-pentwater",
+   "x": 2863.1,
+   "y": 2235.1,
+   "width": 87.8,
+   "height": 30,
+   "anchorX": 0,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-manistee",
+   "x": 3090.9,
+   "y": 888.6,
+   "width": 79.6,
+   "height": 30,
+   "anchorX": 0,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-manitowoc",
+   "x": 299.2,
+   "y": 1342.0,
+   "width": 87.8,
+   "height": 30,
+   "anchorX": 87.8,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-two-rivers",
+   "x": 484.3,
+   "y": 1152.0,
+   "width": 96.0,
+   "height": 30,
+   "anchorX": 96.0,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-kewaunee",
+   "x": 622.7,
+   "y": 266.2,
+   "width": 79.6,
+   "height": 30,
+   "anchorX": 79.6,
+   "anchorY": 28,
+   "zoom": 0.15
+  },
+  {
+   "file": "name-sheboygan",
+   "x": 180.1,
+   "y": 2325.0,
+   "width": 87.8,
+   "height": 30,
+   "anchorX": 87.8,
+   "anchorY": 28,
+   "zoom": 0.15
+  }
+ ]
+}

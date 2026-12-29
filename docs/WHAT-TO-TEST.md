@@ -52,3 +52,17 @@ Things to tell me:
 - Were the lessons short enough, and did one change how you searched?
 - Do the waves match the weather on the radio's screen? Is anything hard to read over them?
 - Is the static better than in build 2?
+
+## Build 4, the bigger chart
+
+1. Pinch and drag. The chart now reaches Wisconsin, and the waves grow and shrink with it.
+2. Take a call that has a place, such as a phone location or a report from the boat. The chart should move to it.
+3. Move the chart somewhere else, then tap the target key. It returns to the last event. A second tap shows the whole search.
+4. Tap the arrow key to slide the radio away. Wait for a call: a small CALL sign should appear. Tap it to bring the radio back.
+5. Plan a search. The compass should show only then, or just after a bearing.
+
+Things to tell me:
+
+- Is the automatic move helpful, or does it get in the way?
+- Are the waves right at every zoom?
+- Are the two keys easy to reach?

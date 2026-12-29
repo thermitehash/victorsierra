@@ -4,6 +4,14 @@ import XCTest
 final class RulesTests: XCTestCase {
     let chart = SeaChart.ludington
 
+    func testTheChartReachesWisconsin() {
+        XCTAssertTrue(chart.isWater(chart.position(latitude: 44.0, longitude: -87.2)), "middle of the lake")
+        XCTAssertFalse(chart.isWater(chart.position(latitude: 44.09, longitude: -87.70)), "Manitowoc")
+        XCTAssertFalse(chart.isWater(chart.position(latitude: 44.24, longitude: -86.29)), "Manistee")
+        XCTAssertTrue(chart.contains(chart.position(latitude: 43.5, longitude: -87.6))); XCTAssertTrue(chart.contains(chart.position(latitude: 44.5, longitude: -86.2)))
+        XCTAssertFalse(chart.contains(chart.position(latitude: 44.6, longitude: -86.2)))
+        for y in stride(from: 0.0, to: 41000, by: 1000) { XCTAssertGreaterThan(chart.shoreX(y), 25000); XCTAssertLessThan(chart.shoreX(y), 45000) }
+    }
     func testChartKnowsLandFromWater() {
         XCTAssertFalse(chart.isWater(chart.position(latitude: 43.9553, longitude: -86.4326)), "downtown Ludington")
         XCTAssertTrue(chart.isWater(Place.harborEntrance))

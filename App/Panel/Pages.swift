@@ -25,7 +25,7 @@ struct Home: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("VICTOR SIERRA").font(.radio(30, bold: true)).foregroundStyle(tone.amber).accessibilityAddTraits(.isHeader)
-            Text("Station Sable, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
+            Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
             Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
             if model.hasCase, let g = model.game {
                 Text("CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("Empty kayak adrift. It's \(Clock.text(g.clock)) and the search is still open.").font(.radio(15))
@@ -107,7 +107,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("The coastline is real. The station, crews, vessels and cases are fictional. This game is not affiliated with or endorsed by the United States Coast Guard or any agency.")
+                Text("Station Ludington, its waters and its type of boat are real. The people, vessels and cases are fictional. The real station has had no crew since 2022. This game is not affiliated with or endorsed by any government agency.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

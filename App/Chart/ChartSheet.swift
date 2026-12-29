@@ -1,0 +1,94 @@
+import SwiftUI
+import StationCore
+
+/// Everything on the chart, in layers. It moves as one piece, so nothing slides against anything else while it zooms.
+struct ChartSheet: View, Animatable {
+    var view: Viewport
+    let size: CGSize, full: CGSize, model: GameModel, night: Bool, still: Bool
+
+    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(view.center.x, AnimatablePair(view.center.y, view.zoom)) }
+        set { view.center = Vec(newValue.first, newValue.second.first); view.zoom = newValue.second.second }
+    }
+    var body: some View {
+        ZStack {
+            Paper(view: view, size: size, full: full)
+            SeaLayer(model: model, view: view, size: size, full: full, still: still)
+            Print(view: view, size: size, full: full, compass: model.showsCompass)
+            Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawInk(&c, size) }
+            lamp
+            Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawPieces(&c, size) }
+        }
+        .frame(width: full.width, height: full.height)
+    }
+    /// Daylight from the window, or the desk lamp at night.
+    @ViewBuilder private var lamp: some View {
+        if night {
+            RadialGradient(stops: [.init(color: Color(red: 0.86, green: 0.70, blue: 0.56), location: 0), .init(color: Color(red: 0.66, green: 0.56, blue: 0.50), location: 0.42), .init(color: Color(red: 0.33, green: 0.34, blue: 0.40), location: 1)],
+                           center: UnitPoint(x: 0.36 * size.width / full.width, y: 0.30), startRadius: 0, endRadius: size.width * 0.72).blendMode(.multiply).allowsHitTesting(false)
+        } else {
+            LinearGradient(colors: [.white, Color(red: 0.95, green: 0.94, blue: 0.93), Color(red: 0.87, green: 0.87, blue: 0.88)], startPoint: .topLeading, endPoint: .bottomTrailing).blendMode(.multiply).allowsHitTesting(false)
+        }
+    }
+}
+
+/// The printed ground. The whole chart lies underneath in one soft picture, and sharp tiles for what is on the screen go on top.
+struct Paper: View {
+    let view: Viewport, size: CGSize, full: CGSize
+    @State private var tiles = Tiles()
+
+    var body: some View {
+        let need = Tile.needed(view, size, full), ready = tiles.ready
+        Canvas { c, _ in
+            let o = view.point(SeaChart.ludington.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
+            c.draw(Art.chart, in: CGRect(x: o.x, y: o.y, width: Art.printed.width * z, height: Art.printed.height * z))
+            for (t, i) in ready.sorted(by: { $0.key.level < $1.key.level }) {
+                let r = t.rect, q = CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z)
+                if t.level <= (need.first?.level ?? 0), q.intersects(window) { c.draw(i, in: q) }
+            }
+        }
+        .onChange(of: need, initial: true) { tiles.load(need) }
+        .allowsHitTesting(false)
+    }
+}
+
+/// One square of the printed chart. `tools/chart/make_chart.py` cuts them.
+struct Tile: Hashable, Sendable {
+    let level: Int, column: Int, row: Int
+    /// Points across, at zoom 1. Every tile is 1,152 pixels, and 2 more all round so no seam shows.
+    static let across = [1: 768.0, 2: 384.0]
+    var name: String { "chart-\(level)-\(column)-\(row)" }
+    var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2; return CGRect(x: Double(column) * a - m, y: Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
+
+    @MainActor static func needed(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
+        let level = v.zoom > 0.6 ? 2 : v.zoom > 0.26 ? 1 : 0
+        guard let a = across[level] else { return [] }
+        let o = v.point(SeaChart.ludington.corner, size), k = a * v.zoom
+        let last = (Int((Art.printed.width / a).rounded(.up)) - 1, Int((Art.printed.height / a).rounded(.up)) - 1)
+        func span(_ from: Double, _ to: Double, _ last: Int) -> [Int] { let i = max(Int((from / k).rounded(.down)), 0), j = min(Int((to / k).rounded(.down)), last); return i <= j ? Array(i...j) : [] }
+        let rows = span(-o.y, full.height - o.y, last.1)
+        return span(-o.x, full.width - o.x, last.0).flatMap { x in rows.map { Tile(level: level, column: x, row: $0) } }
+    }
+}
+
+/// Tiles are read away from the main thread, and only the last few dozen are kept.
+@Observable @MainActor
+final class Tiles {
+    private(set) var ready: [Tile: Image] = [:]
+    @ObservationIgnored private var order: [Tile] = []
+    @ObservationIgnored private var reading: Set<Tile> = []
+
+    func load(_ need: [Tile]) {
+        order.removeAll { need.contains($0) }; order += need
+        while order.count > max(need.count + 12, 30) { ready[order.removeFirst()] = nil }
+        for t in need where ready[t] == nil && !reading.contains(t) {
+            guard let path = Bundle.main.path(forResource: t.name, ofType: "jpg") else { assertionFailure("Missing \(t.name)"); continue }
+            reading.insert(t)
+            Task {
+                let i = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value
+                reading.remove(t)
+                if let i, order.contains(t) { ready[t] = Image(uiImage: i) }
+            }
+        }
+    }
+}

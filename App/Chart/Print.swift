@@ -3,36 +3,45 @@ import StationCore
 
 /// The lettering and marks printed on the chart. They stay one size at every zoom, while the shoreline and depth lines grow.
 /// More depths fill in as there is room for them. `tools/chart/make_chart.py` chooses where they go.
-struct Print: View, Animatable {
-    var view: Viewport
-    let size: CGSize
+/// Latitude and longitude run along the edge of the window, and no depth is printed under them.
+struct Print: View {
+    let view: Viewport, size: CGSize, full: CGSize, compass: Bool
 
-    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { AnimatablePair(view.center.x, AnimatablePair(view.center.y, view.zoom)) }
-        set { view.center = Vec(newValue.first, newValue.second.first); view.zoom = newValue.second.second }
-    }
     var body: some View {
-        Canvas { c, s in
-            let corner = view.point(Vec(0, SeaChart.ludington.height), s), window = CGRect(origin: .zero, size: s).insetBy(dx: -20, dy: -20)
+        Canvas { c, _ in
+            let corner = view.point(SeaChart.ludington.corner, size), window = CGRect(origin: .zero, size: full).insetBy(dx: -20, dy: -20)
             func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: corner.x + x * view.zoom, y: corner.y + y * view.zoom) }
             func number(_ t: String, _ size: CGFloat) -> GraphicsContext.ResolvedText { c.resolve(Text(t).font(.printed(size)).foregroundColor(Ink.print)) }
 
+            var kept: [CGRect] = []
+            func edge(_ t: String, _ size: CGFloat, _ q: CGPoint, _ a: UnitPoint) {
+                let r = number(t, size), m = r.measure(in: full), b = CGRect(x: q.x - a.x * m.width, y: q.y - a.y * m.height, width: m.width, height: m.height)
+                guard !kept.contains(where: { $0.intersects(b) }) else { return }
+                kept.append(b.insetBy(dx: -8, dy: -5)); c.draw(r, at: q, anchor: a)
+            }
+            let rose = CGRect(x: 14, y: size.height - 110, width: 96, height: 96)
+            if compass { kept.append(rose.insetBy(dx: -6, dy: -4)) }
+            // The bottom corner of the phone is round, so the note moves in when the radio is away.
+            edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6), .bottomTrailing)
+            let every = view.zoom < 0.35 ? 10 : 5
+            for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
+            for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }
+
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
-            for d in Sounding.all where d.zoom <= view.zoom {
-                let q = at(d.x, d.y); guard window.contains(q) else { continue }
-                let a = fathoms[d.fathoms] ?? { let t = number("\(d.fathoms)", 10); return (t, t.measure(in: s).width) }(); fathoms[d.fathoms] = a
+            for d in Sounding.all {
+                if d.zoom > view.zoom { break }        // they are listed in the order they appear
+                let q = at(d.x, d.y); guard window.contains(q), !kept.contains(where: { $0.contains(q) }) else { continue }
+                let a = fathoms[d.fathoms] ?? { let t = number("\(d.fathoms)", 10); return (t, t.measure(in: size).width) }(); fathoms[d.fathoms] = a
                 guard d.feet > 0 else { c.draw(a.text, at: q); continue }
-                let b = feet[d.feet] ?? { let t = number("\(d.feet)", 6.5); return (t, t.measure(in: s).width) }(); feet[d.feet] = b
+                let b = feet[d.feet] ?? { let t = number("\(d.feet)", 6.5); return (t, t.measure(in: size).width) }(); feet[d.feet] = b
                 let left = q.x - (a.width + b.width) / 2
                 c.draw(a.text, at: CGPoint(x: left, y: q.y), anchor: .leading); c.draw(b.text, at: CGPoint(x: left + a.width, y: q.y + 3), anchor: .leading)
             }
-            for l in Self.latitudes { let q = view.point(l.at, s); c.draw(number(l.text, 9), at: CGPoint(x: q.x + 6, y: q.y - 2), anchor: .bottomLeading) }
-            for l in Self.longitudes { let q = view.point(l.at, s); c.draw(number(l.text, 9), at: CGPoint(x: q.x + 3, y: q.y - 4), anchor: .bottomLeading) }
-            let end = at(Art.printed.width, Art.printed.height); c.draw(number("Game chart. Not for navigation.", 9.5), at: CGPoint(x: end.x - 10, y: end.y - 20), anchor: .bottomTrailing)
-            let r = at(470, 560); c.draw(Art.rose, in: CGRect(x: r.x - 48, y: r.y - 48, width: 96, height: 96))
-            for n in Art.names { let q = at(n.at.x, n.at.y); c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) }
-            for l in [Place.bigSablePoint, Place.breakwaterLight] { light(c, view.point(l, s)) }
+            for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
+            for l in Place.lights { light(c, view.point(l, size)) }
+            // The compass comes out only while there are directions to read.
+            if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)
     }
     /// The magenta flare that marks a light.
@@ -42,14 +51,13 @@ struct Print: View, Animatable {
         }, with: .color(Color(red: 0.64, green: 0.14, blue: 0.42).opacity(0.85)))
         c.fill(Path(ellipseIn: CGRect(x: q.x - 2, y: q.y - 2, width: 4, height: 4)), with: .color(Ink.print))
     }
-    private static let latitudes = [(43, 50), (43, 55), (44, 0), (44, 5), (44, 10)].compactMap { d, m in
-        mark(SeaChart.ludington.position(latitude: Double(d) + Double(m) / 60, longitude: -86.5), "\(d)° \(String(format: "%02d", m))′") { Vec(0, $0.y) }
+    private struct Mark { let at: Vec, text: String, minute: Int }
+    private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
+    private static let latitudes: [Mark] = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { (m: Int) -> Mark in
+        Mark(at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
     }
-    private static let longitudes = stride(from: 20, to: 60, by: 5).compactMap { m in
-        mark(SeaChart.ludington.position(latitude: 44, longitude: -(86 + Double(m) / 60)), "86° \(m)′") { Vec($0.x, 0) }
-    }
-    private static func mark(_ p: Vec, _ t: String, _ edge: (Vec) -> Vec) -> (at: Vec, text: String)? {
-        (0...SeaChart.ludington.width).contains(p.x) && (0...SeaChart.ludington.height).contains(p.y) ? (edge(p), t) : nil
+    private static let longitudes: [Mark] = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { (m: Int) -> Mark in
+        Mark(at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
     }
 }
 

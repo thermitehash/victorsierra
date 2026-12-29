@@ -16,21 +16,30 @@ struct VictorSierraApp: App {
     }
 }
 
-/// The whole game: the chart table on the left, the marine radio on the right.
+/// The whole game: the chart table, and the marine radio on the right, which slides away to show more chart.
 struct TableView: View {
     @Environment(GameModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var lessMotion
 
     var body: some View {
         GeometryReader { g in
-            let scale = g.size.height / Panel.size.height, panel = Panel.size.width * scale
-            HStack(spacing: 0) {
-                ChartView(size: CGSize(width: max(g.size.width - panel, 100), height: g.size.height))
-                    .frame(width: max(g.size.width - panel, 100), height: g.size.height)
+            let scale = g.size.height / Panel.size.height, panel = Panel.size.width * scale, away = model.radioIsAway
+            let open = max(g.size.width - panel, 100), slide: Animation? = lessMotion ? nil : .easeInOut(duration: 0.35)
+            ZStack(alignment: .topLeading) {
+                ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
+                    .frame(width: g.size.width, height: g.size.height)
                     .clipped()
+                ChartKeys()
+                    .frame(width: 220, height: g.size.height, alignment: .topTrailing)
+                    .offset(x: (away ? g.size.width - 6 : open) - 220)
+                    .animation(slide, value: away)
                 RadioPanel()
                     .frame(width: Panel.size.width, height: Panel.size.height)
                     .scaleEffect(scale, anchor: .topLeading)
                     .frame(width: panel, height: g.size.height, alignment: .topLeading)
+                    .offset(x: away ? g.size.width + 12 : open)
+                    .animation(slide, value: away)
+                    .accessibilityHidden(away)
             }
         }
         .background(Color.black)

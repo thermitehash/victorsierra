@@ -1,6 +1,6 @@
 import Foundation
 
-/// A position or displacement in metres: x is east, y is north, from the chart's south-west corner.
+/// A position or displacement in metres: x is east, y is north, from the south-west corner of the first chart (see `SeaChart`).
 public struct Vec: Codable, Equatable, Sendable {
     public var x: Double, y: Double
     public init(_ x: Double, _ y: Double) { self.x = x; self.y = y }
@@ -35,13 +35,19 @@ public enum Unit {
     public static let foot = 0.3048
 }
 
-/// The sea chart as the rules see it: where the water is, and how deep.
+/// The sea chart as the rules see it: where the water is, and how deep. It runs from Wisconsin to Michigan.
+///
+/// Positions are measured from the south-west corner of the smaller chart that builds 1 to 3 had, so saved cases keep their
+/// places. The chart now reaches past that corner, so x and y can be negative.
 public final class SeaChart: @unchecked Sendable {
-    struct Header: Codable { let width: Int, height: Int, cellMetres: Double, north: Double, west: Double }
+    struct Header: Codable { let width: Int, height: Int, cellMetres: Double, originX: Double, originY: Double }
     public static let ludington = SeaChart()
 
     public let width: Double, height: Double
-    public let west: Double, north: Double, south: Double
+    /// The north-west corner, where the printed chart starts.
+    public let corner: Vec
+    /// The first chart, where cases begin. The water beyond it is there to search and drift into.
+    static let caseWidth = 44800.0, caseHeight = 41100.0, caseWest = -86.92, caseNorth = 44.17
     private let header: Header
     private let cells: [Int16]
     private let metresPerDegreeLongitude: Double
@@ -58,34 +64,35 @@ public final class SeaChart: @unchecked Sendable {
         precondition(cells.count == header.width * header.height)
         width = Double(header.width) * header.cellMetres
         height = Double(header.height) * header.cellMetres
-        west = header.west; north = header.north
-        shoreline = Self.findShore(header, cells, width)
+        corner = Vec(-header.originX, height - header.originY)
+        shoreline = Self.findShore(header, cells, width - header.originX)
         // Matches tools/chart/make_grid.py, which uses the middle of its latitude range.
         metresPerDegreeLongitude = 60 * Unit.nm * cos((43.80 + 44.17) / 2 * .pi / 180)
-        south = header.north - height / (60 * Unit.nm)
     }
 
     public func position(latitude: Double, longitude: Double) -> Vec {
-        Vec((longitude - west) * metresPerDegreeLongitude, height - (north - latitude) * metresPerDegreeLatitude)
+        Vec((longitude - Self.caseWest) * metresPerDegreeLongitude, Self.caseHeight - (Self.caseNorth - latitude) * metresPerDegreeLatitude)
     }
     public func coordinate(_ p: Vec) -> (latitude: Double, longitude: Double) {
-        (north - (height - p.y) / metresPerDegreeLatitude, west + p.x / metresPerDegreeLongitude)
+        (Self.caseNorth - (Self.caseHeight - p.y) / metresPerDegreeLatitude, Self.caseWest + p.x / metresPerDegreeLongitude)
     }
-    /// Where the lake meets the land, going east along one latitude.
-    func shoreX(_ y: Double) -> Double { shoreline[min(max(Int(((height - y) / header.cellMetres).rounded(.down)), 0), header.height - 1)] }
+    /// Where the lake meets the Michigan shore, going east along one latitude from the middle of the lake.
+    func shoreX(_ y: Double) -> Double { shoreline[min(max(Int(((corner.y - y) / header.cellMetres).rounded(.down)), 0), header.height - 1)] }
     private let shoreline: [Double]
-    private static func findShore(_ header: Header, _ cells: [Int16], _ width: Double) -> [Double] { (0..<header.height).map { j in
+    private static func findShore(_ header: Header, _ cells: [Int16], _ end: Double) -> [Double] { (0..<header.height).map { j in
         // Skip specks: land counts once it runs for half a kilometre.
         let row = j * header.width, need = max(1, Int(500 / header.cellMetres)); var run = 0
-        for i in 0..<header.width { run = cells[row + i] <= 0 ? run + 1 : 0; if run >= need { return Double(i - need + 1) * header.cellMetres } }
-        return width
+        let middle = Int(header.originX / header.cellMetres)
+        for i in middle..<header.width { run = cells[row + i] <= 0 ? run + 1 : 0; if run >= need { return Double(i - middle - need + 1) * header.cellMetres } }
+        return end
     } }
-    public func contains(_ p: Vec) -> Bool { p.x >= 0 && p.y >= 0 && p.x < width && p.y < height }
-    /// Depth in metres; 0 on land. Off the chart to the north, south and west counts as deep water.
+    public func contains(_ p: Vec) -> Bool { p.x >= corner.x && p.y >= corner.y - height && p.x < corner.x + width && p.y < corner.y }
+    /// Inside the part of the chart where cases begin.
+    func startsCases(_ p: Vec) -> Bool { p.x >= 0 && p.y >= 0 && p.x < Self.caseWidth && p.y < Self.caseHeight }
+    /// Depth in metres; 0 on land. Off the chart to the north and south, the last row carries on.
     public func depth(_ p: Vec) -> Double {
-        let i = Int((p.x / header.cellMetres).rounded(.down)), j = Int(((height - p.y) / header.cellMetres).rounded(.down))
-        if i >= header.width { return 0 }
-        if i < 0 { return 100 }
+        let i = Int(((p.x - corner.x) / header.cellMetres).rounded(.down)), j = Int(((corner.y - p.y) / header.cellMetres).rounded(.down))
+        guard (0..<header.width).contains(i) else { return 0 }
         return Double(cells[min(max(j, 0), header.height - 1) * header.width + i]) / 10
     }
     public func isWater(_ p: Vec) -> Bool { depth(p) > 0 }
@@ -106,6 +113,11 @@ public enum Place {
     public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
     /// The light at the end of the north breakwater.
     public static let breakwaterLight = c.position(latitude: 43.9536, longitude: -86.4694)
+    /// The lights printed on the chart. SOURCE for the last three: their Wikipedia pages, read December 29, 2026.
+    public static let lights = [bigSablePoint, breakwaterLight,
+                                c.position(latitude: 43.65167, longitude: -86.53889),      // Little Sable Point
+                                c.position(latitude: 44.2517, longitude: -86.3464),        // Manistee North Pierhead
+                                c.position(latitude: 44.09275, longitude: -87.64359)]      // Manitowoc Breakwater
     /// Open water west of Big Sable Point, used to route boats around it.
     static let offBigSable = c.position(latitude: 44.0610, longitude: -86.5480)
     /// Where the high bluffs south of Ludington begin. Roughly placed.

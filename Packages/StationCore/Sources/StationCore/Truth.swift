@@ -42,14 +42,14 @@ struct Truth: Codable, Equatable {
             for _ in 0..<20 where !chart.isWater(start) { start.x -= 100 }     // step off the beach
             let turn = r.uniform(-30, 30)
             let mid = start + Vec.polar(shoreHeading, speed * paddled / 2), sepAt = mid + Vec.polar(shoreHeading + turn, speed * paddled / 2)
-            guard chart.contains(sepAt), chart.depth(sepAt) > 3, chart.isClear(from: start, to: mid, minDepth: 0.1), chart.isClear(from: mid, to: sepAt, minDepth: 0.1) else { continue }
+            guard chart.startsCases(sepAt), chart.depth(sepAt) > 3, chart.isClear(from: start, to: mid, minDepth: 0.1), chart.isClear(from: mid, to: sepAt, minDepth: 0.1) else { continue }
             let current = Vec(r.gaussian(0, Tuning.currentResidual), r.gaussian(0, Tuning.currentResidual)) * (first ? 0.6 : 1)
             let kayak = Drifter(.emptyKayak, current: current, &r)
             let delay = first ? r.uniform(65, 85) * 60 : r.uniform(40, 270) * 60, found = sep + delay
             var ok = true
-            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20); if chart.depth(p) < 4 || !chart.contains(p) { ok = false } }
+            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20); if chart.depth(p) < 4 || !chart.startsCases(p) { ok = false } }
             let k = sepAt + kayak.displacement(w, sep, found)
-            guard ok, k.x > 4000, k.y > 3000, k.y < chart.height - 3000, k.distance(to: Place.harborEntrance) > (first ? 5000 : 2500), k.distance(to: Place.harborEntrance) < 24000 else { continue }
+            guard ok, k.x > 4000, k.y > 3000, k.y < SeaChart.caseHeight - 3000, k.distance(to: Place.harborEntrance) > (first ? 5000 : 2500), k.distance(to: Place.harborEntrance) < 24000 else { continue }
             let clothing: Clothing = first ? .wetsuit : (r.chance(w.waterC < 15 ? 0.55 : 0.12) ? .wetsuit : .street)
             let jacket = first || r.chance(0.65)
             let person = Drifter(jacket ? .personInJacket : .person, current: current, &r)

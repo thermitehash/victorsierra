@@ -4,7 +4,9 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 
 | Choice | Why | Change it in |
 | --- | --- | --- |
-| The station is called "Station Sable" | It had to be fictional and quick to say on the radio | `Script.swift` |
+| The station is the real Station Ludington, played as if it had a crew. The real one has had none since 2022, and the About page says so | Heather, December 29, 2026: "Use real coast guard station, locations, names, radio call signs, capabilities as possible" | `Script.swift`, `Pages.swift` |
+| The boat is 29500, "two nine" for short | Boats go by their number. No published number for Ludington's boat was found, so this one is invented | `Script.swift` |
+| People, vessels and cases are always fictional | Heather, December 29, 2026: "People should always be fictional" | |
 | Live is real time. Fast is 60×, and a second press gives 240× | A real search takes hours. Any call drops back to live | `GameModel.swift` |
 | The first case is always the same and gentle. It suggests Victor Sierra first | It teaches the pattern the game is named for | `Truth.swift`, `Weather.swift` |
 | After that, every case gets random weather, season and paddler | Rule 12 | `Weather.swift` |
@@ -41,7 +43,14 @@ Heather asked for and approved these on December 28, 2026.
 | Close in, the boat and kayak float in moving water. Farther out they become chart plotter symbols | Heather: "Add this to game", with a smaller wake and less rocking | `Sea.swift` |
 | Waves move in real seconds, also in fast time, and stop on pause, with Reduce Motion or in Low Power Mode | Sped-up waves flicker | `Sea.swift` |
 | The kayak symbol marks where it was reported, not where it is now | Rule 3 | `Plot.swift` |
-| Depths, names, lights, the compass rose and the boats keep one size at every zoom. More depths appear as you zoom in | Heather: "Depth map markers should stay same font size on zoom. Same with other markers." In build 4 | `Print.swift`, `tools/chart/make_chart.py` |
+| Depths, names, lights, the compass rose and the boats keep one size at every zoom. More depths appear as you zoom in | Heather: "Depth map markers should stay same font size on zoom. Same with other markers." | `Print.swift`, `tools/chart/make_chart.py` |
+| Waves are locked to the chart and zoom with it. Close in, a finer set of waves takes over | Heather: "Zooming in and out looks really weird when the wave layer doesn't change size" | `Sea.swift`, `Sea.metal` |
+| The chart covers the whole width of Lake Michigan, from Manitowoc to Ludington and from Sheboygan to Arcadia. Cases still begin near Ludington | Heather: "Map should be more expansive in all directions" | `tools/chart/make_grid.py`, `ChartSheet.swift` |
+| An event with a place moves the chart to it. The target key returns to the last event, and a second press shows the whole search. While you plan, the chart holds still and the key glows | Heather: "Auto zoom should zoom to event or return to last event" | `GameModel.swift`, `ChartView.swift` |
+| An event shows only what the station was told, such as the whole phone circle | Rule 3 | `GameModel.swift` |
+| No title on the chart. The compass shows only while planning a search or while a bearing is news | Heather: "Map doesn't need title or permanent compass" | `Print.swift`, `GameModel.swift` |
+| The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
+| The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 
 ## Planned for later: iPad

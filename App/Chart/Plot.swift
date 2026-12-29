@@ -79,10 +79,10 @@ struct Plot {
         c.stroke(inner, with: .color(Ink.red), style: StrokeStyle(lineWidth: 0.8, dash: [4, 2.5]))
     }
     private func bearings(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
-        for b in g.bearings {
+        for (i, b) in g.bearings.enumerated() {
             let a = b.from, e = a + Vec.polar(b.degrees, 45000)
             c.stroke(path([a, e], s), with: .color(Ink.black.opacity(0.75)), style: StrokeStyle(lineWidth: 0.9, dash: [9, 2.5, 2, 2.5]))
-            let q = view.point(a + Vec.polar(b.degrees, 9000), s)
+            let q = view.point(a + Vec.polar(b.degrees, 7000 + Double(i / 2 % 3) * 3500), s)
             letters(&c, "\(String(format: "%03d", Int(b.degrees))) at \(Clock.text(b.time))", q, Ink.black, 10)
         }
     }
@@ -154,7 +154,7 @@ struct Plot {
         }
         list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: "KAYAK \(Clock.text(g.kayak.time))", second: "Adrift, empty", color: Ink.red))
         let b = g.state.boat
-        if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "RESCUE 29", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
+        if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
 
@@ -201,9 +201,11 @@ struct Plot {
     private var stationSpot: Vec { Place.station + Vec(1100, 60) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.beat
-        func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size / 2, y: q.y - size / 2, width: size, height: size)) }
-        stand(Art.light[night]!, Place.bigSablePoint + Vec(150, -80), 80)
-        stand(Art.station[night]!, stationSpot, 80)
+        // Far out there is no room for the models, so only the printed marks stay.
+        c.drawLayer { l in
+            l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
+            for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+        }
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)

@@ -6,6 +6,9 @@ enum Screen: Equatable { case home, log, reply, orders, plan, confirmSuspend, re
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
+/// What the chart was last moved to show. Every one is drawn only from what the station has been told.
+enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen }
+
 @Observable @MainActor
 final class GameModel {
     private(set) var game: Game?
@@ -37,12 +40,13 @@ final class GameModel {
         self.store = store
         if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
-        if let s = store.loadCase() { game = Game(state: s) }
+        if let s = store.loadCase() { game = Game(state: s); read = (s.messages.count, s.evidence.count) }
         spoken = game?.state.messages.count ?? 0
         radio.volume = settings.volume; radio.squelch = settings.squelch
         radio.onChange = { [weak self] in self?.onAir = $0 }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
+        if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common); timer = t
@@ -60,6 +64,7 @@ final class GameModel {
         guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
         let called = game.advance(dt * Double(rate.rawValue))
         beat += 1; waterTime += dt
+        noticeEvents()
         if called { callArrived() }
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
@@ -92,11 +97,14 @@ final class GameModel {
         let first = career.records.isEmpty
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
-    private func start(_ g: Game) { radio.stop(); spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save() }
+    private func start(_ g: Game) {
+        radio.stop(); spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
+    }
     func continueCase() { screen = .log; rate = .paused }
     private func finish() {
         guard let game, let r = game.review() else { return }
-        review = r; rate = .paused; screen = .log; draft = nil
+        review = r; rate = .paused; screen = .log; draft = nil; radioAway = false
         career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
     }
     func putAwayReview() { radio.stop(); game = nil; review = nil; screen = .home; beat += 1 }
@@ -106,6 +114,75 @@ final class GameModel {
     func leave() { save(); radio.stop(); if rate != .paused { rate = .paused } }
     func resume() { lastTick = Date() }
 
+    // MARK: Events on the chart
+
+    /// The last event with a place on the chart, and how many there have been. A new one moves the chart to it.
+    private(set) var focus = Focus.search
+    private(set) var events = 0
+    /// Whether the chart still shows the last event. The recenter key goes back to it, then on to the whole search.
+    var centered = false
+    private(set) var recenterTaps = 0
+    @ObservationIgnored private var read = (messages: 0, evidence: 0)
+
+    func recenter() { recenterTaps += 1 }
+    private func noticeEvents() {
+        guard let s = game?.state, s.messages.count != read.messages || s.evidence.count != read.evidence else { return }
+        var f: Focus?
+        if s.boat.isOut, s.messages.dropFirst(read.messages).contains(where: { $0.speaker == .rescue29 }) { f = .boat }
+        for e in s.evidence.dropFirst(read.evidence) {
+            switch e {
+            case .seen: f = .seen
+            case .bearing: f = .bearings
+            case .fix, .cell: f = .phone
+            default: break
+            }
+        }
+        read = (s.messages.count, s.evidence.count)
+        if let f { focus = f; events += 1 }
+    }
+    /// The places to fit on the screen, and the least distance to show across it.
+    func places(_ f: Focus) -> (points: [Vec], least: Double)? {
+        guard let g = game else { return nil }
+        let kayak = g.kayak.position, boat = g.state.boat
+        switch f {
+        case .kayak: return ([kayak, Place.harborEntrance], 6000)
+        case .boat: return ([boat.position] + (boat.phase == .searching ? g.planPath : []), 6000)
+        case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, 6000)
+        case .phone:
+            guard let a = g.phoneAreas.last else { return places(.search) }
+            var angles: [Double] = Array(stride(from: 0.0, through: 350.0, by: 10.0)), points: [Vec] = []
+            if let d = a.toward { angles = Array(stride(from: d - Tuning.cellHalfWidth, through: d + Tuning.cellHalfWidth, by: 10.0)); points = [a.center] }
+            points += angles.map { a.center + Vec.polar($0, a.radius) }
+            return (points, 6000)
+        case .bearings:
+            guard let t = g.bearings.last?.time else { return places(.search) }
+            return (g.bearings.filter { t - $0.time < 120 }.flatMap { [$0.from, $0.from + Vec.polar($0.degrees, 15000)] }, 6000)
+        case .search:
+            var p = [kayak, boat.position]
+            if let a = g.probabilityMap?.area90.joined() { p += a }
+            if let r = g.revealed { p += r.track + r.kayakTrack }
+            return (p, 3000)
+        }
+    }
+    /// Directions matter while a search is being planned and while a bearing is news.
+    var showsCompass: Bool { isPlanning || focus == .bearings && review == nil && game != nil }
+
+    // MARK: The radio sliding away
+
+    private var radioAway = false
+    private var heardBefore = 0
+    /// The menus and the review need the radio's screen, so it is always there for those.
+    var canPutRadioAway: Bool { game != nil && review == nil && ![.home, .settings, .record, .about, .confirmClear].contains(screen) }
+    var radioIsAway: Bool { radioAway && canPutRadioAway }
+    func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
+    /// Who has called while the radio was away, or is waiting for an answer.
+    var missedCall: String? {
+        _ = beat
+        guard radioIsAway, let s = game?.state else { return nil }
+        if let p = s.prompt, let m = s.messages.first(where: { $0.id == p.messageID }) { return m.speaker.name }
+        return s.messages.dropFirst(heardBefore).last { $0.speaker != .station && !$0.speaker.isSilent }?.speaker.name
+    }
+
     // MARK: Orders
 
     func perform(_ o: Order) {
@@ -113,11 +190,11 @@ final class GameModel {
         switch o {
         case .search: openPlanner()
         case .suspend: screen = .confirmSuspend
-        default: game.perform(o); screen = .log; beat += 1; save()
+        default: game.perform(o); noticeEvents(); screen = .log; beat += 1; save()
         }
     }
     func suspend() { game?.perform(.suspend); beat += 1; if game?.isClosed == true { finish() } }
-    func reply(_ i: Int) { game?.reply(i); screen = .log; beat += 1; save() }
+    func reply(_ i: Int) { game?.reply(i); noticeEvents(); screen = .log; beat += 1; save() }
     func openPlanner() {
         guard let game else { return }
         advice = game.suggestion()
@@ -182,6 +259,7 @@ final class GameModel {
     #if DEBUG
     /// Opens straight to a screen, for the automatic screenshots.
     private func showScene(_ name: String) {
+        defer { read = (0, 0); if game?.isClosed == false { noticeEvents() } }
         if name == "home" { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
