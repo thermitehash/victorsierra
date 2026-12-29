@@ -11,12 +11,8 @@ struct Display: View {
             switch model.screen {
             case .home: Home(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
-<<<<<<< HEAD
             case .ship: ShipView(tone: tone)
-            case .reply: header; rule; replies
-=======
             case .reply: title("REPLY"); replies
->>>>>>> claude/project-thread-sncf57
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
