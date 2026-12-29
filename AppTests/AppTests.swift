@@ -149,7 +149,8 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(m.movePlan(to: k + Vec(90, 0), reach: 300), "one tick when it catches, not a stream of them"); XCTAssertEqual(m.draft!.center, k)
         m.movePlan(to: k + Vec(9000, 9000), reach: 300); XCTAssertEqual(m.draft!.center, k + Vec(9000, 9000))
         m.turn(to: 372.4); XCTAssertEqual(m.draft!.heading, 12); m.turn(to: -10); XCTAssertEqual(m.draft!.heading, 350)
-        m.toggleRadio(); XCTAssertTrue(m.radioIsAway); m.sendPlan(); XCTAssertNotNil(m.game!.state.log.plans.first ?? nil)
+        m.movePlan(to: k); m.toggleRadio(); XCTAssertTrue(m.radioIsAway); m.sendPlan(); XCTAssertNil(m.draft); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.radioIsAway)
+        XCTAssertTrue(m.game!.state.messages.contains { $0.line == "search" })
     }
     func testTheInstructorExplainsEachPatternOnce() {
         let s = store(), m = GameModel(store: s, arguments: ["-scene", "intro"]); XCTAssertEqual(m.screen, .lesson); XCTAssertTrue(m.isIntroducing)
