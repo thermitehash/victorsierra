@@ -14,6 +14,11 @@ final class GameModel {
     private(set) var game: Game?
     /// Bumped whenever the case moves, so views redraw.
     private(set) var beat = 0
+    /// Bumped on every screen refresh while the case moves. Only the boats read it, so they can glide without redrawing the rest as often.
+    private(set) var pulse = 0
+    @ObservationIgnored private var lastBeat = Date.distantPast
+    /// The way each boat is drawn facing, which swings round to its heading rather than snapping.
+    @ObservationIgnored private var facing: [Int: Double] = [:]
     /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
     @ObservationIgnored private(set) var waterTime = 0.0
     var screen: Screen = .home
@@ -32,7 +37,7 @@ final class GameModel {
     private(set) var isReplay = false
     private(set) var waiting: Set<Int> = []
 
-    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var metronome: Metronome?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private let store: Store
@@ -52,8 +57,7 @@ final class GameModel {
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
-        let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-        RunLoop.main.add(t, forMode: .common); timer = t
+        metronome = Metronome { [weak self] in self?.tick() }
     }
 
     /// Red lamp: on for a moment after the station speaks.
@@ -65,14 +69,30 @@ final class GameModel {
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
         speak(); follow()
-        guard let game, !game.isClosed, rate != .paused, screen != .home else { return }
+        let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
+        metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
+        guard runs, let game else { return }
         let called = game.advance(dt * Double(rate.rawValue))
-        beat += 1; waterTime += dt
+        waterTime += dt; swing(game, dt); pulse += 1
+        // The rest of the chart and the clock redraw twenty times a second at most, to keep the phone cool.
+        if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
         noticeEvents()
         if called { callArrived() }
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
     }
+    /// A boat turns at most twelve degrees a second of case time, and always takes a moment on the screen. GUESS, for looks only.
+    private func swing(_ g: Game, _ dt: Double) {
+        var now: [Int: Double] = [:]
+        if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
+        for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
+        facing = now.reduce(into: [:]) { all, e in
+            guard let old = facing[e.key] else { all[e.key] = e.value; return }
+            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(rate.rawValue) * dt
+            all[e.key] = normalizedDegrees(old + min(max(off * (1 - exp(-dt / 0.15)), -most), most))
+        }
+    }
+    func eased(_ boat: Int, _ heading: Double) -> Double { facing[boat] ?? heading }
     /// Reads new log entries aloud. In a build without recordings the log is all there is.
     private func speak() {
         guard let all = game?.state.messages, all.count > spoken else { return }
@@ -116,7 +136,7 @@ final class GameModel {
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
     private func start(_ g: Game) {
-        radio.stop(); held = []; spoken = 0; game = g; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        radio.stop(); held = []; spoken = 0; game = g; facing = [:]; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false
     }
     func continueCase() { screen = .log; rate = .paused }

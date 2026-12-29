@@ -107,3 +107,4 @@ Things to tell me:
 2. Zoom in and out with Marine Patrol, Harbor One and Second Wind showing. They are gray boats up close and green triangles farther out, changing at the same zoom as 29500.
 3. In the first case, take the suggested Victor Sierra. It should have room for both passes.
 4. Watch the line ahead of 29500. It should show the way to the kayak, to the start of your plan, and home.
+5. Look behind 29500, Marine Patrol and Harbor One. A faint line should show where each has been. Second Wind has none, because it only gave its position by radio.

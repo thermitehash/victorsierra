@@ -18,11 +18,13 @@ struct Plot {
         if !g.isClosed, let m = g.probabilityMap { likelyArea(&c, s, g, m) }
         bearings(&c, s, g)
         phones(&c, s, g)
+        // Where each boat has been, fainter than the water it searched.
+        for t in g.pastTracks { c.stroke(path(t.line, s), with: .color((t.isOurs ? Ink.blue : Ink.black).opacity(0.38)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round)) }
         // Water already searched
         for (i, t) in g.state.track.enumerated() {
             var pts = t
             var line = path(pts, s)
-            if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.state.boat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
+            if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.shownBoat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
             c.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
         if !model.isPlanning { course(&c, s, g); planned(&c, s, g); kayakMark(&c, view.point(g.kayak.position, s)) }
@@ -182,9 +184,9 @@ struct Plot {
             list.append(Label(at: view.point(d, s), gap: 14, title: "DATUM \(Clock.text(g.clock))", second: "Best estimate", color: Ink.black))
         }
         list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: "KAYAK \(Clock.text(g.kayak.time))", second: "Found here, empty", color: Ink.red))
-        let b = g.state.boat
+        let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
-        for p in g.helpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
+        for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: "Paddling", color: Ink.red)) }
@@ -244,7 +246,7 @@ struct Plot {
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
     private var stationSpot: Vec { Place.station + Vec(1100, 60) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
-        _ = model.beat
+        _ = model.pulse
         // Far out there is no room for the models, so only the printed marks stay.
         c.drawLayer { l in
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
@@ -253,14 +255,16 @@ struct Plot {
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
-        let boat = g.state.boat, q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
+        var boat = g.shownBoat; boat.heading = model.eased(0, boat.heading)
+        let helpers = g.shownHelpers.map { p in var p = p; p.heading = model.eased(p.owner == .sheriff ? 1 : 2, p.heading); return p }
+        let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         if sym < 1 {
             c.drawLayer { l in
                 l.opacity = 1 - sym
                 let roll = SeaLook.roll(w, clock: clock, heading: 315, at: time, phase: 1, gain: 1.2)
                 float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) })
                 // Someone else's boat is the same model in gray, so the orange one is always 29500.
-                for p in g.helpers {
+                for p in helpers {
                     let o = view.point(p.position, s), rock = SeaLook.roll(w, clock: clock, heading: p.heading, at: time, phase: p.owner == .city ? 2 : 3)
                     float(&l, at: o, under: { wake(&$0, o, p.heading, p.speedKnots, time ?? 0) }, piece: { b, at in
                         b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: p.heading, roll: rock, at: at, size: SeaLook.boatFrame) }
@@ -283,7 +287,7 @@ struct Plot {
                 l.opacity = sym
                 l.eventMark(at: empty)
                 if let f = g.finder { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
-                for p in g.helpers { l.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
+                for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
                 if boat.isOut { l.rescueVessel(at: q, heading: boat.heading, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
             }
         }

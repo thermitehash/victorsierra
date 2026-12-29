@@ -49,6 +49,38 @@ final class LogTests: XCTestCase {
         XCTAssertTrue(g.courseAhead.isEmpty, "the search itself is drawn instead"); XCTAssertGreaterThan(g.planPath.count, 1)
         g.perform(.recall); g.advance(60); XCTAssertEqual(g.courseAhead.last, Place.harborEntrance)
     }
+    /// Each boat leaves a track from the dock. Second Wind has none, and an older save without tracks still opens.
+    func testBoatsLeaveAPastTrack() throws {
+        let g = Game(seed: 0, edition: .kayak, isFirst: true); g.reply(1); XCTAssertTrue(g.pastTracks.isEmpty)
+        g.perform(.launch); g.perform(.patrol)
+        for _ in 0..<40 { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        XCTAssertEqual(g.pastTracks.map(\.isOurs), [true, false])
+        for t in g.pastTracks { XCTAssertLessThan(t.line[0].distance(to: Place.harborEntrance), 1500); XCTAssertGreaterThan(t.line.count, 10) }
+        XCTAssertEqual(g.pastTracks[0].line.last, g.state.boat.position)
+        var old = g.state; old.trails = nil
+        let h = Game(state: try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(old))); XCTAssertTrue(h.pastTracks.isEmpty)
+        h.advance(120); XCTAssertFalse(h.pastTracks.isEmpty)
+    }
+    /// However fast it is played, each frame moves a boat no farther than its speed allows, along its real path, and the case is the same.
+    func testBoatsGlideBetweenSteps() {
+        func play(_ frame: Double) -> (Game, Double) {
+            let g = Game(seed: 0, edition: .kayak, isFirst: true); g.reply(1); g.perform(.launch); g.perform(.patrol)
+            while !g.state.boat.isOut { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
+            g.order(g.suggestion()!.plan); g.advance(60)
+            var last = g.shownBoat.position, worst = 0.0, end = g.clock + 5400
+            while g.clock < end, !g.isClosed, g.state.boat.phase == .transit || g.state.boat.phase == .searching {
+                let c = g.clock; g.advance(min(frame, end - c)); let p = g.shownBoat.position
+                worst = max(worst, p.distance(to: last) / max((g.clock - c) * 34 * Unit.knot, 0.01)); last = p
+                XCTAssertLessThan(p.distance(to: g.state.boat.position), 10.5 * 34 * Unit.knot)
+                if g.state.prompt != nil { g.reply(0) }
+            }
+            _ = end; end = 0
+            return (g, worst)
+        }
+        let (slow, a) = play(1), (fast, b) = play(4)
+        XCTAssertLessThan(a, 1.1); XCTAssertLessThan(b, 1.1)
+        XCTAssertEqual(slow.state.boat.position, fast.state.boat.position); XCTAssertEqual(slow.state.messages.map(\.line), fast.state.messages.map(\.line))
+    }
     func testNobodySaysWhatTheCrewWears() {
         for l in Script.lines where l.speaker == .rescue29 { for w in ["dry suit", "coverall", "uniform", "gear"] { XCTAssertFalse(l.template.contains(w), l.id) } }
     }

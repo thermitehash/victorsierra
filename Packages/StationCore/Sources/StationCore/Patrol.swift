@@ -128,6 +128,7 @@ extension Game {
             if d > 1 { p.heading = p.position.bearing(to: goal) }
             if d > left { p.position += (goal - p.position) * (left / d); break }
             p.position = goal; left -= d
+            note(o == .sheriff ? 1 : 2, true, goal, p.heading, at: t - left / (p.speedKnots * Unit.knot))
             if p.phase == .returning { p.route.removeFirst(); continue }
             p.phase = .searching; p.leg += 1
             if p.leg >= p.path.count { p.path.reverse(); p.leg = min(1, p.path.count - 1); if p.path.count < 2 { break } }     // back the way they came

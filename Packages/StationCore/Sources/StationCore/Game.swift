@@ -81,6 +81,8 @@ public struct GameState: Codable, Equatable {
     var phone: PhoneCall?
     /// The sheriff's boat and the city's, once asked.
     public internal(set) var patrol: Patrol?, harborOne: Patrol?
+    /// Where 29500, the Marine Patrol and Harbor One have been since each left the dock, in that order. Optional so older saves still open.
+    var trails: [[Vec]]?
     /// One of the boats has the paddler.
     var isRescued: Bool { boat.phase == .recovering || patrol?.phase == .recovering || harborOne?.phase == .recovering }
 }
@@ -107,6 +109,9 @@ public final class Game {
     public internal(set) var state: GameState
     private var belief: Belief
     private var cachedMap: (time: Double, map: ProbabilityMap?)?
+    /// Every step and corner of the last few seconds for 29500, the Marine Patrol and Harbor One, so the chart can draw between them. Never saved.
+    private var steps: [[Step]] = [[], [], []]
+    struct Step { let time: Double, position: Vec, heading: Double }
 
     // MARK: Starting and loading
 
@@ -172,7 +177,8 @@ public final class Game {
         let b = state.boat
         guard [.searching, .investigating].contains(b.phase), b.leg > 0, b.leg < p.path.count else { return (groundTrack(p).points, 1) }
         let at = b.phase == .searching ? b.position : clampToPath(p)
-        return ([at] + run(p, from: at - frame(p, state.clock), leg: b.leg, at: state.clock).points, b.leg)
+        let rest = run(p, from: at - frame(p, state.clock), leg: b.leg, at: state.clock).points
+        return ([b.phase == .searching ? shownBoat.position : at] + rest, b.leg)
     }
     public var planPath: [Vec] { planAhead.points }
     /// The way 29500 means to go before and after its search: to the kayak, to the start of the plan, or home. Empty while it searches or waits.
@@ -180,7 +186,7 @@ public final class Game {
         guard !isClosed, state.boat.isOut, !state.boat.route.isEmpty else { return [] }
         // The plan is drawn where its water will be when the boat arrives, so the way there ends at that point.
         let end = state.boat.phase == .transit ? planPath.first : nil
-        return [state.boat.position] + (end.map { state.boat.route.dropLast() + [$0] } ?? state.boat.route)
+        return [shownBoat.position] + (end.map { state.boat.route.dropLast() + [$0] } ?? state.boat.route)
     }
     /// Where a plan will really take the boat. The pattern is even on the water, but the water moves while the boat runs it,
     /// so over the ground it stretches. Uses only the drift the station expects. `centers` is where the middle is at each point.
@@ -297,6 +303,9 @@ public final class Game {
             }
         }
         moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
+        note(0, state.boat.isOut, state.boat.position, state.boat.heading)
+        for (i, p) in [state.patrol, state.harborOne].enumerated() { note(i + 1, p?.isOut == true, p?.position ?? .zero, p?.heading ?? 0) }
+        if t.truncatingRemainder(dividingBy: 20) == 0 { leaveTrails() }
         if t.truncatingRemainder(dividingBy: 60) == 0 {
             belief.step(from: t - 60, to: t, weather: state.weather, sweeps: [state.sweeps, state.patrol?.sweeps ?? [], state.harborOne?.sweeps ?? []].map { $0.suffix(6).filter { $0.time > t - 60 } })
             if state.boat.phase == .standingBy && state.boat.route.isEmpty || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
@@ -320,6 +329,49 @@ public final class Game {
     }
 
     // MARK: The boat
+
+    private func leaveTrails() {
+        var all = state.trails ?? [[], [], []]
+        for (i, p) in positions.enumerated() { if let p, all[i].last != p { all[i].append(p) } }
+        state.trails = all
+    }
+    private var positions: [Vec?] { let b = shownBoat; return [b.isOut ? b.position : nil] + [state.patrol, state.harborOne].map { $0?.isOut == true ? shown($0!).position : nil } }
+
+    // The rules move boats once every ten seconds. The chart shows them ten seconds behind, between the last two steps, so they glide.
+    func note(_ boat: Int, _ isOut: Bool, _ p: Vec, _ heading: Double, at t: Double? = nil) {
+        guard isOut else { steps[boat] = []; return }
+        steps[boat].append(Step(time: t ?? state.clock, position: p, heading: heading))
+        while steps[boat].count > 2, steps[boat][1].time <= state.clock - 2 * Tuning.tick { steps[boat].removeFirst() }
+    }
+    private func glide(_ boat: Int) -> (position: Vec, heading: Double)? {
+        let all = steps[boat], t = state.clock - Tuning.tick
+        guard let first = all.first else { return nil }
+        guard let i = all.firstIndex(where: { $0.time > t }) else { return (all.last!.position, all.last!.heading) }
+        guard i > 0 else { return (first.position, first.heading) }
+        let a = all[i - 1], b = all[i], k = (t - a.time) / max(b.time - a.time, 1e-6)
+        return (a.position + (b.position - a.position) * k, b.heading)
+    }
+    /// 29500 as the chart draws it.
+    public var shownBoat: Boat {
+        var b = state.boat
+        if b.isOut, let g = glide(0) { b.position = g.position; b.heading = g.heading }
+        return b
+    }
+    /// The other boats that are out helping, as the chart draws them.
+    public var shownHelpers: [Patrol] { helpers.map(shown) }
+    private func shown(_ p: Patrol) -> Patrol {
+        var p = p
+        if let g = glide(p.owner == .sheriff ? 1 : 2) { p.position = g.position; p.heading = g.heading }
+        return p
+    }
+    /// Past tracks for the chart, up to where each boat is now. The two local boats are taken to carry AIS, which sends out their position.
+    /// Second Wind only ever gave its position by voice, so it has none.
+    public var pastTracks: [(isOurs: Bool, line: [Vec])] {
+        zip(state.trails ?? [], positions).enumerated().compactMap { i, t in
+            let line = t.0 + (t.1.map { [$0] } ?? [])
+            return line.count > 1 ? (i == 0, line) : nil
+        }
+    }
 
     private func moveBoat(_ dt: Double) {
         let t = state.clock, w = state.weather, seas = w.seasFeet(t)
@@ -387,6 +439,7 @@ public final class Game {
             if d > 1 { state.boat.heading = state.boat.position.bearing(to: next) }
             if d > left { state.boat.position += (next - state.boat.position) * (left / d); return false }
             state.boat.position = next; left -= d; state.boat.route.removeFirst()
+            note(0, true, next, state.boat.heading, at: state.clock - left / speed)
         }
         return true
     }
@@ -408,6 +461,7 @@ public final class Game {
             if d > left { rel += (goal - rel) * (left / d); left = 0; break }
             rel = goal; left -= d; state.boat.leg += 1
             state.track[state.track.count - 1].append(f1 + goal)
+            let at = t - left / speed; note(0, true, frame(p, at) + goal, state.boat.heading, at: at)
         }
         state.boat.position = f1 + rel
         look(run: distance - left, factor: 1)
@@ -539,7 +593,7 @@ public final class Game {
             say("launch")
             let seas = state.weather.seasFeet(t)
             if seas > Tuning.boatSeaLimitFeet || state.weather.windKnots(t) > Tuning.boatWindLimitKnots { say("refuseWeather", ["seas": Self.feet(seas)]); return }
-            state.boat.phase = .preparing; state.boat.until = t + Tuning.launchMinutes * 60
+            state.boat.phase = .preparing; state.boat.until = t + Tuning.launchMinutes * 60; state.trails?[0] = []
             schedule(.mustering, in: 5)
         case .search: break       // see `order(_:)`
         case .broadcast:
