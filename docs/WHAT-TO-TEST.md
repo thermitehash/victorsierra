@@ -66,3 +66,11 @@ Things to tell me:
 - Is the automatic move helpful, or does it get in the way?
 - Are the waves right at every zoom?
 - Are the two keys easy to reach?
+
+## Build 5, fixes
+
+1. Start a case and take the first call. It should play without a tap, and so should your reply.
+2. Watch the words. They should appear as they are said, and the page should follow.
+3. Ask County to check the beaches. They should answer at once and call back in about twenty minutes of game time.
+4. Plan a search and press FIRST LEG up and down. Try the other plan controls too.
+5. Look at a Victor Sierra plan. Its first leg should point the way the person would drift.

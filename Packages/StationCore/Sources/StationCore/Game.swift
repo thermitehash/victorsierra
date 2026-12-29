@@ -112,6 +112,8 @@ public final class Game {
     }
     public init(state: GameState) {
         self.state = state
+        self.state.messages = state.messages.map { $0.refreshed() }
+        self.state.clean = state.clean.mapValues { $0.refreshed() }
         belief = Belief()
         rebuildBelief()
     }
@@ -158,10 +160,6 @@ public final class Game {
         return (((state.clock - late) / 3600)...((state.clock - early) / 3600), h.survival)
     }
     private var knownClothing: Clothing { state.messages.contains { ["family", "relayWear", "callWearYes", "callWearNo", "lateWearYes", "lateWearNo"].contains($0.line) } ? state.truth.clothing : .street }
-    public var crewGear: String {
-        let f = state.weather.waterF
-        return Script.lists["gear"]![f < Tuning.drysuitBelowF ? 0 : f < Tuning.coverallBelowF ? 1 : 2]
-    }
     public var fuelHoursLeft: Double { max(0, Tuning.enduranceHours - state.boat.fuelUsed / 3600) }
 
     /// The true story, only once the case is closed.
@@ -373,7 +371,7 @@ public final class Game {
         switch o {
         case .launch:
             if b.phase == .refueling { return (false, "Refueling. Ready at \(Clock.text(b.until)).") }
-            return b.phase == .moored ? (true, "Crew of four. They'll wear \(crewGear).") : (false, "Already under way.")
+            return b.phase == .moored ? (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.") : (false, "Already under way.")
         case .search:
             if [.investigating, .recovering].contains(b.phase) { return (false, "The boat is checking a sighting.") }
             if b.phase == .returning || b.phase == .refueling { return (false, "The boat is heading in or refueling.") }
@@ -381,7 +379,7 @@ public final class Game {
         case .broadcast:
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:
-            return state.log.county == nil ? (true, "A car at a launch site can tell you who and when.") : (false, "Asked at \(Clock.text(state.log.county!)).")
+            return state.log.county == nil ? (true, "A car at a launch site can tell you who and when.") : (false, "Asked at \(Clock.text(state.log.county!)).\(state.messages.contains { ["car", "noCar"].contains($0.line) } ? "" : " They'll call back.")")
         case .locate: return linkAvailable()
         case .recall:
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
@@ -407,7 +405,7 @@ public final class Game {
             state.log.broadcast = t; say("broadcast")
             if state.truth.fate == .inWater, state.random.chance(state.isFirst ? 1 : 0.6) { schedule(.sighted, in: state.random.uniform(5, 16) * 60) }
         case .county:
-            state.log.county = t; say("callCounty"); schedule(.countyRoger, in: 15)
+            state.log.county = t; say("callCounty"); schedule(.countyRoger, in: 5)
             schedule(state.truth.fate == .neverLaunched ? .noCar : .car, in: state.random.uniform(14, 26) * 60)
         case .locate: askForLink()
         case .recall:
@@ -508,18 +506,27 @@ public final class Game {
 
     private var cachedSuggestion: (time: Double, evidence: Int, phase: Boat.Phase, plan: SearchPlan, chance: Double)?
     /// The station's own recommendation, and the reason for it.
+    /// The way a person is expected to drift over the next hour, from the wind alone, as a crew would work it out. North when
+    /// there is next to no drift. The true drift is never used.
+    public var driftHeading: Double {
+        let d = Drifter.expectedPersonDrift(state.weather, state.clock, state.clock + 3600)
+        return d.length < 90 ? 0 : normalizedDegrees(Vec.zero.bearing(to: d).rounded())
+    }
+    /// Victor Sierra starts down the drift. A second one in a row turns thirty degrees right, so its legs fall between the old ones.
+    public var victorSierraHeading: Double { normalizedDegrees(driftHeading + (state.log.plans.last?.kind == .victorSierra ? 30 : 0)) }
+
     public func suggestion() -> (plan: SearchPlan, chance: Double, why: String)? {
         if let c = cachedSuggestion, abs(c.time - state.clock) < 30, c.evidence == state.evidence.count, c.phase == state.boat.phase { return (c.plan, c.chance, why(c.plan)) }
         guard let now = belief.summary() else { return nil }
         // Aim for where they will be when the boat gets there.
-        let lead = SearchPlan(kind: .victorSierra, center: now.center, reference: state.clock, heading: now.axis, spacing: Unit.nm)
+        let lead = SearchPlan(kind: .victorSierra, center: now.center, reference: state.clock, heading: victorSierraHeading, spacing: Unit.nm)
         let t = midTime(lead), pts = sample(at: t)
         let total = pts.reduce(0) { $0 + $1.1 }; guard total > 0 else { return nil }
         let mean = pts.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total)
         let center = mean - Drifter.expectedPersonDrift(state.weather, state.clock, t)
         let sweep = Spotting.sweepWidth(state.weather, t, lifeJacket: state.evidence.contains(.wearsLifeJacket(true)) ? 1 : 0.5)
         var options: [SearchPlan] = []
-        for r in [0.5, 0.75, 1, 1.5, 2] { options.append(SearchPlan(kind: .victorSierra, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: r * Unit.nm)) }
+        for r in [0.5, 0.75, 1, 1.5, 2] { options.append(SearchPlan(kind: .victorSierra, center: center, reference: state.clock, heading: victorSierraHeading, spacing: r * Unit.nm)) }
         for k in [1.0, 1.5, 2.2] { for legs in [3.0, 4, 5, 6] {
             let s = nice(sweep * k); options.append(SearchPlan(kind: .expandingSquare, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: s, width: s * legs))
         } }
@@ -551,7 +558,7 @@ public final class Game {
         let size = s.map { String(format: "%.1f by %.1f miles", $0.along * 4 / Unit.nm, $0.across * 4 / Unit.nm) } ?? "wide"
         let gone = belief.unseen < 0.97 ? " Water you've already searched counts for less, so the center has moved." : ""
         switch p.kind {
-        case .victorSierra: return "The likely area is about \(size). A Victor Sierra crosses the best estimate three times, where they are most likely to be. It drifts with the marker buoy, just as a person would.\(gone)"
+        case .victorSierra: return "The likely area is about \(size). A Victor Sierra crosses the best estimate three times, where they are most likely to be. \(state.log.plans.last?.kind == .victorSierra ? "The first leg is turned thirty degrees from the drift, to fall between your last legs." : "The first leg points the way they are drifting.") The pattern drifts with the marker buoy, just as a person would.\(gone)"
         case .expandingSquare: return "The likely area is about \(size). An expanding square covers the middle closely first, then works outward.\(gone)"
         case .parallelTrack: return "The likely area is about \(size), too wide to trust one point. Parallel tracks cover it evenly, along the way they would have drifted.\(gone)"
         }
@@ -590,7 +597,7 @@ public final class Game {
             offerRoger("rogerKestrel", "Thank them")
             learn(.seen(at: marks[i] + Vec.polar(Double(d) * 45, miles * Unit.nm), time: at, error: 1200))
         case .mustering:
-            if state.boat.phase == .preparing { say("mustering", ["gear": crewGear, "minutes": String(max(1, Int(((state.boat.until - state.clock) / 60).rounded())))]) }
+            if state.boat.phase == .preparing { say("mustering", ["minutes": String(max(1, Int(((state.boat.until - state.clock) / 60).rounded())))]) }
         case .searchRoger:
             if let p = state.plan, [.preparing, .transit].contains(state.boat.phase) { say("searchRoger", ["pattern": Self.word(p.kind), "time": Clock.text(state.clock + timing(p).transit)]) }
         case .returning: say("returning")

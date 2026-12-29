@@ -52,6 +52,13 @@ Heather asked for and approved these on December 28, 2026.
 | The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
 | The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
+| Its log takes today's names, so one case never mixes two stations | Heather, December 29, 2026: "Mix of station sable and ludington in first mission" | `Script.swift` |
+| Every call plays by itself, in and out, one after another. Fast time no longer cuts off a call | Heather: "Messages should auto play audio as they come in or go out" | `RadioVoice.swift` |
+| Words appear as they are said, and the page follows them. On a repeat the words ahead are faint | Heather: "Should scroll text with live audio" | `Display.swift` |
+| An order or a reply starts a paused clock | Otherwise nobody can answer | `GameModel.swift` |
+| Nobody says what the crew is wearing | Heather: "Uniforms don't need to be said as being worn" | `Script.swift` |
+| County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
+| Victor Sierra's first leg points down the expected drift, or north if there is almost none. A second one in a row is turned 30° right | The search guide in `SOURCES.md` | `Game.swift` |
 
 ## Planned for later: iPad
 
