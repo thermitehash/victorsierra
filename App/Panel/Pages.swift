@@ -107,7 +107,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("The coastline is real. The station, crews, vessels and cases are fictional. This game is not affiliated with or endorsed by the United States Coast Guard or any agency.")
+                Text("The coastline is real. The station, crews, vessels and cases are fictional. This game is not affiliated with or endorsed by any government agency.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

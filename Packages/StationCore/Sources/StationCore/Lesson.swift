@@ -26,14 +26,14 @@ public struct Lesson: Identifiable, Sendable {
             "Start with the last place we know they were. Note the time. Everything after that is drift.",
             "Wind moves them. Current moves them. Add both to that last place and you have your best estimate. That is the datum. It is the small square on your chart.",
             "An empty kayak rides high. The wind pushes it faster than a person in the water. So the paddler is usually behind it, upwind.",
-        ], sources: ["Leeway table", "Coast Guard Auxiliary SAR guide"], priority: { _, _ in 60 }, here: { g, _ in
+        ], sources: ["Leeway table", "SAR guide 070-11"], priority: { _, _ in 60 }, here: { g, _ in
             g.datum.map { "The kayak was found at \(Clock.text(g.kayak.time)). The datum is now \(miles($0.distance(to: g.kayak.position))) miles from there." }
         }),
         Lesson(id: "pattern", title: "Which pattern to use", steps: [
             "Small area, good position. Use a Victor Sierra. It crosses the center three times. That is where they are most likely to be.",
             "Small area, some doubt. Use an expanding square. It starts at the center and works outward.",
             "Large area, rough position. Use parallel tracks. The lanes are even. Every part of the area gets the same coverage.",
-        ], sources: ["Coast Guard Auxiliary SAR guide"], priority: { _, p in p == nil ? 50 : 55 }, here: { g, _ in
+        ], sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 50 : 55 }, here: { g, _ in
             g.likelySize.map { "The likely area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
         }),
         Lesson(id: "lanes", title: "How far apart to search", steps: [
@@ -47,7 +47,7 @@ public struct Lesson: Identifiable, Sendable {
             "You searched and found nothing. That is still information. They are less likely to be in that water. The best place to look has moved.",
             "Searched does not mean empty. A boat can pass close to a person and not see them.",
             "If you still trust the position, search it again. Turn the second Victor Sierra thirty degrees to the right. The new legs fall between the old ones.",
-        ], sources: ["Coast Guard Auxiliary SAR guide", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
+        ], sources: ["SAR guide 070-11", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
             "If they're in the water, your searching so far had a \(Int((g.searched * 100).rounded()))% chance of finding them."
         }),
         Lesson(id: "phone", title: "Reading a phone location", steps: [

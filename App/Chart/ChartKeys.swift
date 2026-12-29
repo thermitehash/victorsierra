@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// The two rubber keys on the chart's right edge: slide the radio away or back, and return to the last event.
+struct ChartKeys: View {
+    @Environment(GameModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let tone = Tone(night: model.isNight(system: scheme == .dark)), call = model.missedCall
+        if model.canPutRadioAway {
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 6) {
+                    if let call { callTag(call, tone) }
+                    key(model.radioIsAway ? "chevron.left" : "chevron.right", tone, lit: call != nil, id: "radio", name: model.radioIsAway ? "Bring the radio back" : "Slide the radio away") { model.toggleRadio() }
+                }
+                key("scope", tone, lit: !model.centered, id: "recenter", name: model.centered ? "Show the whole search" : "Return to the last event") { model.recenter() }
+            }
+            .padding(.top, 14).padding(.trailing, 10)
+        }
+    }
+    private func key(_ symbol: String, _ tone: Tone, lit: Bool, id: String, name: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(lit ? tone.amber : tone.legend.opacity(0.85)).frame(width: 40, height: 40)
+        }
+        .buttonStyle(Pressed(corner: 8)).background(rubber).frame(width: 44, height: 44)
+        .accessibilityLabel(name).accessibilityIdentifier(id)
+    }
+    /// A small sign that somebody is on the radio. A tap brings it back.
+    private func callTag(_ who: String, _ tone: Tone) -> some View {
+        Button { model.toggleRadio() } label: {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("CALL").font(.radio(11, bold: true)).foregroundStyle(tone.amber)
+                Text(who).font(.radio(14, bold: true)).foregroundStyle(tone.legend).lineLimit(1)
+            }
+            .padding(.horizontal, 10).frame(height: 40)
+        }
+        .buttonStyle(Pressed(corner: 8)).background(rubber)
+        .overlay { Glow(color: tone.amber).allowsHitTesting(false) }
+        .accessibilityLabel("Call from \(who.capitalized). Bring the radio back").accessibilityIdentifier("call")
+    }
+    private var rubber: some View {
+        RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.09, blue: 0.095))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.13), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.35), radius: 3, x: 1, y: 2)
+    }
+}

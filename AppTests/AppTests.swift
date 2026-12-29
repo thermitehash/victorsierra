@@ -8,29 +8,62 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 4)
+        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 10)
         for l in ["sea", "water-mask"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
-        XCTAssertEqual(Art.load("chart-base", "jpg").size.width, 3513, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
+        XCTAssertEqual(Art.load("chart-0-0-0", "jpg").size.width, 2749, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
     func testChartArtLinesUpWithTheRules() {
-        // The art is 895 by 822 cells of 50 m; the rules grid covers the same ground.
-        XCTAssertEqual(SeaChart.ludington.width, 44750, accuracy: 100); XCTAssertEqual(SeaChart.ludington.height, 41100, accuracy: 100)
+        // The art and the rules grid cover the same ground.
+        let c = SeaChart.ludington
+        XCTAssertEqual(c.width * Viewport.base, Art.printed.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.printed.height, accuracy: 3)
         var v = Viewport(); let s = CGSize(width: 500, height: 393); v.settle(s)
         let p = v.position(CGPoint(x: 120, y: 60), s), q = v.point(p, s)
         XCTAssertEqual(q.x, 120, accuracy: 1e-6); XCTAssertEqual(q.y, 60, accuracy: 1e-6)
     }
+    func testEveryChartTileIsInTheApp() {
+        for level in [1, 2] {
+            let a = Tile.across[level]!, tiles = Tile.needed({ var v = Viewport(); v.zoom = level == 1 ? 0.3 : 0.7; return v }(), CGSize(width: 500, height: 393), CGSize(width: 852, height: 393))
+            XCTAssertFalse(tiles.isEmpty); XCTAssertLessThan(tiles.count, 20); XCTAssertTrue(tiles.allSatisfy { $0.level == level })
+            for x in 0..<Int((Art.printed.width / a).rounded(.up)) { for y in 0..<Int((Art.printed.height / a).rounded(.up)) {
+                let t = Tile(level: level, column: x, row: y); XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: "jpg"), t.name)
+            } }
+        }
+    }
+    func testTheRadioSlidesAwayAndSaysWhoIsCalling() {
+        let m = GameModel(store: store(), arguments: []); m.toggleRadio(); XCTAssertFalse(m.radioIsAway, "the menus need it")
+        m.newCase(); XCTAssertNotNil(m.game?.state.prompt); m.toggleRadio()
+        XCTAssertTrue(m.radioIsAway); XCTAssertEqual(m.missedCall, "SECOND WIND")
+        m.toggleRadio(); XCTAssertFalse(m.radioIsAway); XCTAssertNil(m.missedCall)
+        m.toggleRadio(); m.suspend(); XCTAssertNotNil(m.review); XCTAssertFalse(m.radioIsAway, "the review needs it")
+    }
+    func testTheChartGoesToTheLastEvent() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.focus, .kayak)
+        XCTAssertEqual(GameModel(store: store(), arguments: ["-scene", "phone"]).focus, .phone); XCTAssertEqual(GameModel(store: store(), arguments: ["-scene", "bearings"]).focus, .bearings)
+        // A phone is shown as its whole area, never as a point.
+        let p = GameModel(store: store(), arguments: ["-scene", "phone"]), a = p.game!.phoneAreas.last!, pts = p.places(.phone)!.points
+        XCTAssertGreaterThanOrEqual(pts.map { $0.distance(to: a.center) }.max()!, a.radius - 1)
+        var v = Viewport(); let s = CGSize(width: 500, height: 393); v.show(pts, least: 6000, in: s)
+        for q in pts { XCTAssertTrue(CGRect(origin: .zero, size: s).contains(v.point(q, s))) }
+    }
     func testBoatsTurnIntoSymbolsWhenZoomedOut() {
         XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
+        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
     }
     func testDepthsNeverCrowdAndMatchTheRules() {
-        XCTAssertGreaterThan(Sounding.all.count, 3000)
-        for z in [0.5, 1, 2, 3.2] {
-            let d = Sounding.all.filter { $0.zoom <= z }; XCTAssertGreaterThan(d.count, 100)
-            for (i, a) in d.enumerated() { for b in d[(i + 1)...] where hypot(a.x - b.x, a.y - b.y) * z < 34 { XCTFail("crowded at \(z)") } }
+        XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())
+        struct Square: Hashable { let x: Int, y: Int }
+        for z in [0.16, 0.5, 1, 2, 3.2] {
+            let gap = 34 / z; var near: [Square: [Sounding]] = [:], count = 0
+            for a in Sounding.all where a.zoom <= z {
+                let q = Square(x: Int(a.x / gap), y: Int(a.y / gap)); count += 1
+                for x in q.x - 1...q.x + 1 { for y in q.y - 1...q.y + 1 { for b in near[Square(x: x, y: y)] ?? [] where hypot(a.x - b.x, a.y - b.y) < gap { XCTFail("crowded at \(z)") } } }
+                near[q, default: []].append(a)
+            }
+            XCTAssertGreaterThan(count, 100)
         }
         for s in Sounding.all.prefix(300) {
-            let p = Vec(s.x / Viewport.base, SeaChart.ludington.height - s.y / Viewport.base), feet = SeaChart.ludington.depth(p) * 3.28084
+            let c = SeaChart.ludington.corner, p = Vec(c.x + s.x / Viewport.base, c.y - s.y / Viewport.base), feet = SeaChart.ludington.depth(p) * 3.28084
             XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
         }
     }

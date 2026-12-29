@@ -13,22 +13,22 @@ enum Art {
         let w = sheet.width / columns, h = sheet.height / rows
         return (0..<(columns * rows)).compactMap { sheet.cropping(to: CGRect(x: $0 % columns * w, y: $0 / columns * h, width: w, height: h)).map { Image(decorative: $0, scale: 3) } }
     }
-    static let chart = Image(uiImage: load("chart-base", "jpg")), water = Image(uiImage: load("water-mask", "png")), sea = Image(uiImage: load("sea", "png"))
+    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), water = Image(uiImage: load("water-mask", "png")), sea = Image(uiImage: load("sea", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
-    /// The size of the printed chart, in chart points.
-    static let printed = CGSize(width: 1171.9, height: 1076.3)
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
     static let kayak = [false: frames("kayak-sea-day", 10, 4), true: frames("kayak-sea-night", 10, 4)]
     static let wake = frames("wake", 16, 1)
     /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
-    struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint }
-    static let names = [
-        Name(image: Image(uiImage: load("name-lake-michigan", "png")), at: CGPoint(x: 250, y: 130), size: CGSize(width: 350, height: 80), anchor: CGPoint(x: 175, y: 32)),
-        Name(image: Image(uiImage: load("name-big-sable", "png")), at: CGPoint(x: 849.2, y: 326.8), size: CGSize(width: 114, height: 30), anchor: CGPoint(x: 2, y: 20)),
-        Name(image: Image(uiImage: load("name-hamlin-lake", "png")), at: CGPoint(x: 956.9, y: 357.9), size: CGSize(width: 64, height: 34), anchor: CGPoint(x: 32, y: 14)),
-        Name(image: Image(uiImage: load("name-ludington", "png")), at: CGPoint(x: 978.6, y: 624.8), size: CGSize(width: 90, height: 30), anchor: CGPoint(x: 0, y: 28)),
-    ]
+    struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
+    private struct Names: Decodable {
+        struct Entry: Decodable { let file: String, x: Double, y: Double, width: Double, height: Double, anchorX: Double, anchorY: Double, zoom: Double }
+        let width: Double, height: Double, names: [Entry]
+    }
+    private static let list: Names? = Bundle.main.url(forResource: "names", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Names.self, from: $0) }
+    static let names = (list?.names ?? []).map { Name(image: Image(uiImage: load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }
+    /// The size of the printed chart, in chart points.
+    static let printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
     static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
     static let light = [false: Image(uiImage: load("light-day", "png")), true: Image(uiImage: load("light-night", "png"))]
     static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
@@ -43,12 +43,19 @@ struct Viewport: Equatable {
     var scale: Double { Self.base * zoom }
     func point(_ p: Vec, _ s: CGSize) -> CGPoint { CGPoint(x: s.width / 2 + (p.x - center.x) * scale, y: s.height / 2 - (p.y - center.y) * scale) }
     func position(_ q: CGPoint, _ s: CGSize) -> Vec { Vec(center.x + (q.x - s.width / 2) / scale, center.y - (q.y - s.height / 2) / scale) }
+    /// Fit these places in the window with some room round them, and never less than `least` metres across.
+    mutating func show(_ p: [Vec], least: Double, in s: CGSize) {
+        let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
+        center = Vec((l + r) / 2, (b + t) / 2)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), s.height / (max(t - b, least) * 1.4)) / Self.base, 0.3), 1.9)
+        settle(s)
+    }
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
         let c = SeaChart.ludington
-        zoom = min(max(zoom, max(s.width / (c.width * Self.base), s.height / (c.height * Self.base)) * 1.002), 3.2)
+        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), 3.2)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
-        center.x = min(max(center.x, w), c.width - w - 60); center.y = min(max(center.y, h), c.height - h)
+        center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
     }
 }
 
@@ -63,42 +70,32 @@ extension Font {
     static func radio(_ size: CGFloat, bold: Bool = false) -> Font { .custom(bold ? "BarlowSemiCondensed-SemiBold" : "BarlowSemiCondensed-Medium", fixedSize: size) }
 }
 
+/// The chart under the glass. It is drawn as wide as `full`, behind the radio, but the window to look through is `size`.
 struct ChartView: View {
-    let size: CGSize
+    let size: CGSize, full: CGSize
     @Environment(GameModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var lessMotion
     @State private var view = Viewport()
-    /// The point of the wave pattern under the middle of the window. Waves stop growing past a zoom of 1.25, so it follows pans, not the chart.
-    @State private var swell = CGPoint.zero
     @State private var dragStart: Viewport?
     @State private var pinchStart: Viewport?
     @State private var movingPlan = false
-    @State private var framed: UInt64?
 
     var body: some View {
-        let night = model.isNight(system: scheme == .dark)
-        ZStack {
-            sheet(Art.chart)
-            SeaLayer(model: model, mask: sheet(Art.water), size: size, origin: swell, zoom: view.zoom, still: still)
-            Print(view: view, size: size)
-            Canvas { c, s in Plot(model: model, view: view, night: night, still: still).drawInk(&c, s) }
-            lamp(night)
-            Canvas { c, s in Plot(model: model, view: view, night: night, still: still).drawPieces(&c, s) }
-        }
-        .frame(width: size.width, height: size.height)
+        ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
-        .onTapGesture(count: 2) { withAnimation(.easeOut(duration: 0.25)) { frameCase() } }
+        .onTapGesture(count: 2) { look(at: .search) }
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } }
-        .onAppear { frameCase() }
-        .onChange(of: model.game?.state.seed) { frameCase() }
-        .onChange(of: model.review) { withAnimation(.easeInOut(duration: 0.6)) { frameCase() } }
-        .onChange(of: size) { view.settle(size) }
-        .onChange(of: view) { old, new in
-            let k = Viewport.base * new.zoom / SeaLook.waveScale(new.zoom), d = new.center - old.center
-            swell.x += d.x * k; swell.y -= d.y * k
-        }
+        .onAppear { look(at: model.focus, slowly: false); zoomForPictures() }
+        .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
+        .onChange(of: model.review) { look(at: .search) }
+        .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
+        // An event moves the chart, but never out from under a finger or a plan being drawn. The key then glows instead.
+        .onChange(of: model.events) { if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
+        .onChange(of: model.isPlanning) { _, on in if on, let d = model.draft { move { $0.show(d.path.map { $0 + d.center }, least: 6000, in: size) }; model.centered = false } }
+        // The chart stays put on the table while the radio slides over it.
+        .onChange(of: size) { old, new in view.center.x += (new.width - old.width) / 2 / view.scale; view.settle(size) }
         .accessibilityElement()
         .accessibilityLabel("Chart of Lake Michigan off Ludington")
         .accessibilityValue(spokenSummary)
@@ -106,19 +103,21 @@ struct ChartView: View {
     }
 
     private var still: Bool { lessMotion || ProcessInfo.processInfo.isLowPowerModeEnabled }
-    /// One printed layer, over the whole chart.
-    private func sheet(_ i: Image) -> some View {
-        let o = view.point(Vec(0, SeaChart.ludington.height), size), w = 44750 * view.scale, h = 41100 * view.scale
-        return i.resizable().interpolation(.high).frame(width: w, height: h).position(x: o.x + w / 2, y: o.y + h / 2)
+    private func move(slowly: Bool = true, _ change: (inout Viewport) -> Void) {
+        var v = view; change(&v)
+        if slowly, !lessMotion { withAnimation(.easeInOut(duration: 0.6)) { view = v } } else { view = v }
     }
-    /// Daylight from the window, or the desk lamp at night.
-    @ViewBuilder private func lamp(_ night: Bool) -> some View {
-        if night {
-            RadialGradient(stops: [.init(color: Color(red: 0.86, green: 0.70, blue: 0.56), location: 0), .init(color: Color(red: 0.66, green: 0.56, blue: 0.50), location: 0.42), .init(color: Color(red: 0.33, green: 0.34, blue: 0.40), location: 1)],
-                           center: UnitPoint(x: 0.36, y: 0.30), startRadius: 0, endRadius: size.width * 0.72).blendMode(.multiply).allowsHitTesting(false)
-        } else {
-            LinearGradient(colors: [.white, Color(red: 0.95, green: 0.94, blue: 0.93), Color(red: 0.87, green: 0.87, blue: 0.88)], startPoint: .topLeading, endPoint: .bottomTrailing).blendMode(.multiply).allowsHitTesting(false)
-        }
+    private func look(at f: Focus, slowly: Bool = true, tapped: Bool = false) {
+        guard let (p, least) = model.places(f) else { if model.game == nil { move(slowly: slowly) { $0 = Viewport(); $0.settle(size) } }; return }
+        move(slowly: slowly) { $0.show(p, least: least, in: size) }
+        model.centered = f == model.focus
+    }
+    /// "-zoom 1.25" for screenshots: the boat, that close.
+    private func zoomForPictures() {
+        #if DEBUG
+        let z = UserDefaults.standard.double(forKey: "zoom")
+        if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position; view.settle(size) }
+        #endif
     }
 
     private var drag: some Gesture {
@@ -131,6 +130,7 @@ struct ChartView: View {
                     }
                 }
                 guard let d = dragStart, pinchStart == nil else { return }
+                if !movingPlan { model.centered = false }
                 if movingPlan { moveDraft(to: view.position(g.location, size)); return }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
@@ -139,7 +139,7 @@ struct ChartView: View {
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { g in
-                if pinchStart == nil { pinchStart = view }
+                if pinchStart == nil { pinchStart = view; model.centered = false }
                 guard let p = pinchStart else { return }
                 let fixed = p.position(g.startLocation, size)
                 view.zoom = p.zoom * g.magnification; view.settle(size)
@@ -150,24 +150,6 @@ struct ChartView: View {
     private func moveDraft(to p: Vec) {
         guard var d = model.draft, let g = model.game else { return }
         d.center = p; d.reference = g.clock; model.draft = d
-    }
-    /// Show the whole search: station, kayak and likely area.
-    private func frameCase() {
-        guard let g = model.game else { view = Viewport(); view.settle(size); return }
-        var pts = [g.kayak.position]
-        if let a = g.probabilityMap?.area90.joined() { pts += a }
-        if let r = g.revealed { pts += r.track + r.kayakTrack }
-        pts.append(g.state.boat.position)
-        let x = pts.map(\.x), y = pts.map(\.y)
-        let w = max(x.max()! - x.min()!, 3000), h = max(y.max()! - y.min()!, 3000)
-        view.center = Vec((x.max()! + x.min()!) / 2, (y.max()! + y.min()!) / 2)
-        view.zoom = min(size.width / (w * 1.35), size.height / (h * 1.4)) / Viewport.base
-        view.zoom = min(max(view.zoom, 0.5), 1.9)
-        #if DEBUG
-        let z = UserDefaults.standard.double(forKey: "zoom")        // "-zoom 1.25" for screenshots: the boat, that close
-        if z > 0 { view.zoom = z; view.center = g.state.boat.position }
-        #endif
-        view.settle(size)
     }
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }

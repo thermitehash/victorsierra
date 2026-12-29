@@ -201,9 +201,11 @@ struct Plot {
     private var stationSpot: Vec { Place.station + Vec(1100, 60) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.beat
-        func stand(_ i: Image, _ p: Vec, _ size: CGFloat) { let q = view.point(p, s); c.draw(i, in: CGRect(x: q.x - size / 2, y: q.y - size / 2, width: size, height: size)) }
-        stand(Art.light[night]!, Place.bigSablePoint + Vec(150, -80), 80)
-        stand(Art.station[night]!, stationSpot, 80)
+        // Far out there is no room for the models, so only the printed marks stay.
+        c.drawLayer { l in
+            l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
+            for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+        }
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)

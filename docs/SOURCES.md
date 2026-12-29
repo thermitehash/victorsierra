@@ -6,7 +6,7 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 
 | What | Value | Source | Rechecked |
 | --- | --- | --- | --- |
-| Water depths | 100 m grid | NOAA BlueTopo tile BC25V276 (16 m) and 21 tiles at 4 m, from the public bucket `noaa-ocs-nationalbathymetry-pds` | Yes |
+| Water depths | 100 m grid | NOAA BlueTopo, 95 tiles at 4 m and 3 at 16 m, from the public bucket `noaa-ocs-nationalbathymetry-pds` | Yes |
 | Lake level used for depths | 176.6 m NAVD88 | Estimate for a summer level | Guess |
 | Shoreline and hills | Zoom 12 | Terrain Tiles, `elevation-tiles-prod` | Yes |
 | Water temperature and wind by month | Table in `Tuning.climate` | Sampled from NOAA's Lake Michigan-Huron forecast model (LMHOFS), station 45024, 2025-26, 241 files | Sampled in an earlier session |
@@ -40,6 +40,8 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Lessons: which pattern to use, turning a second Victor Sierra 30° right | `Lesson.swift` | [Coast Guard Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
 | Lessons: more coverage helps less and less | `Lesson.swift` | [Search theory report](https://apps.dtic.mil/sti/pdfs/ADA397065.pdf) | Yes |
 | Symbols for the rescue boat, the kayak and the search route | Search and rescue vessel, event mark, monitored route | [IMO SN.1/Circ.243/Rev.2](https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/IMO%20Documents%20related%20to/SN.1-Circ.243-Rev.2%20+%20Corr.1.pdf). Our own drawings. The colors are ours | Text only, not its drawings |
+| Places of the lights | Five on the chart | Wikipedia: [Little Sable Point](https://en.wikipedia.org/wiki/Little_Sable_Point_Light), [Manistee](https://en.wikipedia.org/wiki/Manistee_Pierhead_lights), [Manitowoc](https://en.wikipedia.org/wiki/Manitowoc_Breakwater_Light) | Yes |
+| Places of the town names | `make_chart.py` | Placed from memory, for lettering only | Guess |
 | Look of the waves, rocking and wake for each sea state | `Sea.swift` | Tuned by eye. Drawn for looks, not to the chart's scale | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 

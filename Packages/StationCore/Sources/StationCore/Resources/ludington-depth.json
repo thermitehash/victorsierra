@@ -1,8 +1,10 @@
 {
- "width": 448,
- "height": 411,
+ "width": 1400,
+ "height": 1222,
  "cellMetres": 100.0,
- "north": 44.17,
- "west": -86.92,
- "note": "Row 0 is the northern edge. Int16 little endian, decimetres of water below 176.6 m NAVD88, 0 is land."
+ "north": 44.549769618430524,
+ "west": -87.80051461364471,
+ "originX": 70400.0,
+ "originY": 38900.0,
+ "note": "Row 0 is the northern edge. Int16 little endian, decimetres of water below 176.6 m NAVD88, 0 is land. originX and originY: how far the origin of every position lies east and north of the south-west corner, in metres."
 }

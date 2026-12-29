@@ -21,6 +21,9 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue(ready); order.tap()
         XCTAssertTrue(app.staticTexts["chance"].waitForExistence(timeout: 5)); primary.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
+        // Put the radio away and bring it back.
+        app.buttons["radio"].tap(); app.buttons["recenter"].tap(); XCTAssertFalse(secondary.exists && secondary.isHittable)
+        app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5)); sleep(1); XCTAssertTrue(secondary.isHittable)
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(primary.waitForExistence(timeout: 20)); XCTAssertEqual(primary.label, "CONTINUE")

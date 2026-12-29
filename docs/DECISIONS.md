@@ -42,6 +42,13 @@ Heather asked for and approved these on December 28, 2026.
 | Waves move in real seconds, also in fast time, and stop on pause, with Reduce Motion or in Low Power Mode | Sped-up waves flicker | `Sea.swift` |
 | The kayak symbol marks where it was reported, not where it is now | Rule 3 | `Plot.swift` |
 | Depths, names, lights, the compass rose and the boats keep one size at every zoom. More depths appear as you zoom in | Heather: "Depth map markers should stay same font size on zoom. Same with other markers." | `Print.swift`, `tools/chart/make_chart.py` |
+| Waves are locked to the chart and zoom with it. Close in, a finer set of waves takes over | Heather: "Zooming in and out looks really weird when the wave layer doesn't change size" | `Sea.swift`, `Sea.metal` |
+| The chart covers the whole width of Lake Michigan, from Manitowoc to Ludington and from Sheboygan to Arcadia. Cases still begin near Ludington | Heather: "Map should be more expansive in all directions" | `tools/chart/make_grid.py`, `ChartSheet.swift` |
+| An event with a place moves the chart to it. The target key returns to the last event, and a second press shows the whole search. While you plan, the chart holds still and the key glows | Heather: "Auto zoom should zoom to event or return to last event" | `GameModel.swift`, `ChartView.swift` |
+| An event shows only what the station was told, such as the whole phone circle | Rule 3 | `GameModel.swift` |
+| No title on the chart. The compass shows only while planning a search or while a bearing is news | Heather: "Map doesn't need title or permanent compass" | `Print.swift`, `GameModel.swift` |
+| The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
+| The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 
 ## Planned for later: iPad
