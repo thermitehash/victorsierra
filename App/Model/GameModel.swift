@@ -695,6 +695,8 @@ enum AppInfo {
     static let edition = Edition.phone
     /// The recordings live in a private repository and are added when a TestFlight build is made.
     static let hasVoices = RadioVoice.hasRecordings
+    /// The App Store name (Heather, December 30, 2026). Under the icon it stays "Victor Sierra", so it isn't cut off.
+    static let storeName = "Victor Sierra: Adrift"
     /// THE ONE PLACE FOR THE GAME'S LINK, sent along with a shared picture. Leave it nil until the App Store page exists.
     static let gameLink: URL? = nil
     /// A copy from TestFlight or Xcode, where a tester may pick the kind of case. Never true in the App Store version.
