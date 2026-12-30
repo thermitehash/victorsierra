@@ -1,16 +1,17 @@
 import SwiftUI
 import StationCore
 
-/// The career pages on the radio's screen.
+/// What the career pages say.
 struct CareerPages: View {
     let page: CareerPage, tone: Tone
+    /// Off where the page's name stands beside it.
+    var hasHead = true
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .map: head("CAREER", "Tap a place on the map"); Hub(tone: tone)
+        case .map, .letter: EmptyView()        // the map by itself, and `BoardStage`
         case .posting(let id): head("POSTING", nil); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
-        case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
         case .special(let id): head("SPECIAL EVENT", nil); SpecialPage(event: .byID(id), tone: tone)
         case .year(let y): head(y == model.thisYear ? "YOUR YEAR" : "YOUR YEAR, \(y)", flags(y)); YearPage(year: y, tone: tone)
@@ -18,11 +19,11 @@ struct CareerPages: View {
         }
     }
     private func flags(_ y: Int) -> String { "\(model.eventLog.year(y, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags" }
-    private func head(_ t: String, _ side: String?) -> some View {
-        VStack(spacing: 5) {
+    @ViewBuilder private func head(_ t: String, _ side: String?) -> some View {
+        if hasHead { VStack(spacing: 5) {
             HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let side { Text(side).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true)).lineLimit(1)
             Rectangle().fill(tone.line).frame(height: 1)
-        }.padding(.horizontal, 9).padding(.top, 8)
+        }.padding(.horizontal, 9).padding(.top, 8) }
     }
 }
 
@@ -40,8 +41,6 @@ extension ServiceRecord {
         if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets in \(count(n, "case"))." }
         return rank.next == nil ? "You hold the highest rank in the game." : "The \(rank.next!.name.lowercased()) board comes in a later version. Your time in rank already counts."
     }
-    /// The same in one sentence, for the first page.
-    var nextBoardShort: String { nextBoard.replacingOccurrences(of: " Your time in rank already counts.", with: "") }
 }
 
 /// The metal device of a rank. Only ranks already earned are ever shown.
@@ -52,27 +51,6 @@ struct Insignia: View {
         // The eagle is wide, so it is drawn less tall to sit well beside the others.
         Self.pictures[rank]!.resizable().scaledToFit().frame(height: height * (rank == .captain ? 0.62 : 1)).frame(height: height)
             .accessibilityElement().accessibilityLabel(rank.insignia).accessibilityIdentifier("insignia-\(rank)")
-    }
-}
-
-private struct Hub: View {
-    let tone: Tone
-    @Environment(GameModel.self) private var model
-    var body: some View {
-        let s = model.service
-        ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 7) { Insignia(rank: s.rank, height: 30); Text(s.rank.name).font(.radio(18, bold: true)).fixedSize(horizontal: false, vertical: true) }
-                Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
-                if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
-                Row(title: "This week: \(model.event.name)", note: note(model.status(of: model.thisWeek)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
-                Row(title: "Your year: \(model.eventLog.year(model.thisYear, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags", note: "Every weekly case you finish adds a flag.", tone: tone, id: "hub-year") { model.screen = .career(.year(model.thisYear)) }
-                Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
-            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }.modifier(MoreBelow())
-    }
-    private func note(_ s: EventLog.Status) -> String {
-        switch s { case .ready: "One case, one play."; case .playing: "Your case is waiting for you."; case .done(let n): "You scored \(n) of 100. A new case comes on Monday."; default: "" }
     }
 }
 
@@ -131,11 +109,12 @@ private struct ServicePage: View {
                     Text("THIS YEAR").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
                     ForEach(s.standing, id: \.skill) { x in
                         VStack(spacing: 2) {
-                            HStack { Text(x.skill.name); Spacer(); Text("\(Int((x.share * 100).rounded()))%").font(.radio(13.5, bold: true)) }.font(.radio(13.5))
+                            HStack { Text(x.skill.name); Spacer(); Text(Verdict(x.share).rawValue).font(.radio(13.5, bold: true)) }.font(.radio(13.5))
                             GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * x.share) } }.frame(height: 4)
                         }.accessibilityElement(children: .combine)
                     }
                 }
+                Row(title: "Your year of flags", note: "\(model.eventLog.year(model.thisYear, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags, one for each weekly event you finish", tone: tone, id: "service-year") { model.screen = .career(.year(model.thisYear)) }
                 Row(title: "Past cases", note: count(model.career.records.count, "case"), tone: tone, id: "cases") { model.screen = .record }
                 ForEach(s.letters.reversed()) { l in Row(title: l.isPromoted ? "Promoted to \(l.rank.name)" : "Not selected for \(l.rank.name)", note: "Board letter, after \(count(l.atCase, "case"))", tone: tone, id: "letter-\(l.atCase)") { model.screen = .career(.letter(l.atCase)) } }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
@@ -144,31 +123,6 @@ private struct ServicePage: View {
     private func served(_ months: Int) -> String {
         let y = months / 12, m = months % 12
         return y == 0 ? count(m, "month") : m == 0 ? count(y, "year") : "\(count(y, "year")), \(count(m, "month"))"
-    }
-}
-
-private struct LetterPage: View {
-    let letter: BoardLetter?, tone: Tone
-    var body: some View {
-        ScrollView {
-            if let l = letter {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(alignment: .center, spacing: 10) {
-                        // Only a promotion shows the new insignia. A letter that says no doesn't dangle it.
-                        if l.isPromoted { Insignia(rank: l.rank, height: 60) }
-                        Text(l.opening).font(.radio(15.5)).fixedSize(horizontal: false, vertical: true)
-                    }
-                    // The reason comes first when the answer is no.
-                    if l.isPromoted { part("WHAT HELPED", l.helped) }
-                    part("WHAT HELD YOU BACK", l.heldBack); part("WHAT WOULD HELP", l.advice)
-                    if !l.isPromoted { part("WHAT HELPED", l.helped) }
-                    Text(BoardLetter.closing).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
-                }.padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }.modifier(MoreBelow()).accessibilityIdentifier("letter")
-    }
-    @ViewBuilder private func part(_ title: String, _ lines: [String]) -> some View {
-        if !lines.isEmpty { VStack(alignment: .leading, spacing: 1) { Text(title).font(.radio(12, bold: true)).foregroundStyle(tone.amber); ForEach(lines, id: \.self) { Text($0).font(.radio(14)).fixedSize(horizontal: false, vertical: true) } } }
     }
 }
 
@@ -212,23 +166,17 @@ extension GameModel {
         func back(_ to: Screen) -> CareerKey { CareerKey(id: "back", title: "BACK") { self.screen = to } }
         switch p {
         case .map: return [back(.home)]
-        case .service: return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
-        case .letter: return [CareerKey(id: "go", title: "DONE", main: true) { self.screen = .career(.map) }]
+        case .service: return [back(.home), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
+        case .letter: return [back(.career(.service))]        // `BoardStage` has its own keys
         case .posting(let id):
             let x = Posting.byID(id)
-            switch service.status(of: x) {
-            case .here: return [back(.career(.map)), CareerKey(id: "go", title: careerCaseWaits ? "CONTINUE" : "NEW CASE", main: true) { self.playCareer() }]
-            case .open: return [back(.career(.map)), CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: service.mayMove) { self.move(to: x) }]
-            default: return [back(.career(.map))]
-            }
+            return [back(.career(.map))] + (service.status(of: x) == .open ? [CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: service.mayMove) { self.move(to: x) }] : [])
         case .special: return [back(.career(.map))]
-        case .year(let y):
-            return [back(.career(y == thisYear ? .map : .year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
-                + (y == thisYear && canPlay(thisWeek) ? [CareerKey(id: "go", title: "PLAY", main: true) { self.screen = .career(.event) }] : [])
+        case .year(let y): return [back(.career(y == thisYear ? .service : .year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
         case .flags(let y): return [back(.career(.year(y)))]
         case .event:
             let s = status(of: thisWeek)
-            return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
+            return [back(eventFromMap ? .career(.map) : .home), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
                 + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.playEvent(self.thisWeek) }] : [])
         }
     }

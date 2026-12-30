@@ -1,35 +1,15 @@
 import SwiftUI
 import StationCore
 
-struct Home: View {
-    let tone: Tone
-    @Environment(GameModel.self) private var model
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("VICTOR SIERRA").font(.radio(30, bold: true)).foregroundStyle(tone.amber).accessibilityAddTraits(.isHeader)
-            Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
-            Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
-            if model.hasCase, let g = model.game {
-                Text(model.isEvent ? "THIS WEEK'S EVENT" : "CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
-            } else if model.career.records.isEmpty {
-                Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
-            } else {
-                Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); HStack(spacing: 7) { Insignia(rank: model.service.rank, height: 22); Text(model.service.rank.name).font(.radio(16, bold: true)) }.accessibilityElement(children: .combine)
-                Text(model.career.unread != nil ? "The promotion board has written to you. Open CAREER to read it." : model.service.nextBoardShort).font(.radio(15))
-            }
-            Spacer(minLength: 4)
-            Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)
-        }.padding(9).frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-/// The parts of a review, with their points.
+/// The parts of a review, each with a word for how well it went and a bar for how much of it was earned.
 struct Grades: View {
     let items: [Review.Item], tone: Tone
     var body: some View {
         ForEach(items, id: \.title) { i in
+            let share = Double(i.points) / Double(max(i.outOf, 1))
             VStack(alignment: .leading, spacing: 0) {
-                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text("\(i.points)/\(i.outOf)").font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text(Verdict(share).rawValue).font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * share) } }.frame(height: 3).padding(.vertical, 2).accessibilityHidden(true)
                 Text(i.note).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -61,6 +41,7 @@ struct ReviewView: View {
                     Text(o.ending(g.state.kind)).font(.radio(15))
                     Accounts(all: r.accounts ?? [], tone: tone)
                     HStack(alignment: .firstTextBaseline) { Text("\(r.score)").font(.radio(30, bold: true)).foregroundStyle(tone.amber); Text("of 100. \(r.summary).").font(.radio(14, bold: true)) }
+                    if !model.isEvent { Text(model.stationIsDone ? "Passed. That was the last case at this station." : r.verdict).font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("verdict") }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)
                     if g.revealed != nil || g.state.kind == .overdue { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }

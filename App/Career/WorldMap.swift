@@ -5,7 +5,9 @@ import StationCore
 struct WorldView: Equatable {
     static let art = CGSize(width: 3344, height: 2354), west = 131.0, east = 319.0, north = 71.0
     /// 1 fits the whole map to the window. The middle is in pixels of the picture.
-    var zoom = 1.0, middle = CGPoint(x: art.width / 2, y: art.height / 2)
+    var zoom = 1.0, middle = CGPoint(x: art.width / 2, y: 956)        // from Alaska down to Guam
+    /// How much of the window's right side a page covers, in points. The map can be moved further, so what is behind the page can be brought out.
+    var aside = 0.0
     /// About 300 km across on a phone: one station and its coast.
     static let closest = 40.0
 
@@ -28,11 +30,16 @@ struct WorldView: Equatable {
         let k = scale(s), w = full.width / k, h = full.height / k
         return CGRect(x: middle.x - s.width / 2 / k, y: middle.y - s.height / 2 / k, width: w, height: h).insetBy(dx: -w * more, dy: -h * more).intersection(CGRect(origin: .zero, size: Self.art))
     }
+    /// Moves a place out from under the page beside the map, or back in from an edge.
+    mutating func show(_ p: CGPoint, _ s: CGSize) {
+        let q = point(p, s), left = 110.0, right = max(s.width - aside - 40, left + 1), top = 50.0, bottom = s.height - 50, k = scale(s)
+        middle.x += (q.x - min(max(q.x, left), right)) / k; middle.y += (q.y - min(max(q.y, top), bottom)) / k; settle(s)
+    }
     /// Keeps the picture covering the whole window.
     mutating func settle(_ s: CGSize) {
         zoom = min(max(zoom, 1), Self.closest)
         let k = scale(s), w = s.width / 2 / k, h = s.height / 2 / k
-        middle.x = min(max(middle.x, w), Self.art.width - w); middle.y = min(max(middle.y, h), Self.art.height - h)
+        middle.x = min(max(middle.x, w), Self.art.width - w + aside / k); middle.y = min(max(middle.y, h), Self.art.height - h)
     }
 }
 
@@ -47,12 +54,12 @@ struct Spot: Equatable {
         case .chesapeake: Spot(12, -5)
         case .newEngland: Spot(12, -9)
         case .florida: Spot(14, 3)
-        case .pugetSound: Spot(-12, -7, left: true, nudge: CGSize(width: 3, height: -5))
-        case .iceTug: Spot(20, -40, nudge: CGSize(width: 5, height: 5))
+        case .pugetSound: Spot(-12, -7, left: true, nudge: CGSize(width: 3, height: -2))
+        case .iceTug: Spot(20, -40)
         case .guam: Spot(12, 0)
-        case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -3, height: 5))
+        case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -2, height: 3))
         case .alaskaTender: Spot(-12, 6, left: true)
-        case .mackinaw: Spot(-24, -56, left: true, nudge: CGSize(width: 5, height: -8))        // three lines, clear of the event at Marquette
+        case .mackinaw: Spot(-24, -56, left: true)        // three lines, clear of the event at Marquette
         case .oceanCutter: Spot(12, 8, nudge: CGSize(width: 0, height: 15), stays: true)         // its home port is beside the bay's station
         case .alaska: Spot(12, -14)
         case .alabama: Spot(-12, 2, left: true)
@@ -60,9 +67,9 @@ struct Spot: Equatable {
         }
     }
     static func of(_ id: SpecialEvent.ID) -> Spot {
-        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 12, height: -23), stays: true) }
+        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 5, height: -9), stays: true) }
     }
-    static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
+    static let event = Spot(-13, -6, left: true)
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? min(max(2 - zoom / 10, 0), 1) : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
 
@@ -101,20 +108,19 @@ struct MapPlace: Equatable, Identifiable {
     var isHere = false, isPale = false, isLocked = false, isChosen = false
 }
 
-/// The world, with every posting and the week's event. It takes the chart's place while a career page is on the radio's screen.
+/// The world, with every posting and the week's event. It fills the screen, and a page about a place opens over its right side.
 /// What is on the map is worked out here, and only again when the career changes. Moving the map is `WorldStage`'s.
 struct WorldMap: View {
-    /// The part beside the radio, and the whole screen.
-    let size: CGSize, full: CGSize
+    /// `aside` is what the page covers.
+    let size: CGSize, aside: CGFloat
     @Environment(GameModel.self) private var model
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            WorldStage(size: size, full: full, places: places, isNight: model.isNight(system: scheme == .dark)) { model.openCareer($0) }
-            if model.careerPage != nil, ![.lesson, .lessons].contains(model.screen) { InstructorKey(width: size.width) }
+            WorldStage(size: size, full: size, aside: aside, places: places, isNight: model.isNight(system: scheme == .dark)) { model.openCareer($0) }
         }
-        .frame(width: full.width, height: full.height, alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .accessibilityElement(children: .contain).accessibilityIdentifier("world")       // contain, or every key and label is called "world" too
     }
     private var places: [MapPlace] {
@@ -137,8 +143,9 @@ struct WorldMap: View {
 /// The part of the world map that moves under the fingers. It runs again for every step of a pinch, so all in it is only moved or scaled:
 /// nothing is laid out, blurred or drawn anew. A sharper piece of the coast is drawn on another thread and put in when it is ready.
 private struct WorldStage: View {
-    let size: CGSize, full: CGSize, places: [MapPlace], isNight: Bool, open: (CareerPage) -> Void
+    let size: CGSize, full: CGSize, aside: CGFloat, places: [MapPlace], isNight: Bool, open: (CareerPage) -> Void
     @Environment(\.displayScale) private var pixels
+    @Environment(\.accessibilityReduceMotion) private var lessMotion
     @State private var picture: Image?
     @State private var view = WorldView()
     @State private var sharp: Sharp?
@@ -174,7 +181,9 @@ private struct WorldStage: View {
         .accessibilityElement(children: .contain)
         .accessibilityZoomAction { a in view.zoom(by: a.direction == .zoomIn ? 1.7 : 1 / 1.7, about: CGPoint(x: size.width / 2, y: size.height / 2), size) }
         .onChange(of: view) { sharpen() }.onChange(of: full) { sharp = nil; view.settle(size); sharpen() }
+        .onChange(of: aside) { showChosen() }.onChange(of: places.first(where: \.isChosen)?.id) { showChosen() }
         .onAppear {
+            showChosen(slowly: false)
             if picture == nil { picture = Image(uiImage: Art.load("world", "jpg")); Task.detached { _ = WorldCoast.shared } }
             #if DEBUG
             // For the automatic pictures: `mapclose`, `mapnear` over Lake Michigan, `mapcoast` over Puget Sound. `mapbench` times a long zoom.
@@ -185,12 +194,19 @@ private struct WorldStage: View {
             }
             if words.contains("mapbench") {
                 let q = WorldView.pixel(latitude: Posting.byID(.ludington).latitude, longitude: Posting.byID(.ludington).longitude)
-                bench = ZoomBench(closest: WorldView.closest) { z, aside, isMoving in
-                    var v = WorldView(); let p = v.point(q, size); v.zoom(by: z, about: p, size); v.middle.x -= aside; v.settle(size); pinchFrom = isMoving ? v : nil; view = v; if !isMoving { sharpen() }
+                bench = ZoomBench(closest: WorldView.closest) { z, way, isMoving in
+                    var v = WorldView(); let p = v.point(q, size); v.zoom(by: z, about: p, size); v.middle.x -= way; v.settle(size); pinchFrom = isMoving ? v : nil; view = v; if !isMoving { sharpen() }
                 }
             }
             #endif
         }
+    }
+
+    /// The page beside the map never covers the place it is about.
+    private func showChosen(slowly: Bool = true) {
+        var v = view; v.aside = aside; v.settle(size); if let p = places.first(where: \.isChosen) { v.show(p.pixel, size) }
+        guard v != view else { return }
+        withAnimation(slowly && !lessMotion ? .easeInOut(duration: 0.3) : nil) { view = v }
     }
 
     // MARK: The sharp coast
@@ -299,7 +315,7 @@ private struct MapKey: View {
             row(MapSymbol(mark: .event), "This week's event"); if hasSpecial { row(MapSymbol(mark: .special), "Special event") }; row(MapSymbol(mark: .station, isPale: true, isLocked: true), "Locked")
         }
         .padding(.horizontal, 7).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 4).fill(WorldMark.paper.opacity(0.88)))
-        .padding(.leading, 62).padding(.bottom, 22).allowsHitTesting(false).accessibilityHidden(true)
+        .padding(.leading, 92).padding(.bottom, 22).allowsHitTesting(false).accessibilityHidden(true)
     }
     private func row(_ s: MapSymbol, _ text: String) -> some View {
         HStack(spacing: 5) { s.offset(x: 8, y: 7).frame(width: 18, height: 14, alignment: .topLeading); Text(text).font(.plot(9.5, bold: true)).foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.15)) }
@@ -341,15 +357,13 @@ struct Lamp: View {
 }
 extension Posting { var mapName: String { id == .columbiaBar ? "Cape Disappointment" : name } }
 
-/// The same key as on the case chart, in the same corner.
+/// The same key as on the case chart.
 struct InstructorKey: View {
-    let width: CGFloat
     @Environment(GameModel.self) private var model
     var body: some View {
         Button { model.openLessons() } label: { Image(systemName: "graduationcap.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(0.85)).frame(width: 40, height: 40) }
             .buttonStyle(Pressed(corner: 8))
             .background(RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.09, blue: 0.095)).shadow(color: .black.opacity(0.35), radius: 3, x: 1, y: 2))
             .frame(width: 44, height: 44).accessibilityLabel("Ask your instructor").accessibilityIdentifier("world-instructor")
-            .padding(.top, 14).frame(width: width - 10, alignment: .trailing)
     }
 }

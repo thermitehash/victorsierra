@@ -5,7 +5,29 @@ import Foundation
 extension Script {
     /// SOURCE: Sector Northern Great Lakes and Station Marquette, the units' own pages (atlanticarea.uscg.mil). Marquette County Central Dispatch
     /// answers 911 there (WNMU-FM, February 28, 2018). The sheriff's marine crew searches Lake Superior (Mining Journal, July 2021).
-    private static let marquetteNames = [("Station Ludington", "Station Marquette"), ("Sector Lake Michigan", "Sector Northern Great Lakes"), ("Mason-Oceana 911", "Marquette County Central Dispatch"), ("off Ludington", "off Marquette")]
+    /// Heather, playing build 12: "Why is the fishing vessel also second wind in weekly event? Awefully repetitive." and "Marquet rescue boat same numbers
+    /// as Ludington?" So Marquette has its own boats, names and people. SOURCE for its rescue boat: a 45-foot response boat
+    /// (sunny.fm, October 10, 2012, and Station Marquette's own words on a rescue off Grand Marais, yahoo.com/news, May 2025). Its real number isn't
+    /// published there, so 45790 is invented, and past the end of the numbers that were built. GUESS. SOURCE for the city's jet ski: the fire
+    /// department found two sailors with one (wnmufm.org, October 3, 2025). Fish tugs are the enclosed fishing boats of the upper lakes. All names of private boats are invented.
+    private static let marquetteNames = [
+        ("Station Ludington", "Station Marquette"), ("Sector Lake Michigan", "Sector Northern Great Lakes"), ("Mason-Oceana 911", "Marquette County Central Dispatch"), ("off Ludington", "off Marquette"),
+        ("Two nine five zero zero", "Four five seven nine zero"), ("Five zero zero", "Seven nine zero"), ("five zero zero", "seven nine zero"), ("29500", "45790"), ("29-foot rescue boat", "45-foot response boat"),
+        ("the fishing vessel Second Wind", "the charter boat Morning Star"), ("Second Wind", "Morning Star"), ("SECOND WIND", "MORNING STAR"), ("Fishing boat that", "Charter boat that"),
+        ("Kestrel", "Halcyon"), ("KESTREL", "HALCYON"), ("Lazy Daze", "Reel Patience"), ("LAZY DAZE", "REEL PATIENCE"), ("Silver Lining", "Copper Penny"), ("SILVER LINING", "COPPER PENNY"),
+        ("this is the tug Lake Runner", "this is the fish tug Nordic Rose"), ("We're in port at Ludington with no barge on", "We're in port at Marquette with our nets landed"), ("Lake Runner", "Nordic Rose"), ("TUG LAKE RUNNER", "NORDIC ROSE"),
+        ("the Ludington north breakwater", "the Marquette lower harbor breakwater"), ("the north breakwater", "the lower harbor breakwater"), ("the breakwaters", "the breakwater"),
+        ("Mason County Airport", "Sawyer International Airport"),
+        ("Harbor One", "Fire Department Jet Ski"), ("HARBOR ONE", "FIRE JET SKI"),
+    ]
+    /// Speakers with another voice at Marquette, because they are other people there. The station is the player's own voice everywhere, and the aircraft is the same crew.
+    static let marquetteCast: Set<Speaker> = [.rescue29, .fishingBoat, .sailboat, .county, .sector, .patrol, .harborOne, .skipper, .sinking, .witness0, .witness1, .caller, .paddler, .tug]
+    /// Whose voice says a line. The file names of the recordings begin with it.
+    static func voice(_ s: Speaker, _ coast: Coast.ID = Coast.now.id) -> String { coast == .marquette && marquetteCast.contains(s) ? "marquette" + s.rawValue.prefix(1).uppercased() + s.rawValue.dropFirst() : s.rawValue }
+    /// Words for the screen, with the names of the coast being played.
+    public static func shown(_ words: String) -> String { local(words, Coast.now.id) }
+    /// Whether words use a name that Marquette got after its first recordings.
+    static func isNewAtMarquette(_ words: String) -> Bool { marquetteNames.dropFirst(4).contains { words.contains($0.1) } }
     /// Lists with other entries there, in the same order as Ludington's.
     private static let marquetteLists: [String: [String]] = [
         "launch": ["McCarty's Cove", "South Beach", "Little Presque Isle"],
@@ -25,6 +47,6 @@ extension Script {
     static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : nil) ?? lists[name]! }
     /// Lines that are never heard away from Ludington: the other kinds of case, the ferry and the city's boat.
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
-        coast == .ludington || lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor")
+        coast == .ludington || (lines + closingLines).contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor")
     }
 }

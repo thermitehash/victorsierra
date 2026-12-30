@@ -4,7 +4,9 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
     case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
-    public var name: String {
+    /// As the screen shows it, with the boats and crews of the coast being played.
+    public var name: String { Script.shown(title) }
+    private var title: String {
         switch self {
         case .station: "STATION"
         case .rescue29: "29500"
@@ -247,7 +249,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + storyLines + ferryLines + trafficLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 
@@ -297,10 +299,10 @@ public enum Script {
     /// Speakers whose counts are already recorded as plain words, which their times can use.
     private static let counts = Set(lines.filter { $0.template.contains(":count}") }.map(\.speaker))
     /// File name for a recording. It depends only on the speaker and the words.
-    public static func clipName(_ speaker: Speaker, _ words: String) -> String {
+    public static func clipName(_ speaker: Speaker, _ words: String, on coast: Coast.ID = Coast.now.id) -> String {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
         for b in words.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
-        return "\(speaker.rawValue)-" + String(repeating: "0", count: max(0, 16 - String(h, radix: 16).count)) + String(h, radix: 16)
+        return "\(voice(speaker, coast))-" + String(repeating: "0", count: max(0, 16 - String(h, radix: 16).count)) + String(h, radix: 16)
     }
     /// The recordings needed to play a line, in order.
     public static func clips(_ speaker: Speaker, _ piece: Piece) -> [String] {
@@ -321,29 +323,31 @@ public enum Script {
     /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
     private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking"]
     /// Lines recorded before openings were shared. They stay whole.
-    private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s)) }; return nil } })
+    private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s), on: .ludington) }; return nil } })
     /// The recordings that make up some words: usually one, or a shared opening and the rest.
     static func parts(_ speaker: Speaker, _ words: String) -> [String] {
         guard !words.isEmpty else { return [] }
-        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
+        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words, on: .ludington)) else { return [words] }
         return [o, spoken(String(words.dropFirst(o.count)))]
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
-    /// New lines go in `unrecorded` until the voice tool has recorded them.
-    static let unrecorded: [Line] = []
+    /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
+    static let unrecorded = closingLines
+    static let marquetteIsRecorded = false
     public static let awaitingVoice: Set<String> = {
         let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, on: [.ludington, .marquette], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+            .filter { marquetteIsRecorded || !$0.name.hasPrefix("marquette") && !isNewAtMarquette($0.words) }
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
     public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette], steps: (Lesson.all + Lesson.career).flatMap(\.steps)) }
     private static func names(of lines: [Line], on coasts: [Coast.ID], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
-        var seen = Set<String>(), out: [(String, Speaker, String)] = []
+        var seen = Set<String>(), out: [(String, Speaker, String)] = [], place = Coast.ID.ludington
         func add(_ s: Speaker, _ words: String) {
-            let n = clipName(s, words)
+            let n = clipName(s, words, on: place)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for coast in coasts { for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) {
+        for coast in coasts { place = coast; for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) {
             for p in parts(l.template) {
                 switch p {
                 case .fixed(let s): for w in Script.parts(l.speaker, spoken(local(s, coast))) { add(l.speaker, w) }
@@ -355,7 +359,7 @@ public enum Script {
                 }
             }
         } }
-        for s in steps { add(.instructor, spoken(s)) }
+        place = .ludington; for s in steps { add(.instructor, spoken(s)) }
         return out
     }
 }

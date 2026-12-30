@@ -1,7 +1,7 @@
 import Foundation
 import StationCore
 
-/// The pages about the player's career. The world map takes the chart's place on all of them.
+/// The pages about the player's career. `MenuStage` shows them, some beside the world map or the player's ship.
 enum CareerPage: Equatable { case map, posting(Posting.ID), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
 
 /// Which kind of case is being played.
@@ -65,8 +65,10 @@ extension GameModel {
         refreshDay()
         if review != nil { putAwayReview() }
         if screen == .lesson || screen == .lessons { closeLessons() }
-        openMenu(); screen = .career(.event)
+        openMenu(); openEvent()
     }
+    /// The week's page from the menu or a link. Its BACK goes to the menu, and to the map only if it was opened there.
+    func openEvent() { eventFromMap = false; screen = .career(.event) }
     func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
     /// Only one event case is kept at a time, so practice waits until this week's one play is finished.
     var canPractice: Bool { status(of: thisWeek) != .playing }
@@ -126,13 +128,14 @@ extension GameModel {
         case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
-        case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
+        case "promoted", "sealed": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
         if name == "mapnight" || name == "yearnight" { settings.chart = .night }
+        if name == "sealed" { career.unread = 6 }
         if name.hasPrefix("event") { var e = EventLog(); for (w, n) in [(thisWeek - 1, 78), (thisWeek, 91)] where w < thisWeek || name == "eventdone" { _ = e.start(w, now: w); e.finish(w, score: n, now: w) }; career.events = e }
         if name.hasPrefix("year") || name == "flags" {
             // Weeks of this year that a player might have taken part in.
@@ -141,7 +144,7 @@ extension GameModel {
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted"].contains(name) ? .letter(6) : .map)
+        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(6) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }

@@ -15,6 +15,12 @@ public struct Review: Codable, Equatable, Sendable {
     /// The least that counts as mostly sound decisions.
     static let soundEnough = 65
     public var summary: String { Self.summary(score) }
+    /// For a station's own case: whether it is passed, and if not, what to work on first.
+    public var verdict: String {
+        if NextCase.isPassed(score) { return "Passed. A harder case comes next." }
+        let weak = items.filter { $0.outOf > 0 && $0.points < $0.outOf }.sorted { Double($0.outOf - $0.points) > Double($1.outOf - $1.points) }.prefix(2).map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() }
+        return "Not passed yet. This kind of case will come in again, in another place." + (weak.isEmpty ? "" : " Work on: \(weak.joined(separator: "; ")).")
+    }
     public static func summary(_ score: Int) -> String { score >= 85 ? "Sound decisions" : score >= soundEnough ? "Mostly sound decisions" : score >= 40 ? "Some decisions to rethink" : "Decisions to rethink" }
 }
 

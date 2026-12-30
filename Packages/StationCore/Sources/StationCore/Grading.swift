@@ -17,7 +17,7 @@ struct Grading {
     }
     /// Minutes into the case. A case saved before build 11 kept no times, and counts as prompt.
     func after(_ tag: String, _ happened: Bool) -> Double? { happened ? log.when.map { (($0[tag] ?? opened) - opened) / 60 } ?? 0 : nil }
-    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { items.append(.init(title: title, note: note, points: min(max(points, 0), outOf), outOf: outOf)) }
+    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { items.append(.init(title: title, note: Script.shown(note), points: min(max(points, 0), outOf), outOf: outOf)) }
 
     /// Plans, against the best one the station knew of. The station's own, sent as drawn, earns most of the points.
     static let asDrawn = 0.85

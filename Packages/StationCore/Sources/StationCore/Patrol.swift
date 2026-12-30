@@ -5,7 +5,7 @@ import Foundation
 public struct Patrol: Codable, Equatable, Sendable {
     public enum Owner: Int, Codable, CaseIterable, Sendable {
         case sheriff, city
-        public var name: String { self == .sheriff ? "MARINE PATROL" : "HARBOR ONE" }
+        public var name: String { self == .sheriff ? "MARINE PATROL" : Script.shown("HARBOR ONE") }
         /// How the radio lines for this boat begin.
         var line: String { self == .sheriff ? "patrol" : "harbor" }
         var dock: Vec { Coast.now.id != .ludington ? Place.dock : self == .sheriff ? Harbor.patrolDock : Harbor.marina }

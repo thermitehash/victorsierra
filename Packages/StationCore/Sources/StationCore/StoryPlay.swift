@@ -127,7 +127,8 @@ extension Game {
             } else { offer(say("bwRingNo")) }
         case "bwDeputiesRoger": say("bwDeputiesRoger")
         case "earlyYes": say("medicYes", ["landing": Landing.ludington.spoken])
-        case "docked": say("skDocked")
+        case "docked": say("skThen")
+        case "dockCalled": say("medicYes", ["landing": Landing.ludington.spoken])
         case "pumpRoger": if story.pumped == nil { say("pumpRoger") }
         case "heloUpdated":
             guard let i = story.assets.lastIndex(where: { $0.kind == .helicopter }), [.coming, .searching].contains(story.assets[i].phase) else { return }
@@ -220,7 +221,8 @@ extension Game {
         }
     }
     /// What an order is called in this kind of case.
-    public func title(of o: Order) -> String {
+    public func title(of o: Order) -> String { Script.shown(orderTitle(o)) }
+    private func orderTitle(_ o: Order) -> String {
         switch (o, state.kind) {
         case (.county, .overdue?): "Ask County to check the harbors"
         case (.callBack, .overdue?): hasSailRadio ? "Call the Windrose" : "Call the family back"
@@ -804,9 +806,10 @@ extension Game {
     /// After two minutes the crew calls one itself. GUESS.
     func storyDocked() {
         guard state.story != nil, story.aboard > 0 else { return }
-        let t = state.clock, due = story.early ?? t + (2 + Landing.ludington.ambulanceMinutes) * 60
+        let t = state.clock, called = story.early != nil, due = story.early ?? t + (2 + Landing.ludington.ambulanceMinutes) * 60
         story.aboard = 0; story.early = nil; takeBack { $0.replies.contains { $0.tag?.hasPrefix("early") == true } }
-        if due <= t { say("skDocked") } else { say("dockWaits", ["landing": Landing.ludington.spoken]); story.dockWait = (story.dockWait ?? 0) + due - t; later("docked", in: due + 120 - t) }
+        if due <= t { say("skDocked") } else {
+            say(called ? "dockWaits" : "dockNone", ["landing": Landing.ludington.spoken]); if !called { later("dockCalled", in: 120) }; story.dockWait = (story.dockWait ?? 0) + due - t; later("docked", in: due + 120 - t) }
     }
 
     // The pump. SOURCE: Boat Crew Seamanship Manual M16114.5C, 18.H.3: most rescue boats carry a gasoline drop pump that moves 100 to 150
@@ -896,7 +899,8 @@ extension Game {
     /// The boat in trouble has been reached, so nobody needs an estimate of where it is.
     public var isReached: Bool { state.story?.isSecured == true || !isLooking }
     /// What the red circle on the chart is.
-    public var sceneLabel: (title: String, second: String) {
+    public var sceneLabel: (title: String, second: String) { let l = plainSceneLabel; return (Script.shown(l.title), Script.shown(l.second)) }
+    private var plainSceneLabel: (title: String, second: String) {
         let at = Clock.text(kayak.time)
         switch state.kind ?? .kayak {
         case .kayak: return ("KAYAK \(at)", "Found here, empty")
@@ -916,7 +920,7 @@ extension Game {
         let at = Clock.text(state.kind == .overdue ? story.broke : state.truth.separated)
         switch state.kind ?? .kayak {
         case .kayak: return ("IN THE WATER \(at)", "Lost the kayak here", "PADDLER")
-        case .disabled: return ("ENGINE QUIT", "Began drifting here", "LAZY DAZE")
+        case .disabled: return ("ENGINE QUIT", "Began drifting here", Script.shown("LAZY DAZE"))
         case .breakwater: return ("IN THE WATER \(at)", "Swept off here", "SWIMMER")
         case .sinking: return ("SANK \(at)", "Raft and swimmer parted here", "IN THE WATER")
         case .overdue: return ("DISMASTED \(at)", "Began drifting here", "WINDROSE")

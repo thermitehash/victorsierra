@@ -44,7 +44,7 @@ struct YearCard: View {
     var body: some View {
         let y = picture.year, tone = Tone(night: false), k = 1080.0 / 1046
         ZStack(alignment: .topLeading) {
-            DressedShip(flags: y.weeks.count, scale: k, showsRest: false).frame(width: 1080, height: 790, alignment: .topLeading).clipped()
+            DressedShip(flags: y.weeks.count, scale: k).frame(width: 1080, height: 790, alignment: .topLeading).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "Dressing ship, \(y.year)").font(.printed(58)).foregroundStyle(Color(red: 0.12, green: 0.18, blue: 0.22))
                 Text("One flag for each weekly rescue case").font(.plot(28, bold: true)).foregroundStyle(Color(red: 0.18, green: 0.27, blue: 0.31))

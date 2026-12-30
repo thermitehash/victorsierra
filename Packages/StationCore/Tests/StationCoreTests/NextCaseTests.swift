@@ -2,37 +2,43 @@ import XCTest
 @testable import StationCore
 
 final class NextCaseTests: XCTestCase {
-    private func career(_ n: Int, score: Int, seed: UInt64) -> [CaseKind] {
-        var r = SeededRandom(seed: seed), played: [CaseKind] = []
-        for i in 0..<n { played.append(NextCase.kind(steps: NextCase.steps(scores: Array(repeating: score, count: i)), played: played, &r)) }
-        return played
-    }
-    func testNewKindsComeInEasiestFirst() {
-        for seed in 1...50 as ClosedRange<UInt64> {
-            let c = career(30, score: 80, seed: seed); var met: [CaseKind] = []; for k in c where !met.contains(k) { met.append(k) }
-            XCTAssertEqual(met, CaseKind.allCases); XCTAssertEqual(Array(c.prefix(4)), [.kayak, .disabled, .breakwater, .sinking])
-            XCTAssertFalse(zip(c, c.dropFirst()).contains { $0 == $1 }, "never the same twice running")
+    func testEachKindIsPlayedUntilItIsPassedAndThenNeverAgain() {
+        for fails in 0...2 {
+            var past: [(kind: CaseKind, score: Int)] = [], met: [CaseKind] = []
+            while let g = NextCase.game(past: past, edition: .phone, seed: UInt64(past.count) + 5) {
+                let k = g.state.kind ?? .kayak; met.append(k); past.append((k, past.filter { $0.kind == k }.count < fails ? 64 : 65))
+                guard past.count < 40 else { return XCTFail("never ends") }
+            }
+            XCTAssertEqual(met, CaseKind.allCases.flatMap { Array(repeating: $0, count: fails + 1) }, "easiest first")
         }
     }
-    func testPoorDecisionsSlowItDownButNeverStopIt() {
-        let good = career(30, score: 80, seed: 5), poor = career(30, score: 20, seed: 5)
-        XCTAssertLessThan(good.firstIndex(of: .ice)!, poor.firstIndex(of: .ice)!)
+    func testAReplayIsAnotherCase() {
+        for k in CaseKind.allCases {
+            var past = CaseKind.allCases.prefix { $0 != k }.map { (kind: $0, score: 80) }; past.append((k, 20))
+            let a = NextCase.game(past: past, edition: .phone, seed: 8)!, b = NextCase.game(past: past, edition: .phone, seed: 9)!
+            XCTAssertEqual(a.state.kind ?? .kayak, k); XCTAssertNotEqual(a.state.seed, b.state.seed); XCTAssertNotEqual(a.state.weather, b.state.weather); XCTAssertNotEqual(a.state.opened, b.state.opened); XCTAssertFalse(a.state.isFirst)
+        }
     }
-    func testARecordFromBeforeBuild10MeetsTheNewKindsInOrder() {
-        var past = (0..<12).map { _ in (kind: CaseKind.kayak, score: 90) }, met: [CaseKind] = []
-        for i in 0..<5 { let g = NextCase.game(past: past, edition: .phone, seed: UInt64(i) + 9); met.append(g.state.kind ?? .kayak); past.append((met.last!, 90)) }
-        XCTAssertEqual(met, [.disabled, .breakwater, .sinking, .overdue, .ice])
+    /// What an earlier build saved still counts, in any order and with repeats.
+    func testAnEarlierRecordKeepsWhatWasPassed() {
+        XCTAssertEqual(NextCase.kind(past: (0..<12).map { _ in (.kayak, 90) }), .disabled)
+        XCTAssertEqual(NextCase.kind(past: [(.kayak, 90), (.disabled, 40), (.breakwater, 70), (.kayak, 30), (.sinking, 90)]), .disabled)
+        XCTAssertNil(NextCase.kind(past: CaseKind.allCases.map { ($0, 70) } + [(.ice, 10)]))
+    }
+    func testTheReviewSaysWhetherItWasPassed() {
+        let good = Review.sample([(.planning, 40, 50), (.asking, 30, 50)]), poor = Review.sample([(.planning, 10, 50), (.asking, 50, 50)])
+        XCTAssertTrue(good.verdict.hasPrefix("Passed.")); XCTAssertEqual(poor.verdict, "Not passed yet. This kind of case will come in again, in another place. Work on: search planning.")
     }
     func testTheWeatherGetsRougherAndTheSeasonsFit() {
         for k in CaseKind.allCases {
-            func mean(_ steps: Int) -> Double {
+            func mean(_ passed: Int) -> Double {
                 (1...8).map { i in
-                    var r = SeededRandom(seed: UInt64(i)); let g = NextCase.draw(k, steps: steps, edition: .phone, &r)
+                    var r = SeededRandom(seed: UInt64(i)); let g = NextCase.draw(k, passed: passed, edition: .phone, &r)
                     XCTAssertTrue((k == .ice ? 1...3 : 5...10).contains(g.state.weather.month), "\(k)"); return NextCase.roughness(g.state)
                 }.reduce(0, +) / 8
             }
-            XCTAssertLessThan(mean(1), mean(5), "\(k)"); XCTAssertLessThan(mean(5), mean(9), "\(k)")
+            XCTAssertLessThan(mean(1), mean(3), "\(k)"); XCTAssertLessThan(mean(3), mean(5), "\(k)")
         }
-        let first = NextCase.game(past: [], edition: .phone, seed: 3); XCTAssertTrue(first.state.isFirst); XCTAssertNil(first.state.kind)
+        let first = NextCase.game(past: [], edition: .phone, seed: 3)!; XCTAssertTrue(first.state.isFirst); XCTAssertNil(first.state.kind)
     }
 }

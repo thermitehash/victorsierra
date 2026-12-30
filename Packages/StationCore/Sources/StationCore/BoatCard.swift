@@ -21,6 +21,10 @@ public struct BoatCard: Equatable, Sendable {
     public let ship: Ship, name: String, kind: String, state: String
     public let position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?
     public let source: String
+    init(ship: Ship, name: String, kind: String, state: String, position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?, source: String) {
+        self.ship = ship; self.name = Script.shown(name); self.kind = Script.shown(kind); self.state = Script.shown(state); self.position = position
+        self.speedKnots = speedKnots; self.heading = heading; self.fuel = fuel; self.crewHours = crewHours; self.source = Script.shown(source)
+    }
 }
 
 /// A boat being towed in, and by whom. The chart draws it on its line behind the tower.
@@ -38,7 +42,7 @@ extension Game {
     /// The boat in tow, if any: behind 29500, a tug, the tow boat or the sheriff's boat.
     public var tow: Tow? {
         guard !isClosed, let s = state.story, [.disabled, .overdue, .sinking].contains(state.kind) else { return nil }
-        let name = state.kind == .overdue ? "WINDROSE" : state.kind == .sinking ? "SILVER LINING" : "LAZY DAZE"
+        let name = Script.shown(state.kind == .overdue ? "WINDROSE" : state.kind == .sinking ? "SILVER LINING" : "LAZY DAZE")
         if state.boat.phase == .towing, s.choice?.isTow == true { return Tow(by: .ours, position: shownBoat.position, heading: shownBoat.heading, name: name, isSail: state.kind == .overdue) }
         return s.assets.first { [.tug, .towboat, .sheriff].contains($0.kind) && $0.phase == .leaving && $0.since != nil }
             .map { Tow(by: Ship($0.kind), position: $0.position, heading: $0.heading, name: name, isSail: state.kind == .overdue) }

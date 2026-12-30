@@ -47,6 +47,28 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
         ]
         return Skill.allCases.reduce(into: [:]) { all, s in for t in parts[s]! + [s.name] { all[t] = s } }
     }()
+    /// What the board says about a year of it, in words. Heather: "Use the word points less if at all."
+    var praise: String {
+        switch self {
+        case .planning: "You planned your searches well."
+        case .response: "You got the right help moving without delay."
+        case .asking: "You asked the right questions and used the answers."
+        case .care: "You took good care of the people in trouble."
+        }
+    }
+    var fault: String {
+        switch self {
+        case .planning: "Your searches were not planned well enough."
+        case .response: "Help was too slow to get moving."
+        case .asking: "You acted before finding out enough."
+        case .care: "You could have done more for the people in trouble."
+        }
+    }
+    /// A letter written before build 13 gave a share, such as "Search planning: 48% of the points."
+    static func inWords(_ line: String, good: Bool) -> String {
+        guard line.hasSuffix("% of the points."), let s = allCases.first(where: { line.hasPrefix($0.name + ":") }) else { return line }
+        return good ? s.praise : s.fault
+    }
     /// What would help next time, for the board's letter.
     var advice: String {
         switch self {
@@ -56,6 +78,13 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
         case .care: "Once someone is aboard, call County at once and pick the harbor the boat and the ambulance can both reach soonest."
         }
     }
+}
+
+/// How well something was done, in a word.
+public enum Verdict: String, CaseIterable, Sendable {
+    case excellent = "Excellent", good = "Good", fair = "Fair", weak = "Needs work", missed = "Missed"
+    /// The board praises from `good` up, and `fair` is the least it accepts for search planning.
+    public init(_ share: Double) { self = share >= 0.95 ? .excellent : share >= 0.8 ? .good : share >= ServiceRecord.passPlanning ? .fair : share > 0 ? .weak : .missed }
 }
 
 /// One graded case, as the board sees it. How it ended is not here on purpose: the board judges decisions, never luck.
@@ -81,7 +110,10 @@ public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
     /// Cases on the record when the board met.
     public let atCase: Int
     public let average: Int
-    public let helped: [String], heldBack: [String], advice: [String]
+    let helped: [String], heldBack: [String]
+    public let advice: [String]
+    public var strengths: [String] { helped.map { Skill.inWords($0, good: true) } }
+    public var faults: [String] { heldBack.map { Skill.inWords($0, good: false) } }
     public var id: Int { atCase }
 
     public var opening: String {
@@ -162,11 +194,10 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         // A letter that turns someone down always says why, even when no single skill stands out.
         var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
         if !isPromoted, weak.isEmpty, let low = skills.min(by: { $0.share < $1.share }) { weak = [low] }
-        func line(_ s: (skill: Skill, share: Double)) -> String { "\(s.skill.name): \(Int((s.share * 100).rounded()))% of the points." }
-        var held = weak.map(line)
+        var held = weak.map(\.skill.fault)
         if avg < Self.passScore { held.insert("Your year averaged \(avg) of 100. The board looks for \(Self.passScore).", at: 0) }
         return BoardLetter(rank: next, isPromoted: isPromoted, atCase: marks.count, average: avg,
-                           helped: strong.isEmpty && isPromoted ? ["Your year averaged \(avg) of 100."] : strong.map(line), heldBack: held, advice: weak.map(\.skill.advice))
+                           helped: strong.isEmpty && isPromoted ? ["Your decisions were steady all year."] : strong.map(\.skill.praise), heldBack: held, advice: weak.map(\.skill.advice))
     }
 
     // MARK: Postings
