@@ -16,6 +16,9 @@ import Foundation
 public struct Passing: Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case freighter, barge, charter, sail }
     public let id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String
+    public init(id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String) {
+        (self.id, self.kind, self.name, self.position, self.heading, self.speedKnots, self.note) = (id, kind, name, position, heading, speedKnots, note)
+    }
     /// In metres, for the chart.
     public var length: Double { switch kind { case .freighter: 192; case .barge: 100; case .charter: 10; case .sail: 11 } }
     public var what: String {

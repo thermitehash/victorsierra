@@ -11,7 +11,7 @@ extension CaseKind {
     /// Whoever finds them has everyone.
     var isOneSearch: Bool { [.kayak, .breakwater, .floatie, .overboard].contains(self) }
     /// Close beside the breakwater, where a few hundred yards is a long way.
-    var isClose: Bool { self == .breakwater || self == .pier }
+    public var isClose: Bool { self == .breakwater || self == .pier }
 }
 
 extension Story {
