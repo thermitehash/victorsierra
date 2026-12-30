@@ -81,7 +81,7 @@ public enum Order: String, CaseIterable, Sendable {
 /// Something a crew has called in from the water, where they said it was. Nothing here comes from the truth: the bearing and
 /// the distance are the crew's own, and until they have looked, it says only that there is something there.
 public struct Contact: Codable, Equatable, Sendable {
-    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One.
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the helicopter.
     public let boat: Int
     public internal(set) var time: Double, position: Vec
     /// What it turned out to be, in the crew's words. Nil until they have looked.
@@ -89,7 +89,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { ["29500", "Marine Patrol", "Harbor One"][boat] }
+    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Helicopter 6033"][boat] }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -212,7 +212,7 @@ public final class Game {
     /// The boat that found the kayak. It stays beside it until it has signed off. After that the station only knows where it last
     /// was, so that mark fades. `heard` is its last call, and `strength` runs from 1 to 0.
     public var finder: (isHere: Bool, heard: Double, strength: Double)? {
-        guard let last = state.messages.last(where: { $0.speaker == .fishingBoat || ["thanks", "rogerKayak"].contains($0.line) }) else { return nil }
+        guard state.story == nil, let last = state.messages.last(where: { $0.speaker == .fishingBoat || ["thanks", "rogerKayak"].contains($0.line) }) else { return nil }
         let asked = state.prompt.flatMap { p in state.messages.first { $0.id == p.messageID } }?.speaker == .fishingBoat
         if asked || state.queue.contains(where: { $0.event == .kayakRoger || $0.event == .kayak }) { return (true, last.time, 1) }
         let gone = state.clock - last.time, left = 1 - (gone - 15 * 60) / (15 * 60)
@@ -330,11 +330,36 @@ public final class Game {
         let end = state.handover?.found ?? closed
         let t = state.truth
         if t.fate == .neverLaunched { return nil }
+        if state.story != nil { return revealedStory(end) }
         func run(_ d: Drifter, to: Double) -> [Vec] {
             stride(from: 0.0, through: 1.0, by: 0.02).map { t.separation + d.displacement(state.weather, t.separated, t.separated + (to - t.separated) * $0) }
         }
         let path = run(t.person, to: min(end, t.ashoreAt ?? end))
         return (t.separation, t.separated, path, t.position, run(t.kayak, to: t.kayakFound))
+    }
+
+    /// The newer cases: the path of whatever was adrift, until somebody reached it. The second line is the raft's.
+    private func revealedStory(_ end: Double) -> (separation: Vec, separated: Double, track: [Vec], final: Vec, kayakTrack: [Vec])? {
+        let t = state.truth, s = story, chart = SeaChart.ludington
+        guard s.harbor == nil else { return nil }
+        let begin = min(t.separated, end)
+        /// Follows the drift, and stops where it reaches the shore.
+        func path(_ d: Drifter, from p: Vec, _ a: Double, _ b: Double) -> [Vec] {
+            guard b > a else { return [p] }
+            var out = [p]
+            for i in 1...50 { let q = p + d.displacement(state.weather, a, a + (b - a) * Double(i) / 50); if !chart.isWater(q) { break }; out.append(q) }
+            return out
+        }
+        let stop = min(s.found ?? end, t.ashoreAt ?? end, end)
+        var track: [Vec]
+        if state.kind == .disabled {
+            // An anchor may have held them for part of it, so go by the places they called in.
+            let told = s.known.filter { $0.time <= stop }
+            track = [t.separation] + told.map(\.position)
+            track += path(t.person, from: track.last!, told.last?.time ?? begin, stop).dropFirst()
+        } else { track = path(t.person, from: t.separation, begin, stop) }
+        let raft = state.kind == .sinking && s.lostTouch != nil ? path(t.kayak, from: t.separation, begin, min(s.raftFound ?? end, end)) : []
+        return (t.separation, begin, track, track.last!, raft)
     }
 
     // MARK: Time
@@ -655,7 +680,7 @@ public final class Game {
         let t = state.clock
         state.boat.position = state.truth.position; state.boat.speedKnots = 0
         let line = !state.truth.alive(t) ? "foundLost" : state.truth.exhaustion > t ? "foundWell" : "foundPoor"
-        let id = say(line); checked("the paddler", isPaddler: true)
+        let id = say(line); checked(state.kind == .breakwater ? "the swimmer" : "the paddler", isPaddler: true)
         state.boat.phase = .recovering; state.boat.until = t + 5 * 60; state.boat.route = []
         begin(0, line == "foundLost" ? 2 : line == "foundWell" ? 0 : 1, call: id)
     }
@@ -683,7 +708,7 @@ public final class Game {
         case .search:
             if [.investigating, .recovering].contains(b.phase) { return (false, "The boat is checking a sighting.") }
             if b.phase == .returning || b.phase == .refueling { return (false, "The boat is heading in or refueling.") }
-            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? (b.phase == .standingBy && !b.route.isEmpty ? "29500 is heading for the kayak." : "29500 needs a plan.") : "Replaces the current plan.")
+            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? (b.phase == .standingBy && !b.route.isEmpty ? "29500 is heading for the \(sceneName)." : "29500 needs a plan.") : "Replaces the current plan.")
         case .broadcast:
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:
@@ -696,7 +721,7 @@ public final class Game {
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
         case .suspend:
             if b.phase == .investigating || b.phase == .recovering { return (false, "The boat is checking a sighting.") }
-            if state.isRescued { return (false, "Another boat has the paddler.") }
+            if state.isRescued { return (false, "Another boat has the \((state.kind ?? .kayak).person).") }
             return (true, "Ends the case. Sector will want to know why.")
         }
     }

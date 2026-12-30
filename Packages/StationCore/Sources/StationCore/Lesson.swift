@@ -8,6 +8,8 @@ public struct Lesson: Identifiable, Sendable {
     public let steps: [String]
     /// Published guidance behind it, for docs/SOURCES.md.
     let sources: [String]
+    /// The kinds of case it belongs to. Nil means any case with a search in it.
+    var kinds: Set<CaseKind>? = nil
     /// How useful it is right now. 0 hides it until the case gives a reason.
     let priority: @Sendable (Game, SearchPlan?) -> Int
     /// The same idea with this case's numbers, written but not spoken. It uses only what the player can already see.
@@ -24,6 +26,11 @@ public struct Lesson: Identifiable, Sendable {
     /// The lesson that explains one search pattern. It plays the first time that pattern is on the chart.
     public static func id(for k: PatternKind) -> String { "kind-\(k.rawValue)" }
     public static let markings = "markings"
+    /// The talk about the chart's markings. The kayak's names the kayak; every other case has one of its own.
+    public static func markings(for k: CaseKind?) -> String { (k ?? .kayak) == .kayak ? markings : "markings-other" }
+    /// Cases with a search to plan. The other two are about who to send.
+    static let searches: Set<CaseKind> = [.kayak, .breakwater, .sinking, .overdue]
+    private static let others = searches.subtracting([.kayak])
     private static func about(_ k: PatternKind, _ steps: [String]) -> Lesson {
         Lesson(id: id(for: k), title: k.name, steps: steps, sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 30 : p!.kind == k ? 52 : 20 }, here: { _, _ in k.use })
     }
@@ -33,7 +40,7 @@ public struct Lesson: Identifiable, Sendable {
             "The red line goes around the water where they probably are. The darker red inside it is more likely still. The small square is our best estimate.",
             "The red circle is where the kayak was found. The blue dashes are the path the boat will take. The blue numbers are the legs, in order. The small black numbers are depth, in fathoms and feet.",
             "Drag the blue ring to move the plan. It catches on the kayak and on the best estimate. Drag any round corner to turn it.",
-        ], sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 35 : 54 }, here: { g, _ in
+        ], sources: ["SAR guide 070-11"], kinds: [.kayak], priority: { _, p in p == nil ? 35 : 54 }, here: { g, _ in
             g.likelySize.map { "The red area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
         }),
         about(.victorSierra, [
@@ -58,8 +65,61 @@ public struct Lesson: Identifiable, Sendable {
             "Start with the last place we know they were. Note the time. Everything after that is drift.",
             "Wind moves them. Current moves them. Add both to that last place and you have your best estimate. That is the datum. It is the small square on your chart.",
             "An empty kayak rides high. The wind pushes it faster than a person in the water. So the paddler is usually behind it, upwind.",
-        ], sources: ["Leeway table", "SAR guide 070-11"], priority: { _, _ in 60 }, here: { g, _ in
+        ], sources: ["Leeway table", "SAR guide 070-11"], kinds: [.kayak], priority: { _, _ in 60 }, here: { g, _ in
             g.datum.map { "The kayak was found at \(Clock.text(g.kayak.time)). The datum is now \(miles($0.distance(to: g.kayak.position))) miles from there." }
+        }),
+        // The same two talks for the cases without a kayak. Where the words are the same, so is the recording.
+        Lesson(id: "markings-other", title: "Reading your search chart", steps: [
+            "The red line goes around the water where they probably are. The darker red inside it is more likely still. The small square is our best estimate.",
+            "The red circle is the last place we were given. The blue dashes are the path the boat will take. The blue numbers are the legs, in order. The small black numbers are depth, in fathoms and feet.",
+            "Drag the blue ring to move the plan. It catches on the red circle and on the best estimate. Drag any round corner to turn it.",
+        ], sources: ["SAR guide 070-11"], kinds: others, priority: { _, p in p == nil ? 35 : 54 }, here: { g, _ in
+            g.likelySize.map { "The red area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }),
+        Lesson(id: "start-other", title: "Where to start", steps: [
+            "Start with the last place we know they were. Note the time. Everything after that is drift.",
+            "Wind moves them. Current moves them. Add both to that last place and you have your best estimate. That is the datum. It is the small square on your chart.",
+            "Know what you are looking for. A sailboat or a raft catches the wind. A person sits low and goes mostly with the water. Each one ends up in a different place.",
+        ], sources: ["Leeway table", "SAR guide 070-11"], kinds: others, priority: { _, _ in 60 }, here: { g, _ in
+            g.datum.map { "The datum is now \(miles($0.distance(to: g.kayak.position))) miles from the last place you were given." }
+        }),
+        // One talk for what is special about each newer kind of case.
+        Lesson(id: "tow", title: "Tow, or take them off", steps: [
+            "Nobody is hurt yet. This is a race with the weather. Ask who else can tow them, and keep your own boat ready.",
+            "If no one can reach them within about an hour, or the weather may turn first, send your own boat.",
+            "A tow is slow. In rough water, the line can break. The people are still aboard a boat that can't steer.",
+            "If the storm will get there first, take the people and leave the boat.",
+        ], sources: ["Search and Rescue Manual Addendum 4.1.5.3", "Boat Crew Seamanship Manual, chapter 17"], kinds: [.disabled], priority: { _, _ in 92 }, here: { g, _ in
+            guard let s = g.state.story, s.told != nil else { return "You haven't asked Sector for the forecast yet." }
+            return g.clock < s.stormAt ? "Sector expects the storm at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "The storm is here."
+        }),
+        Lesson(id: "throw", title: "Reach, throw, row, go", steps: [
+            "Someone in cold, rough water may have only minutes before they can't swim. So the help that is closest comes first.",
+            "Reach with a pole. Throw something that floats. Then send a boat. Going in after them comes last, and only for trained swimmers.",
+            "Something to hold on to buys more time than anything else. Send a boat and people on foot together. You don't know who will get there first.",
+        ], sources: ["Reach, Throw, Row, Go: American Red Cross and state boating courses", "Search and Rescue Manual Addendum, cold water notes"], kinds: [.breakwater], priority: { _, _ in 92 }, here: { g, _ in
+            g.state.story?.hasRing == true ? "They have hold of the life ring." : "It's \(Int(((g.clock - g.state.opened) / 60).rounded())) minutes since the call."
+        }),
+        Lesson(id: "sinking", title: "When the radio is failing", steps: [
+            "The radio could go at any moment. Ask for the position first. Then how many people, and life jackets. Then the raft.",
+            "A raft sits high and catches the wind. A person sits low and goes mostly with the water. They start together and end up far apart.",
+            "So they need two searches. Look for one, then the other. Your orders let you change which.",
+        ], sources: ["Leeway table", "Search and Rescue Manual Addendum, table H-3"], kinds: [.sinking], priority: { _, _ in 92 }, here: { g, _ in
+            g.state.story.map { $0.lostTouch == nil ? "They are still on the radio." : "The plan is for \(g.state.sought == .raft ? "the raft" : "the person in the water")." }
+        }),
+        Lesson(id: "overdue", title: "Looking for an overdue boat", steps: [
+            "Overdue means late. It doesn't always mean lost. Ask first. Did they leave? When? Where else could they have stopped?",
+            "Every answer makes the search smaller. The harbor they left can help. So can a phone tower, or another ship that passed them.",
+            "Then send what covers the most water. A helicopter sees much farther than a boat. Your boat goes once it has somewhere to go.",
+        ], sources: ["Search and Rescue Manual Addendum, overdue cases and sweep width tables"], kinds: [.overdue], priority: { _, _ in 92 }, here: { g, _ in
+            g.likelySize.map { "The likely area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }),
+        Lesson(id: "ice", title: "People adrift on ice", steps: [
+            "Ask for a helicopter first. Ask even if you aren't sure you need it. The ice can break up at any time.",
+            "Keep them together, away from the edge. The gap grows while they think about it. In water this cold, arms and legs stop working in minutes.",
+            "A crew on foot can reach them while the ice is close. An airboat can go farther. Past that, only the helicopter can.",
+        ], sources: ["Search and Rescue Manual Addendum 4.9 and cold water notes"], kinds: [.ice], priority: { _, _ in 92 }, here: { g, _ in
+            g.state.story.map { $0.remaining == 1 ? "One person is still on the ice." : "\($0.remaining) people are still on the ice." }
         }),
         Lesson(id: "datum", title: "What is a datum?", steps: [
             "Datum means the most likely place they are right now, after correcting for drift. On your chart, it is the small square.",
@@ -118,12 +178,14 @@ public struct Lesson: Identifiable, Sendable {
 extension Game {
     /// Lessons that fit this moment, most useful first. Ones already heard drop to the end.
     public func lessons(for plan: SearchPlan? = nil, heard: Set<String> = []) -> [Lesson] {
-        Lesson.all.map { ($0, $0.priority(self, plan)) }.filter { $0.1 > 0 }
+        let kind = state.kind ?? .kayak
+        return Lesson.all.filter { ($0.kinds ?? Lesson.searches).contains(kind) }.map { ($0, $0.priority(self, plan)) }.filter { $0.1 > 0 }
             .sorted { (heard.contains($0.0.id) ? 0 : 1, $0.1) > (heard.contains($1.0.id) ? 0 : 1, $1.1) }.map(\.0)
     }
     public func note(_ l: Lesson, for plan: SearchPlan? = nil) -> String? { l.here(self, plan) }
     /// How wide a strip one pass covers now, for what is known about the life jacket.
     public var sweepWidth: Double {
+        if state.story != nil { return sweepWidth(at: state.clock) }
         let known = state.evidence.compactMap { if case .wearsLifeJacket(let j) = $0 { j ? 1.0 : 0.0 } else { nil } }.last ?? 0.5
         return Spotting.sweepWidth(state.weather, state.clock, lifeJacket: known)
     }
