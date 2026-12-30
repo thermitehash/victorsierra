@@ -61,4 +61,30 @@ final class RadioSoundTests: XCTestCase {
         let hush = [Float](repeating: 0, count: 48_000)
         XCTAssertLessThan(level(call([[hush]], quality: 0.1, squelch: 1)[12_000..<40_000]), level(call([[hush]], quality: 0.1, squelch: 0)[12_000..<40_000]) * 0.7)
     }
+    func testAnOpenSquelchLetsTheNoiseThrough() {
+        let s = RadioSound.openStatic(), v = level(s[...])
+        XCTAssertEqual(Double(s.count), 4 * RadioSound.sampleRate); XCTAssertTrue((0.03...0.35).contains(v), "\(v)")
+        XCTAssertTrue(s.allSatisfy { $0.isFinite && abs($0) <= 0.98 })
+        // Steady all the way round, with no jump where it starts again.
+        for i in 0..<8 { XCTAssertEqual(level(s[(i * 12_000)..<((i + 1) * 12_000)]), v, accuracy: v * 0.25) }
+        XCTAssertLessThan(abs(s[0] - s[s.count - 1]), Float(v * 3))
+    }
+    func testATightSquelchCutsOnlyWeakCalls() {
+        let t = tone(1000, 3), mid = 12_000..<60_000
+        func voice(_ q: Double, _ s: Double) -> Double { pitch(call([[t]], quality: q, squelch: s)[mid], 1000) }
+        XCTAssertLessThan(voice(0.2, 0.9), voice(0.2, 0) * 0.1, "a weak call is cut off")
+        XCTAssertGreaterThan(voice(0.95, 1), voice(0.95, 0) * 0.95, "a strong one still gets through")
+        XCTAssertGreaterThan(voice(0.35, 0.25), voice(0.35, 0) * 0.9, "the usual setting loses very little")
+        let shut = call([[t]], quality: 0.1, squelch: 1)
+        XCTAssertLessThan(level(shut[24_000...]), 0.01, "no ending from a call that was never let through")
+        XCTAssertEqual(shut.count, call([[t]], quality: 0.1, squelch: 0).count, "the same length, so the knob can turn in the middle of a call")
+    }
+    func testKnobSteps() {
+        XCTAssertEqual(RadioKnob.step(0.25), 3); XCTAssertEqual(RadioKnob.moved(0.25, by: -1), 0.2); XCTAssertEqual(RadioKnob.moved(0.8, by: 1), 0.9)
+        XCTAssertEqual(RadioKnob.moved(1, by: 1), 1); XCTAssertEqual(RadioKnob.moved(0, by: -1), 0)
+        var v = 0.0; for _ in 0..<12 { v = RadioKnob.moved(v, by: 1) }; XCTAssertEqual(v, 1)
+        XCTAssertEqual(RadioKnob.turned(0.5, right: 0, down: -65), 1); XCTAssertEqual(RadioKnob.turned(0.5, right: 0, down: 500), 0)
+        XCTAssertTrue(Squelch.isOpen(0.1)); XCTAssertFalse(Squelch.isOpen(0.2)); XCTAssertFalse(Squelch.isOpen(0.25))
+        for k in RadioKnob.allCases { for n in 0...10 { XCTAssertLessThan(k.note(Double(n) / 10).count, 62) } }
+    }
 }

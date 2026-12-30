@@ -151,6 +151,13 @@ final class AppTests: XCTestCase {
         try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
         for r in Script.recordings { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
     }
+    func testAKnobShowsItsSettingAndPutsItAway() async throws {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        XCTAssertNil(m.knob); m.touch(.squelch); XCTAssertEqual(m.knob, .squelch)
+        m.set(.volume, 0.5); XCTAssertEqual(m.knob, .volume); XCTAssertEqual(m.settings.volume, 0.5)
+        try await Task.sleep(for: .seconds(4.5)); XCTAssertNil(m.knob)
+        XCTAssertEqual(GameModel(store: store(), arguments: ["-scene", "garbled", "-knob", "squelch"]).knob, .squelch)
+    }
     func testNewCasesHavePhones() { let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.game?.state.edition, .phone) }
     func testALessonStopsTheClockAndComesBackToThePlan() {
         let s = store(), m = GameModel(store: s, arguments: ["-scene", "plan"]); m.setRate(.live); let plan = m.draft

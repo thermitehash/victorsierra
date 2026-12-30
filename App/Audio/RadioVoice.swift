@@ -7,9 +7,12 @@ import StationCore
 final class RadioVoice {
     /// Made at the first call, because reaching for the speaker can hold up the app's start.
     private lazy var engine: AVAudioEngine = {
-        let e = AVAudioEngine(); e.attach(player); e.connect(player, to: e.mainMixerNode, format: format); return e
+        let e = AVAudioEngine(); for p in [player, hiss] { e.attach(p); e.connect(p, to: e.mainMixerNode, format: format) }; return e
     }()
     private let player = AVAudioPlayerNode()
+    /// The static of an open squelch between calls.
+    private let hiss = AVAudioPlayerNode()
+    private lazy var hissSound = Self.buffer(RadioSound.openStatic(), format)
     private let format = AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
     /// The words of the call being heard, and when each is said.
@@ -29,7 +32,9 @@ final class RadioVoice {
     }
     var waiting: [Int] { queue.map(\.id) }
     var volume = 0.8 { didSet { if isReady { engine.mainMixerNode.outputVolume = Float(volume * volume) } } }
-    var squelch = 0.25
+    var squelch = 0.25 { didSet { if squelch != oldValue { tune(); refit() } } }
+    /// Whether anyone is at the radio, so that an open squelch may hiss.
+    var isListening = false { didSet { if isListening != oldValue { tune() } } }
     /// Called when a call starts (with its message) and when the radio goes quiet (nil).
     var onChange: (Message?) -> Void = { _ in }
     private(set) var isReady = false
@@ -46,7 +51,9 @@ final class RadioVoice {
     }
     /// Headphones came or went, which stops the engine. Say the interrupted call again.
     private func speakerChanged() {
-        guard isReady, !isPaused, !engine.isRunning, let now = playing else { return }
+        guard isReady, !isPaused, !engine.isRunning else { return }
+        isHissing = false; hiss.stop()
+        guard let now = playing else { tune(); return }
         let rest = [now] + queue; stop(); say(rest)
     }
 
@@ -54,15 +61,60 @@ final class RadioVoice {
     private func interrupted(began: Bool, asleep: Bool) {
         guard !(began && asleep) else { return }
         if began { freeze(); isInterrupted = true } else if isInterrupted { isInterrupted = false; thaw() }
+        tune()
     }
     /// Holds the call where it is while another app is in front.
-    func pause() { freeze(); isAway = true }
+    func pause() { freeze(); isAway = true; tune() }
     /// Goes on from the same place. The phone does not always say that an interruption is over, so coming back ends it.
-    func resume() { guard isPaused else { return }; isAway = false; isInterrupted = false; thaw() }
+    func resume() { guard isPaused else { return }; isAway = false; isInterrupted = false; thaw(); tune() }
     private func freeze() {
         guard !isPaused, playing != nil else { return }
         stoppedAt = heard; began = nil; turn += 1; if isReady { player.stop() }
     }
+
+    // MARK: Static between calls
+
+    /// A call is coming out of the speaker, which quiets the static.
+    private var isSpeaking = false { didSet { if isSpeaking != oldValue { tune() } } }
+    private var isHissing = false, sample = 0
+    /// Starts or stops the static to match the squelch knob.
+    private func tune() {
+        let wants = !isPaused && !isSpeaking && (sample > 0 || isListening && Squelch.isOpen(squelch))
+        if wants, !isHissing || !hiss.isPlaying, let b = hissSound, start() {
+            hiss.stop(); hiss.volume = 0.6; hiss.scheduleBuffer(b, at: nil, options: .loops); hiss.play(); isHissing = true
+        } else if !wants, isHissing { hiss.stop(); isHissing = false }
+    }
+    /// Half a second of static to set the loudness by, when nothing else is being heard.
+    func soundLevel() {
+        guard !isPaused, !isSpeaking else { return }
+        sample += 1; let mine = sample; tune()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self, self.sample == mine else { return }
+            self.sample = 0; self.tune()
+        }
+    }
+    /// Works out the call being heard again for a new squelch setting, and goes on from the same place.
+    private func refit() {
+        guard let m = playing, whole != nil, let clips, Self.isReceived(m) else { return }
+        fit += 1; let mine = fit, level = squelch
+        Task.detached(priority: .userInitiated) {
+            try? await Task.sleep(for: .milliseconds(80))        // a turning knob asks many times a second
+            guard await MainActor.run(body: { [weak self] in self?.fit == mine }) else { return }
+            let samples = Self.sound(for: m, clips: clips, squelch: level)
+            await MainActor.run { [weak self] in
+                guard let self, self.fit == mine, self.playing?.id == m.id, self.whole != nil, let b = Self.buffer(samples, self.format) else { return }
+                self.whole = b
+                guard self.stoppedAt == nil, self.isSpeaking, let t = self.heard else { return }       // paused, or already said
+                self.turn += 1; self.sound(from: t, self.turn)
+            }
+        }
+    }
+    /// The recordings of this call before static was added, and how many times its sound was asked for again.
+    private var clips: [[[Float]]]?, fit = 0
+    /// Only a voice that comes in over the air goes through the squelch.
+    nonisolated static func isReceived(_ m: Message) -> Bool { !m.speaker.isPhone && m.speaker != .station && m.speaker != .instructor }
+
     private func thaw() {
         guard !isPaused else { return }
         guard let now = playing else { if !queue.isEmpty { next() }; return }
@@ -93,10 +145,10 @@ final class RadioVoice {
     var unheard: [Message] { (playing.map { [$0] } ?? []) + queue }
     /// Cuts this call short and goes on to the next.
     func skip() { guard playing != nil, !isPaused else { return }; if isReady { player.stop() }; next() }
-    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; whole = nil; stoppedAt = nil; if isReady { player.stop() }; onChange(nil) }
+    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; if isReady { player.stop() }; isSpeaking = false; onChange(nil) }
 
     private func next() {
-        began = nil; script = []; whole = nil; stoppedAt = nil
+        began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; isSpeaking = false
         guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); return }       // the last call's clock is off too
         let m = queue.removeFirst()
         playing = m; turn += 1; let mine = turn
@@ -108,7 +160,8 @@ final class RadioVoice {
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
                 guard let samples, self.start(), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
-                self.script = words; self.whole = b; self.sound(from: 0, mine)
+                self.script = words; self.whole = b; self.clips = clips; self.sound(from: 0, mine)
+                if self.squelch != level { self.refit() }
             }
         }
     }
@@ -126,11 +179,12 @@ final class RadioVoice {
         player.scheduleBuffer(b, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.turn == mine, self.attempt == this else { return }
+                self.isSpeaking = false
                 try? await Task.sleep(for: .milliseconds(250))
                 guard self.turn == mine, self.attempt == this else { return }; self.next()
             }
         }
-        player.play(); began = Date().addingTimeInterval(-t)
+        isSpeaking = true; player.play(); began = Date().addingTimeInterval(-t)
     }
     /// The phone does not always say that a call has ended, or that its sound never began. One lost report must not hold up
     /// every call after it, as it could in builds 2 to 4. So check that the sound is moving, and move on by the clock.
@@ -139,7 +193,7 @@ final class RadioVoice {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard let self, self.turn == mine else { return }
-            if !self.isSounding { self.engine.stop(); if self.start() { self.play(b, from: t, mine) } }
+            if !self.isSounding, self.isSpeaking { self.isHissing = false; self.engine.stop(); if self.start() { self.play(b, from: t, mine) } }
             try? await Task.sleep(for: .seconds(length + 1.2))
             guard self.turn == mine else { return }; self.next()
         }
