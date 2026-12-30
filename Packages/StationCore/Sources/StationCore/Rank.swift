@@ -1,0 +1,176 @@
+import Foundation
+
+/// The commissioned ranks, in words only. Insignia are never shown.
+public enum Rank: Int, Codable, CaseIterable, Comparable, Sendable {
+    case ensign, juniorLieutenant, lieutenant, lieutenantCommander, commander, captain
+    public static func < (a: Rank, b: Rank) -> Bool { a.rawValue < b.rawValue }
+    public var name: String {
+        switch self {
+        case .ensign: "Ensign"
+        case .juniorLieutenant: "Lieutenant (junior grade)"
+        case .lieutenant: "Lieutenant"
+        case .lieutenantCommander: "Lieutenant commander"
+        case .commander: "Commander"
+        case .captain: "Captain"
+        }
+    }
+    /// For the map, where there is little room.
+    public var short: String { self == .juniorLieutenant ? "Lieutenant (j.g.)" : self == .lieutenantCommander ? "Lt. commander" : name }
+    public var next: Rank? { Rank(rawValue: rawValue + 1) }
+    /// Years in the rank below before a board may look at an officer.
+    /// SOURCE: 14 U.S.C. 2121 for lieutenant (junior grade), 14 U.S.C. 2113 for the rest.
+    public var yearsBelow: Int { [0, 1, 2, 3, 4, 4][rawValue] }
+}
+
+/// What a review measures, whatever kind of case it was.
+public enum Skill: String, Codable, CaseIterable, Sendable {
+    case planning, response, asking, care
+    public var name: String {
+        switch self {
+        case .planning: "Search planning"
+        case .response: "Getting help moving"
+        case .asking: "Finding out more"
+        case .care: "Care of people"
+        }
+    }
+    /// What a review item counts toward. Items with a name that isn't listed count as response.
+    init(item: String) {
+        switch item {
+        case "Search plans", "Keeping the search moving", "Knowing when to stop", "Seeing it through": self = .planning
+        case "Finding out more", "Sorting out the callers", "Using the last of the radio", "Knowing before going": self = .asking
+        case "Meeting the ambulance", "Something that floats", "Keeping them together", "Ready for them ashore": self = .care
+        default: self = .response
+        }
+    }
+    /// What would help next time, for the board's letter.
+    var advice: String {
+        switch self {
+        case .planning: "Take cases with a long search. Put the plan where the drift says they are now, and send the next one before the boat runs out of work."
+        case .response: "In your next cases, get the boat and the nearby help moving in the first few minutes. You can always turn them around."
+        case .asking: "In your next cases, use every source early: the caller, County and a broadcast. Each one can shrink the search."
+        case .care: "Once someone is aboard, call County at once and pick the harbor the boat and the ambulance can both reach soonest."
+        }
+    }
+}
+
+/// One graded case, as the board sees it. How it ended is not here on purpose: the board judges decisions, never luck.
+public struct Marks: Codable, Equatable, Sendable {
+    public let score: Int
+    /// Points earned and points possible for each skill the case tested.
+    let earned: [Skill: Int], possible: [Skill: Int]
+    /// Where it was served.
+    let posting: Posting.ID?
+
+    public init(_ r: Review, at posting: Posting.ID? = .ludington) {
+        score = r.score; self.posting = posting
+        earned = r.items.reduce(into: [:]) { $0[Skill(item: $1.title), default: 0] += $1.points }
+        possible = r.items.reduce(into: [:]) { $0[Skill(item: $1.title), default: 0] += $1.outOf }
+    }
+    /// A case from before the service record was kept, when only the score was saved.
+    public init(score: Int) { self.score = score; earned = [:]; possible = [:]; posting = .ludington }
+}
+
+/// What a board decided and why. Kept on the record.
+public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
+    public let rank: Rank, isPromoted: Bool
+    /// Cases on the record when the board met.
+    public let atCase: Int
+    public let average: Int
+    public let helped: [String], heldBack: [String], advice: [String]
+    public var id: Int { atCase }
+
+    public var opening: String {
+        isPromoted ? "The board has found you fully qualified. You are promoted to \(rank.name)."
+                   : "The board has not selected you for \(rank.name) this year. It will look at your record again in a year."
+    }
+    /// SOURCE: 14 U.S.C. 2121 says "fully qualified" for this grade. The rest of the wording is ours.
+    public static let closing = "The board read your decisions. It did not count luck, losses or how a case ended."
+}
+
+/// An officer's career: what they have done, their rank and where they serve.
+public struct ServiceRecord: Codable, Equatable, Sendable {
+    public private(set) var rank = Rank.ensign
+    public private(set) var marks: [Marks] = []
+    /// How many cases were on the record at the last promotion, and on arrival at this posting.
+    public private(set) var promotedAt = 0, arrivedAt = 0
+    public private(set) var posting = Posting.ID.ludington
+    public private(set) var letters: [BoardLetter] = []
+
+    /// Graded cases that make up a year of service. GUESS, to tune in playtests.
+    public static let casesInYear = 6
+    /// The lowest average a board accepts, and the lowest share of the points for search planning. GUESS.
+    static let passScore = 65, passPlanning = 0.6
+    /// A tour lasts this many years. GUESS: about what published change of command notices show.
+    static let tourYears = 3
+    /// The highest rank with a board in this version. Later ones need work the game doesn't have yet.
+    public static let highestBoard = Rank.juniorLieutenant
+
+    public init() {}
+    /// Carries over cases played before ranks existed. The boards meet as if they had been there all along.
+    public init(earlier scores: [Int]) { for s in scores { add(Marks(score: s)) } }
+
+    /// Adds a finished case. Returns the board's letter if a board met because of it.
+    @discardableResult
+    public mutating func add(_ m: Marks) -> BoardLetter? {
+        marks.append(m)
+        guard casesToBoard == 0, let next = rank.next else { return nil }
+        let l = board(for: next); letters.append(l)
+        if l.isPromoted { rank = next; promotedAt = marks.count }
+        return l
+    }
+
+    public var yearsInRank: Int { (marks.count - promotedAt) / Self.casesInYear }
+    /// Months of service, two for each case.
+    public var monthsServed: Int { marks.count * 12 / Self.casesInYear }
+    public var hasBoard: Bool { rank.next.map { $0 <= Self.highestBoard } ?? false }
+    /// Cases left until the next board, or nil when no board is coming in this version. Zero only while one is meeting.
+    public var casesToBoard: Int? {
+        guard hasBoard, let next = rank.next else { return nil }
+        let first = next.yearsBelow * Self.casesInYear, done = marks.count - promotedAt
+        // A board met at this very count unless its letter is still to be written.
+        if done >= first, done % Self.casesInYear == 0, letters.last?.atCase != marks.count { return 0 }
+        return done < first ? first - done : Self.casesInYear - done % Self.casesInYear
+    }
+
+    /// The cases the next board will read: the latest year. A bad start is not held against anyone who has improved.
+    var underReview: ArraySlice<Marks> { marks.suffix(min(Self.casesInYear, marks.count - promotedAt)) }
+    /// Share of the points earned in the latest year, for each skill that was tested.
+    public var standing: [(skill: Skill, share: Double)] { standing(in: underReview.isEmpty ? marks.suffix(Self.casesInYear) : underReview) }
+    private func standing(in year: ArraySlice<Marks>) -> [(skill: Skill, share: Double)] {
+        Skill.allCases.compactMap { s in
+            let of = year.reduce(0) { $0 + ($1.possible[s] ?? 0) }
+            return of == 0 ? nil : (s, Double(year.reduce(0) { $0 + ($1.earned[s] ?? 0) }) / Double(of))
+        }
+    }
+    public var average: Int? {
+        let year = underReview.isEmpty ? marks.suffix(Self.casesInYear) : underReview
+        return year.isEmpty ? nil : Int((Double(year.reduce(0) { $0 + $1.score }) / Double(year.count)).rounded())
+    }
+
+    private func board(for next: Rank) -> BoardLetter {
+        let skills = standing(in: underReview), avg = average ?? 0, plan = skills.first { $0.skill == .planning }?.share
+        // Older cases kept no detail. A board can't hold what it can't read against anyone.
+        let isPromoted = avg >= Self.passScore && (plan ?? 1) >= Self.passPlanning
+        let strong = skills.filter { $0.share >= 0.8 }.sorted { $0.share > $1.share }.prefix(2)
+        // A letter that turns someone down always says why, even when no single skill stands out.
+        var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
+        if !isPromoted, weak.isEmpty, let low = skills.min(by: { $0.share < $1.share }) { weak = [low] }
+        func line(_ s: (skill: Skill, share: Double)) -> String { "\(s.skill.name): \(Int((s.share * 100).rounded()))% of the points this year." }
+        var held = weak.map(line)
+        if avg < Self.passScore { held.insert("Your year averaged \(avg) of 100. The board looks for \(Self.passScore).", at: 0) }
+        return BoardLetter(rank: next, isPromoted: isPromoted, atCase: marks.count, average: avg,
+                           helped: strong.isEmpty && isPromoted ? ["Your year averaged \(avg) of 100."] : strong.map(line), heldBack: held, advice: weak.map(\.skill.advice))
+    }
+
+    // MARK: Postings
+
+    /// You may move when a tour ends or after a promotion, and may always stay.
+    public var mayMove: Bool { marks.count > arrivedAt && (promotedAt > arrivedAt || marks.count - arrivedAt >= Self.tourYears * Self.casesInYear) }
+    public func status(of p: Posting) -> Posting.Status {
+        p.id == posting ? .here : rank < p.rank ? .locked : p.isBuilt ? .open : .later
+    }
+    public mutating func move(to p: Posting) {
+        guard mayMove, status(of: p) == .open else { return }
+        posting = p.id; arrivedAt = marks.count
+    }
+}

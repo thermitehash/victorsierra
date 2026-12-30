@@ -136,10 +136,10 @@ public final class Game {
 
     // MARK: Starting and loading
 
-    public init(seed: UInt64, edition: Edition, isFirst: Bool = false) {
+    public init(seed: UInt64, edition: Edition, isFirst: Bool = false, weather given: Weather? = nil) {
         var r = SeededRandom(seed: seed)
-        var weather = Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
-        while truth == nil { weather = Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
+        var weather = given ?? Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
+        while truth == nil { weather = given ?? Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
         let t = (truth!.kayakFound / 60).rounded() * 60
         state = GameState(seed: seed, edition: edition, isFirst: isFirst, weather: weather, clock: t, opened: t, truth: truth!, random: r)
         belief = Belief.build(kayak: truth!.kayakPosition, found: truth!.kayakFound, now: t, weather: weather, evidence: [], sweeps: [], seed: seed)
