@@ -502,15 +502,17 @@ extension Game {
     }
 
     private func sendTow(_ k: Asset.Kind) {
-        let t = state.clock, h = Tuning.towHelp(k), from = k == .towboat ? Tuning.muskegon : Place.harborEntrance
+        let t = state.clock, h = Tuning.towHelp(k), from = home(k)
         var a = Asset(k, at: from, until: t + h.ready * 60)
-        let way = towWay(from, state.truth.position), eta = h.ready * 60 + Router.length(from: from, way) / (h.knots * Unit.knot)
+        let way = towWay(from, state.truth.position), eta = h.ready * 60 + Router.time(from: from, way, speed: h.knots * Unit.knot)
         a.route = way; story.assets.append(a)
         say(k == .tug ? "tugYes" : k == .towboat ? "towboatYes" : "sheriffYes", ["eta": Self.longEta(eta)])
         if state.log.towDue == nil { state.log.towDue = t + eta }
         let id = state.messages.last!.id
         if state.boat.phase == .moored { ask(id, [Reply(label: "Thank them, we'll keep watch", line: "towThanks", effect: .none)]) }
     }
+    /// Where they come from. The tug is taken to lie at the municipal marina's wall. GUESS.
+    private func home(_ k: Asset.Kind) -> Vec { k == .towboat ? Tuning.muskegon : k == .sheriff ? Harbor.patrolDock : Harbor.marina }
     private func towWay(_ a: Vec, _ b: Vec) -> [Vec] {
         let around = Place.c.position(latitude: 43.655, longitude: -86.600)       // off Little Sable Point
         return Router.route(from: a, to: b) ?? [around] + (Router.route(from: around, to: b) ?? [b])
@@ -532,6 +534,7 @@ extension Game {
 
     /// One step along the route. True on arrival.
     static func step(_ a: inout Asset, _ knots: Double, _ dt: Double) -> Bool {
+        let knots = Harbor.speed(knots * Unit.knot, at: a.position, goingIn: a.route.last.map(Harbor.contains) ?? false) / Unit.knot
         var left = knots * Unit.knot * dt; a.speedKnots = knots
         while let next = a.route.first {
             let d = a.position.distance(to: next); if d > 1 { a.heading = a.position.bearing(to: next) }
@@ -552,15 +555,15 @@ extension Game {
             switch a.phase {
             case .getting: if t >= a.until { a.phase = .coming }
             case .coming:
-                if story.found != nil { a.phase = .leaving; a.route = towWay(a.position, a.kind == .towboat ? Tuning.muskegon : Place.harborEntrance); return }
-                if rough { say(a.kind.rawValue + "Rough"); a.phase = .leaving; a.route = towWay(a.position, a.kind == .towboat ? Tuning.muskegon : Place.harborEntrance); return }
+                if story.found != nil { a.phase = .leaving; a.route = towWay(a.position, home(a.kind)); return }
+                if rough { say(a.kind.rawValue + "Rough"); a.phase = .leaving; a.route = towWay(a.position, home(a.kind)); return }
                 // They talk to the boat on the way, so they go straight to it.
                 if !a.route.isEmpty { a.route[a.route.count - 1] = state.truth.position }
                 if Self.step(&a, h.knots, dt) {
                     a.phase = .working; a.until = t + Tuning.towRigMinutes * 60; a.speedKnots = 0; story.found = t; story.isSecured = true; story.used.append("commercial")
                     say(a.kind.rawValue + "There"); if [.standingBy, .transit, .investigating].contains(state.boat.phase) { state.boat.sighted = nil; say("recall"); goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
                 }
-            case .working: if t >= a.until { a.phase = .leaving; a.route = Router.route(from: a.position, to: Place.harborEntrance) ?? [Place.harborEntrance]; a.since = t }
+            case .working: if t >= a.until { a.phase = .leaving; a.route = Router.route(from: a.position, to: Harbor.marina) ?? [Harbor.marina]; a.since = t }
             case .leaving:
                 let towing = a.since != nil
                 if ferryStops(a.position, goingIn: true) { a.speedKnots = 0; if towing { state.truth.position = a.position }; return }
@@ -597,6 +600,7 @@ extension Game {
     private func moveHelo(_ a: inout Asset, _ dt: Double) {
         let t = state.clock
         if moveLift(&a, dt) { return }
+        if [.coming, .searching].contains(a.phase) { noteNews(dt) }
         switch a.phase {
         case .getting:
             if t >= a.until { a.phase = .coming; a.route = [heloGoal]; say("heloAirborne") }
@@ -666,6 +670,11 @@ extension Game {
     }
     /// Changes whenever the station learns something the aircraft would want to know.
     private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(contacts.count)" }
+    /// How long the aircraft has gone without news, for the review.
+    func noteNews(_ dt: Double) {
+        guard let b = story.brief, !isClosed else { return }
+        if b.news == newsKey { state.log.untold = nil } else { state.log.untold = (state.log.untold ?? 0) + dt; state.log.stale = max(state.log.stale ?? 0, state.log.untold!) }
+    }
     /// The same in words, the most telling first.
     private var news: String {
         let all = Script.lists["news"]!
@@ -819,8 +828,8 @@ extension Game {
 
     private func askTow(_ id: Int) {
         let here = state.boat.position, seas = state.weather.seasFeet(state.clock), slow = Tuning.towKnots(seasFeet: seas) * Unit.knot, fast = Tuning.transitKnots(seasFeet: seas) * Unit.knot
-        let all = Landing.allCases.compactMap { l in Router.route(from: here, to: l.position).map { (l, Router.length(from: here, $0)) } }.sorted { $0.1 < $1.1 }
-        func min_(_ d: Double, _ v: Double, _ more: Double) -> Int { max(1, Int((d / v / 60 + more).rounded())) }
+        let all = Landing.allCases.compactMap { l in Router.route(from: here, to: l.position).map { (l, $0) } }.sorted { Router.length(from: here, $0.1) < Router.length(from: here, $1.1) }
+        func min_(_ r: [Vec], _ v: Double, _ more: Double) -> Int { max(1, Int((Router.time(from: here, r, speed: v) / 60 + more).rounded())) }
         var r = all.prefix(2).map { l, d in Reply(label: "Tow them to \(l.name), about \(min_(d, slow, Tuning.towRigMinutes)) min", line: "towTo", effect: .story, tag: "tow\(l.rawValue)") }
         if let home = all.first(where: { $0.0 == .ludington }) ?? all.first { r.append(Reply(label: "Take them off and run in, about \(min_(home.1, fast, Tuning.takeOffMinutes)) min", line: "takeOff", effect: .story, tag: "off")) }
         ask(id, r); state.prompt?.expires = .greatestFiniteMagnitude

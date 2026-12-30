@@ -52,8 +52,8 @@ extension Game {
     /// Minutes until 29500 could be there. Nil when it can't come.
     private func boatMinutes(to p: Vec) -> Double? {
         let b = state.boat, knots = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))
-        guard state.handover == nil, let r = Router.route(from: b.isOut ? b.position : Place.harborEntrance, to: p) else { return nil }
-        let run = Router.length(from: b.isOut ? b.position : Place.harborEntrance, r) / (knots * Unit.knot) / 60
+        guard state.handover == nil, let r = Router.route(from: b.isOut ? b.position : Place.dock, to: p) else { return nil }
+        let run = Router.time(from: b.isOut ? b.position : Place.dock, r, speed: knots * Unit.knot) / 60
         switch b.phase {
         case .transit, .searching, .standingBy, .investigating: return run
         case .preparing: return run + max(0, b.until - state.clock) / 60
@@ -196,10 +196,10 @@ extension Game {
         story.lift!.outcome = o
         guard state.handover == nil else { return }
         if [.standingBy, .transit, .searching, .investigating].contains(state.boat.phase) { say("recall"); state.boat.sighted = nil; goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
-        for o in [Patrol.Owner.sheriff.place, Patrol.Owner.city.place] {
-            guard let p = state[keyPath: o], p.isOut || [.asked, .preparing].contains(p.phase) else { continue }
-            state[keyPath: o]!.route = Router.route(from: p.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
-            state[keyPath: o]!.phase = p.isOut ? .returning : .home
+        for o in [Patrol.Owner.sheriff, .city] {
+            guard let p = state[keyPath: o.place], p.isOut || [.asked, .preparing].contains(p.phase) else { continue }
+            state[keyPath: o.place]!.route = Router.route(from: p.position, to: o.dock) ?? [o.dock]
+            state[keyPath: o.place]!.phase = p.isOut ? .returning : .home
         }
         state.plan = nil
     }

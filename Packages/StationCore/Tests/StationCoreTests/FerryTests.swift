@@ -39,10 +39,10 @@ final class FerryTests: XCTestCase {
         let whole = zip(FerryTimes.route, FerryTimes.route.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
         XCTAssertEqual(FerryTimes.seconds(to: whole) / 3600, 4, accuracy: 0.35)
     }
-    func testOutOfSeasonThereIsNone() {
+    func testOutOfSeasonItIsLaidUp() {
         for s in 0..<4 {
             let g = Game(seed: UInt64(s), edition: .phone, kind: .ice)
-            for _ in 0..<120 where !g.isClosed { g.advance(60); XCTAssertNil(g.ferry) }
+            for _ in 0..<120 where !g.isClosed { g.advance(60); XCTAssertEqual(g.ferry?.speedKnots, 0); XCTAssertEqual(g.ferry?.position, FerryTimes.dock) }
             XCTAssertFalse(lines(g).contains { $0.hasPrefix("ferry") })
         }
     }
@@ -53,13 +53,27 @@ final class FerryTests: XCTestCase {
             var last: Ferry?, seen = 0
             while g.clock < g.state.opened + 14 * 3600, !g.isClosed {
                 g.advance(10); let f = g.ferry
-                if let a = last, let b = f, a.isInbound == b.isInbound { seen += 1; XCTAssertLessThan(a.position.distance(to: b.position), 14.5 * Unit.knot * 20) }
+                if let a = last, let b = f, a.isInbound == b.isInbound { seen += 1; XCTAssertLessThan(a.position.distance(to: b.position), 14.5 * Unit.knot * 20, "\(Clock.text(g.clock)) \(a) \(b)") }
                 last = f
             }
             guard seen > 0, !g.isClosed else { continue }
             XCTAssertTrue(lines(g).contains("ferryIn") || lines(g).contains("ferryOut")); return
         }
         XCTFail("the Wolverine never came")
+    }
+    /// It comes in along the channel, swings 230 degrees to starboard on its anchor, and backs in.
+    func testItSwingsOnItsAnchorAndBacksIn() {
+        for s in 0..<40 {
+            let g = Game(seed: UInt64(s), edition: .phone, kind: .overdue); guard (5...9).contains(g.state.weather.month) else { continue }
+            var last: Ferry?, turned = 0.0, notes: Set<String> = []
+            while g.clock < g.state.opened + 14 * 3600, !g.isClosed {
+                g.advance(10); let f = g.ferry!
+                if let a = last, a.isInbound, f.position.distance(to: FerryTimes.dock) < 900 { XCTAssertLessThan(a.position.distance(to: f.position), 60); turned += angleDifference(f.heading, a.heading); notes.insert(f.note) }
+                if notes.contains("Backing into its dock"), f.note == "At its dock", f.speedKnots == 0 { XCTAssertEqual(turned, 230, accuracy: 15); XCTAssertEqual(f.position, FerryTimes.dock); XCTAssertTrue(notes.contains("Dropping anchor to turn")); return }
+                last = f
+            }
+        }
+        XCTFail("it never came in")
     }
     func testAskingItToWaitOpensTheChannel() {
         let (s, k) = Self.met; print("FERRY met", s, k)
@@ -74,8 +88,8 @@ final class FerryTests: XCTestCase {
         // Launch so that 29500 is ready just as the Wolverine is in the channel.
         for s in 0..<200 {
             let g = Game(seed: UInt64(s), edition: .phone, kind: .disabled)
-            guard let m = g.ferryTimesForTesting.first(where: { $0 > g.clock + 1800 && $0 < g.clock + 5 * 3600 }) else { continue }
-            let h = play(UInt64(s), .disabled, wait: m - 300 - Tuning.launchMinutes * 60 - g.clock, answer: nil, hours: m / 3600 + 0.3 - g.clock / 3600)
+            guard let m = g.ferryChannelForTesting.first(where: { $0 > g.clock + 1800 && $0 < g.clock + 5 * 3600 }) else { continue }
+            let h = play(UInt64(s), .disabled, wait: m - Tuning.launchMinutes * 60 - g.clock, answer: nil, hours: m / 3600 + 0.3 - g.clock / 3600)
             guard lines(h).contains("ferryInside") else { continue }
             XCTAssertGreaterThan(h.state.ferry!.waited, 60); return
         }

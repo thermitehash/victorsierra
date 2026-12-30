@@ -47,7 +47,7 @@ final class LogTests: XCTestCase {
         g.advance(60); XCTAssertEqual(g.courseAhead.last, g.planPath[0])
         for _ in 0..<200 where g.state.boat.phase != .searching { g.advance(60) }
         XCTAssertTrue(g.courseAhead.isEmpty, "the search itself is drawn instead"); XCTAssertGreaterThan(g.planPath.count, 1)
-        g.perform(.recall); g.advance(60); XCTAssertEqual(g.courseAhead.last, Place.harborEntrance)
+        g.perform(.recall); g.advance(60); XCTAssertEqual(g.courseAhead.last, Place.dock)
     }
     /// Each boat leaves a track from the dock. Second Wind has none, and an older save without tracks still opens.
     func testBoatsLeaveAPastTrack() throws {
@@ -106,7 +106,7 @@ final class LogTests: XCTestCase {
                 g.advance(10)
                 if g.state.prompt != nil { g.reply(0) }
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, let s = g.suggestion() { g.order(s.plan) }
-                if g.state.boat.isOut { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260, "seed \(seed)"); last = g.state.boat.position } else { last = Place.harborEntrance }
+                if g.state.boat.isOut { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260, "seed \(seed)"); last = g.state.boat.position } else { last = Place.dock }
                 if g.contacts.count > before {
                     before = g.contacts.count; let c = g.contacts.last!
                     if c.boat != 0 { patrols += 1; XCTAssertTrue(c.isPaddler); continue }
@@ -159,7 +159,8 @@ final class LogTests: XCTestCase {
     }
 
     func testTheAmbulanceMeetsTheBoat() throws {
-        for l in Landing.allCases { XCTAssertGreaterThan(SeaChart.ludington.depth(l.position), 1.5, l.name); XCTAssertNotNil(Router.route(from: Place.harborEntrance, to: l.position), l.name) }
+        // The channel to the station's dock is narrower than a square of the depth grid.
+        for l in Landing.allCases { if l != .ludington { XCTAssertGreaterThan(SeaChart.ludington.depth(l.position), 1.5, l.name) }; XCTAssertNotNil(Router.route(from: Place.harborEntrance, to: l.position), l.name) }
         var cases = 0
         for seed in UInt64(1)...16 {
             guard let g = aboard(seed) else { continue }
@@ -174,7 +175,7 @@ final class LogTests: XCTestCase {
             var last = g.state.boat.position
             for _ in 0..<2000 where !g.isClosed { g.advance(10); if !g.isClosed { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260); last = g.state.boat.position } }
             XCTAssertEqual(g.state.outcome, [.foundWell, .foundPoor, .foundDeceased][c]); XCTAssertLessThan(last.distance(to: Landing.ludington.position), 1)
-            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(2)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicThere"])
+            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(4)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicThere"])
             XCTAssertEqual(g.review()!.items.last!.title, "Meeting the ambulance"); XCTAssertGreaterThan(g.review()!.items.last!.points, 4)
             // Nobody called: the crew does, and only the decision costs points.
             for _ in 0..<2000 where !forgot.isClosed { forgot.advance(10) }
@@ -262,7 +263,7 @@ final class LogTests: XCTestCase {
             run(Tuning.launchMinutes * 60); XCTAssertNil(g.launchCountdown)
             guard g.state.boat.phase == .standingBy else { continue }
             let far = g.state.boat.position.distance(to: g.kayak.position)
-            run(120); if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), far, "seed \(s)") }
+            run(600); if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), far, "seed \(s)") }
             for _ in 0..<90 where g.state.boat.phase == .standingBy && !g.state.messages.contains(where: { $0.line == "atKayak" }) { run(60) }
             if g.state.boat.phase == .standingBy { XCTAssertLessThan(g.state.boat.position.distance(to: g.kayak.position), 5, "seed \(s)"); XCTAssertEqual(g.state.boat.speedKnots, 0) }
         }

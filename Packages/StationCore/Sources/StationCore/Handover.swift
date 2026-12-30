@@ -8,8 +8,8 @@ public enum Landing: Int, Codable, CaseIterable, Sendable {
     public var name: String { ["Station Ludington", "Pentwater", "Manistee"][rawValue] }
     /// The way it is said on the radio.
     var spoken: String { Script.lists["landing"]![rawValue] }
-    /// The harbor entrance, in water deep enough for the boat.
-    public var position: Vec { [Place.harborEntrance, Place.c.position(latitude: 43.7822, longitude: -86.4475), Place.c.position(latitude: 44.2516, longitude: -86.3510)][rawValue] }
+    /// The station's own dock, or the entrance of the other harbors.
+    public var position: Vec { [Place.dock, Place.c.position(latitude: 43.7822, longitude: -86.4475), Place.c.position(latitude: 44.2516, longitude: -86.3510)][rawValue] }
     /// From County's call until it is at the dock.
     var ambulanceMinutes: Double { 5 + driveMinutes }
     /// By the roads in `Roads`, at an ordinary speed for each class of road.
@@ -55,7 +55,7 @@ extension Game {
         state.plan = nil
         for (i, o) in [(1, Patrol.Owner.sheriff), (2, .city)] where i != boat {
             guard let p = state[keyPath: o.place], p.isOut || [.asked, .preparing].contains(p.phase) else { continue }
-            state[keyPath: o.place]!.route = Router.route(from: p.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
+            state[keyPath: o.place]!.route = Router.route(from: p.position, to: o.dock) ?? [o.dock]
             state[keyPath: o.place]!.phase = p.isOut ? .returning : .home
         }
         // An ambulance already waiting for the first ones found meets the last as well.
@@ -76,7 +76,7 @@ extension Game {
         guard let h = state.handover else { return nil }
         let from = position(of: h.boat), speed = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
         guard let r = Router.route(from: from, to: l.position) else { return nil }
-        return max(state.clock, h.found + Self.aboard) + Router.length(from: from, r) / speed
+        return max(state.clock, h.found + Self.aboard) + Router.time(from: from, r, speed: speed)
     }
     /// Where the boat with the patient is, as the chart draws it.
     public var rescuer: Vec? { state.handover.map { h in h.boat == 0 ? shownBoat.position : shownHelpers.first { $0.owner == (h.boat == 1 ? .sheriff : .city) }?.position ?? position(of: h.boat) } }
@@ -165,14 +165,15 @@ extension Game {
     }
     /// One step toward the landing. True once it is there.
     private func sail(_ h: Handover, _ dt: Double) -> Bool {
-        let goal = (h.course ?? h.landing ?? .ludington).position, speed = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+        let goal = (h.course ?? h.landing ?? .ludington).position, open = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
         if h.boat == 0 {
             if state.boat.route.isEmpty { state.boat.route = Router.route(from: state.boat.position, to: goal) ?? [goal] }
-            guard follow(speed * dt, speed: speed) else { return false }
+            guard follow(open * dt, speed: open) else { return false }
             state.boat.speedKnots = 0; return true
         }
         let place = (h.boat == 1 ? Patrol.Owner.sheriff : .city).place
         guard var p = state[keyPath: place] else { return true }
+        let speed = Harbor.speed(open, at: p.position, goingIn: true)
         let way = Router.route(from: p.position, to: goal)?.first ?? goal, d = p.position.distance(to: way), step = speed * dt
         if d > 1 { p.heading = p.position.bearing(to: way) }
         p.speedKnots = speed / Unit.knot; p.gallons -= dt / 3600 * Tuning.gallonsPerHour(p.speedKnots)

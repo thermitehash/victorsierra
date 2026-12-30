@@ -71,7 +71,7 @@ final class ConversationTests: XCTestCase {
                     let n = g.state.messages.count; g.perform(o); guard g.state.messages.count > n else { continue }
                     let t = g.clock; var heard = false
                     for _ in 0..<200 where !g.isClosed && !heard { heard = g.state.messages[n...].contains { who.contains($0.speaker) }; if !heard { g.advance(1) } }
-                    XCTAssertTrue(heard || g.isClosed, "\(k) \(o) silent after \(Int(g.clock - t)) s")
+                    XCTAssertTrue(heard || g.isClosed, "\(k) \(o) silent after \(Int(g.clock - t)) s, seed \(seed) \(g.state.messages.suffix(5).map(\.line)) \(g.state.prompt != nil) \(g.state.handover != nil)")
                 } }
                 g.advance(60); if g.state.prompt != nil { g.reply(0) }
             }

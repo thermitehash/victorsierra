@@ -10,7 +10,7 @@ extension Game {
     /// The people in trouble and the ones who called for them are one conversation. County putting a caller through belongs to it too.
     func party(_ s: Speaker) -> String {
         switch s {
-        case .caller, .witness0, .witness1, .family, .iceCaller, .skipper, .sinking, .sailboat: "caller"
+        case .caller, .witness0, .witness1, .family, .iceCaller, .skipper, .sinking: "caller"
         case .county: state.phone?.mode == .offered || state.phone?.mode == .relayed ? "caller" : "county"
         default: s.rawValue
         }
@@ -51,7 +51,7 @@ extension Game {
     func stayWith(_ p: Prompt) { state.talk = Talk(with: party(p), until: state.clock + 25) }
     /// Brings up the next question once the one before it is over.
     func nextCall() {
-        if let p = state.prompt, state.clock >= p.expires { let phone = party(p) == "caller"; state.prompt = nil; if phone, phoneInUse { dropCall() } }
+        if let p = state.prompt, state.clock >= p.expires { if isDecision(p) { noteWait(p) }; let phone = party(p) == "caller"; state.prompt = nil; if phone, phoneInUse { dropCall() } }
         guard state.prompt == nil, let w = state.waiting, !w.isEmpty else { return }
         // A plain "roger" isn't worth coming back to after a few minutes.
         let live = w.filter { $0.expires > state.clock + 3 * 60 || !$0.replies.allSatisfy { [.none, .sayAgain].contains($0.effect) } }

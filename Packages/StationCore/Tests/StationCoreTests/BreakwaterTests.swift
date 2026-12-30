@@ -17,7 +17,7 @@ final class BreakwaterTests: XCTestCase {
                 g.advance(5)
                 if g.state.boat.phase == .standingBy, let p = g.suggestion()?.plan { planned += 1; XCTAssertNil(g.objection(to: p)); _ = g.order(p) }
                 let b = g.state.boat.position, q = g.state.truth.position
-                if last.distance(to: b) < 400 { XCTAssertFalse(c.crossesBreakwater(last, b), "seed \(seed): the boat ran over the breakwater, \(g.state.boat.phase)") }
+                if last.distance(to: b) < 400 { XCTAssertFalse(c.crossesBreakwater(last, b), "seed \(seed): the boat ran over the breakwater, \(g.state.boat.phase) \(Place.c.coordinate(last)) \(Place.c.coordinate(b)) \(g.state.boat.route.map { Place.c.coordinate($0) })") }
                 XCTAssertFalse(c.crossesBreakwater(person, q), "seed \(seed): the swimmer drifted through")
                 last = b; person = q
             }

@@ -6,7 +6,7 @@ public struct Boat: Codable, Equatable, Sendable {
         case moored, preparing, standingBy, transit, searching, investigating, recovering, returning, refueling, assisting, towing
     }
     public internal(set) var phase: Phase = .moored
-    public internal(set) var position = Place.station
+    public internal(set) var position = Place.dock
     public internal(set) var heading = 270.0
     public internal(set) var speedKnots = 0.0
     var until = 0.0, route: [Vec] = []
@@ -157,12 +157,16 @@ struct Scheduled: Codable, Equatable {
 /// What the player decided and when, kept for the review.
 struct DecisionLog: Codable, Equatable {
     var kayakChecked: Double?, launched: Double?, broadcast: Double?, county: Double?
-    struct Planned: Codable, Equatable { var time: Double, chance: Double, best: Double, kind: PatternKind }
+    struct Planned: Codable, Equatable { var time: Double, chance: Double, best: Double, kind: PatternKind; var isOwn: Bool? }
     var plans: [Planned] = []
     var idle = 0.0, refusals = 0
     /// For the newer kinds of case: the helicopter asked for, when a tow was due, and the choice made alongside with the weather that was coming.
     var helo: Double?, towDue: Double?, chose: Double?, choseSeas: Double?, choseWind: Double?
     var suspended: Suspension?
+    /// When each thing was first asked or ordered, and how long each question waited for an answer. Added in build 11.
+    var when: [String: Double]?, waits: [Double]?
+    /// The longest the aircraft went without being told something new, in seconds. Nil when there was never anything to tell.
+    var stale: Double?, untold: Double?
     struct Suspension: Codable, Equatable { var time: Double, unseen: Double, hoursInWater: Double, windowHours: Double }
 }
 
@@ -192,7 +196,7 @@ public final class Game {
         let t = (truth!.kayakFound / 60).rounded() * 60
         state = GameState(seed: seed, edition: edition, isFirst: isFirst, weather: weather, clock: t, opened: t, truth: truth!, random: r)
         belief = Belief.build(kayak: truth!.kayakPosition, found: truth!.kayakFound, now: t, weather: weather, evidence: [], sweeps: [], seed: seed)
-        state.boat.position = Place.station
+        state.boat.position = Place.dock
         let id = say("report", place(truth!.kayakPosition))
         ask(id, [Reply(label: "Ask them to check the kayak", line: "askKayak", effect: .checkKayak),
                  Reply(label: "Thank them and sign off", line: "thanks", effect: .none)])
@@ -493,7 +497,7 @@ public final class Game {
         case .preparing:
             if t >= state.boat.until {
                 if let wait = ferryKeepsIn() { state.boat.until = t + wait; return }
-                state.boat.position = Place.harborEntrance
+                state.boat.position = Place.dock
                 if state.plan != nil { say("underway"); headForSearch() } else { say("needPlan"); state.boat.phase = .standingBy; headForKayak() }
             }
         case .refueling:
@@ -518,8 +522,9 @@ public final class Game {
             if state.handover == nil, t >= state.boat.until { close(state.truth.alive(state.boat.until) ? (state.truth.exhaustion > t ? .foundWell : .foundPoor) : .foundDeceased) }
         case .returning:
             if follow(transit * dt, speed: transit) {
+                if !Harbor.contains(state.boat.position) { goHome(); return }        // a case saved before build 11 stops at the entrance
                 storyDocked(); if isClosed { return }
-                state.boat.position = Place.station; state.boat.phase = .refueling; state.boat.speedKnots = 0; state.boat.until = t + Tuning.turnaroundMinutes * 60
+                state.boat.position = Place.dock; state.boat.phase = .refueling; state.boat.speedKnots = 0; state.boat.until = t + Tuning.turnaroundMinutes * 60
             }
         }
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) else { return }
@@ -536,19 +541,21 @@ public final class Game {
         }
     }
     func timeHome(from p: Vec) -> Double {
-        let r = Router.route(from: p, to: Place.harborEntrance) ?? [Place.harborEntrance]
-        return Router.length(from: p, r) / (Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot)
+        return Router.time(from: p, Router.route(from: p, to: Place.dock) ?? [Place.dock], speed: Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot)
     }
     func goHome() {
         state.plan = nil; state.boat.phase = .returning
-        state.boat.route = Router.route(from: state.boat.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
+        state.boat.route = Router.route(from: state.boat.position, to: Place.dock) ?? [Place.dock]
     }
     /// Move along the route. True on arrival.
     func follow(_ distance: Double, speed: Double) -> Bool {
         if ferryStopsBoat() { return false }
+        let goingIn = state.boat.route.last.map(Harbor.contains) ?? false, here = Harbor.speed(speed, at: state.boat.position, goingIn: goingIn), distance = distance * here / max(speed, 0.01), speed = here
         var left = distance
         if state.boat.phase == .transit, let p = state.plan, !state.boat.route.isEmpty {       // the start point drifts too
-            state.boat.route[state.boat.route.count - 1] = frame(p, state.clock) + p.path[0]
+            let start = frame(p, state.clock) + p.path[0]
+            state.boat.route[state.boat.route.count - 1] = start
+            if state.boat.route.count == 1, SeaChart.ludington.crossesBreakwater(state.boat.position, start) { state.boat.route = Router.route(from: state.boat.position, to: start) ?? [start] }
         }
         state.boat.speedKnots = speed / Unit.knot
         while let next = state.boat.route.first {
@@ -753,6 +760,7 @@ public final class Game {
 
     public func perform(_ o: Order) {
         guard available(o).allowed else { return }
+        defer { stamp(o) }
         let t = state.clock
         if storyPerform(o) { return }
         switch o {
@@ -799,11 +807,11 @@ public final class Game {
         if need > Tuning.fuelGallons * (1 - Tuning.fuelReserve) - burned { return ("refuseFuel", [:]) }
         return nil
     }
-    private var origin: Vec { state.boat.isOut ? state.boat.position : Place.harborEntrance }
+    private var origin: Vec { state.boat.isOut ? state.boat.position : Place.dock }
     private func timing(_ p: SearchPlan) -> (transit: Double, search: Double) {
         let seas = state.weather.seasFeet(state.clock), start = frame(p, state.clock) + p.path[0]
         let wait = state.boat.phase == .preparing ? max(0, state.boat.until - state.clock) : 0
-        return (wait + Router.length(from: origin, Router.route(from: origin, to: start) ?? [start]) / (Tuning.transitKnots(seasFeet: seas) * Unit.knot),
+        return (wait + Router.time(from: origin, Router.route(from: origin, to: start) ?? [start], speed: Tuning.transitKnots(seasFeet: seas) * Unit.knot),
                 p.totalLength / (Tuning.searchKnots(seasFeet: seas) * Unit.knot))
     }
 
@@ -814,7 +822,7 @@ public final class Game {
         let f = frame(p, state.clock)
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
-        state.log.plans.append(.init(time: state.clock, chance: chance(p), best: suggestion()?.chance ?? 0, kind: p.kind))
+        state.log.plans.append(.init(time: state.clock, chance: chance(p), best: suggestion()?.chance ?? 0, kind: p.kind, isOwn: suggestion().map { !Self.isSame($0.plan, p) } ?? true))
         state.plan = flown(p)
         schedule(.searchRoger, in: 5)
         if state.boat.phase != .preparing { headForSearch() }
@@ -825,7 +833,9 @@ public final class Game {
     public func reply(_ i: Int) {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
         let r = p.replies[i]
+        if isDecision(p) { noteWait(p) }
         state.prompt = nil; state.talk = nil
+        defer { stamp() }
         if r.effect != .none { stayWith(p) }
         if r.tag?.hasPrefix("boatTo") == true { boatReply(r); return }
         if r.tag?.hasPrefix("ferry") == true { ferryReply(r); return }

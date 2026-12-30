@@ -18,38 +18,40 @@ extension Game {
     func gradedReview() -> Review? {
         if state.story != nil { return storyReview() }
         guard isClosed, let end = state.closed, let outcome = state.outcome else { return nil }
-        let l = state.log, start = state.opened
+        let l = state.log, start = state.opened; var g = Grading(state)
         func minutes(_ t: Double?) -> Double? { t.map { ($0 - start) / 60 } }
-        func fade(_ m: Double?, _ full: Double, _ none: Double, _ out: Int) -> Int { guard let m else { return 0 }; return Int((Double(out) * min(max(1 - (m - full) / (none - full), 0), 1)).rounded()) }
-        var items: [Review.Item] = []
-        let m = minutes(l.launched)
-        items.append(.init(title: "Getting the boat out", note: m.map { $0 < 1 ? "You launched right away." : "You launched after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s")." } ?? "You never launched the boat.", points: fade(m, 5, 30, 20), outOf: 20))
-        let short = (end - start) / 60 < 25
-        let asks: [(String, Double?)] = [("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)] + (state.edition == .kayak ? [] : [("a helicopter", l.helo)]), each = 24 / asks.count
-        let missed = asks.filter { $0.1 == nil }.map(\.0)
-        items.append(.init(title: "Finding out more", note: missed.isEmpty ? "You used the finders, County, the broadcast and the aircraft to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area.",
-                           points: asks.reduce(0) { $0 + (short && $1.1 == nil ? each * 3 / 4 : fade(minutes($1.1), 12, 60, each)) }, outOf: 24))
-        let ratio = l.plans.isEmpty ? 0 : l.plans.reduce(0) { $0 + min(1, $1.best > 0.001 ? $1.chance / $1.best : 1) } / Double(l.plans.count)
-        let aloft = handing(), whole = aloft == nil ? 36 : 28
-        if let aloft { items.append(aloft) }
-        let early = l.plans.isEmpty && (outcome == .safeAshore || outcome == .neverLaunched)
-        items.append(.init(title: "Search plans", note: early ? "The case closed before a search was needed." : l.plans.isEmpty ? "You never sent a search plan." : "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((ratio * 100).rounded()))% as good as the best one available at the time. \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water." + (l.refusals > 0 ? " The crew turned down \(l.refusals)." : ""),
-                           points: early ? whole : max(0, Int((Double(whole) * min(1, ratio / 0.9)).rounded()) - 3 * l.refusals), outOf: whole))
-        items.append(.init(title: "Keeping the search moving", note: l.idle < 600 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders.", points: fade(l.idle / 60, 8, 60, 10), outOf: 10))
+        let m = minutes(l.launched), length = (end - start) / 60
+        if m != nil || length > 6 {
+            g.add("Getting the boat out", m.map { ($0 < 1 ? "You launched right away." : "You launched after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s").") + ($0 > 2.5 ? " An empty kayak is reason enough to send the boat first and ask questions while the crew gets ready." : "") } ?? "You never launched the boat.", g.fade(m, 2, 20, 20), 20)
+        }
+        // Something there was no time for is left out.
+        let asks = ([("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)] + (state.edition == .kayak ? [] : [("a helicopter", l.helo)])).filter { $0.1 != nil || length > 25 }
+        if !asks.isEmpty {
+            let missed = asks.filter { $0.1 == nil }.map(\.0), late = asks.filter { (minutes($0.1) ?? 0) > 8 }
+            var note = missed.isEmpty ? "You used the finders, County, the broadcast and the aircraft to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area."
+            if let x = late.max(by: { $0.1! < $1.1! }) { note += " You asked for \(x.0) only after \(Int(minutes(x.1)!.rounded())) minutes. The area grows the whole time." }
+            g.add("Finding out more", note, asks.reduce(0) { $0 + g.fade(minutes($1.1), 5, 45, 6) }, 6 * asks.count)
+        }
+        let aloft = handing()
+        if let aloft { g.add(aloft.title, aloft.note, aloft.points, aloft.outOf) }
+        let plans = aloft == nil ? 36 : 28
+        if l.plans.isEmpty { if l.launched != nil, length > 45 { g.add("Search plans", "You never sent a search plan.", 0, plans) } }
+        else { g.plans(plans, " \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water.") }
+        if l.launched != nil { g.add("Keeping the search moving", l.idle < 300 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders. Have the next plan ready before it finishes.", g.fade(l.idle / 60, 3, 35, 10), 10) }
+        g.informed(8); g.watch(12)
         if let s = l.suspended {
             let pastWindow = s.hoursInWater > s.windowHours, thorough = s.unseen < 0.25
             let pts = pastWindow && thorough ? 10 : pastWindow || thorough ? 6 : 0
-            items.append(.init(title: "Knowing when to stop", note: "You stopped with \(Int(((1 - s.unseen) * 100).rounded()))% of the likely water searched, \(pastWindow ? "after" : "before") the published survival window closed." + (pts == 0 ? " There was still reason to keep looking." : ""), points: pts, outOf: 10))
+            g.add("Knowing when to stop", "You stopped with \(Int(((1 - s.unseen) * 100).rounded()))% of the likely water searched, \(pastWindow ? "after" : "before") the published survival window closed." + (pts == 0 ? " There was still reason to keep looking." : ""), pts, 10)
         } else if let h = state.handover {
             // Only the choices count, never how the person was.
             let idle = max(0, ((h.ordered ?? (h.boat == 0 ? h.found + 360 : h.found)) - h.found) / 60), stood = max(0, ((h.ambulance ?? 0) - (h.moored ?? 1e12)) / 60)
             let wait = h.asked.map { ($0 - h.found) / 60 }, late = max(0, ((h.picked ?? 0) - (h.best ?? 0)) / 60)
             let where_ = h.landing.map(\.name) ?? ""
-            items.append(.init(title: "Meeting the ambulance", note: wait == nil ? "You never called County, so the crew called for an ambulance from the dock." : "You called County \(Int(wait!.rounded())) minutes after they were aboard. " + (late < 3 ? "\(where_) was the quickest place to meet." : "Another harbor would have been about \(Int(late.rounded())) minutes quicker than \(where_).") + (stood > 1 ? " The boat stood at the dock for \(Int(stood.rounded())) minutes waiting for it." : "") + (idle > 4 ? " The crew waited \(Int(idle.rounded())) minutes to hear where to bring them." : ""),
-                               points: wait == nil ? 0 : fade(max(wait!, idle), 4, 20, 5) + fade(max(late, stood), 3, 20, 5), outOf: 10))
-        } else {
-            items.append(.init(title: "Knowing when to stop", note: "You kept the case open until it was resolved.", points: 10, outOf: 10))
+            g.add("Meeting the ambulance", wait == nil ? "You never called County, so the crew called for an ambulance from the dock." : "You called County \(Int(wait!.rounded())) minutes after they were aboard. " + (late < 3 ? "\(where_) was the quickest place to meet." : "Another harbor would have been about \(Int(late.rounded())) minutes quicker than \(where_).") + (stood > 1 ? " The boat stood at the dock for \(Int(stood.rounded())) minutes waiting for it." : "") + (idle > 4 ? " The crew waited \(Int(idle.rounded())) minutes to hear where to bring them." : ""),
+                               wait == nil ? 0 : g.fade(max(wait!, idle), 2, 15, 5) + g.fade(max(late, stood), 2, 15, 5), 10)
         }
-        return Review(items: items)
+        if g.items.isEmpty { g.add("Getting the boat out", "It was over before there was anything to decide.", 10, 10) }
+        return g.review()
     }
 }

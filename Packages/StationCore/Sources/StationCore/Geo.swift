@@ -117,6 +117,8 @@ public enum Place {
     static let c = SeaChart.ludington
     /// Just outside the Ludington breakwaters, where a boat clears the harbor.
     public static let harborEntrance = c.position(latitude: 43.9528, longitude: -86.4740)
+    /// Where 29500 ties up, on the north side of the channel (see `Harbor`).
+    public static let dock = Harbor.stationDock
     public static let station = c.position(latitude: 43.9528, longitude: -86.4620)
     /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
     public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)

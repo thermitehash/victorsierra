@@ -47,7 +47,7 @@ extension Game {
             relocate(); say(boatIsComing ? "wrCheck" : "wrAlone", place(state.truth.position)); later("wrCheck", in: 30 * 60)
         case "divert":
             guard state.boat.phase == .standingBy, !state.boat.route.isEmpty else { return }
-            let eta = Router.length(from: state.boat.position, state.boat.route) / (Tuning.transitKnots(seasFeet: state.weather.seasFeet(t)) * Unit.knot)
+            let eta = Router.time(from: state.boat.position, state.boat.route, speed: Tuning.transitKnots(seasFeet: state.weather.seasFeet(t)) * Unit.knot)
             if eta < Tuning.nearlyThere { say("divertNear") } else { say("divert", ["time": Clock.text(t + eta)]) }
         case "wrHeloRoger": say(story.sail?.choice == "hoist" ? "heloHoistRoger" : "heloHoldRoger")
         case "wrFreed": say("heloFreed")
@@ -118,4 +118,9 @@ extension Game {
         else { p += story.sail?.choice == "hoist" ? 2 : 4; text += story.sail?.choice == "hoist" ? " Neither was hurt, so a tow would have saved the boat too." : "" }
         return (text, min(12, p))
     }
+}
+
+extension Game {
+    /// Whether anyone has confirmed that the overdue boat left.
+    public var knowsTheySailed: Bool { state.story?.knowsDeparture == true }
 }
