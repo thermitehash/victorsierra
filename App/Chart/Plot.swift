@@ -39,7 +39,9 @@ struct Plot {
             if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.shownBoat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
             c.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
-        if !model.isPlanning { course(&c, s, g); planned(&c, s, g); if g.tow == nil { kayakMark(&c, view.point(g.kayak.position, s)) } }
+        // A boat coming to tow shows its course the same way, in the ink of boats that aren't yours.
+        if !model.isPlanning { for a in g.shownAssets { let way = g.courseAhead(a); if way.count > 1 { course(&c, s, [model.position(of: a)] + way.dropFirst(), Ink.black.opacity(0.75)) } } }
+        if !model.isPlanning { course(&c, s, g.courseAhead, Ink.blue); planned(&c, s, g); if g.tow == nil { kayakMark(&c, view.point(g.kayak.position, s)) } }
         if model.isPlanning, let d = model.draft { draft(&c, s, g, d) }
         if let r = g.revealed { trueStory(&c, s, r) }
         if !g.isClosed, let d = g.datum, model.isPlanning, model.draft?.center != d { datumMark(&c, view.point(d, s)) }
@@ -187,10 +189,10 @@ struct Plot {
         }
     }
     /// The way out to the search and the way home, in longer dashes than the search itself.
-    private func course(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
-        let way = g.courseAhead; guard way.count > 1 else { return }
+    private func course(_ c: inout GraphicsContext, _ s: CGSize, _ way: [Vec], _ ink: Color) {
+        guard way.count > 1 else { return }
         c.stroke(path(way, s), with: .color(Ink.paper.opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
-        c.stroke(path(way, s), with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round, dash: [11, 4]))
+        c.stroke(path(way, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round, dash: [11, 4]))
     }
     private func planned(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
         let (rest, leg) = g.planAhead; guard rest.count > 1, let plan = g.state.plan else { return }
@@ -329,21 +331,22 @@ struct Plot {
     }
     /// The countdown for each crew getting ready: the boats of the harbor above the station, and those from elsewhere in the corner.
     private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, draws: Bool = true) -> [CGRect] {
-        typealias Item = (name: String, left: Double, color: Color)
+        typealias Item = (name: String, left: Double, color: Color, ship: Ship?, at: Vec)
         var harbor: [Item] = [], away: [Item] = []
-        if let left = g.launchCountdown { harbor.append(("29500", left, Ink.orange)) }
-        for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray)) }
+        if let left = g.launchCountdown { harbor.append(("29500", left, Ink.orange, .ours, Place.station)) }
+        for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray, p.owner == .sheriff ? .sheriff : .city, Place.harborEntrance)) }
         for a in g.assetCountdowns {
-            if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air), at: 0) }
-            else if [.towboat, .tug].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray)) }
-            else { harbor.append((a.name, a.seconds, Ink.gray)) }
+            if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air, .helicopter, a.position), at: 0) }
+            else if [.towboat, .tug].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
+            else { harbor.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
         }
-        let all = harbor + away; guard !all.isEmpty else { return [] }
+        let all = harbor + away; guard !all.isEmpty else { if draws { model.countdownSpots = [] }; return [] }
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom), barred = model.radioIsAway && model.isPlanning
         let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
         guard draws else { return rects }
+        model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {
             c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(harbor[0].color))
         }

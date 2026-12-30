@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
+enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -130,20 +130,35 @@ final class GameModel {
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
     #endif
-    /// A boat turns at most twelve degrees a second of case time, one in tow swings round after it at four, and always takes a moment on the screen. GUESS, for looks only.
+    /// A boat turns at most twelve degrees a second of case time, and always takes a moment on the screen. GUESS, for looks only. One in tow is pulled round by its line.
     private func swing(_ g: Game, _ dt: Double) {
         var now: [Int: Double] = [:]
         if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
         for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
         for a in g.shownAssets { now[Self.turner(a)] = a.heading }
-        if let t = g.tow { now[Self.towNumber] = t.heading }
         glide(g)
+        let line = follow(g, dt)
         facing = now.reduce(into: [:]) { all, e in
             guard let old = facing[e.key] else { all[e.key] = e.value; return }
-            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = (e.key == Self.towNumber ? 4 : 12) * Double(pace.rawValue) * dt
+            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(pace.rawValue) * dt
             all[e.key] = normalizedDegrees(old + min(max(off * (1 - exp(-dt / 0.15)), -most), most))
         }
+        facing[Self.towNumber] = line
     }
+    /// How far behind the towed boat is drawn, in metres. The chart sets it: far out the line is drawn longer than it is, or the two would touch.
+    @ObservationIgnored var towLength = 60.0
+    @ObservationIgnored private var tower: (ship: Ship, at: Vec)?
+    /// The way the towed boat points, after the boat ahead of it has moved. Never faster than a quarter turn a second on the screen.
+    private func follow(_ g: Game, _ dt: Double) -> Double? {
+        guard let t = g.tow else { tower = nil; return nil }
+        let here = asset(t.by).map(position) ?? t.position; defer { tower = (t.by, here) }
+        guard let old = facing[Self.towNumber], let last = tower, last.ship == t.by, last.at.distance(to: here) < 3000 else { return t.heading }
+        let gone = last.at.distance(to: here); guard gone > 0.01 else { return old }
+        let new = Towline.pulled(old, toward: last.at.bearing(to: here), by: gone, length: towLength), most = max(90 * dt, 1)
+        return normalizedDegrees(old + min(max(angleDifference(new, old), -most), most))
+    }
+    /// The countdowns on the chart, and where the crew each one counts for is. The chart fills it in as it draws them.
+    @ObservationIgnored var countdownSpots: [(box: CGRect, ship: Ship?, at: Vec)] = []
     /// Which boat an asset is, to `eased`. 0 to 2 are 29500 and the two local boats.
     static func turner(_ a: Asset) -> Int { turner(Ship(a.kind)) }
     static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }
@@ -276,7 +291,7 @@ final class GameModel {
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.
     func show(_ s: Ship) {
-        guard hasCase, !isPlanning, [.log, .ship, .orders, .reply].contains(screen) else { return }
+        guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
         followed = s; isFollowing = true; radioAway = false; screen = .ship
     }
     func closeShip() { followed = nil; isFollowing = false; if screen == .ship { screen = .log } }

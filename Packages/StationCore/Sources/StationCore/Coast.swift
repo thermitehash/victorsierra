@@ -39,7 +39,12 @@ public struct Coast: @unchecked Sendable {
         let entrance = p(43.9528, -86.4740), sable = p(44.0577, -86.5144), pier = p(43.95355, -86.46955)
         return Coast(id: .ludington, chart: c, entrance: entrance, station: p(43.9528, -86.4620), farLight: sable, breakwaterLight: pier,
                      // SOURCE for the last three: their Wikipedia pages, read December 29, 2026. Little Sable Point, Manistee North Pierhead, Manitowoc Breakwater.
-                     lights: [sable, pier, p(43.65167, -86.53889), p(44.2517, -86.3464), p(44.09275, -87.64359)],
+                     // SOURCE for Muskegon, Point Betsie and Frankfort: Coast Pilot 6, chapter 11. For the rest: Wikipedia's lists of lighthouses in
+                     // Michigan and Wisconsin, which take them from the Light List: Grand Haven, Holland, White River, South Manitou, Mission Point,
+                     // Milwaukee, Port Washington, Sheboygan, Kewaunee, Algoma, Sturgeon Bay canal and Green Bay.
+                     lights: [sable, pier, p(43.65167, -86.53889), p(44.2517, -86.3464), p(44.09275, -87.64359),
+                              p(43.22417, -86.34694), p(44.69139, -86.25528), p(44.63083, -86.25222), p(43.05694, -86.25583), p(42.77278, -86.2125), p(43.37472, -86.42444), p(45.00778, -86.09389), p(45.01833, -85.50611),
+                              p(43.02694, -87.88194), p(43.38528, -87.85972), p(43.74944, -87.69278), p(44.4575, -87.49278), p(44.60694, -87.42917), p(44.79194, -87.30944), p(44.65306, -87.90139)],
                      towers: [p(43.9560, -86.4400), p(44.1450, -86.4050)],
                      waypoints: [entrance, p(44.0610, -86.5480)],       // off Big Sable Point
                      sites: [p(44.0322, -86.5085), p(43.9600, -86.4640), p(43.9380, -86.4590)], siteOdds: [0, 0, 1, 1, 2], headings: [335, 180, 200, 270, 300, 240],

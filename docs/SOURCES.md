@@ -144,3 +144,15 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 - Flag designs, names and meanings: [NGA Pub. 102, International Code of Signals](https://www.dco.uscg.mil/Portals/9/NMC/pdfs/examinations/Pub102_2020.pdf), pages 8, 17, 18 and 21. The meanings are shortened.
 - Flags at the masthead: [NTP 13(B), Flags, Pennants and Customs](https://www.ushistory.org/BETSY/images/ntp13b.pdf). Paragraph 602: a dressed ship flies the national ensign at the flagstaff and at each masthead. Paragraph 603: when a foreign nation is honored, its ensign takes the place of the US ensign at the main, or at the masthead of a ship with one mast. Paragraph 702: only ships that are not underway dress, so ours lies still.
 - The cutter's length, beam, draft, flight deck and layout: [Legend-class cutter](https://en.wikipedia.org/wiki/Legend-class_cutter). GUESS: heights, the shape of the deckhouse and all small fittings.
+
+## The longer chart, tows and forecasts
+
+| What | Source |
+|---|---|
+| Depths, land and shore beyond the first chart | The same as the first: NOAA BlueTopo, U.S. Geological Survey elevation, Natural Earth for the far outline |
+| Lights at Muskegon, Point Betsie and Frankfort | Coast Pilot 6, chapter 11 |
+| The other added lights | Wikipedia's lists of lighthouses in Michigan and Wisconsin, which take them from the Light List |
+| "Never make sharp turns when towing! Turns should be made in slow and small increments" | Boat Crew Seamanship Manual, M16114.5C |
+| Form, hours, periods and words of a nearshore forecast | National Weather Service Instruction 10-3012, https://www.weather.gov/media/directives/010_pdfs/pd01003012curr.pdf |
+| Zone names and everyday wording | Forecasts for Pentwater to Manistee (Grand Rapids office) and Marquette to Munising (Marquette office), https://www.ndbc.noaa.gov/data/Forecasts/FZUS53.KMQT.html |
+| Great Lakes small craft advisory (22 to 33 knots, or waves over 4 feet) and gale warning (34 to 47 knots) | https://www.weather.gov/marine/cwd |

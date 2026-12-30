@@ -88,9 +88,9 @@ final class CareerAppTests: XCTestCase {
     /// The week's case brings its own chart, and the station's chart comes back afterward.
     func testTheEventHasItsOwnChart() {
         Coast.goHome()        // the app these tests run in may have opened a saved event
-        let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.printed.height, 3200, accuracy: 2); let depths = Sounding.all.count
+        let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.sheet.height, 6912, accuracy: 2); let depths = Sounding.all.count
         m.playEvent(m.thisWeek); XCTAssertEqual(Coast.now.id, .marquette); XCTAssertEqual(m.game!.state.coast, .marquette)
-        let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.printed.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.printed.height, accuracy: 3)
+        let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.sheet.height, accuracy: 3)
         XCTAssertEqual(Art.names.count, 7); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
         for s in Sounding.all.prefix(300) {
             // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.
@@ -102,7 +102,7 @@ final class CareerAppTests: XCTestCase {
         }
         for (level, type) in [(1, "jpg"), (2, "jpg"), (3, "webp")] {
             let a = Tile.across[level]!
-            for x in 0..<Int((Art.printed.width / a).rounded(.up)) { for y in 0..<Int((Art.printed.height / a).rounded(.up)) {
+            for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
                 let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: type), t.name)
             } }
         }

@@ -5,6 +5,7 @@ https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_Lake_Mich_MI_DEM_2
 of the dredged harbor, and inland of the survey, Terrarium tiles at zoom 15 say what is water. Everywhere else the shapes are the
 50 metre shoreline and depth lines of `make_chart.py`, with their corners rounded. The two are blended over 400 metres.
 Usage: make_harbor.py WORK_DIR CACHE_DIR OUT_DIR        WORK_DIR holds grid.npz and grid.json from make_grid.py; run after make_chart.py
+The app reads close.bin, which extend_close.py packs from the close.json made here.
 """
 import json, math, os, sys, urllib.request, io
 from concurrent.futures import ThreadPoolExecutor

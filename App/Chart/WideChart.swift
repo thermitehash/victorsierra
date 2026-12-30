@@ -21,20 +21,24 @@ struct WideChart: View, Equatable {
     static var isThere: Bool { !land.isEmpty }
     /// From where to where each name shows, by zoom.
     private static let names: [(text: String, x: Double, y: Double, from: Double, to: Double, isWater: Bool)] = [
-        ("Lake Michigan", 1500, 3800, 0.012, 0.2, true), ("Lake Huron", 11308, -437, 0.012, 0.3, true), ("Lake Superior", 233, -9167, 0.012, 0.3, true), ("Lake Erie", 13969, 6838, 0.012, 0.3, true), ("Lake Ontario", 20730, 2618, 0.012, 0.3, true),
-        ("Ludington", 2822, 1720, 0.03, 0.15, false), ("Milwaukee", -200, 4408, 0.03, 9, false), ("Chicago", 308, 7769, 0.012, 9, false), ("Green Bay", -418, 58, 0.03, 9, false), ("Detroit", 10022, 6460, 0.012, 9, false),
-        ("Sault Ste. Marie", 7152, -5646, 0.02, 9, false), ("Duluth", -8529, -6490, 0.012, 9, false), ("Cleveland", 13018, 8875, 0.02, 9, false), ("Muskegon", 3247, 3841, 0.05, 9, false), ("Marquette", 989, -5792, 0.03, 9, false), ("Toronto", 17631, 2618, 0.012, 9, false),
+        ("Lake Michigan", 1500, 3800, 0.012, 0.2, true), ("Lake Huron", 11308, -437, 0.012, 0.3, true), ("Lake Superior", 210, -9167, 0.012, 0.3, true), ("Lake Erie", 13879, 6838, 0.012, 0.3, true), ("Lake Ontario", 20730, 2618, 0.012, 0.3, true),
+        ("Ludington", 2822, 1720, 0.03, 0.15, false), ("Milwaukee", -187, 4408, 0.03, 0.15, false), ("Chicago", 350, 7769, 0.012, 9, false), ("Green Bay", -418, 58, 0.03, 0.15, false), ("Detroit", 9970, 6460, 0.012, 9, false),
+        ("Sault Ste. Marie", 7166, -5646, 0.02, 9, false), ("Duluth", -8598, -6490, 0.012, 9, false), ("Cleveland", 12937, 8875, 0.02, 9, false), ("Muskegon", 3247, 3841, 0.05, 0.15, false), ("Marquette", 970, -5792, 0.03, 9, false), ("Toronto", 17631, 2618, 0.012, 9, false),
     ]
-    private static let paper = Color(red: 0.93, green: 0.92, blue: 0.83), ground = Color(red: 0.86, green: 0.82, blue: 0.73)
+    // Measured from the printed chart, so the two run into each other.
+    private static let paper = Color(red: 0.94, green: 0.915, blue: 0.815), ground = Color(red: 0.945, green: 0.93, blue: 0.9), shallow = Color(red: 0.86, green: 0.872, blue: 0.79)
+    /// Where the printed chart lies in the window, and whether it fills it.
+    @MainActor static func sheet(_ v: Viewport, _ size: CGSize) -> CGRect { let o = v.point(SeaChart.ludington.corner, size), r = Art.sheet, z = v.zoom; return CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z) }
+    @MainActor static func isCovered(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> Bool { sheet(v, size).insetBy(dx: 60, dy: 60).contains(CGRect(origin: .zero, size: full)) }
 
     var body: some View {
         Canvas { c, _ in
             let o = view.point(SeaChart.ludington.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
             // Under the middle of the printed chart there is nothing to see.
-            if Self.printed(z) == 1, CGRect(x: o.x, y: o.y, width: Art.printed.width * z, height: Art.printed.height * z).contains(window) { return }
+            if Self.printed(z) == 1, Self.isCovered(view, size, full) { return }
             c.fill(Path(window), with: .color(Self.paper))
             var g = c; g.translateBy(x: o.x, y: o.y); g.scaleBy(x: z, y: z)
-            g.fill(Self.land, with: .color(Self.ground), style: FillStyle(eoFill: true)); g.stroke(Self.land, with: .color(Ink.print.opacity(0.8)), style: StrokeStyle(lineWidth: 0.9 / z, lineJoin: .round))
+            g.stroke(Self.land, with: .color(Self.shallow), style: StrokeStyle(lineWidth: max(90, 5 / z), lineJoin: .round)); g.fill(Self.land, with: .color(Self.ground), style: FillStyle(eoFill: true)); g.stroke(Self.land, with: .color(Ink.print.opacity(0.8)), style: StrokeStyle(lineWidth: 0.9 / z, lineJoin: .round))
             for n in Self.names where z >= n.from && z <= n.to {
                 let q = CGPoint(x: o.x + n.x * z, y: o.y + n.y * z); guard window.insetBy(dx: -80, dy: -20).contains(q) else { continue }
                 c.draw(Text(n.text).font(.printed(n.isWater ? 15 : 11)).foregroundColor(n.isWater ? Ink.blue.opacity(0.75) : Ink.print), at: CGPoint(x: q.x, y: q.y - (n.isWater ? 0 : 9)))

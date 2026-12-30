@@ -82,6 +82,20 @@ public struct SearchPlan: Codable, Equatable, Sendable {
 
 /// How the boat gets somewhere without crossing land.
 enum Router {
+    /// The same way with its corners rounded off, for a boat with a tow: it turns a little at a time. SOURCE: "Never make sharp turns when
+    /// towing! Turns should be made in slow and small increments" (Boat Crew Seamanship Manual M16114.5C, a warning on towing). How wide is a GUESS.
+    static func rounded(from a: Vec, _ way: [Vec], radius: Double = 250) -> [Vec] {
+        let p = [a] + way; guard p.count > 2 else { return way }
+        var out: [Vec] = []
+        for i in 1..<(p.count - 1) {
+            let q = p[i], back = p[i - 1] - q, on = p[i + 1] - q, l = back.length, m = on.length, r = min(radius, l * 0.45, m * 0.45)
+            guard r > 15 else { out.append(q); continue }
+            let s = q + back * (r / l), e = q + on * (r / m)
+            let arc = (0...6).map { k -> Vec in let t = Double(k) / 6; return s * ((1 - t) * (1 - t)) + q * (2 * t * (1 - t)) + e * (t * t) }
+            if zip(arc, arc.dropFirst()).allSatisfy({ SeaChart.now.isClear(from: $0, to: $1) }) { out += arc } else { out.append(q) }
+        }
+        return out + [p.last!]
+    }
     static func route(from a: Vec, to b: Vec) -> [Vec]? {
         let c = SeaChart.now
         if let r = Harbor.route(from: a, to: b) { return r }

@@ -221,3 +221,17 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The shared picture holds the ship, flags, weeks in a row and rank, with its insignia to the left (Heather: "Show rank insignia next to rank name, left"). It has no score and no case. The game's link is one setting, `AppInfo.gameLink`, left out until there is an App Store page | Heather: "Easy share picture via text or socials with game link and progress info." Rules 14 and 20 | `SharePicture.swift` |
 | The App Store name is "Victor Sierra: Adrift". The shared picture and its message use it. The icon and the first page keep "Victor Sierra" | Heather, December 30, 2026: "Victor Sierra: Adrift is App Store name" | `AppInfo.storeName` |
 | The app icon is the rescue boat drawing the Victor Sierra pattern with its white wake on dark water | Heather, December 30, 2026, picked "Drawn by the wake" from the drafts | `tools/icon` |
+
+## After the build 12 playtest: the chart, the tow and the weather page
+
+| Choice | Why | Where |
+|---|---|---|
+| Ludington's printed chart runs from Holland to Traverse City and shows both shores of the lake. The rules still use the smaller depth grid, which is unchanged, so saved cases match | Heather: "Map looks broken here". The print stopped at 43° 27' N, and boats come from beyond it | `tools/chart/extend_grid.py`, `ChartSheet.swift` |
+| Lakes that the survey covers only in part, such as Muskegon Lake, are drawn as inland lakes. Deep inland the sharpest chart squares are left out and the next softer ones are used | A survey's straight edge looked like a cut. Nobody looks closely at farmland, and it saves space | `tools/chart/sheet.py`, `Tile.isThere` |
+| A boat that comes to tow is on the chart from the moment it says yes, at its own dock, with its course in black. On the way out the line ends where the station last heard the drifting boat was | Heather: "Tow boat not on map". Its position comes from AIS. Rule 3: the line must not give away where they really are | `Game.courseAhead` |
+| Tapping a countdown moves the chart to that boat | The tow boat starts 40 miles away | `ChartView.swift` |
+| A towed boat is pulled along by its line, so it cuts inside the turn. The boat towing turns a little at a time | Heather: "Should curve to follow course." The Boat Crew Seamanship Manual warns against sharp turns in a tow. The width of the turn is a guess | `Towline`, `Router.rounded` |
+| The wind, waves and water strip is a button that opens the weather in every kind of case and in the weekly event | Heather: "Should be a button to show current weather and forecast on any mission without calling sector." | `WeatherPage.swift` |
+| The forecast is the latest one issued before now, worded like the National Weather Service's. It is a few knots and degrees off, more for later periods, and never changes the case. How far off is a guess | Rule 4 | `Forecast.swift` |
+| In the engine case the forecast says that storms are likely, without a time. Asking Sector is still an order and still counts, because its radar gives the time | Otherwise the button would spoil the decision | `Game.stormWord` |
+| Forecast days of the week are those of 2026, and the ice case still names the nearshore zone | A case has no year, and nearshore forecasts may stop for the winter | `Forecast.swift` |

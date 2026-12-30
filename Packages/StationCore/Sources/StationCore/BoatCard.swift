@@ -26,6 +26,14 @@ public struct BoatCard: Equatable, Sendable {
 /// A boat being towed in, and by whom. The chart draws it on its line behind the tower.
 public struct Tow: Equatable, Sendable { public let by: Ship, position: Vec, heading: Double, name: String, isSail: Bool }
 
+/// How a towed boat follows. The line pulls it toward the boat ahead, so it cuts inside a turn and settles in behind, and never swings out.
+public enum Towline {
+    /// The heading of a towed boat after the boat ahead has gone `distance` metres on `course`. Exact for any distance, so it holds in fast mode too.
+    public static func pulled(_ heading: Double, toward course: Double, by distance: Double, length: Double) -> Double {
+        let off = min(max(angleDifference(heading, course), -179), 179)
+        return normalizedDegrees(course + 2 * atan(tan(off * .pi / 360) * exp(-distance / max(length, 1))) * 180 / .pi)
+    }
+}
 extension Game {
     /// The boat in tow, if any: behind 29500, a tug, the tow boat or the sheriff's boat.
     public var tow: Tow? {

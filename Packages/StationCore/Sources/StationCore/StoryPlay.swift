@@ -252,7 +252,7 @@ extension Game {
             if state.queue.contains(where: { $0.tag == "callHere" }) { return (false, "Calling them now.") }
             if state.prompt != nil || state.waiting?.isEmpty == false { return (false, "Someone is waiting for your answer.") }
             return open.isEmpty ? (false, "You've asked everything you can.") : (true, "\(open.count) more thing\(open.count == 1 ? "" : "s") to ask.")
-        case .forecast: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "When does the weather turn?")
+        case .forecast: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "Its radar shows when a storm will arrive.")
         case .assist: return towing(.tug, "tug", "A tug or another boat may be close by.")
         case .towboat: return towing(.towboat, "towboat", "Nearest one there is. It has a long way to come.")
         case .sheriffTow: return towing(.sheriff, "sheriffTow", "They tow small boats near shore.")
@@ -493,12 +493,20 @@ extension Game {
     // MARK: Helpers
 
     var assets: [Asset] { state.flight?.assets ?? [] }
-    /// Helpers that show on the chart, and when the ones still getting ready should leave.
-    public var shownAssets: [Asset] { isClosed ? [] : assets.filter { $0.isOut && ($0.kind == .helicopter || SeaChart.now.contains($0.position)) } }
-    public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.kind, $0.name, max(0, $0.until - state.clock)) } }
+    /// Helpers that show on the chart, and when the ones still getting ready should leave. A boat coming to tow lies at its dock first.
+    /// The tow boat from Muskegon starts south of the rules' chart, but the printed one goes that far.
+    public var shownAssets: [Asset] { isClosed ? [] : assets.filter { $0.isOut || $0.phase == .getting && [.towboat, .tug].contains($0.kind) } }
+    /// The way a boat that comes to tow means to go: out to them, then in with the tow. It is on the AIS plot, like its position.
+    /// On the way out the line ends where the station last heard the drifting boat was, not where it really is.
+    public func courseAhead(_ a: Asset) -> [Vec] {
+        guard [.towboat, .tug, .sheriff].contains(a.kind), !isClosed, !a.route.isEmpty else { return [] }
+        let heard = [.getting, .coming].contains(a.phase) ? story.known.last?.position : nil
+        return [a.position] + a.route.dropLast() + [heard ?? a.route.last!]
+    }
+    public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double, position: Vec)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.kind, $0.name, max(0, $0.until - state.clock), $0.position) } }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
-        switch a.phase { case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .helicopter ? "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
+        switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .helicopter ? "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
     }
 
     private func sendTow(_ k: Asset.Kind) {
@@ -563,7 +571,7 @@ extension Game {
                     a.phase = .working; a.until = t + Tuning.towRigMinutes * 60; a.speedKnots = 0; story.found = t; story.isSecured = true; story.used.append("commercial")
                     say(a.kind.rawValue + "There"); if [.standingBy, .transit, .investigating].contains(state.boat.phase) { state.boat.sighted = nil; say("recall"); goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
                 }
-            case .working: if t >= a.until { a.phase = .leaving; a.route = Router.route(from: a.position, to: Harbor.marina) ?? [Harbor.marina]; a.since = t }
+            case .working: if t >= a.until { a.phase = .leaving; a.route = Router.rounded(from: a.position, Router.route(from: a.position, to: Harbor.marina) ?? [Harbor.marina]); a.since = t }
             case .leaving:
                 let towing = a.since != nil
                 if ferryStops(a.position, goingIn: true) { a.speedKnots = 0; if towing { state.truth.position = a.position }; return }
@@ -857,7 +865,8 @@ extension Game {
                 else if let m = state.messages.last(where: { ["dzAlongside", "odAlongside", "skAlongside", "pumpWorks"].contains($0.line) }), !isAsked(m.id) { if m.line == "skAlongside" { askPump(m.id) } else { askTow(m.id) } }
             }
             guard t >= state.boat.until, let c = story.choice else { return }
-            state.boat.phase = .towing; state.boat.route = Router.route(from: state.boat.position, to: c.landing.position) ?? [c.landing.position]
+            let way = Router.route(from: state.boat.position, to: c.landing.position) ?? [c.landing.position]
+            state.boat.phase = .towing; state.boat.route = c.isTow ? Router.rounded(from: state.boat.position, way) : way
             say(c.isTow ? "towStarted" : "offDone", c.isTow ? [:] : ["count": String(story.people)]); return
         }
         guard let c = story.choice else { return }

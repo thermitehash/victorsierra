@@ -15,6 +15,7 @@ struct Display: View {
             case .past: title("FINISHED CASE"); PastView(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
+            case .weather: title("WEATHER"); WeatherPage(tone: tone)
             case .reply: title("REPLY"); replies
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
@@ -70,8 +71,10 @@ struct Display: View {
             HStack(spacing: 0) {
                 Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
                 cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); cell("WATER", "\(Int(w.waterF.rounded()))°F")
-            }.padding(.horizontal, 9)
-        }.padding(.bottom, 4).accessibilityElement(children: .combine)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).padding(.leading, 7)
+            }.padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4)
+        }.padding(.bottom, 4).contentShape(Rectangle()).onTapGesture { model.screen = .weather }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Opens the weather and the forecast").accessibilityIdentifier("conditions")
     }
     private var speeds: some View {
         HStack(spacing: 1) {
@@ -149,6 +152,7 @@ struct SoftKeys: View {
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
+        case .weather: return [back { model.screen = .log }]
         case .reply: return [back { model.pressReply() }]
         case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
         case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]

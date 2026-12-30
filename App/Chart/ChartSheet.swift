@@ -14,6 +14,7 @@ struct ChartSheet: View, Animatable {
         ZStack {
             if Coast.now.id == .ludington { WideChart(view: view, size: size, full: full).equatable() }
             Paper(view: view, size: size, full: full).opacity(WideChart.printed(view.zoom))
+            if Coast.now.id == .ludington, !WideChart.isCovered(view, size, full) { WideChart(view: view, size: size, full: full).equatable().mask { SheetEdge(view: view, size: size, full: full).equatable() } }
             if Coast.now.id == .ludington { CloseChart(view: view, size: size, full: full).equatable() }
             SeaLayer(model: model, view: view, size: size, full: full, still: still)
             Print(view: view, size: size, full: full, compass: model.showsCompass)
@@ -40,17 +41,15 @@ struct Paper: View {
     @State private var tiles = Tiles()
 
     var body: some View {
-        let need = Tile.needed(view, size, full), level = need.first?.level ?? 0
+        let need = Tile.needed(view, size, full), level = need.map(\.level).max() ?? 0
         let o = view.point(SeaChart.now.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
         func place(_ r: CGRect) -> CGRect { CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z) }
         let shown = tiles.ready.filter { $0.key.coast == Coast.now.id && $0.key.level <= level && place($0.key.rect).intersects(window) }.sorted { $0.key.level < $1.key.level }
         // Pictures that only move, not a canvas: following a boat slides the chart many times a second, and a canvas repaints it all.
         return ZStack(alignment: .topLeading) {
-            lay(Art.chart, place(CGRect(origin: .zero, size: Art.printed)))
+            lay(Art.chart, place(Art.sheet))
             ForEach(shown, id: \.key) { t, i in lay(i, place(t.rect)) }
         }
-        // The edge of the sheet, where the wide chart begins.
-        .overlay(alignment: .topLeading) { let r = place(CGRect(origin: .zero, size: Art.printed)); Rectangle().strokeBorder(Ink.print.opacity(0.6), lineWidth: 1).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY) }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped()
         .transaction { $0.animation = nil }        // the sheet already works out every step of a slide
         .onChange(of: need, initial: true) { tiles.load(need) }
@@ -65,19 +64,28 @@ struct Tile: Hashable, Sendable {
     let level: Int, column: Int, row: Int
     /// Points across, at zoom 1. Every tile is 1,152 pixels, and 2 more all round so no seam shows.
     /// Level 3 is for looking closely. Level 2 lies under it while it loads.
-    static let across = [1: 768.0, 2: 384.0, 3: 192.0]
+    static let across = [0: 1536.0, 1: 768.0, 2: 384.0, 3: 192.0]
     var name: String { "\(Ground.prefix(coast))chart-\(level)-\(column)-\(row)" }
-    var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2; return CGRect(x: Double(column) * a - m, y: Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
+    @MainActor var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2, o = Self.area(level); return CGRect(x: o.minX + Double(column) * a - m, y: o.minY + Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
+    /// What the tiles of a level cover. The closest ones are only for the waters where cases happen, which is the rules' own chart.
+    @MainActor static func area(_ level: Int) -> CGRect { level == 3 ? CGRect(x: 0, y: 0, width: SeaChart.now.width * Viewport.base, height: SeaChart.now.height * Viewport.base) : Art.sheet }
+    /// Every tile in the app, and the kind of file it is. Deep inland there are none of the sharp ones.
+    static let files: [String: String] = Dictionary(((try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.resourcePath ?? "")) ?? []).filter { $0.contains("chart-") }.map { (($0 as NSString).deletingPathExtension, ($0 as NSString).pathExtension) }, uniquingKeysWith: { a, _ in a })
+    var isThere: Bool { Self.files[name] != nil }
 
     @MainActor static func needed(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
         let level = v.zoom > 0.6 ? 2 : v.zoom > 0.26 ? 1 : 0
         let near = v.zoom > 2.1 ? tiles(3, v, size, full) : []
-        return near + tiles(level, v, size, full)
+        // Where there is no sharp tile, the next softer one shows.
+        return near.filter(\.isThere) + tiles(level, v, size, full).reduce(into: []) { all, t in
+            let u = t.isThere || t.level != 2 ? t : Tile(coast: t.coast, level: 1, column: t.column / 2, row: t.row / 2)
+            if u.isThere, !all.contains(u) { all.append(u) }
+        }
     }
     @MainActor private static func tiles(_ level: Int, _ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
-        guard let a = across[level] else { return [] }
-        let o = v.point(SeaChart.now.corner, size), k = a * v.zoom
-        let last = (Int((Art.printed.width / a).rounded(.up)) - 1, Int((Art.printed.height / a).rounded(.up)) - 1)
+        guard let a = across[level], v.zoom > 0.14 else { return [] }
+        let area = area(level), c = v.point(SeaChart.now.corner, size), o = CGPoint(x: c.x + area.minX * v.zoom, y: c.y + area.minY * v.zoom), k = a * v.zoom
+        let last = (Int((area.width / a).rounded(.up)) - 1, Int((area.height / a).rounded(.up)) - 1)
         func span(_ from: Double, _ to: Double, _ last: Int) -> [Int] { let i = max(Int((from / k).rounded(.down)), 0), j = min(Int((to / k).rounded(.down)), last); return i <= j ? Array(i...j) : [] }
         let rows = span(-o.y, full.height - o.y, last.1)
         return span(-o.x, full.width - o.x, last.0).flatMap { x in rows.map { Tile(level: level, column: x, row: $0) } }
@@ -95,13 +103,25 @@ final class Tiles {
         order.removeAll { need.contains($0) }; order += need
         while order.count > max(need.count + 12, 30) { ready[order.removeFirst()] = nil }
         for t in need where ready[t] == nil && !reading.contains(t) {
-            guard let path = Bundle.main.path(forResource: t.name, ofType: t.level == 3 ? "webp" : "jpg") else { assertionFailure("Missing \(t.name)"); continue }
+            guard let path = Bundle.main.path(forResource: t.name, ofType: Tile.files[t.name]) else { assertionFailure("Missing \(t.name)"); continue }
             reading.insert(t)
             Task {
                 let i = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value
                 reading.remove(t)
                 if let i, order.contains(t) { ready[t] = Image(uiImage: i) }
             }
+        }
+    }
+}
+
+/// Where the wide chart shows over the printed one: all of it past the sheet, and less and less over the last of the paper, so no edge shows.
+struct SheetEdge: View, Equatable {
+    let view: Viewport, size: CGSize, full: CGSize
+    var body: some View {
+        Canvas { c, _ in
+            let r = WideChart.sheet(view, size), soft = min(max(60 * view.zoom, 6), 28)
+            c.fill(Path(CGRect(origin: .zero, size: full)), with: .color(.white))
+            c.blendMode = .destinationOut; c.addFilter(.blur(radius: soft)); c.fill(Path(r.insetBy(dx: soft * 2, dy: soft * 2)), with: .color(.white))
         }
     }
 }

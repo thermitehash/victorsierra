@@ -28,8 +28,8 @@ enum Art {
     static var chart: Image { ground.chart }
     static var water: [(at: CGRect, image: Image)] { ground.water }
     static var names: [Name] { ground.names }
-    /// The size of the printed chart, in chart points.
-    static var printed: CGSize { ground.printed }
+    /// Where the printed chart lies, in chart points from the corner of the rules' chart. Ludington's reaches well past it on every side.
+    static var sheet: CGRect { ground.sheet }
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
     static let cardAircraft = Image(uiImage: load("card-aircraft", "png")), cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     /// The ground of the harbor, as a soft shadow, and where it lies in chart points. `make_harbor.py` prints the numbers.
@@ -53,7 +53,7 @@ enum Art {
 
 /// One coast's printed chart. `tools/chart/make_chart.py` draws the files. Ludington's have plain names, and every other coast's start with its own.
 struct Ground {
-    let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], printed: CGSize, soundings: [Sounding]
+    let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], sheet: CGRect, soundings: [Sounding]
     /// The model of the coast's own lighthouse, by day and by night.
     let light: [Bool: Image]
 
@@ -61,19 +61,34 @@ struct Ground {
     @MainActor init(_ c: Coast.ID) {
         let p = Self.prefix(c), list: Names? = Self.read(p + "names")
         light = [false: Image(uiImage: Art.load(p + "light-day", "png")), true: Image(uiImage: Art.load(p + "light-night", "png"))]
-        printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
-        chart = Image(uiImage: Art.load(p + "chart-0-0-0", "jpg")); water = Self.squares(p + "water-mask", printed)
+        sheet = CGRect(x: list?.x ?? 0, y: list?.y ?? 0, width: list?.width ?? 1, height: list?.height ?? 1)
+        chart = Image(uiImage: Art.load(c == .ludington ? "chart-whole" : p + "chart-0-0-0", "jpg"))
+        water = list?.water.map { Self.packed(p + "water-squares", $0) } ?? Self.squares(p + "water-mask", sheet.size)
         names = (list?.names ?? []).map { Art.Name(image: Image(uiImage: Art.load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }
         let rows: [[Double]] = Self.read(p + "soundings") ?? []
         soundings = rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
     }
     private struct Names: Decodable {
         struct Entry: Decodable { let file: String, x: Double, y: Double, width: Double, height: Double, anchorX: Double, anchorY: Double, zoom: Double }
-        let width: Double, height: Double, names: [Entry]
+        let x: Double?, y: Double?, width: Double, height: Double, names: [Entry], water: [[Double]]?
     }
     private static func read<T: Decodable>(_ name: String) -> T? {
         guard let u = Bundle.main.url(forResource: name, withExtension: "json"), let d = try? Data(contentsOf: u), let v = try? JSONDecoder().decode(T.self, from: d) else { assertionFailure("Missing \(name)"); return nil }
         return v
+    }
+    /// The same squares when the tool has cut them already: only those with a shore are in the picture, and all the others are plain water.
+    @MainActor private static func packed(_ file: String, _ rows: [[Double]]) -> [(at: CGRect, image: Image)] {
+        guard let sheet = Art.load(file, "png").cgImage else { return [] }
+        let side = 260, across = sheet.width / side
+        func cut(_ draw: (CGContext) -> Void) -> Image? {
+            guard let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            draw(c); return c.makeImage().map { Image(decorative: $0, scale: 1) }
+        }
+        let all = CGRect(x: 0, y: 0, width: side, height: side), open = cut { $0.setFillColor(gray: 1, alpha: 1); $0.fill(all) }
+        return rows.compactMap { r in
+            let n = Int(r[2]), image = n < 0 ? open : sheet.cropping(to: all.offsetBy(dx: CGFloat(n % across * side), dy: CGFloat(n / across * side))).flatMap { p in cut { $0.draw(p, in: all) } }
+            return image.map { (CGRect(x: r[0] - 2, y: r[1] - 2, width: 260, height: 260), $0) }
+        }
     }
     /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
     /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
@@ -161,7 +176,8 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
+        .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
@@ -202,6 +218,11 @@ struct ChartView: View {
         guard let (p, least) = model.places(f) else { if model.game == nil { move(slowly: slowly) { $0 = Viewport(); $0.settle(size) } }; return }
         move(slowly: slowly) { $0.show(p, least: least, in: size) }
         model.centered = f == model.focus
+    }
+    /// A tap on a countdown goes to the crew getting ready: to its boat and page if it has them, or else to where it will leave from.
+    private func goTo(_ s: Ship?, _ p: Vec) {
+        if let s, model.game?.card(s) != nil { model.show(s) }
+        move { $0.center = p; $0.settle(size) }; model.centered = false
     }
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }

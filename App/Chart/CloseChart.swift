@@ -7,25 +7,40 @@ struct CloseShapes: Sendable {
     struct Square: Sendable { var land = Path(), lake = Path(), shore = Path(), middle = Path(), deep = Path(), depth = Path(), ripples = [Path(), Path(), Path()] }
     /// Points across one square, and the squares by column and row.
     let side: Double, squares: [Int: Square]
-    private static func key(_ i: Int, _ j: Int) -> Int { i * 10000 + j }
+    static func key(_ i: Int, _ j: Int) -> Int { i * 10000 + j }
     /// Read once, away from the screen's own thread: `warm()` is called as the app opens.
     static let all: CloseShapes = {
-        struct File: Decodable { let cell: Double, cells: [String: [String: [[Double]]]] }
-        guard let u = Bundle.main.url(forResource: "close", withExtension: "json"), let d = try? Data(contentsOf: u), let f = try? JSONDecoder().decode(File.self, from: d) else { assertionFailure("Missing close.json"); return CloseShapes(side: 32, squares: [:]) }
-        func path(_ rows: [[Double]]?, closed: Bool) -> Path {
-            Path { p in for r in rows ?? [] where r.count > 3 {
-                p.move(to: CGPoint(x: r[0], y: r[1])); for i in stride(from: 2, to: r.count - 1, by: 2) { p.addLine(to: CGPoint(x: r[i], y: r[i + 1])) }
-                if closed { p.closeSubpath() }
-            } }
-        }
-        var out: [Int: Square] = [:]
-        for (name, c) in f.cells {
-            let at = name.split(separator: ",").compactMap { Int($0) }; guard at.count == 2 else { continue }
-            out[key(at[0], at[1])] = Square(land: path(c["land"], closed: true), lake: path(c["lake"], closed: true), shore: path(c["shore"], closed: false), middle: path(c["deep60"], closed: true), deep: path(c["deep120"], closed: true),
-                                            depth: path(c["depth"], closed: false), ripples: (0..<3).map { path(c["ripple\($0)"], closed: false) })
-        }
-        return CloseShapes(side: f.cell, squares: out)
+        guard let u = Bundle.main.url(forResource: "close", withExtension: "bin"), let d = try? Data(contentsOf: u), let c = read(d) else { assertionFailure("Missing close.bin"); return CloseShapes(side: 32, squares: [:]) }
+        return c
     }()
+    /// The file as `tools/chart/extend_close.py` packs it. Nil if it is cut short.
+    static func read(_ d: Data) -> CloseShapes? {
+        d.withUnsafeBytes { b in
+            var at = 12
+            func u16(_ i: Int) -> Int { Int(UInt16(littleEndian: b.loadUnaligned(fromByteOffset: i, as: UInt16.self))) }
+            func i16(_ i: Int) -> Int { Int(Int16(littleEndian: b.loadUnaligned(fromByteOffset: i, as: Int16.self))) }
+            guard b.count > 12, b[0] == 0x56, b[1] == 0x53, b[2] == 0x43, b[3] == 0x31 else { return nil }
+            let side = u16(4), k = 1 / Double(u16(6)), count = Int(UInt32(littleEndian: b.loadUnaligned(fromByteOffset: 8, as: UInt32.self)))
+            var out: [Int: Square] = [:]; out.reserveCapacity(count)
+            for _ in 0..<count {
+                guard at + 6 <= b.count else { return nil }
+                let i = i16(at), j = i16(at + 2), parts = u16(at + 4), x = Double(i * side), y = Double(j * side); at += 6; var s = Square()
+                for _ in 0..<parts {
+                    guard at + 4 <= b.count else { return nil }
+                    let kind = u16(at), rows = u16(at + 2), closed = [0, 1, 3, 4].contains(kind); at += 4; var p = Path()
+                    for _ in 0..<rows {
+                        guard at + 2 <= b.count else { return nil }
+                        let n = u16(at); at += 2; guard at + 4 * n <= b.count else { return nil }
+                        for q in 0..<n { let z = CGPoint(x: x + Double(i16(at + 4 * q)) * k, y: y + Double(i16(at + 4 * q + 2)) * k); if q == 0 { p.move(to: z) } else { p.addLine(to: z) } }
+                        if closed, n > 0 { p.closeSubpath() }; at += 4 * n
+                    }
+                    switch kind { case 0: s.land = p; case 1: s.lake = p; case 2: s.shore = p; case 3: s.middle = p; case 4: s.deep = p; case 5: s.depth = p; case 6, 7, 8: s.ripples[kind - 6] = p; default: return nil }
+                }
+                out[key(i, j)] = s
+            }
+            return CloseShapes(side: Double(side), squares: out)
+        }
+    }
     static func warm() { Task.detached(priority: .utility) { _ = all } }
 
     /// 0 where the printed tiles do, 1 where only the shapes show.
