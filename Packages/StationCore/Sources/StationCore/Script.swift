@@ -348,7 +348,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = newerLines
+    static let unrecorded: [Line] = []
     static let marquetteIsRecorded = false
     public static let awaitingVoice: Set<String> = {
         let new = Set(unrecorded.map(\.id)), done = all.filter { !new.contains($0.id) }
