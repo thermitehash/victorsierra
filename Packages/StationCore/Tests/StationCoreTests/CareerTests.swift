@@ -64,7 +64,7 @@ final class CareerTests: XCTestCase {
     }
     func testRepeatedFailuresAreANoWithAWayBack() throws {
         var s = year([.breakwater: 3, .ice: 1]); let l = s.letters[0]
-        XCTAssertFalse(l.isPromoted); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.sentBack, [.breakwater, .ice]); XCTAssertEqual(s.casesToBoard, 2); XCTAssertTrue(l.opening.contains("2 more cases"), l.opening)
+        XCTAssertFalse(l.isPromoted); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.sentBack, [.breakwater, .ice]); XCTAssertEqual(s.casesToBoard, 2); XCTAssertTrue(l.opening.contains("two more cases"), l.opening)
         XCTAssertTrue(l.faults.contains("You failed “Swept off the breakwater” 3 times.")); XCTAssertTrue(l.faults.contains { $0.hasSuffix(Skill.planning.fault) }); XCTAssertTrue(l.advice[0].contains("Ice fishermen adrift")); XCTAssertTrue(l.advice.contains(Skill.planning.advice))
         XCTAssertEqual(try open(ServiceRecord.self, String(decoding: JSONEncoder().encode(s), as: UTF8.self)), s, "the list outlives the app")
         // Passing something else doesn't count, a failed try doesn't clear it, and the old failures are not read twice.

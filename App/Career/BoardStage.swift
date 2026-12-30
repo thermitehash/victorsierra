@@ -14,7 +14,7 @@ struct BoardStage: View {
     var body: some View {
         let isShut = isSealed && model.career.unread == letter.atCase
         ZStack(alignment: .topLeading) {
-            if isShut || letter.isPromoted { DressedShip(flags: isShut ? 0 : SignalFlag.all.count, scale: max(size.height / YearArt.size.height, size.width / YearArt.size.width)).accessibilityHidden(true) }
+            if isShut || letter.isPromoted { DressedShip(flags: isShut ? 0 : SignalFlag.all.count, scale: max(size.height / YearArt.size.height, size.width / YearArt.size.width)).frame(width: size.width, height: size.height, alignment: .topLeading).clipped().accessibilityHidden(true) }
             else { MenuStage.Sea(isDark: true, isNight: false, size: size) }
             if isShut { sealed.transition(.opacity) } else if letter.isPromoted { promoted.transition(.opacity) } else { notThisYear.transition(.opacity) }
         }
@@ -39,7 +39,7 @@ struct BoardStage: View {
                 Button(action: open) { Envelope(station: Posting.byID(model.service.posting).name) }.buttonStyle(MenuPress()).accessibilityHidden(true)
                 key("BREAK THE SEAL", main: true, id: "go", open)
             })
-        }
+        }.frame(width: size.width, height: size.height)
     }
 
     // MARK: The answer
@@ -58,8 +58,8 @@ struct BoardStage: View {
                     Text("With special trust in your judgment and abilities, you are promoted to").font(.printed(17)).italic().foregroundStyle(MenuInk.sand).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
                     Text(letter.rank.name.uppercased()).font(.radio(36, bold: true)).kerning(0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     Rectangle().fill(.white.opacity(0.25)).frame(height: 1).padding(.vertical, 7)
-                    ScrollView { reasons(head: Tone.menu.amber, text: .white) }.scrollBounceBehavior(.basedOnSize).modifier(MoreBelow())
-                    HStack(spacing: 10) { key("SEE THE WORLD MAP", main: true, id: "letter-map") { model.screen = .career(.map) }; key("DONE", main: false, id: "go", done) }.padding(.top, 8)
+                    ScrollView { reasons(head: Tone.menu.amber, text: .white) }.scrollBounceBehavior(.basedOnSize).modifier(MoreBelow(top: 7))
+                    HStack(spacing: 10) { key("WORLD MAP", main: true, id: "letter-map") { model.screen = .career(.map) }; key("DONE", main: false, id: "go", done) }.padding(.top, 8)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 24).opacity(isIn ? 1 : 0)
             }.padding(.leading, MenuStage.edge - 6).padding(.trailing, MenuStage.edge))
         }.accessibilityElement(children: .contain).accessibilityIdentifier("letter")
@@ -70,7 +70,7 @@ struct BoardStage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("FROM THE PROMOTION BOARD").font(.radio(12, bold: true)).kerning(3).foregroundStyle(LetterPaper.head)
                 Text(letter.opening).font(.printed(22)).foregroundStyle(LetterPaper.ink).fixedSize(horizontal: false, vertical: true)
-                ScrollView { reasons(head: LetterPaper.head, text: LetterPaper.ink) }.scrollBounceBehavior(.basedOnSize).modifier(MoreBelow())
+                ScrollView { reasons(head: LetterPaper.head, text: LetterPaper.ink) }.scrollBounceBehavior(.basedOnSize).modifier(MoreBelow(top: 7))
             }.padding(.horizontal, 32).padding(.top, 20).padding(.bottom, 8).frame(width: 540, height: 300, alignment: .topLeading).background(LetterPaper())
             key("DONE", main: true, id: "go", done)
         }).accessibilityElement(children: .contain).accessibilityIdentifier("letter")
@@ -91,7 +91,7 @@ struct BoardStage: View {
     private var opened: [String] { Posting.all.filter { $0.rank == letter.rank }.map { "\($0.name)\($0.isBuilt ? "" : ", in a later version")" } }
     private func done() { model.screen = .career(.service) }
     private func key(_ title: String, main: Bool, id: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(title).font(.radio(17, bold: true)).kerning(1).foregroundStyle(.white).padding(.horizontal, 24).frame(height: 40).background(RoundedRectangle(cornerRadius: 4).fill(main ? MenuInk.orange : Tone.menu.key)) }.buttonStyle(MenuPress()).accessibilityIdentifier(id)
+        Button(action: act) { Text(title).font(.radio(17, bold: true)).kerning(1).lineLimit(1).fixedSize().foregroundStyle(.white).padding(.horizontal, 24).frame(height: 40).background(RoundedRectangle(cornerRadius: 4).fill(main ? MenuInk.orange : Tone.menu.key)) }.buttonStyle(MenuPress()).accessibilityIdentifier(id)
     }
 }
 

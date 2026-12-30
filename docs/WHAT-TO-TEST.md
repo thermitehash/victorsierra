@@ -197,3 +197,18 @@ Things to tell me:
 11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region. A region outside the United Nations, such as Puerto Rico, leaves it empty.
 12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
 13. The purple pennant by Lake Superior is the November storm. It is only in test copies and says it is still being made.
+
+## Build 13, passing cases and the new menu
+
+1. Play a station case to the end. The review says whether it is passed, with two new parts: "First things first" for the order of your decisions, and "Nobody left waiting" for time left idle. A case that isn't passed comes in again in another place.
+2. Play the overdue sailboat: answer late, leave the app and come back during a call, and release the helicopter.
+3. Open the world map and zoom in and out as fast as you can.
+4. Pass six cases, or have failed tries count against you, and open the board's sealed letter.
+5. Tap the weather under the radio. Scroll up in the radio log while calls come in.
+6. Play this week's event at Marquette. Its new calls are text only for now.
+
+Things to tell me:
+
+- Does the world map still stutter? Does the phone get warm, or does dragging the chart feel slower than in build 12?
+- Is the board too strict or too easy?
+- Is it clear from the menu where everything is?

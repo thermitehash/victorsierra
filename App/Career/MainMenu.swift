@@ -36,9 +36,11 @@ struct MenuStage: View {
     /// The picture that `tools/menu` draws. It is darker where words stand on it.
     struct Sea: View {
         let isDark: Bool, isNight: Bool, size: CGSize
-        static let picture = Image(uiImage: Art.load("menu-sea", "jpg")), deep = Color(red: 0.008, green: 0.078, blue: 0.125)
+        static let art = Art.load("menu-sea", "jpg"), picture = Image(uiImage: art), deep = Color(red: 0.008, green: 0.078, blue: 0.125)
         var body: some View {
-            Self.picture.resizable().scaledToFill().frame(width: size.width, height: size.height, alignment: .trailing).clipped()
+            // A narrower phone loses more on the right, so the kayak stays clear of the words and the boat stays whole.
+            let ratio = Self.art.size.width / Self.art.size.height, w = max(size.width, size.height * ratio), h = w / ratio
+            Self.picture.resizable().frame(width: w, height: h).offset(x: (size.width - w) * 0.3, y: (size.height - h) / 2).frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
                 .overlay { if isNight { Color(red: 0.42, green: 0.47, blue: 0.60).blendMode(.multiply) } }
                 .overlay {
                     if isDark { Self.deep.opacity(0.62) }
@@ -107,9 +109,9 @@ struct MainMenu: View {
     }
     private func first(_ e: Entry) -> some View {
         Button(action: e.act) {
-            words(e, 30).frame(height: 58).padding(.leading, 40).frame(maxWidth: .infinity, alignment: .leading)
+            words(e, 30).frame(height: 58).padding(.leading, MenuStage.edge).frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(stops: [.init(color: MenuInk.orange.opacity(0.94), location: 0.68), .init(color: MenuInk.orange.opacity(0), location: 1)], startPoint: .leading, endPoint: .trailing)).contentShape(Rectangle())
-        }.buttonStyle(MenuPress()).padding(.leading, -40).modifier(Spoken(entry: e))
+        }.buttonStyle(MenuPress()).padding(.leading, -MenuStage.edge).modifier(Spoken(entry: e))
     }
     private func row(_ e: Entry) -> some View {
         Button(action: e.act) { words(e, 20).frame(height: 45).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(MenuPress())

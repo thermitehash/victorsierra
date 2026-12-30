@@ -29,9 +29,11 @@ struct CareerPages: View {
 
 /// Fades the last lines and flashes the scroll bar, so it shows when there is more to read below.
 struct MoreBelow: ViewModifier {
+    /// How high the lines fade under what stands above them, once scrolled.
+    var top: CGFloat = 0
     func body(content: Content) -> some View {
-        content.contentMargins(.bottom, 14, for: .scrollContent).scrollIndicatorsFlash(onAppear: true)
-            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) })
+        content.contentMargins(.bottom, 14, for: .scrollContent).contentMargins(.top, top, for: .scrollContent).scrollIndicatorsFlash(onAppear: true)
+            .mask(VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: top); Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) })
     }
 }
 

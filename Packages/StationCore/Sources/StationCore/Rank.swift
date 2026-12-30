@@ -129,7 +129,7 @@ public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
 
     public var opening: String {
         isPromoted ? "The board has found you fully qualified. You are promoted to \(rank.name)."
-                   : "You were not selected for \(rank.name) this time." + (again.map { " The board meets again when you have passed \($0.count == 1 ? "one more case" : "\($0.count) more cases")." } ?? "")
+                   : "You were not selected for \(rank.name) this time." + (again.map { " The board meets again when you have passed \($0.count == 1 ? "one more case" : "two more cases")." } ?? "")
     }
     /// SOURCE: 14 U.S.C. 2121 says "fully qualified" for this grade. The rest of the wording is ours.
     public static let closing = "The board read your decisions. It did not count luck, losses or how a case ended."
