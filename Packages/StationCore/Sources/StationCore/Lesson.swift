@@ -185,7 +185,7 @@ public struct Lesson: Identifiable, Sendable {
     public static let career: [Lesson] = [
         career("boards", "How you get promoted", [
             "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Six passed cases make a year of service, and then a board can meet.",
-            "The board reads your decisions. It doesn't count luck, or how a case ended. It looks at the whole year, the cases you failed too. One failed try is how anyone learns. Failing the same kind again, or making the same mistake again, counts against you.",
+            "The board reads your decisions, not luck or how a case ended. It looks at the whole year, failed cases too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
             "If the answer is no, its letter tells you why. It names one or two kinds of case to pass again, and then the board meets again.",
         ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
             if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
