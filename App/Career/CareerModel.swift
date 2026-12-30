@@ -15,7 +15,7 @@ struct EventSave: Codable { let play: Play, state: GameState }
 
 extension Screen {
     /// Pages that belong to no case. Time stands still on them and the big keys do nothing.
-    var isMenu: Bool { if case .career = self { return true }; return [.home, .cases, .settings, .record, .about, .confirmClear].contains(self) }
+    var isMenu: Bool { if case .career = self { return true }; return [.home, .cases, .settings, .record, .past, .about, .confirmClear].contains(self) }
     var isCareer: Bool { if case .career = self { return true }; return false }
 }
 
@@ -40,7 +40,8 @@ extension GameModel {
         case .career:
             var s = service; let letter = s.add(Marks(r, at: s.posting)); career.service = s
             if let letter { career.unread = letter.atCase }
-            career.records.append(CaseRecord(game: g, review: r)); store.save(career); store.clearCase()
+            let record = CaseRecord(game: g, review: r)
+            career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase()
         case .event(let day, let isScored):
             if isScored { var e = eventLog; e.finish(day, score: r.score, today: WeeklyEvent.day(Date())); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
@@ -65,9 +66,9 @@ extension GameModel {
     /// Goes back to the station's own cases.
     var careerCaseWaits: Bool { play == .career ? hasCase : store.loadCase() != nil }
     func playCareer() {
-        if play == .career { hasCase ? continueCase() : chooseCase(); return }
+        if play == .career { hasCase ? continueCase() : nextCase(); return }
         save()
-        if let s = store.loadCase() { open(Game(state: s), as: .career) } else { chooseCase() }
+        if let s = store.loadCase() { open(Game(state: s), as: .career) } else { nextCase() }
     }
     func move(to p: Posting) { var s = service; s.move(to: p); career.service = s; store.save(career); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
@@ -82,19 +83,6 @@ extension GameModel {
             switch board { case .daily: e.markSent(daily: now); case .weekly: if let w = due.weekly { e.markSent(weekly: w, today: now) } }
             career.events = e; store.save(career)
         }
-    }
-}
-
-extension Store {
-    private var eventFile: URL { folder.appending(path: "event.json") }
-    func save(_ e: EventSave) { write(e, eventFile) }
-    func loadEvent() -> EventSave? { read(EventSave.self, eventFile) }
-    func clearEvent() { try? FileManager.default.removeItem(at: eventFile) }
-    /// The daily case, when it was played more recently than the career's.
-    func latestEvent() -> EventSave? {
-        func time(_ u: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date }
-        guard let e = time(eventFile) else { return nil }
-        return e >= time(caseFile) ?? .distantPast ? loadEvent() : nil
     }
 }
 

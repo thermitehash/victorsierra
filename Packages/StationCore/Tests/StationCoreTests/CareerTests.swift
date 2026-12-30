@@ -4,7 +4,7 @@ import XCTest
 final class CareerTests: XCTestCase {
     private func marks(_ share: Double, planning: Double? = nil) -> Marks {
         func p(_ of: Int, _ s: Double) -> Int { Int((Double(of) * s).rounded()) }
-        return Marks(Review(items: [.init(skill: .planning, title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(skill: .response, title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(skill: .asking, title: "Finding out more", note: "", points: p(25, share), outOf: 25)]))
+        return Marks(Review(items: [.init(title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(title: "Finding out more", note: "", points: p(25, share), outOf: 25)]))
     }
     func testRanksFollowTheLaw() {
         XCTAssertEqual(Rank.allCases.map(\.yearsBelow), [0, 1, 2, 3, 4, 4]); XCTAssertEqual(Rank.allCases.map(\.yearsBelow).reduce(0, +), 14)
@@ -54,7 +54,9 @@ final class CareerTests: XCTestCase {
     func testTheReviewFeedsTheRecord() {
         let g = Game(seed: 6, edition: .phone); g.perform(.launch); g.perform(.suspend)
         let m = Marks(g.review()!); XCTAssertEqual(m.possible.values.reduce(0, +), 100); XCTAssertEqual(m.earned.values.reduce(0, +), m.score)
-        XCTAssertEqual(m.possible[.planning], 56)
+        for k in CaseKind.allCases { for s in 1...6 {
+            let g = Game(seed: UInt64(s), edition: .phone, kind: k); _ = AutoPlay.run(g); for i in g.review()!.items { XCTAssertNotNil(Skill.measured[i.title], "\(i.title) has no skill") }
+        } }
     }
 
     /// Files exactly as this version writes them, frozen. Every later version must open them. Never edit them to make a test pass.
@@ -134,5 +136,8 @@ final class WeeklyEventTests: XCTestCase {
         _ = l.start(701, today: 701); l.finish(701, score: 70, today: 701); XCTAssertEqual(l.total(week: 100), 150); XCTAssertEqual(l.unsent(today: 701).weekly, 150)
         _ = l.start(702, today: 702); l.finish(702, score: 90, today: 703); XCTAssertEqual(l.total(week: 100), 150); XCTAssertNil(l.unsent(today: 703).daily); XCTAssertEqual(l.status(of: 702, today: 703), .replay)
         XCTAssertNil(l.unsent(today: 707).weekly, "last week's board is closed")
+        // Two copies of the log become one, and a score that is there is never lost or replaced.
+        var other = EventLog(); _ = other.start(702, today: 702); other.finish(702, score: 1, today: 702); _ = other.start(703, today: 703); other.finish(703, score: 55, today: 703); _ = l.start(703, today: 703)
+        let both = l.adding(other); XCTAssertEqual(both.tries.map(\.day), [700, 701, 702, 703]); XCTAssertEqual(both.tries.map(\.score), [80, 70, 90, 55]); XCTAssertEqual(l.adding(l), l)
     }
 }

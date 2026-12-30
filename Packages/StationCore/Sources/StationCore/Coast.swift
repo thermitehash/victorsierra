@@ -36,7 +36,7 @@ public struct Coast: @unchecked Sendable {
     public static let ludington: Coast = {
         let c = SeaChart.ludington
         func p(_ a: Double, _ b: Double) -> Vec { c.position(latitude: a, longitude: b) }
-        let entrance = p(43.9528, -86.4740), sable = p(44.0577, -86.5144), pier = p(43.9536, -86.4694)
+        let entrance = p(43.9528, -86.4740), sable = p(44.0577, -86.5144), pier = p(43.95355, -86.46955)
         return Coast(id: .ludington, chart: c, entrance: entrance, station: p(43.9528, -86.4620), farLight: sable, breakwaterLight: pier,
                      // SOURCE for the last three: their Wikipedia pages, read December 29, 2026. Little Sable Point, Manistee North Pierhead, Manitowoc Breakwater.
                      lights: [sable, pier, p(43.65167, -86.53889), p(44.2517, -86.3464), p(44.09275, -87.64359)],

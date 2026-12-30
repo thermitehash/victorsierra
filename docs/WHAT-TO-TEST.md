@@ -153,6 +153,35 @@ Things to tell me:
 - Did any case drag, or end before you could do anything?
 - Is the Wolverine a good complication, or just in the way?
 
+## Build 11, your progress and your music
+
+1. Before you update, note how many cases RECORD shows, and leave a case open. After the update, both should still be there.
+2. Start music or a podcast in another app, then play. It should pause when someone speaks and go on by itself soon after.
+3. In SETTINGS, turn Voices off and play a case by reading. Your music should never stop.
+
+Things to tell me:
+
+- Does your music or podcast app go on by itself after every call? Which app is it?
+- Is the pause before it comes back too short or too long?
+
+## Build 11
+
+1. Play music, then start a case. The music should pause for a voice and come back by itself. Only a real phone can show this.
+2. Press FAST. Calls should slow the case to real time, then your speed comes back.
+3. Launch 29500 and listen for the station alarm before the order. Does it sound like the real one?
+4. Watch 29500 leave from its own dock and come back to it, and the Wolverine turn on its anchor.
+5. Tow a boat and zoom in on it.
+6. When the helicopter finds someone, choose between its swimmer and waiting for your boat, then where it lands.
+7. Read the end of a review. Is every boat accounted for, and is the score fair?
+
+Things to tell me:
+
+- Do the words now light up as they are said?
+- Is the station's voice right on the telephone, and right on the radio?
+- Which radio words need explaining?
+- Does the phone get warm?
+
+
 ## Ranks, the world map and weekly events (not in a build yet)
 
 1. Tap CAREER on the first page. The world map takes the chart's place, with colored symbols only. Can you tell them apart? Tap one and its name appears. Zoom in with a pinch: names come first, then ranks, then the work.

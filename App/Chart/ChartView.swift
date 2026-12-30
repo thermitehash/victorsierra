@@ -31,12 +31,20 @@ enum Art {
     /// The size of the printed chart, in chart points.
     static var printed: CGSize { ground.printed }
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
-    static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
+    static let cardAircraft = Image(uiImage: load("card-aircraft", "png")), cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
+    /// The ground of the harbor, as a soft shadow, and where it lies in chart points. `make_harbor.py` prints the numbers.
+    static let harbor = Image(uiImage: load("harbor-ground", "webp")), harborAt = CGRect(x: 2746.048, y: 1678.771, width: 104.379, height: 104.797)
+    static let grain = Image(uiImage: load("grain", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
     static let kayak = [false: frames("kayak-sea-day", 10, 4), true: frames("kayak-sea-night", 10, 4)]
     static let wake = frames("wake", 16, 1)
+    /// The two boats that can be towed in, cut like the rescue boat's sheet.
+    static let lazyDaze = [false: frames("lazydaze-sea-day", 20, 6), true: frames("lazydaze-sea-night", 20, 6)], windrose = [false: frames("windrose-sea-day", 20, 6), true: frames("windrose-sea-night", 20, 6)]
+    /// The rescue helicopter seen from above, nose up, in three pictures that share one square with the rotor's mast at its middle.
+    static let jayhawk = [false: Image(uiImage: load("jayhawk-body-day", "png")), true: Image(uiImage: load("jayhawk-body-night", "png"))]
+    static let rotor = [false: Image(uiImage: load("jayhawk-rotor-day", "png")), true: Image(uiImage: load("jayhawk-rotor-night", "png"))], jayhawkShadow = Image(uiImage: load("jayhawk-shadow", "png"))
     /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
     struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
     static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
@@ -85,8 +93,9 @@ struct Ground {
 struct Viewport: Equatable {
     /// Points per metre at zoom 1, from the approved picture: 48.5 points to a nautical mile.
     static let base = 48.5 / Unit.nm
-    /// As near as the chart goes. The shoreline is measured every 50 metres, so nearer than this it would only show corners.
-    static let closest = 5.0
+    /// As near as the chart goes: a phone's width is then about 800 metres. Past 4 Ludington's chart is drawn from shapes, see `CloseChart`.
+    /// Another coast has only its printed chart, whose shoreline is measured every 50 metres and would show corners any nearer than 5.
+    static var closest: Double { Coast.now.id == .ludington ? 40 : 5 }
     var center = Place.harborEntrance + Vec(7000 * Coast.now.seaward, 5200)
     var zoom = 1.0
     var scale: Double { Self.base * zoom }
@@ -97,16 +106,18 @@ struct Viewport: Equatable {
     mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 4.5 : 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 26 : 1.9)
         center.y += Double(top - bottom) / (2 * scale)
         settle(s)
     }
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
-        let c = SeaChart.now
-        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), Self.closest)
+        // Ludington's chart lies on a wide one of the lakes. Elsewhere the paper ends with the printed chart.
+        let c = SeaChart.now, k = Self.base, r = Coast.now.id == .ludington ? WideChart.edge : CGRect(x: 0, y: 0, width: (c.width - 60) * k, height: c.height * k)
+        let left = c.corner.x + r.minX / k, top = c.corner.y - r.minY / k, wide = r.width / k, high = r.height / k
+        zoom = min(max(zoom, max(s.width / r.width, s.height / r.height) * 1.002), Self.closest)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
-        center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
+        center.x = min(max(center.x, left + w), left + wide - w); center.y = min(max(center.y, top - high + h), top - h)
     }
 }
 
@@ -116,6 +127,10 @@ enum Ink {
     static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
     /// The boats that belong to someone else.
     static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
+    /// Aircraft, and nothing else.
+    static let air = Color(red: 0.49, green: 0.77, blue: 0.95)
+    /// The rings of its range, dark enough to read on paper, and the ring around whatever was tapped.
+    static let range = Color(red: 0.05, green: 0.38, blue: 0.62), chosen = Color(red: 1, green: 0.82, blue: 0.25)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {
@@ -146,7 +161,7 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }

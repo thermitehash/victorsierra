@@ -22,7 +22,7 @@ final class ScreensTests: XCTestCase {
             }
             XCTAssertTrue(g.isClosed)
             if let r = g.revealed {
-                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .sinking, k.rawValue)
+                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .sinking || g.state.story?.lostTouch == nil, k.rawValue)
                 for (a, b) in zip(r.track, r.track.dropFirst()) { XCTAssertLessThan(a.distance(to: b), 3000, "\(k) jumps") }
                 // The helicopter sees an ice floe some time before the last person is off it, and it goes on drifting.
                 if let c = g.contacts.last(where: \.isPaddler), k != .sinking, k != .ice { XCTAssertLessThan(c.position.distance(to: r.final), 250, "\(k) seed \(seed) \(g.state.outcome!)") }
@@ -39,7 +39,7 @@ final class ScreensTests: XCTestCase {
     func testThePicturesCanBeTaken() {
         for k in Self.kinds {
             for stage in ["out", "with", "plan"] {
-                let g = Game(seed: k == .disabled ? 3 : 1, edition: .phone, kind: k)
+                let g = Game(seed: k == .disabled ? 3 : k == .breakwater ? 2 : 1, edition: .phone, kind: k)
                 func done() -> Bool { stage == "out" ? !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 : stage == "with" ? g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } : g.available(.search).allowed && g.state.prompt == nil }
                 for _ in 0..<6000 where !g.isClosed && !done() {
                     if g.state.prompt != nil { g.reply(0) }
@@ -65,7 +65,7 @@ final class ScreensTests: XCTestCase {
     /// Openings are recorded once and shared. Calls recorded before that, and calls full of feeling, stay whole.
     func testCallsShareTheirOpenings() {
         XCTAssertEqual(Script.parts(.county, "Station Ludington, County. Two ambulances are on the way to the beach"), ["Station Ludington, County", "Two ambulances are on the way to the beach"])
-        XCTAssertEqual(Script.parts(.rescue29, "Station, two nine. We have recovered the swimmer. Unresponsive, not breathing, no pulse. CPR in progress. Over").count, 1)
+        XCTAssertEqual(Script.parts(.rescue29, "Station, five zero zero. We have recovered the swimmer. Unresponsive, not breathing, no pulse. CPR in progress. Over").count, 1)
         for l in Script.lines { for case .fixed(let s) in Script.parts(l.template) where !Script.spoken(s).isEmpty { XCTAssertEqual(Script.parts(l.speaker, Script.spoken(s)).count, 1, s) } }
         // Every word of a joined call still comes up, in order, and the rest starts with its own recording.
         let text = "Station Ludington, County. Two ambulances are on the way to the beach."

@@ -95,11 +95,15 @@ struct Glow: View {
     }
 }
 
-/// Tap to see the setting, or turn by dragging up and down.
+/// Tap to see the setting and again to put it away, or turn by dragging up and down.
 struct Knob: View {
     let kind: RadioKnob, tone: Tone
     @Environment(GameModel.self) private var model
     @State private var start: Double?
+    /// A finger is on the knob, and the setting was already showing when it came down.
+    @State private var isPressed = false
+    @State private var wasShown = false
+    @GestureState private var isDown = false
     var body: some View {
         let value = model.setting(kind)
         ZStack {
@@ -108,14 +112,17 @@ struct Knob: View {
         }
         .gesture(DragGesture(minimumDistance: 0).onChanged { g in
             if start == nil {
+                if !isPressed { isPressed = true; wasShown = model.knob == kind }
                 model.touch(kind)
                 guard abs(g.translation.height) + abs(g.translation.width) > 3 else { return }        // still only a tap
                 start = value
             }
             model.set(kind, RadioKnob.turned(start!, right: g.translation.width, down: g.translation.height))
-        }.onEnded { _ in start = nil })
+        }.onEnded { _ in if start == nil, wasShown { model.putKnobAway() }; start = nil; isPressed = false }
+            .updating($isDown) { _, down, _ in down = true })
+        .onChange(of: isDown) { if !isDown { start = nil; isPressed = false } }        // also when the phone takes the touch away
         .accessibilityElement().accessibilityLabel(kind.name).accessibilityValue(kind.spoken(value)).accessibilityIdentifier("knob-\(kind.rawValue)")
-        .accessibilityAddTraits(.isButton).accessibilityAction { model.touch(kind) }
+        .accessibilityAddTraits(.isButton).accessibilityAction { if model.knob == kind { model.putKnobAway() } else { model.touch(kind) } }
         .accessibilityAdjustableAction { model.set(kind, RadioKnob.moved(value, by: $0 == .increment ? 1 : -1)) }
     }
 }

@@ -8,6 +8,7 @@ public struct Patrol: Codable, Equatable, Sendable {
         public var name: String { self == .sheriff ? "MARINE PATROL" : "HARBOR ONE" }
         /// How the radio lines for this boat begin.
         var line: String { self == .sheriff ? "patrol" : "harbor" }
+        var dock: Vec { Coast.now.id != .ludington ? Place.dock : self == .sheriff ? Harbor.patrolDock : Harbor.marina }
         var place: WritableKeyPath<GameState, Patrol?> { self == .sheriff ? \.patrol : \.harborOne }
     }
     public let owner: Owner
@@ -56,7 +57,7 @@ extension Game {
     func handlePatrol(_ e: Scheduled.Event, _ value: Int) {
         guard let o = Patrol.Owner(rawValue: value), var p = state[keyPath: o.place] else { return }
         if e == .patrolStatus {
-            if [.transit, .searching].contains(p.phase) { say(o.line + "Status") }
+            if [.transit, .searching].contains(p.phase) { say(o.line + "Status") } else if p.phase == .returning { say(o.line + "In") }
             return
         }
         // Its own dice, so asking never changes what else happens in the case. The first case always has a crew, to meet them.
@@ -64,8 +65,6 @@ extension Game {
         let free = r.chance(Tuning.patrolFree(month: state.weather.month, dark: state.weather.isDark(state.clock))) || state.isFirst
         if !free { state[keyPath: o.place]!.phase = .noCrew; say(o.line + "No"); return }
         if isRough(o) { state[keyPath: o.place]!.phase = .tooRough; say(o.line + "Rough"); return }
-        // A question that is still open comes first.
-        if o == .sheriff, let q = state.prompt, q.replies.contains(where: { $0.effect != .none && $0.effect != .sayAgain }) { schedule(.patrolAnswer, in: 20, value); return }
         p.phase = .preparing; p.until = state.clock + Tuning.patrolMinutes * 60; p.gallons = Tuning.patrolGallons * r.uniform(0.5, 0.85)
         state[keyPath: o.place] = p
         if o == .city { say("harborYes"); return }
@@ -92,7 +91,7 @@ extension Game {
             }
         }
         var path: [Vec] = []
-        for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(Place.harborEntrance), let r = Router.route(from: last, to: q) { path += r } }
+        for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(o.dock), let r = Router.route(from: last, to: q) { path += r } }
         return path
     }
 
@@ -117,12 +116,12 @@ extension Game {
         case .asked, .home, .noCrew, .tooRough: return
         case .preparing:
             guard t >= p.until else { return }
-            p.path = patrolPath(nearKayak: p.nearKayak, o); p.leg = 0; p.position = Place.harborEntrance
+            p.path = patrolPath(nearKayak: p.nearKayak, o); p.leg = 0; p.position = o.dock
             p.phase = p.path.isEmpty ? .home : .transit
             state[keyPath: place] = p
             guard o == .sheriff else { return }
             // The question about where to look is closed once they leave.
-            if state.prompt?.replies.contains(where: { $0.effect == .beach }) == true { state.prompt = nil }
+            takeBack { $0.replies.contains { $0.effect == .beach } }
             if p.phase == .transit { say("patrolOut") }
             return
         case .recovering:
@@ -132,6 +131,7 @@ extension Game {
         }
         p.speedKnots = p.phase == .searching ? slow : fast
         p.gallons -= dt / 3600 * Tuning.gallonsPerHour(p.speedKnots)
+        if Harbor.contains(p.position) { p.speedKnots = Harbor.speed(p.speedKnots * Unit.knot, at: p.position, goingIn: p.phase == .returning) / Unit.knot }
         var left = p.speedKnots * Unit.knot * dt; let run = left
         while left > 0 {
             let goal: Vec
@@ -152,8 +152,8 @@ extension Game {
         guard [.transit, .searching].contains(p.phase) else { return }
         lookFromPatrol(run, place)
         guard state[keyPath: place]!.phase != .recovering else { return }
-        let way = Router.route(from: p.position, to: Place.harborEntrance) ?? [Place.harborEntrance]
-        let need = Router.length(from: p.position, way) / (fast * Unit.knot) / 3600 * Tuning.gallonsPerHour(fast)
+        let way = Router.route(from: p.position, to: o.dock) ?? [o.dock]
+        let need = Router.time(from: p.position, way, speed: fast * Unit.knot) / 3600 * Tuning.gallonsPerHour(fast)
         let spare = p.gallons - need - Tuning.patrolGallons * Tuning.fuelReserve
         if isRough(o) || spare < 0 {
             state[keyPath: place]!.phase = .returning; state[keyPath: place]!.route = way; say(o.line + (isRough(o) ? "Rough" : "Home"))

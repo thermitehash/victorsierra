@@ -107,6 +107,36 @@ final class CareerAppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []), d = m.today - 1; XCTAssertFalse(m.canPlay(m.today + 1))
         m.playEvent(d); XCTAssertEqual(m.play, .event(day: d, isScored: false)); finish(m); XCTAssertNil(m.eventLog[d]); XCTAssertTrue(m.canPlay(d))
     }
+    /// Heather: "Make updates not clear progress." A file with one part this build can't read keeps the rest, and the file itself.
+    func testRankAndEventsSurviveABadPart() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); for _ in 1...6 { m.newCase(); finish(m) }
+        m.readLetter(6); m.playEvent(m.today); finish(m); let d = m.today, file = s.folder.appending(path: "career.json"), whole = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertEqual(s.loadCareer(), m.career); guard case .done(let n) = m.status(of: d) else { return XCTFail("the day is scored") }
+        // The tries can't be read, but the rank can.
+        let bad = whole.replacingOccurrences(of: #""tries":["#, with: #""tries":[7,"#); XCTAssertNotEqual(bad, whole); try Data(bad.utf8).write(to: file)
+        let hurt = GameModel(store: s, arguments: []); XCTAssertEqual(hurt.service, m.service); XCTAssertEqual(hurt.career.records.count, 6)
+        let kept = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: s.folder.path).first { $0.hasPrefix("unread-career-") })
+        hurt.newCase(); finish(hurt); XCTAssertEqual(hurt.service.marks.count, 7)
+        // A later build that can read the copy puts the tries back, and keeps what was played since.
+        try Data(whole.utf8).write(to: s.folder.appending(path: kept)); let again = GameModel(store: s, arguments: [])
+        XCTAssertEqual(again.eventLog[d]?.score, n); XCTAssertEqual(again.service.marks.count, 7); XCTAssertNil(again.career.unread, "a letter that was read stays read")
+    }
+    func testAnUnreadableEventIsSetAside() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); m.playEvent(m.today); m.perform(.launch); m.leave(); let calls = m.game!.state.messages, file = s.folder.appending(path: "event.json"), whole = try Data(contentsOf: file)
+        try whole.dropLast().write(to: file); XCTAssertNil(GameModel(store: s, arguments: []).game)
+        let kept = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: s.folder.path).first { $0.hasPrefix("unread-event-") }); try whole.write(to: s.folder.appending(path: kept))
+        let again = GameModel(store: s, arguments: []); again.playEvent(again.today); XCTAssertEqual(again.game!.state.messages, calls)
+    }
+    /// The lake beyond Ludington, its close harbor and the aircraft's base are not drawn on another coast.
+    func testTheEventChartStaysOnItsPaper() {
+        let m = GameModel(store: store(), arguments: []), s = CGSize(width: 874, height: 402); m.playEvent(m.today); let c = SeaChart.now
+        for z in [0.001, 1, 90] {
+            var v = Viewport(); v.zoom = z; v.settle(s); let a = v.position(.zero, s), b = v.position(CGPoint(x: s.width, y: s.height), s)
+            XCTAssertLessThanOrEqual(v.zoom, 5); XCTAssertGreaterThan(a.x, c.corner.x - 1); XCTAssertLessThan(a.y, c.corner.y + 1); XCTAssertLessThan(b.x, c.corner.x + c.width); XCTAssertGreaterThan(b.y, c.corner.y - c.height - 1)
+            XCTAssertFalse(Print.rows(v, s).isEmpty && z < 1); XCTAssertEqual(CloseShapes.shown(v.zoom), 0); XCTAssertEqual(WideChart.printed(v.zoom), 1)
+        }
+        finish(m); XCTAssertEqual(Viewport.closest, 40)
+    }
     func testTimeStandsStillOnTheMap() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.map)
         m.setRate(.live); XCTAssertEqual(m.rate, .paused); XCTAssertFalse(m.canPutRadioAway)

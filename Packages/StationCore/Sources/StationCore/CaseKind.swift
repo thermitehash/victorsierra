@@ -13,7 +13,7 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .ice: "Ice fishermen adrift"
         }
     }
-    /// What makes it hard, for the list of cases.
+    /// What makes it hard, for the list of cases that testers can pick from.
     public var about: String {
         switch self {
         case .kayak: "Work out where the paddler went in, then search."
@@ -24,8 +24,6 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .ice: "Your boat can't reach them."
         }
     }
-    /// Which kind to offer next: the easiest one not yet played, then any of them.
-    public static func next(played: Set<CaseKind>) -> CaseKind { allCases.first { !played.contains($0) } ?? allCases.randomElement()! }
 }
 
 /// What a search is looking for. Each drifts and shows up differently.

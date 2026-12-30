@@ -11,7 +11,8 @@ struct Display: View {
             switch model.screen {
             case .home: Home(tone: tone)
             case .career(let p): CareerPages(page: p, tone: tone)
-            case .cases: title("PICK A CASE"); CasesView(tone: tone)
+            case .cases: title("PICK A CASE, FOR TESTING"); CasesView(tone: tone)
+            case .past: title("FINISHED CASE"); PastView(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
             case .reply: title("REPLY"); replies
@@ -74,17 +75,19 @@ struct Display: View {
     }
     private var speeds: some View {
         HStack(spacing: 1) {
-            soft("PAUSE", model.rate == .paused); soft("LIVE", model.rate == .live); soft(model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST", model.rate.rawValue > 1)
+            soft("PAUSE", model.rate == .paused); soft("LIVE", model.pace == .live); soft((model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST"), model.rate.rawValue > 1, held: model.rate.rawValue > 1 && model.isSlowed)
         }.frame(height: 21).accessibilityHidden(true)
     }
-    private func soft(_ t: String, _ on: Bool) -> some View {
-        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on ? tone.amber : tone.key, ignoresSafeAreaEdges: [])
+    /// A speed that is waiting for a call to end keeps its outline, so it's plain which one comes back.
+    private func soft(_ t: String, _ on: Bool, held: Bool = false) -> some View {
+        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(held ? tone.amber : on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on && !held ? tone.amber : tone.key, ignoresSafeAreaEdges: []).overlay { if held { Rectangle().strokeBorder(tone.amber, lineWidth: 1) } }
     }
 
     @ViewBuilder private var replies: some View {
         if let g = model.game, let p = g.state.prompt {
             ScrollView {
                 VStack(spacing: 5) {
+                    if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
@@ -140,9 +143,9 @@ struct SoftKeys: View {
         switch model.screen {
         case .home:
             return [back("SETTINGS") { model.screen = .settings }] + [Soft(id: "career", title: "CAREER") { model.screen = .career(.map) }]
-                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.chooseCase() }]
+                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.nextCase() }]
         case .career(let p): return model.careerKeys(p).map { Soft(id: $0.id, title: $0.title, main: $0.main, enabled: $0.enabled, act: $0.act) }
-        case .cases: return [back { model.screen = .home }, go("PLAY NEXT") { model.newCase(model.suggested) }]
+        case .cases: return [back { model.screen = .settings }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
@@ -154,6 +157,7 @@ struct SoftKeys: View {
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
         case .record: return [back { model.screen = .career(.service) }]
+        case .past: return [back { model.closePast() }]
         case .about: return [back { model.screen = .settings }]
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
         }
@@ -171,15 +175,25 @@ struct SignalBars: View {
 struct Row: View {
     let title: String, note: String?, tone: Tone, id: String
     var enabled = true
+    /// Orders that end something. Each has a color of its own, and a picture for anyone who can't tell the colors apart.
+    enum Mark {
+        case home, stop
+        var color: Color { self == .home ? Color(red: 0.16, green: 0.48, blue: 0.33) : Color(red: 0.62, green: 0.14, blue: 0.12) }
+        var symbol: String { self == .home ? "house.fill" : "stop.circle.fill" }
+    }
+    var mark: Mark?
     let action: () -> Void
     var body: some View {
         Button(action: action) {
+            HStack(spacing: 7) {
+            if let mark { Image(systemName: mark.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(enabled || mark == .stop ? Color.white : tone.dim).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.radio(15, bold: true)).foregroundStyle(enabled ? tone.text : tone.dim.opacity(0.8))
-                if let note { Text(note).font(.radio(11.5)).foregroundStyle(tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
+                Text(title).font(.radio(15, bold: true)).foregroundStyle(!enabled ? tone.dim.opacity(0.8) : mark == nil ? tone.text : .white)
+                if let note { Text(note).font(.radio(11.5)).foregroundStyle(enabled && mark != nil ? .white.opacity(0.85) : tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
+            }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 3).fill(tone.key.opacity(enabled ? 1 : 0.45)))
+            .background(RoundedRectangle(cornerRadius: 3).fill((mark?.color ?? tone.key).opacity(enabled ? 1 : 0.45)))
         }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
     }
 }
@@ -247,7 +261,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o)
-                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
+                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -284,7 +298,7 @@ struct LessonView: View {
                         if let n = model.note(l) {
                             VStack(alignment: .leading, spacing: 0) { Text(model.careerPage != nil ? "YOUR CAREER" : "THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                         }
-                        if AppInfo.hasVoices, !l.isUnvoiced { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
+                        if model.hasVoices, !l.isUnvoiced { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }.padding(.horizontal, 9)

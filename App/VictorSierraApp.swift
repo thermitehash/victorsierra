@@ -12,6 +12,7 @@ struct VictorSierraApp: App {
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
                 .alert("Game Center is off", isPresented: $model.needsGameCenter) { Button("OK") {} } message: { Text("Turn it on in the Settings app, under Game Center, to compare scores. Your own scores are kept here either way.") }
+                .onAppear { CloseShapes.warm() }
                 .onChange(of: phase) { _, now in model.follow(now) }
         }
     }

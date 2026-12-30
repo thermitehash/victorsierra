@@ -84,6 +84,12 @@ public struct EventLog: Codable, Equatable, Sendable {
         guard status(of: day, today: today) == .ready else { return false }
         tries.append(Try(day: day)); return true
     }
+    /// With whatever another copy of the log knows and this one doesn't: whole days, and scores of days that are still open here.
+    public func adding(_ other: EventLog) -> EventLog {
+        var all = self
+        for t in other.tries { if let i = all.tries.firstIndex(where: { $0.day == t.day }) { if all.tries[i].score == nil, t.score != nil { all.tries[i] = t } } else { all.tries.append(t) } }
+        all.tries.sort { $0.day < $1.day }; return all
+    }
     /// The first score stands.
     public mutating func finish(_ day: Int, score: Int, today: Int) {
         guard let i = tries.firstIndex(where: { $0.day == day }), tries[i].score == nil else { return }

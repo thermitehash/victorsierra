@@ -127,7 +127,13 @@ public final class SeaChart: @unchecked Sendable {
     public func isClear(from a: Vec, to b: Vec, minDepth: Double = 1.5) -> Bool {
         let n = max(1, Int(a.distance(to: b) / 60))
         for k in 0...n where depth(a + (b - a) * (Double(k) / Double(n))) < minDepth { return false }
-        return true
+        return !crossesBreakwater(a, b)
+    }
+    /// True when a straight run would cross one of the Ludington breakwaters, which are far thinner than the squares of the depth grid.
+    public func crossesBreakwater(_ a: Vec, _ b: Vec) -> Bool {
+        guard self === SeaChart.ludington, min(a.x, b.x) < Place.wallEast, max(a.x, b.x) > Place.wallWest, min(a.y, b.y) < Place.wallNorth, max(a.y, b.y) > Place.wallSouth else { return false }
+        func side(_ p: Vec, _ q: Vec, _ r: Vec) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
+        return Place.breakwaters.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
     }
 }
 
@@ -135,13 +141,32 @@ public final class SeaChart: @unchecked Sendable {
 public enum Place {
     /// Ludington's own chart, for the cases that only happen there.
     static let c = SeaChart.ludington
+    /// The car ferry's two docks, in Ludington and Manitowoc.
+    public static let ferryDocks = [FerryTimes.dock, FerryTimes.manitowoc]
     /// Just outside the breakwaters, where a boat clears the harbor.
     public static var harborEntrance: Vec { Coast.now.entrance }
+    /// Where 29500 ties up. At Ludington that is on the north side of the channel (see `Harbor`), elsewhere the harbor entrance stands for it.
+    public static var dock: Vec { Coast.now.id == .ludington ? Harbor.stationDock : Coast.now.entrance }
     public static var station: Vec { Coast.now.station }
+    /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
+    public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)
+    /// In nautical miles. SOURCE: SAR Addendum M16130.2D, table 5-6, page 5-17: radius of action of the H-60, which flies from there.
+    public static let aircraftRadius = 300
     /// The light that shows farthest along the coast.
     public static var farLight: Vec { Coast.now.farLight }
     /// The light at the end of the harbor's breakwater.
     public static var breakwaterLight: Vec { Coast.now.breakwaterLight }
+    /// Ludington's two breakwaters, each from its light to the shore. SOURCE: USACE topobathy lidar of 2019, 1 metre grid, from NOAA's
+    /// public bucket (`tools/chart/make_harbor.py`). The chart draws them from the same survey.
+    public static let breakwaters = [
+        [(43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)],
+        [(43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016)]
+    ].map { $0.map { c.position(latitude: $0.0, longitude: $0.1) } }
+    static let wallWest = breakwaters.joined().map(\.x).min()!, wallEast = breakwaters.joined().map(\.x).max()!
+    static let wallSouth = breakwaters.joined().map(\.y).min()!, wallNorth = breakwaters.joined().map(\.y).max()!
+    /// Sheltered water just inside Ludington's entrance, where a boat turns once it is past the lights.
+    static let basin = c.position(latitude: 43.9528, longitude: -86.4667)
+    /// The lights printed on the chart.
     public static var lights: [Vec] { Coast.now.lights }
     /// Radio towers with direction finding.
     public static var southTower: Vec { Coast.now.towers[0] }

@@ -7,7 +7,10 @@ import Foundation
 // hours. The few dates with other times are left out, because a case has a day and a month but no year.
 // SOURCE, who gives way: Inland Navigation Rule 9(b), 33 CFR 83.09. In a narrow channel a vessel under 20 metres must not get in the way of
 // one that can only navigate safely inside the channel. 29500 is under nine metres.
-// GUESSES: where it ties up, to within a few hundred metres, its speeds, the calls it makes and how long a crew stands clear.
+// SOURCE, the anchor turn: Professional Mariner, "Last coal-fired ferry", on the real ship at this dock. Inbound it slows below 10 knots,
+// turns hard to starboard out of the channel, always drops the starboard anchor, swings 230 degrees on it, and backs in stern first.
+// SOURCE, where the terminal is: about a mile southeast of the harbor entrance (Coast Pilot 6, chapter 11).
+// GUESSES: the exact spot, how long the turn takes (nine minutes in all), its speeds, the calls it makes and how long a crew stands clear.
 
 /// What has been said to the Wolverine, and what it is doing about it. Optional in the save, so older saves still open.
 struct FerryLog: Codable, Equatable {
@@ -43,12 +46,22 @@ public enum FerryTimes {
 
     private static let c = SeaChart.ludington
     /// From its dock in Pere Marquette Lake, out between the breakwaters, then straight for Manitowoc.
-    static let route = [c.position(latitude: 43.9492, longitude: -86.4515), c.position(latitude: 43.9521, longitude: -86.4580), c.position(latitude: 43.9524, longitude: -86.4694),
-                        c.position(latitude: 43.9525, longitude: -86.4745), c.position(latitude: 44.0920, longitude: -87.6440)]
+    static let route = [dock, at(43.9503, -86.4533), turnPoint, at(43.9524, -86.4590), at(43.9527, -86.4694), at(43.9525, -86.4745), at(44.0920, -87.6440)]
+    private static func at(_ lat: Double, _ lon: Double) -> Vec { c.position(latitude: lat, longitude: lon) }
+    static let dock = at(43.9490, -86.4516), turnPoint = at(43.95195, -86.4560), manitowoc = at(44.0920, -87.6440)
+    /// Bow to the lake, stern to the shore.
+    static let dockHeading = 320.0
+    /// Coming in, the last part: seconds after it leaves the channel, where its middle is, its heading, and what it is doing.
+    static let docking: [(at: Double, position: Vec, heading: Double, note: String)] = [
+        (0, turnPoint, 100, "Turning in"), (120, at(43.9507, -86.4541), 150, "Dropping anchor to turn"), (390, at(43.9501, -86.4532), 320, "Backing into its dock"), (540, dock, 320, "At its dock")]
+    static let dockingTime = docking.last!.at
+    /// How much earlier than on the way out everything happens on the way in, for the turn.
+    static let lead = dockingTime - seconds(to: lengths[0] + lengths[1])
     private static let lengths = zip(route, route.dropFirst()).map { $0.distance(to: $1) }
-    static let channelStart = lengths[0], mouth = lengths[0] + lengths[1] + lengths[2]
+    static let channelStart = lengths[0] + lengths[1] + lengths[2], mouth = channelStart + lengths[3] + lengths[4], whole = lengths.reduce(0, +)
     /// The stretch small boats keep out of while it passes: the channel and the approach just outside.
     static let clearAt = mouth + 600
+    static let turnAt = lengths[0] + lengths[1]
     static let slow = 7 * Unit.knot, fast = 14 * Unit.knot
     /// Metres along the way out, so long after leaving the dock. Coming in is the same run backward.
     static func along(_ seconds: Double) -> Double { let t = max(seconds, 0), k = clearAt / slow; return t < k ? t * slow : clearAt + (t - k) * fast }
@@ -70,7 +83,7 @@ public struct Ferry: Equatable, Sendable {
 
 extension Game {
     private typealias F = FerryTimes
-    /// Nil out of season, at its dock, and more than fifteen miles out.
+    /// Always there: at its dock here or in Manitowoc, under way between them, and laid up here out of season.
     public var ferry: Ferry? { isClosed ? nil : ferry(at: state.clock - Tuning.tick) }
 
     /// The Wolverine sails only from Ludington.
@@ -79,35 +92,43 @@ extension Game {
     private func along(_ m: (time: Double, inbound: Bool), _ t: Double) -> (Double, Bool) {
         var t = t, waits = false
         if let f = state.ferry, f.called == m.time, let from = f.holdFrom, t > from { waits = t < from + f.hold; t = max(from, t - f.hold) }
-        return (F.along(m.inbound ? m.time - t : t - m.time), waits)
+        return (F.along(m.inbound ? m.time - t - F.lead : t - m.time), waits)
     }
     private func ferry(at t: Double) -> Ferry? {
+        guard Coast.now.id == .ludington else { return nil }
         for m in movements {
+            // The turn on its anchor.
+            let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, u = t - (m.time + max(wait, 0) - F.dockingTime) + 1e-3
+            if m.inbound, u >= 0, u < F.dockingTime, let i = F.docking.lastIndex(where: { $0.at <= u }) {
+                let a = F.docking[i], b = F.docking[i + 1], k = (u - a.at) / (b.at - a.at)
+                return Ferry(position: a.position + (b.position - a.position) * k, heading: a.heading + (b.heading - a.heading) * k, speedKnots: a.position.distance(to: b.position) / (b.at - a.at) / Unit.knot, isInbound: true, note: a.note)
+            }
             let (s, waits) = along(m, t)
-            guard s > 0, s < F.mouth + 15 * Unit.nm else { continue }
+            guard s > (m.inbound ? F.turnAt : 0), s < F.whole else { continue }
             let p = F.point(s)
-            guard SeaChart.ludington.contains(p.position) else { continue }
             return Ferry(position: p.position, heading: m.inbound ? normalizedDegrees(p.heading + 180) : p.heading, speedKnots: waits ? 0 : (s < F.clearAt ? F.slow : F.fast) / Unit.knot,
                          isInbound: m.inbound, note: waits ? "Waiting for you" : m.inbound ? "Coming in" : "Going out")
         }
-        return nil
+        // Tied up. If the next thing it does is come in, it is on the other side.
+        let away = movements.first { $0.time + (state.ferry?.called == $0.time ? max(state.ferry!.hold, 0) : 0) - ($0.inbound ? 1 : 0) >= t }?.inbound == true
+        return Ferry(position: away ? F.manitowoc : F.dock, heading: away ? 90 : F.dockHeading, speedKnots: 0, isInbound: false, note: away ? "At its dock in Manitowoc" : movements.isEmpty ? "Laid up for the winter" : "At its dock")
     }
     /// When it is in the channel, with any wait counted.
     private func channel(_ m: (time: Double, inbound: Bool)) -> ClosedRange<Double> {
         let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, a = F.seconds(to: F.channelStart), b = F.seconds(to: F.clearAt)
-        return m.inbound ? (m.time - b + wait)...(m.time - a + wait) : (m.time + a + wait)...(m.time + b + wait)
+        return m.inbound ? (m.time - F.lead - b + wait)...(m.time - F.lead - a + wait) : (m.time + a + wait)...(m.time + b + wait)
     }
     private var inChannel: ClosedRange<Double>? { movements.map(channel).first { $0.contains(state.clock) } }
 
     /// Small boats stand clear of it. A boat already outside keeps going; one coming in waits, and so does a search in its way.
     func ferryStops(_ p: Vec, goingIn: Bool) -> Bool {
-        guard inChannel != nil else { return false }
+        guard inChannel != nil, !Harbor.contains(p) else { return false }      // inside, there is room to keep to the side
         if goingIn { let d = p.distance(to: Place.harborEntrance); return d < 1100 && d > 1 }
         return ferry(at: state.clock).map { $0.position.distance(to: p) < 450 } ?? false
     }
     /// The same for 29500, which says so once.
     func ferryStopsBoat() -> Bool {
-        let b = state.boat, home = b.route.last.map { $0.distance(to: Place.harborEntrance) < 300 } ?? false
+        let b = state.boat, home = b.route.last.map(Harbor.isHome) ?? false
         guard ferryStops(b.position, goingIn: home) || ferryStops(b.position, goingIn: false) else { return false }
         state.boat.speedKnots = 0; state.ferry?.waited += Tuning.tick; sayClear("ferryClear"); return true
     }
@@ -158,15 +179,15 @@ extension Game {
         case .moored, .refueling: return false
         case .recovering where state.handover == nil: return false
         default:
-            if let end = b.route.last, end.distance(to: Place.harborEntrance) < 300 {
+            if let end = b.route.last, Harbor.isHome(end) {
                 let knots = b.phase == .towing && story.choice?.isTow == true ? Tuning.towKnots(seasFeet: state.weather.seasFeet(state.clock)) : Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))
-                return near.contains(state.clock + Router.length(from: b.position, b.route) / (knots * Unit.knot))
+                return near.contains(state.clock + Router.time(from: b.position, b.route, speed: knots * Unit.knot))
             }
             return [.searching, .standingBy, .investigating, .transit].contains(b.phase) && someoneNear(state.plan.map { frame($0, c.lowerBound) } ?? b.position)
         }
     }
     private func offerFerry(_ c: ClosedRange<Double>, _ inbound: Bool) {
-        guard let f = state.ferry, !f.asked, state.prompt == nil, !phoneInUse, state.clock < c.lowerBound - 150 else { return }
+        guard let f = state.ferry, !f.asked, state.clock < c.lowerBound - 150 else { return }
         let person = personNear, boat = boatInTheWay(c)
         guard person || boat else { return }
         state.ferry!.asked = true
@@ -212,20 +233,24 @@ extension Game {
         state.ferry!.saw = t
         state.contacts = contacts + [Contact(boat: 4, time: t, position: p, what: "a person in the water")]
         say("ferrySees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.seen(at: p, time: t, error: 250)) }
+        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
 
     #if DEBUG
     var ferryTimesForTesting: [Double] { movements.map(\.time) }
+    /// The middle of each run through the channel.
+    var ferryChannelForTesting: [Double] { movements.map(channel).map { ($0.lowerBound + $0.upperBound) / 2 } }
     #endif
 
     /// The grade, with a word about the Wolverine where it mattered. It never changes the points.
     public func review() -> Review? {
-        guard let r = gradedReview(), let f = state.ferry, let last = r.items.last else { return gradedReview() }
+        guard var r = gradedReview() else { return nil }
+        r.accounts = accounts()
+        guard let f = state.ferry, let last = r.items.last else { return r }
         let minutes = Int((f.waited / 60).rounded())
         let word = f.agreed ? " The Wolverine waited so your crew could work." : minutes >= 1 ? " 29500 stood clear of the Wolverine for \(minutes) minute\(minutes == 1 ? "" : "s"), as a small boat must in a narrow channel." + (f.toldCrew ? "" : " It can be asked to wait.") : ""
-        return Review(items: r.items.dropLast() + [.init(skill: last.skill, title: last.title, note: last.note + word, points: last.points, outOf: last.outOf)])
+        return Review(items: r.items.dropLast() + [.init(title: last.title, note: last.note + word, points: last.points, outOf: last.outOf)], accounts: r.accounts)
     }
 }
 
@@ -238,14 +263,14 @@ extension Script {
         Line("ferryAskPerson", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Request you wait until we've looked. Over."),
         Line("ferryAskLook", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Pass at slow speed, keep a sharp lookout, and report any sightings. Over."),
         Line("ferryThanks", .station, "Wolverine, Station Ludington, roger, thank you. Out."),
-        Line("ferryTell", .station, "Two nine, Station Ludington. The Wolverine is using the channel. Keep clear until it's past. Over."),
+        Line("ferryTell", .station, "Five zero zero, Station Ludington. The Wolverine is using the channel. Keep clear until it has passed. Over."),
         Line("ferryWaits", .ferry, "Station Ludington, Wolverine, roger. We'll wait outside for twenty minutes. Over."),
         Line("ferryStays", .ferry, "Station Ludington, Wolverine, roger. We'll stay at the dock another twenty minutes. Over."),
         Line("ferryNoRoom", .ferry, "Station Ludington, Wolverine. We're too far along to stop. Please keep your boats clear of the channel. Over."),
         Line("ferryNoWind", .ferry, "Station Ludington, Wolverine. We can't wait off the breakwaters in this wind. We have to come in now. Please keep your boats clear of the channel. Over."),
         Line("ferryLooking", .ferry, "Station Ludington, Wolverine, roger. Extra lookouts are going up now. Over."),
         Line("ferrySees", .ferry, "Station Ludington, Wolverine. Our lookout sees a person in the water. Position {lat:#} north, {lon:#} west. We're keeping clear of them. Over."),
-        Line("ferryClear", .rescue29, "Station, two nine. Standing clear while the Wolverine goes by. Over."),
-        Line("ferryInside", .rescue29, "Station, two nine. The Wolverine has the channel. We're waiting at the dock until it's past. Over."),
+        Line("ferryClear", .rescue29, "Station, five zero zero. Standing clear until the Wolverine has passed. Over."),
+        Line("ferryInside", .rescue29, "Station, five zero zero. The Wolverine is in the channel. Holding at the dock until it has passed. Over."),
     ]
 }

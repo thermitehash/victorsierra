@@ -36,11 +36,22 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
         case .care: "Care of people"
         }
     }
+    /// Every part a review can have, by its title. A test plays all kinds of case and fails if one is missing here.
+    static let measured: [String: Skill] = {
+        let parts: [Skill: [String]] = [
+            .planning: ["Search plans", "Keeping the search moving", "Knowing when to stop", "Seeing it through"],
+            .response: ["Getting the boat out", "Asking for a tow", "Sending the right help", "Tow, or take them off", "Deciding alongside", "Help close by", "Calling for a helicopter",
+                        "Asking everyone nearby", "Bringing them home", "Sending help", "Help from the shore", "On the radio", "Keeping the aircraft informed"],
+            .asking: ["Finding out more", "Sorting out the callers", "Using the last of the radio", "Knowing before going"],
+            .care: ["Something that floats", "Keeping them together", "Ready for them ashore", "Meeting the ambulance", "Once the aircraft had them"],
+        ]
+        return Skill.allCases.reduce(into: [:]) { all, s in for t in parts[s]! + [s.name] { all[t] = s } }
+    }()
     /// What would help next time, for the board's letter.
     var advice: String {
         switch self {
         case .planning: "Take cases with a long search. Put the plan where the drift says they are now, and send the next one before the boat runs out of work."
-        case .response: "In your next cases, get the boat and the nearby help moving in the first few minutes. You can always turn them around."
+        case .response: "In your next cases, get the boat and the nearby help moving in the first few minutes, and answer every call at once. You can always turn them around."
         case .asking: "In your next cases, use every source early: the caller, County and a broadcast. Each one can shrink the search."
         case .care: "Once someone is aboard, call County at once and pick the harbor the boat and the ambulance can both reach soonest."
         }
@@ -172,7 +183,7 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 }
 
 /// Reviews made by hand, for pictures and tests.
-extension Review { public static func sample(_ parts: [(skill: Skill, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(skill: $0.skill, title: $0.skill.name, note: "", points: $0.points, outOf: $0.outOf) }) } }
+extension Review { public static func sample(_ parts: [(skill: Skill, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(title: $0.skill.name, note: "", points: $0.points, outOf: $0.outOf) }) } }
 
 // MARK: Reading what an earlier or later version saved
 

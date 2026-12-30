@@ -12,7 +12,9 @@ struct ChartSheet: View, Animatable {
     }
     var body: some View {
         ZStack {
-            Paper(view: view, size: size, full: full)
+            if Coast.now.id == .ludington { WideChart(view: view, size: size, full: full).equatable() }
+            Paper(view: view, size: size, full: full).opacity(WideChart.printed(view.zoom))
+            if Coast.now.id == .ludington { CloseChart(view: view, size: size, full: full).equatable() }
             SeaLayer(model: model, view: view, size: size, full: full, still: still)
             Print(view: view, size: size, full: full, compass: model.showsCompass)
             Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawInk(&c, size) }
@@ -47,6 +49,8 @@ struct Paper: View {
             lay(Art.chart, place(CGRect(origin: .zero, size: Art.printed)))
             ForEach(shown, id: \.key) { t, i in lay(i, place(t.rect)) }
         }
+        // The edge of the sheet, where the wide chart begins.
+        .overlay(alignment: .topLeading) { let r = place(CGRect(origin: .zero, size: Art.printed)); Rectangle().strokeBorder(Ink.print.opacity(0.6), lineWidth: 1).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY) }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped()
         .transaction { $0.animation = nil }        // the sheet already works out every step of a slide
         .onChange(of: need, initial: true) { tiles.load(need) }

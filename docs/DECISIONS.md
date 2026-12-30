@@ -137,6 +137,29 @@ Heather, December 29, 2026: "All five suit ludington. Build all and sort by diff
 - Heather: "For ludington badger coming in and out should be a special twice daily event. Could cause marine traffic conflict." The game's ferry is the Wolverine, a stand-in name Heather agreed to on December 29. It keeps the real ferry's published timetable and route.
 - The Wolverine calls before it moves. If your boat or a person in the water is near the entrance, you can ask it to wait, tell 29500 to keep clear, or ask its lookouts to watch. It says no when it is too late or too windy. The review mentions it and never changes points for it.
 
+## Build 11: progress is kept, and other apps' audio
+
+- Heather: "Make updates not clear progress." From now on every build must open what every earlier build saved. `SavesTests` opens and plays on cases written by each build's own code. Add new files from every build that is uploaded, and never change an old one.
+- 580 cases written by builds 1 to 10 all opened in build 10, so the format did not cause a loss that we can repeat.
+- A file that can't be read is never written over. A copy named "unread" stays in the app's folder, and each start tries it again. The record of finished cases is read item by item, so one bad item costs only itself.
+- New saved parts must be optional or read with `part`, and must keep a usual value when they are missing.
+- Deleting the app from the phone still deletes the progress with it. Apple's system does that, not the game.
+- Heather: "Support background audio. Pause it for voices and then auto resume it. Have a way to play reading only." Music or a podcast plays on during the game. It pauses when a voice starts and goes on about a second and a half after the last call, so that calls close together don't switch it on and off. The static between calls never pauses it. Whether the other app really goes on is up to that app.
+- SETTINGS has Voices. Off means no radio sound at all, and other audio is never touched.
+
+## Build 11: the rest
+
+- **Radio wording.** Every call was checked against published manuals. 29500 is "five zero zero" once in contact, the aircraft is "Rescue six zero three three", an expanding square is "Sierra Sierra", "stand by" became "wait, out", and calls end without chat. On the telephone nobody says "over". Life jackets are recommended in the words of the Search and Rescue Mission Coordination manual.
+- **Not confirmed in any manual, kept for now:** "unable", "broken and weak", the spoken name for a parallel track, whether a crew's bearing is true or relative, and the words of the station's loudspeaker.
+- **Docks.** Boats start and end at their own docks, at 7 knots going in. 12 knots going out on a case is a guess.
+- **The ferry** is on the chart all year, at its Ludington dock or in Manitowoc, and drops its starboard anchor to turn before it backs in.
+- **Tow.** The towed boat is drawn on its line behind the tower at every zoom. The line is longer than life so the two don't overlap. Its real length of 60 meters and the towing speeds are guesses.
+- **Alarms.** The station's alarm sounds before the order to launch, and the air station's as Sector says the aircraft is launching. Hearing the second one is for the game. Both sounds are made from scratch by `tools/sound/alarms.py`. See the notes there for which is measured.
+- **Speed.** Calls play in real time, then the player's own speed comes back. It stays at real time while a question that matters is open, unless the player presses FAST again.
+- **Scores.** Points follow how soon and how well each decision was made. Parts of a case that never came up don't count, and what is left scales to 100. Sending the suggested plan unchanged earns 85% of that item. The cut-offs are guesses, set by measuring five levels of play with `simcase spread`.
+- **A call never ends another call.** It waits its turn and is named under WAITING.
+- **Moved to build 12:** tapping a radio term to learn it, and Ludington's second boat.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
@@ -172,6 +195,10 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The rescue boat at Marquette is still 29500, a 29-foot boat | Reuses the crew's recordings. News reports show a 45-foot boat at the real station, so this is a simplification that could change | `Script.swift` |
 | Marquette's radio lines are Ludington's with the names and the things in sight swapped. They show as text until they are recorded | One script to keep. About 6,300 characters are new | `CoastWords.swift` |
 | Everything the rules know about a place is in one `Coast`. The open case sets which coast is in play. Ludington's numbers are unchanged, so saved cases there still match | A second chart needs its own harbor, lights, launch sites, water and wind | `Coast.swift` |
+| No helicopter can be asked for at Marquette yet, and no other ships pass there | Traverse City covers Lake Superior too, but its longer flight and the airport it would use are not worked out. Build 11's wide chart, close harbor chart, docks and breakwaters are drawn for Ludington only | `Game.onlyLudington` |
+| Every part of a review belongs to one of the four skills a board reads, found by its title. Answering calls promptly and keeping the aircraft informed count as getting help moving | Reports saved by build 11 have no skill in them, so this reads them too | `Skill.measured` |
+| The board still asks for an average of 65 after build 11's harder scoring | In test games careful play averages about 85 and hesitant play about 55, so the line still separates them | `Rank.swift` |
+| If a career file can't be read, the copy that got further wins: the higher rank, then the most cases. Scores for event days are never replaced | Heather: "Make updates not clear progress." | `Store.swift` |
 | Marquette plays only the empty kayak case | The other kinds of case are written for Ludington's towboats, ferry and neighbors | `WeeklyEvent.swift` |
 | Each week uses a real week of wind and visibility recorded at the event's own harbor between May and October. There are 52, then they repeat with new cases | Heather: "Could use past ship traffic with past real weather for shared events" | `tools/events/make_events.py` |
 | Past ship traffic is not in yet | The chart has no other ships to show it with | |

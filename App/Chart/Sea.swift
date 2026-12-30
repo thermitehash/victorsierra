@@ -90,6 +90,13 @@ private struct OpenWater: View, Equatable {
         Canvas { c, _ in
             let o = view.point(SeaChart.now.corner, size)
             let window = CGRect(origin: .zero, size: full), z = view.zoom
+            // Up close the shoreline comes from the same shapes as the chart, or the waves would wash over the breakwaters.
+            if CloseShapes.shown(z) > 0.5 {
+                c.fill(Path(window), with: .color(.white))
+                var g = c; g.translateBy(x: o.x, y: o.y); g.scaleBy(x: z, y: z)
+                g.fill(CloseShapes.all.visible(view, size, full).reduce(into: Path()) { $0.addPath($1.land) }, with: .color(.black), style: FillStyle(eoFill: true))
+                return
+            }
             for w in Art.water { let q = CGRect(x: o.x + w.at.minX * z, y: o.y + w.at.minY * z, width: w.at.width * z, height: w.at.height * z); if q.intersects(window) { c.draw(w.image, in: q) } }
         }
     }
