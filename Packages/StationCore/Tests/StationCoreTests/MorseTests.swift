@@ -66,25 +66,53 @@ final class MorseTests: XCTestCase {
     func testTheSoundItselfReadsBack() {
         let text = "SOS DE WXYZ SINKING 25 MILES"
         for sender in [OldRadio.Sender.tone(800), .spark(240), .spark(900)] {
-            XCTAssertEqual(heard(OldRadio.render(Morse.send(text, wordsPerMinute: 14, hand: 0.08).strokes, from: sender, quality: 0.9, seed: 5), 14), text, "\(sender)")
+            XCTAssertEqual(heard(OldRadio.render(Morse.send(text, wordsPerMinute: 14, hand: 0.08).strokes, from: sender, quality: 0.9, squelch: 0, seed: 5), 14), text, "\(sender)")
         }
     }
     func testAToneHasItsPitch() {
-        let s = OldRadio.render([.init(true, 2)], from: .tone(800), quality: 1, seed: 2)[20_000..<44_000]
+        let s = OldRadio.render([.init(true, 2)], from: .tone(800), quality: 1, squelch: 0, seed: 2)[20_000..<44_000]
         XCTAssertGreaterThan(pitch(s, 800), pitch(s, 500) * 20)
     }
     func testStaticGrowsAsTheSignalFails() {
         let quiet = [Morse.Stroke(false, 3)]
-        let levels = [1, 0.7, 0.4, 0.1].map { level(OldRadio.render(quiet, from: .tone(800), quality: $0, seed: 2)[20_000..<60_000]) }
+        let levels = [1, 0.7, 0.4, 0.1].map { level(OldRadio.render(quiet, from: .tone(800), quality: $0, squelch: 0, seed: 2)[20_000..<60_000]) }
         XCTAssertEqual(levels, levels.sorted()); XCTAssertGreaterThan(levels[3], levels[0] * 5)
+    }
+    func testSquelchQuietsTheStaticBetweenWords() {
+        // One word, a long wait, another word. The wait runs from 3 to 5 seconds.
+        let strokes = [Morse.Stroke(true, 2), .init(false, 3), .init(true, 1)], wait = 72_000..<110_000
+        func quiet(_ s: Double) -> Double { level(OldRadio.render(strokes, from: .tone(800), quality: 0.7, squelch: s, seed: 4)[wait]) }
+        XCTAssertGreaterThan(quiet(0), 0.005, "open lets the static in"); XCTAssertLessThan(quiet(0.3), quiet(0) * 0.02)
+    }
+    func testATightSquelchCutsOnlyWeakMorse() {
+        func tone(_ q: Double, _ s: Double) -> Double { pitch(OldRadio.render([.init(true, 3)], from: .tone(800), quality: q, squelch: s, seed: 4)[20_000..<70_000], 800) }
+        XCTAssertLessThan(tone(0.2, 0.9), tone(0.2, 0) * 0.05, "a weak call is cut off")
+        XCTAssertGreaterThan(tone(0.2, 0), 0.02, "an open squelch still lets it be heard")
+        XCTAssertGreaterThan(tone(0.95, 1), tone(0.95, 0) * 0.95, "a strong one still gets through")
+    }
+    func testSquelchNeverClipsAMessage() {
+        let text = "SOS DE WXYZ SINKING"
+        for wpm in [10.0, 14, 16] { for sender in [OldRadio.Sender.tone(800), .spark(240)] {
+            XCTAssertEqual(heard(OldRadio.render(Morse.send(text, wordsPerMinute: wpm).strokes, from: sender, quality: 0.9, squelch: 0.5, seed: 5), wpm), text)
+        } }
+    }
+    func testTheKnobCanTurnInTheMiddleOfACall() {
+        let s = Morse.send("SOS DE WXYZ").strokes, voice = [Float](repeating: 0.2, count: 48_000)
+        XCTAssertEqual(Set([0, 0.3, 1].map { OldRadio.render(s, from: .tone(800), quality: 0.3, squelch: $0, seed: 1).count }).count, 1)
+        XCTAssertEqual(Set([0, 0.3, 1].map { OldRadio.render(voice: [voice], quality: 0.3, squelch: $0, seed: 1).count }).count, 1)
+    }
+    func testATightSquelchCutsOnlyWeakVoices() {
+        let voice = (0..<72_000).map { Float(0.4 * sin(2 * .pi * 1000 * Double($0) / RadioSound.sampleRate)) }
+        func tone(_ q: Double, _ s: Double) -> Double { pitch(OldRadio.render(voice: [voice], quality: q, squelch: s, seed: 4)[20_000..<70_000], 1000) }
+        XCTAssertLessThan(tone(0.2, 0.9), tone(0.2, 0) * 0.05); XCTAssertGreaterThan(tone(0.95, 1), tone(0.95, 0) * 0.95)
     }
     func testNothingClipsOrBreaks() {
         let voice = (0..<48_000).map { Float(0.6 * sin(Double($0) * 0.2)) }
         for q in stride(from: 0.0, through: 1, by: 0.25) {
-            for s in [OldRadio.render(voice: [voice], quality: q, seed: 3), OldRadio.render(Morse.send("SOS").strokes, from: .spark(60), quality: q, seed: 3)] {
+            for s in [OldRadio.render(voice: [voice], quality: q, squelch: 0, seed: 3), OldRadio.render(Morse.send("SOS").strokes, from: .spark(60), quality: q, squelch: 0, seed: 3)] {
                 XCTAssertTrue(s.allSatisfy { $0.isFinite && abs($0) <= 1 }); XCTAssertGreaterThan(s.count, 20_000)
             }
         }
-        XCTAssertEqual(OldRadio.render(voice: [voice], quality: 0.5, seed: 3), OldRadio.render(voice: [voice], quality: 0.5, seed: 3))
+        XCTAssertEqual(OldRadio.render(voice: [voice], quality: 0.5, squelch: 0, seed: 3), OldRadio.render(voice: [voice], quality: 0.5, squelch: 0, seed: 3))
     }
 }

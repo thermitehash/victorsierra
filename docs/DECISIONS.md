@@ -180,3 +180,5 @@ Heather, December 28, 2026, after asking what the red shape at the harbor was: t
 - Nothing in the game uses either yet. An event chooses them.
 - On the Great Lakes, Morse fits events from about 1910 to 1939. After that ships used voice. For November 1975 use the game's present FM sound on channel 16, or AM on 2182 kHz.
 - To hear any text: `simcase morse "<SOS> DE WXYZ" out.wav tone 750 15 0.8`. Letters inside < > run together as one sign.
+- Heather: "Morse sounds great. Should change with squelch setting." `OldRadio` takes the squelch knob's setting and uses the same strengths as the voice radio. Open, the static never stops and weak calls get through. Closed, the static goes quiet between words. Tight, weak calls are cut off. The words stay in the log either way.
+- Whether radios of 1910 to the 1950s had a squelch is not confirmed, so this is a simplification.
