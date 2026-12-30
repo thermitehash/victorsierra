@@ -89,7 +89,7 @@ extension Game {
             else { add("Sending the right help", said(launch, "launched 29500", "You never sent 29500.") + " The storm came \(Int(room)) minutes after the first call.", dueInTime ? max(24, fade(launch, 20, room, 30)) : fade(launch, 12, max(room - 45, 35), 30), 30) }
             if let c = l.chose, let wind = l.choseWind, let seas = l.choseSeas {
                 // An hour ahead is about how long the tow takes.
-                let bad = wind > Tuning.boatWindLimitKnots || seas > 5, tow = s.choice?.isTow == true || s.parted != nil
+                let bad = wind > Tuning.stormKnots || seas > 5, tow = s.choice?.isTow == true || s.parted != nil
                 add("Tow, or take them off", tow ? (bad ? "The storm was too close for a slow tow." : "There was time for a tow, and the boat came home too.") : (bad ? "With the storm that close, taking them off was right." : "There was still time to tow them. A boat left adrift is a danger to others."), tow != bad ? 14 : tow ? 3 : 8, 14)
                 let slow = max(0, (c - (s.found ?? c)) / 60)
                 add("Deciding alongside", slow < 2 ? "Your crew had your answer at once." : "Your crew stood alongside \(Int(slow.rounded())) minutes before you chose. The weather was closing in the whole time.", fade(slow, 1, 12, 6), 6)

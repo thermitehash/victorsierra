@@ -18,10 +18,10 @@ extension Game {
         case .disabled: offer(say("dzReport", place(state.truth.kayakPosition).merging([:]) { a, _ in a }))
         case .breakwater: offer(say("bwReport"))
         case .sinking:
-            let k = story.known[0], marks = [Place.harborEntrance, Place.farLight]
+            let k = story.known[0], marks = Story.marks
             // The report was made as miles and a direction from one of the two marks.
             let i = marks.indices.min { off(k.position, marks[$0]) < off(k.position, marks[$1]) }!, d = marks[i].distance(to: k.position) / Unit.nm
-            offer(say("skMayday", ["miles": String(Int(d.rounded())), "direction": Script.list("direction")[Int((marks[i].bearing(to: k.position) / 45).rounded()) % 8], "mark": Script.list("mark")[i]]))
+            offer(say("skMayday", ["miles": String(Int(d.rounded())), "direction": Script.list("direction")[Int((marks[i].bearing(to: k.position) / 45).rounded()) % 8], "mark": Script.list("mark")[i == 1 && Coast.now.id != .ludington ? 2 : i]]))
         case .overdue: offer(say("odReport"))
         case .ice: offer(say("iceReport", ["count": String(story.people)]))
         case .kayak: break
@@ -209,7 +209,8 @@ extension Game {
     // MARK: Orders
 
     /// The orders for each kind of case, in the order they are listed.
-    var storyOrders: [Order] {
+    var storyOrders: [Order] { Coast.now.id == .ludington ? everyOrder : everyOrder.filter { !Self.onlyLudington.contains($0) } }
+    private var everyOrder: [Order] {
         switch state.kind! {
         case .disabled: [.callBack, .forecast, .assist, .towboat, .sheriffTow, .launch, .helicopter, .updateHelo, .recall]
         case .breakwater: [.callBack, .deputies, .launch, .harborOne, .patrol, .search, .broadcast, .helicopter, .updateHelo, .recall, .suspend]
@@ -342,7 +343,7 @@ extension Game {
         if state.kind == .overdue, !story.isLocated { return nil }
         let p = datum ?? kayak.position
         // Keep to water the boat can float in.
-        for back in stride(from: 0.0, through: 1600, by: 100) { let q = p - Vec(back, 0); if SeaChart.now.depth(q) >= 1.5, Router.route(from: state.boat.position, to: q) != nil { return q } }
+        for back in stride(from: 0.0, through: 1600, by: 100) { let q = p + Vec(Coast.now.seaward * back, 0); if SeaChart.now.depth(q) >= 1.5, Router.route(from: state.boat.position, to: q) != nil { return q } }
         return nil
     }
     /// Where something really is. Only the rules use it, never the chart.
@@ -514,7 +515,7 @@ extension Game {
         if state.boat.phase == .moored { ask(id, [Reply(label: "Thank them, we'll keep watch", line: "towThanks", effect: .none)]) }
     }
     /// Where they come from. The tug is taken to lie at the municipal marina's wall. GUESS.
-    private func home(_ k: Asset.Kind) -> Vec { k == .towboat ? Tuning.muskegon : k == .sheriff ? Harbor.patrolDock : Harbor.marina }
+    private func home(_ k: Asset.Kind) -> Vec { Coast.now.id != .ludington ? Place.dock : k == .towboat ? Tuning.muskegon : k == .sheriff ? Harbor.patrolDock : Harbor.marina }
     private func towWay(_ a: Vec, _ b: Vec) -> [Vec] {
         let around = Place.c.position(latitude: 43.655, longitude: -86.600)       // off Little Sable Point
         return Router.route(from: a, to: b) ?? [around] + (Router.route(from: around, to: b) ?? [b])
@@ -565,7 +566,7 @@ extension Game {
                     a.phase = .working; a.until = t + Tuning.towRigMinutes * 60; a.speedKnots = 0; story.found = t; story.isSecured = true; story.used.append("commercial")
                     say(a.kind.rawValue + "There"); if [.standingBy, .transit, .investigating].contains(state.boat.phase) { state.boat.sighted = nil; say("recall"); goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
                 }
-            case .working: if t >= a.until { a.phase = .leaving; a.route = Router.route(from: a.position, to: Harbor.marina) ?? [Harbor.marina]; a.since = t }
+            case .working: if t >= a.until { a.phase = .leaving; let slip = Coast.now.id == .ludington ? Harbor.marina : Place.dock; a.route = Router.route(from: a.position, to: slip) ?? [slip]; a.since = t }
             case .leaving:
                 let towing = a.since != nil
                 if ferryStops(a.position, goingIn: true) { a.speedKnots = 0; if towing { state.truth.position = a.position }; return }
@@ -853,7 +854,7 @@ extension Game {
                 if story.pumpAt != nil, story.pumped == nil { return }
             }
             // The crew won't sit there while it gets worse.
-            if story.choice == nil, w.windKnots(t) > Tuning.boatWindLimitKnots || seas > 5 { takeBack(from: .rescue29); say("offNow"); story.choice = .init(isTow: false, landing: .ludington, at: t); state.boat.until = t + Tuning.takeOffMinutes * 60; story.used.append("crewChose") }
+            if story.choice == nil, w.windKnots(t) > Tuning.stormKnots || seas > 5 { takeBack(from: .rescue29); say("offNow"); story.choice = .init(isTow: false, landing: .ludington, at: t); state.boat.until = t + Tuning.takeOffMinutes * 60; story.used.append("crewChose") }
             if story.choice == nil, let found = story.found {
                 // Another call can push the question off the screen. It comes back, and after three quarters of an hour the crew settles it.
                 if t > found + 45 * 60 { takeBack(from: .rescue29); say("towNow"); story.choice = .init(isTow: true, landing: .ludington, at: t); state.boat.until = t + Tuning.towRigMinutes * 60; story.used.append("crewChose") }
@@ -866,7 +867,7 @@ extension Game {
         guard let c = story.choice else { return }
         let knots = c.isTow ? Tuning.towKnots(seasFeet: seas) : Tuning.transitKnots(seasFeet: seas)
         // A heavy sea snatches at the line until it parts. Then there is no second try: the people come off.
-        if c.isTow, seas > 5 || w.windKnots(t) > Tuning.boatWindLimitKnots, state.random.chance(Tuning.partedPerHour * dt / 3600) {
+        if c.isTow, seas > 5 || w.windKnots(t) > Tuning.stormKnots, state.random.chance(Tuning.partedPerHour * dt / 3600) {
             story.parted = t; story.choice!.isTow = false; state.boat.phase = .assisting; state.boat.speedKnots = 0; state.boat.until = t + 1.5 * Tuning.takeOffMinutes * 60; say("towParted"); return
         }
         let there = follow(knots * Unit.knot * dt, speed: knots * Unit.knot)

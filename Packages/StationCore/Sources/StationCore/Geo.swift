@@ -149,8 +149,9 @@ public enum Place {
     /// Where 29500 ties up, inside the harbor (see `Harbor`).
     public static var dock: Vec { Coast.now.id == .ludington ? Harbor.stationDock : Harbor.marquetteDock }
     public static var station: Vec { Coast.now.station }
-    /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
-    public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)
+    /// Air Station Traverse City, at Cherry Capital Airport. It covers Lake Michigan and Lake Superior, and stands about 130 miles from Marquette.
+    public static var airStation: Vec { Coast.now.id == .ludington ? homeStation : awayStation }
+    private static let homeStation = c.position(latitude: 44.7406, longitude: -85.5822), awayStation = SeaChart.marquette.position(latitude: 44.7406, longitude: -85.5822)
     /// In nautical miles. SOURCE: SAR Addendum M16130.2D, table 5-6, page 5-17: radius of action of the H-60, which flies from there.
     public static let aircraftRadius = 300
     /// The light that shows farthest along the coast.

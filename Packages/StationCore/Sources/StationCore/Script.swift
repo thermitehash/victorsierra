@@ -335,8 +335,9 @@ public enum Script {
     static let unrecorded = closingLines
     static let marquetteIsRecorded = false
     public static let awaitingVoice: Set<String> = {
-        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, on: [.ludington, .marquette], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
-            .filter { marquetteIsRecorded || !$0.name.hasPrefix("marquette") && !isNewAtMarquette($0.words) }
+        let new = Set(unrecorded.map(\.id)), done = all.filter { !new.contains($0.id) }
+        var old = names(of: done, on: marquetteIsRecorded ? [.ludington, .marquette] : [.ludington], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        if !marquetteIsRecorded { old += names(of: done.filter(wasHeard), on: [.marquette], steps: []).filter { !$0.name.hasPrefix("marquette") && !isNewAtMarquette($0.words) } }
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.

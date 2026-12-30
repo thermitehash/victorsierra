@@ -189,9 +189,9 @@ public final class Game {
         Coast.now = .byID(coast)
         var r = SeededRandom(seed: seed)
         if kind != .kayak {
-            let s = Story.generate(kind, &r)
+            let s = Story.generate(kind, &r, weather: given)
             state = GameState(seed: seed, edition: edition == .kayak ? .kayak : .radio, isFirst: false, weather: s.weather, clock: s.opened, opened: s.opened, truth: s.truth, random: r)
-            state.kind = kind; state.story = s.story; belief = Belief()
+            state.kind = kind; state.story = s.story; state.coast = coast == .ludington ? nil : coast; belief = Belief()
             rebuildBelief(); openStory(); return
         }
         var weather = given ?? Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
@@ -732,9 +732,8 @@ public final class Game {
 
     // MARK: Orders
 
-    /// Harbor One is Ludington's own boat. The aircraft would come to Marquette too, but its flight there and the airport it would use
-    /// are not worked out yet, so the station can't ask for it in an event.
-    static let onlyLudington: Set<Order> = [.harborOne, .helicopter, .updateHelo]
+    /// The towing company is on Lake Michigan. None was found at Marquette.
+    static let onlyLudington: Set<Order> = [.towboat]
     /// Orders that make sense now, with the reason when one is not available.
     public func available(_ o: Order) -> (allowed: Bool, note: String) { let a = allows(o); return (a.allowed, Script.shown(a.note)) }
     private func allows(_ o: Order) -> (allowed: Bool, note: String) {

@@ -134,7 +134,7 @@ private struct EventPage: View {
         let e = model.event, last = model.thisWeek - 1
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
+                VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("\(e.kind.title). Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
                 Rectangle().fill(tone.line).frame(height: 1)
                 HStack(alignment: .firstTextBaseline) {
                     Text(says(model.status(of: e.week))).font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
