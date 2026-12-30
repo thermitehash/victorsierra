@@ -100,7 +100,7 @@ public struct Lesson: Identifiable, Sendable {
             "Someone in cold, rough water may have only minutes before they can't swim. So the help that is closest comes first.",
             "Reach with a pole. Throw something that floats. Then send a boat. Going in after them comes last, and only for trained swimmers.",
             "Something to hold on to buys more time than anything else. Send a boat and people on foot together. You don't know who will get there first.",
-        ], sources: ["Reach, Throw, Row, Go: American Red Cross and state boating courses", "Search and Rescue Manual Addendum, cold water notes"], kinds: [.breakwater], priority: { _, _ in 92 }, here: { g, _ in
+        ], sources: ["Reach, Throw, Row, Go: Michigan boating course", "Search and Rescue Manual Addendum, cold water notes"], kinds: [.breakwater], priority: { _, _ in 92 }, here: { g, _ in
             g.state.story?.hasRing == true ? "They have hold of the life ring." : "It's \(Int(((g.clock - g.state.opened) / 60).rounded())) minutes since the call."
         }),
         Lesson(id: "sinking", title: "When the radio is failing", steps: [
