@@ -18,7 +18,7 @@ struct YearPicture: Transferable, Sendable {
     }
     var words: String {
         let n = year.weeks.count, flags = min(n, SignalFlag.all.count), all = SignalFlag.all.count
-        let s = year.isDressed ? "My ship is fully dressed for \(year.year) in Victor Sierra: all \(all) flags." : "\(flags) of \(all) flags on my ship this year in Victor Sierra, one for each weekly rescue case I finished."
+        let s = year.isDressed ? "My ship is fully dressed for \(year.year), with all \(all) flags flying. \(AppInfo.storeName)" : "\(flags) of \(all) flags on my ship for \(year.year), one for each weekly rescue case I finished. \(AppInfo.storeName)"
         return AppInfo.gameLink.map { "\(s) \($0.absoluteString)" } ?? s
     }
 }
@@ -27,7 +27,7 @@ struct YearPicture: Transferable, Sendable {
 struct ShareRow: View {
     let picture: YearPicture, tone: Tone
     var body: some View {
-        ShareLink(item: picture, message: Text(verbatim: picture.words), preview: SharePreview("My year in Victor Sierra", image: YearArt.ship)) {
+        ShareLink(item: picture, message: Text(verbatim: picture.words), preview: SharePreview("My ship in \(AppInfo.storeName)", image: YearArt.ship)) {
             HStack(spacing: 7) {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(tone.amber).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) { Text("Share your ship").font(.radio(15, bold: true)).foregroundStyle(tone.text); Text("A picture with your flags, weeks and rank").font(.radio(11.5)).foregroundStyle(tone.dim) }
@@ -50,7 +50,7 @@ struct YearCard: View {
                 Text("One flag for each weekly rescue case").font(.plot(28, bold: true)).foregroundStyle(Color(red: 0.18, green: 0.27, blue: 0.31))
             }.padding(.leading, 56).padding(.top, 44)
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .firstTextBaseline) { Text("VICTOR SIERRA").font(.radio(60, bold: true)).foregroundStyle(tone.amber); Spacer(); Text("A rescue command game").font(.radio(32)).foregroundStyle(tone.dim) }
+                HStack(alignment: .firstTextBaseline) { Text(AppInfo.storeName.uppercased()).font(.radio(60, bold: true)).foregroundStyle(tone.amber); Spacer(); Text("A rescue command game").font(.radio(32)).foregroundStyle(tone.dim) }
                 Rectangle().fill(tone.line).frame(height: 2)
                 HStack(alignment: .top, spacing: 24) {
                     part(y.isDressed ? "Fully dressed" : "\(y.weeks.count) of \(SignalFlag.all.count)", y.isDressed ? "All \(SignalFlag.all.count) flags" : "Flags, one for each week", tone)

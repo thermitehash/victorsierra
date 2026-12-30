@@ -128,7 +128,7 @@ final class CareerAppTests: XCTestCase {
     func testTheSharedPictureTellsOnlyTheYear() throws {
         let y = EventYear(year: 2027, weeks: Array(0..<14), left: 38), p = YearPicture(year: y, inARow: 5, rank: .juniorLieutenant)
         let i = try XCTUnwrap(UIImage(data: p.jpeg())); XCTAssertEqual(i.size, YearPicture.size)
-        XCTAssertTrue(p.words.contains("14 of 40 flags")); XCTAssertEqual(p.words.contains("http"), AppInfo.gameLink != nil)
+        XCTAssertTrue(p.words.contains("14 of 40 flags")); XCTAssertTrue(p.words.contains("Victor Sierra: Adrift")); XCTAssertEqual(p.words.contains("http"), AppInfo.gameLink != nil)
         for w in ["Coast Guard", "USCG", "died", "score"] { XCTAssertFalse(p.words.localizedCaseInsensitiveContains(w)) }
         let a = XCTAttachment(image: i); a.lifetime = .keepAlways; add(a)
     }
