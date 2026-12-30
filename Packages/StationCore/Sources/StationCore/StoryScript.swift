@@ -21,7 +21,7 @@ extension Script {
         Line("callHere", .county, "Station Ludington, County. They're still on the line. Go ahead."),
         Line("callHere@disabled", .skipper, "Station Ludington, Lazy Daze. We're still here. Go ahead. Over."),
         Line("callHere@sinking", .sinking, "We hear you, Station! Go ahead!"),
-        Line("callHere@overdue", .family, "Yes, I'm here. Have you found them? Ask me anything."),
+        Line("callHere@overdue", .family, "I'm here. Have you found them? Ask me anything."),
         Line("askForecast", .station, "Sector Lake Michigan, Station Ludington. Request the latest marine forecast for Ludington, out to fifteen miles. Over."),
         Line("askHelo", .station, "Sector Lake Michigan, Station Ludington. Request an aircraft for this case. Over."),
         Line("heloYes", .sector, "Station Ludington, Sector. Traverse City is launching Rescue six zero three three. On scene in about {eta:longEta}. Over."),

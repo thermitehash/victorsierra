@@ -208,7 +208,7 @@ public enum Script {
         Line("sayAgain", .station, "Station calling Station Ludington, you are broken and weak. Say again. Over."),
         // A 911 call. The county states what it has and leaves the judging to the station.
         Line("phoneFix", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. At {time:@}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
-        Line("phoneTower", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. All we have is the cell tower. It's the {cell:cell}."),
+        Line("phoneTower", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. All we have is a cell tower and a direction from it. That is, {cell:cell}."),
         Line("phoneNone", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. We're not getting a location."),
         Line("takeCall", .station, "County, Station Ludington. Put them through, please."),
         Line("askRelay", .station, "County, Station Ludington. Please stay on with them and tell us what they say."),
