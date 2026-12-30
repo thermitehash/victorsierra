@@ -14,8 +14,10 @@ struct WeatherPage: View {
                     // One line, so that the forecast shows without scrolling.
                     Text("Visibility \(now.visibility). \(now.light).").font(.radio(12.5)).lineLimit(1).minimumScaleFactor(0.7)
                     rule
-                    Text("FORECAST").font(.radio(14, bold: true)).foregroundStyle(tone.amber)
-                    Text("\(f.zone)\nIssued \(f.stamp)").font(.radio(12)).foregroundStyle(tone.dim).accessibilityIdentifier("forecast-issued")
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("FORECAST").font(.radio(14, bold: true)).foregroundStyle(tone.amber).fixedSize()
+                        Text("\(f.zone). Issued \(f.stamp)").font(.radio(12)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(tone.dim).accessibilityIdentifier("forecast-issued")
+                    }
                     if let h = f.headline { Text(h.uppercased()).font(.radio(13, bold: true)).foregroundStyle(tone.amber).accessibilityIdentifier("forecast-headline") }
                     ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
                         VStack(alignment: .leading, spacing: 0) { Text(p.name.uppercased()).font(.radio(12.5, bold: true)); Text(p.text).font(.radio(13)) }.accessibilityElement(children: .combine)
@@ -30,7 +32,7 @@ struct WeatherPage: View {
     private func cell(_ a: String, _ b: String, _ c: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(a).font(.radio(10.5)).foregroundStyle(tone.dim); Text(b).font(.radio(14, bold: true)).lineLimit(1).minimumScaleFactor(0.7)
-            if !c.isEmpty { Text(c).font(.radio(11)).foregroundStyle(tone.dim) }
+            if !c.isEmpty, c != "steady" { Text(c).font(.radio(11)).foregroundStyle(tone.dim) }
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }
