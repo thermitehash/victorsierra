@@ -69,6 +69,8 @@ struct Spot: Equatable {
     static func of(_ id: SpecialEvent.ID) -> Spot {
         switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 5, height: -9), stays: true) }
     }
+    /// Close in, neighbors are far apart, so the name stands right beside its marker without a line.
+    var near: Spot { Spot(isLeft ? -13 : 13, 0, left: isLeft) }
     static let event = Spot(-13, -6, left: true)
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? min(max(2 - zoom / 10, 0), 1) : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
@@ -78,6 +80,8 @@ enum WorldMark: CaseIterable {
     case station, ship, final, event, special
     static let radius: CGFloat = 6.5
     static let here = Color(red: 0.91, green: 0.38, blue: 0.165), paper = Color(red: 0.945, green: 0.915, blue: 0.845)
+    /// Softer at night, but still easy to read.
+    static func shade(_ isNight: Bool) -> Color { Color(white: isNight ? 0.72 : 1) }
     init(_ p: Posting) { self = p.isFinal ? .final : p.isShip ? .ship : .station }
     var ink: Color {
         switch self {
@@ -167,13 +171,14 @@ private struct WorldStage: View {
                 let at = view.point(sharp.part.origin, size)
                 sharp.image.resizable().frame(width: sharp.part.width * sharp.k, height: sharp.part.height * sharp.k).scaleEffect(k / sharp.k, anchor: .topLeading).offset(x: at.x, y: at.y)
             }
+            // The lamp dims the map but not what stands on it, so markers, names and the key can be read at night.
+            if isNight { Lamp(size: size, full: full) }
             ForEach(places) { p in
                 let at = marker(p)
-                MapMarker(place: p, hasName: view.hasNames || p.isChosen) { open(p.page) }.equatable()
+                MapMarker(place: p, hasName: view.hasNames || p.isChosen, isNear: view.zoom >= 8, isNight: isNight) { open(p.page) }.equatable()
                     .frame(width: 0, height: 0, alignment: .topLeading).offset(x: at.x, y: at.y).zIndex(p.isChosen ? 1 : 0)
             }
-            MapKey(hasSpecial: places.contains { $0.mark == .special }).frame(width: size.width, height: size.height, alignment: .bottomLeading).zIndex(2)
-            if isNight { Lamp(size: size, full: full).zIndex(3) }
+            MapKey(hasSpecial: places.contains { $0.mark == .special }).colorMultiply(WorldMark.shade(isNight)).frame(width: size.width, height: size.height, alignment: .bottomLeading).zIndex(2)
         }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped().contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
@@ -252,11 +257,11 @@ private struct WorldStage: View {
 
 /// A marker and its name. A pinch moves it many times a second, so it is only drawn again when something about it changes, not when the map moves.
 private struct MapMarker: View, Equatable {
-    let place: MapPlace, hasName: Bool, act: () -> Void
+    let place: MapPlace, hasName: Bool, isNear: Bool, isNight: Bool, act: () -> Void
     /// What a tap does follows from the place.
-    nonisolated static func == (a: MapMarker, b: MapMarker) -> Bool { a.place == b.place && a.hasName == b.hasName }
+    nonisolated static func == (a: MapMarker, b: MapMarker) -> Bool { a.place == b.place && a.hasName == b.hasName && a.isNear == b.isNear && a.isNight == b.isNight }
     var body: some View {
-        let s = place.spot, ink = place.mark.ink
+        let s = isNear ? place.spot.near : place.spot, ink = place.mark.ink
         ZStack(alignment: .topLeading) {
             Group {
                 if hasName, abs(s.x) > 14 || abs(s.y) > 14 { Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: s.x + (s.isLeft ? 2 : -2), y: s.y)) }.stroke(ink, lineWidth: 1) }
@@ -273,7 +278,7 @@ private struct MapMarker: View, Equatable {
             // For VoiceOver, whether or not the name is showing. Fingers reach the marker through the map's own tap.
             Color.clear.frame(width: 28, height: 28).offset(x: -14, y: -14).allowsHitTesting(false)
                 .accessibilityElement().accessibilityLabel(place.spoken).accessibilityIdentifier(place.id).accessibilityAddTraits(.isButton).accessibilityAction { act() }
-        }
+        }.colorMultiply(WorldMark.shade(isNight))
     }
 }
 /// The names, each drawn once with its pale edge. The edge is three blurs, too much work for every step of a pinch.
