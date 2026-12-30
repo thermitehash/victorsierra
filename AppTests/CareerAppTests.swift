@@ -43,17 +43,22 @@ final class CareerAppTests: XCTestCase {
         var c = Career(); c.records = (0..<3).flatMap { _ in CaseRecord.samples }
         var j = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c)) as! [String: Any]; for k in ["service", "events", "unread"] { j[k] = nil }
         try JSONSerialization.data(withJSONObject: j).write(to: s.folder.appending(path: "career.json"))
-        let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, 6); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 6)
+        let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, c.records.count); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 6)
     }
     /// The day's case brings its own chart, and the station's chart comes back afterward.
     func testTheEventHasItsOwnChart() {
+        Coast.goHome()        // the app these tests run in may have opened a saved event
         let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.printed.height, 3200, accuracy: 2); let depths = Sounding.all.count
         m.playEvent(m.today); XCTAssertEqual(Coast.now.id, .marquette); XCTAssertEqual(m.game!.state.coast, .marquette)
         let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.printed.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.printed.height, accuracy: 3)
         XCTAssertEqual(Art.names.count, 7); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
         for s in Sounding.all.prefix(300) {
-            let p = Vec(c.corner.x + s.x / Viewport.base, c.corner.y - s.y / Viewport.base), feet = c.depth(p) * 3.28084
-            XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
+            // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.
+            let printed = Double(s.fathoms * 6 + s.feet), near = [(0, 0), (-0.05, -0.05), (0.05, -0.05), (-0.05, 0.05), (0.05, 0.05)].map { x, y in
+                c.depth(Vec(c.corner.x + (s.x + x) / Viewport.base, c.corner.y - (s.y + y) / Viewport.base)) * 3.28084
+            }
+            let feet = near.min { abs($0 - printed) < abs($1 - printed) }!
+            XCTAssertEqual(printed, feet, accuracy: max(8, feet * 0.12))
         }
         for (level, type) in [(1, "jpg"), (2, "jpg"), (3, "webp")] {
             let a = Tile.across[level]!

@@ -68,5 +68,5 @@ struct Print: View {
 /// One printed depth, in chart points, and the zoom from which there is room for it.
 struct Sounding {
     let x: Double, y: Double, fathoms: Int, feet: Int, zoom: Double
-    static var all: [Sounding] { Art.ground.soundings }
+    @MainActor static var all: [Sounding] { Art.ground.soundings }
 }

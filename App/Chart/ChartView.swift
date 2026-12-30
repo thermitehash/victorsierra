@@ -49,7 +49,7 @@ struct Ground {
     let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], printed: CGSize, soundings: [Sounding]
 
     static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
-    init(_ c: Coast.ID) {
+    @MainActor init(_ c: Coast.ID) {
         let p = Self.prefix(c), list: Names? = Self.read(p + "names")
         printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
         chart = Image(uiImage: Art.load(p + "chart-0-0-0", "jpg")); water = Self.squares(p + "water-mask", printed)
@@ -67,7 +67,7 @@ struct Ground {
     }
     /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
     /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
-    private static func squares(_ file: String, _ printed: CGSize) -> [(at: CGRect, image: Image)] {
+    @MainActor private static func squares(_ file: String, _ printed: CGSize) -> [(at: CGRect, image: Image)] {
         guard let whole = Art.load(file, "png").cgImage else { return [] }
         let side = 256, lap = 2, k = printed.width / CGFloat(whole.width), all = CGRect(x: 0, y: 0, width: whole.width, height: whole.height)
         return stride(from: 0, to: whole.height, by: side).flatMap { y in stride(from: 0, to: whole.width, by: side).compactMap { x in

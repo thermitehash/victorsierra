@@ -42,7 +42,7 @@ struct Spot {
         case .guam: Spot(12, 0)
         case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -3, height: 5))
         case .alaskaTender: Spot(-12, 6, left: true)
-        case .mackinaw: Spot(-24, -38, left: true, nudge: CGSize(width: 5, height: -8))
+        case .mackinaw: Spot(-24, -56, left: true, nudge: CGSize(width: 5, height: -8))        // three lines, clear of the event at Marquette
         case .oceanCutter: Spot(12, 8, nudge: CGSize(width: 0, height: 15), stays: true)         // its home port is beside the bay's station
         case .alaska: Spot(12, -14)
         case .alabama: Spot(-12, 2, left: true)
@@ -172,11 +172,13 @@ struct WorldMap: View {
         }.frame(width: 0, height: 0, alignment: .topLeading).offset(x: at.x, y: at.y).zIndex(isChosen ? 1 : 0)
     }
     private func symbol(_ m: WorldMark, isHere: Bool = false, isPale: Bool = false) -> some View {
-        ZStack(alignment: .topLeading) {
-            m.path.fill(Self.paper)
-            m.path.fill(isHere ? Self.here : m.ink.opacity(isPale ? 0.32 : 1))
-            m.path.stroke(m.ink, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-        }.frame(width: 0, height: 0, alignment: .topLeading)
+        // A real frame round the anchor. In a frame of no size, SwiftUI draws none of it.
+        let side: CGFloat = 20, path = m.path.offsetBy(dx: side / 2, dy: side / 2)
+        return ZStack(alignment: .topLeading) {
+            path.fill(Self.paper)
+            path.fill(isHere ? Self.here : m.ink.opacity(isPale ? 0.32 : 1))
+            path.stroke(m.ink, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        }.frame(width: side, height: side).offset(x: -side / 2, y: -side / 2)
     }
     private func words(_ lines: [String], _ ink: Color, _ s: Spot, _ act: @escaping () -> Void) -> some View {
         // A frame of no size at the anchor, so the label grows away from its marker.

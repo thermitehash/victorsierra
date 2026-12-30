@@ -199,11 +199,12 @@ extension ServiceRecord {
     }
 }
 extension EventLog {
-    private enum CodingKeys: String, CodingKey { case tries }
+    // Not private: the type is in another file, and the compiler can stop on keys it cannot reach from there.
+    enum CodingKeys: String, CodingKey { case tries }
     public init(from d: Decoder) throws { self.init(); tries = try d.container(keyedBy: CodingKeys.self).decode([Try].self, forKey: .tries) }
 }
 extension EventLog.Try {
-    private enum CodingKeys: String, CodingKey { case day, score, isInTime, sentDaily, sentWeekly }
+    enum CodingKeys: String, CodingKey { case day, score, isInTime, sentDaily, sentWeekly }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self); self.init(day: try c.decode(Int.self, forKey: .day))
         score = c.either(.score, nil); isInTime = c.either(.isInTime, false); sentDaily = c.either(.sentDaily, false); sentWeekly = c.either(.sentWeekly, false)

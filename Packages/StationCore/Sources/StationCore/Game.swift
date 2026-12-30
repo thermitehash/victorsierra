@@ -130,7 +130,7 @@ public struct GameState: Codable, Equatable {
     /// The car ferry's calls. Optional so older saves still open.
     var ferry: FerryLog?
     /// Missing means Ludington.
-    var coast: Coast.ID?
+    public internal(set) var coast: Coast.ID?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
     /// One of the boats has the paddler.
