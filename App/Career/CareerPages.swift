@@ -1,0 +1,192 @@
+import SwiftUI
+import StationCore
+
+/// The career pages on the radio's screen.
+struct CareerPages: View {
+    let page: CareerPage, tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        switch page {
+        case .map: head("CAREER", model.service.rank.short); Hub(tone: tone)
+        case .posting(let id): head("POSTING", Posting.byID(id).rank.short); PostingPage(posting: .byID(id), tone: tone)
+        case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
+        case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
+        case .event: head("THIS WEEK", "Day \(model.today - model.event.days.lowerBound + 1) of 7"); EventPage(tone: tone)
+        }
+    }
+    private func head(_ t: String, _ side: String?) -> some View {
+        VStack(spacing: 5) {
+            HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let side { Text(side).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true)).lineLimit(1)
+            Rectangle().fill(tone.line).frame(height: 1)
+        }.padding(.horizontal, 9).padding(.top, 8)
+    }
+}
+
+private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+extension ServiceRecord {
+    var nextBoard: String {
+        if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets in \(count(n, "case"))." }
+        return rank.next == nil ? "You hold the highest rank in the game." : "The \(rank.next!.name.lowercased()) board comes in a later version. Your time in rank already counts."
+    }
+}
+
+private struct Hub: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let s = model.service, day = model.today
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(s.rank.name).font(.radio(18, bold: true))
+                Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
+                Row(title: "This week: \(model.event.posting.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
+                Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
+                Text("Tap a place on the map to see its boats, its work and the rank it needs.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func note(_ s: EventLog.Status) -> String {
+        switch s { case .ready: "Today's case is ready. One scored try."; case .playing: "Today's case is waiting for you."; case .done(let n): "Today: \(n) of 100. A new case comes tomorrow."; default: "" }
+    }
+}
+
+private struct PostingPage: View {
+    let posting: Posting, tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let s = model.service, status = s.status(of: posting)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: -1) {
+                    Text(posting.name).font(.radio(18, bold: true)).fixedSize(horizontal: false, vertical: true)
+                    Text("\(posting.place). \(posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
+                }
+                Rectangle().fill(tone.line).frame(height: 1)
+                line("Has", posting.assets); line("Work", posting.work); line("Needs", posting.rank.name)
+                Rectangle().fill(tone.line).frame(height: 1)
+                Text(says(status, s)).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("posting-says")
+                if posting.isFinal { Text("A final posting. You can finish a career here.").font(.radio(12.5)).foregroundStyle(tone.dim) }
+            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func line(_ a: String, _ b: String) -> some View {
+        HStack(alignment: .firstTextBaseline) { Text(a).foregroundStyle(tone.dim); Spacer(minLength: 8); Text(b).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
+    }
+    private func says(_ status: Posting.Status, _ s: ServiceRecord) -> String {
+        switch status {
+        case .here: "You command here."
+        case .open: s.mayMove ? "Open to you now." : "Open to you when this tour ends."
+        case .locked: "Locked. \(posting.isBuilt ? "" : "It also comes in a later version of the game.")"
+        case .later: "Your rank is enough. This posting comes in a later version of the game."
+        }
+    }
+}
+
+private struct ServicePage: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let s = model.service
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: -1) { Text(s.rank.name).font(.radio(18, bold: true)); Text("\(served(s.monthsServed)) served. \(Posting.byID(s.posting).name).").font(.radio(13)).foregroundStyle(tone.dim) }
+                Text(s.nextBoard).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true)
+                if !s.standing.isEmpty {
+                    Text("THIS YEAR").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
+                    ForEach(s.standing, id: \.skill) { x in
+                        VStack(spacing: 2) {
+                            HStack { Text(x.skill.name); Spacer(); Text("\(Int((x.share * 100).rounded()))%").font(.radio(13.5, bold: true)) }.font(.radio(13.5))
+                            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * x.share) } }.frame(height: 4)
+                        }.accessibilityElement(children: .combine)
+                    }
+                }
+                Row(title: "Past cases", note: count(model.career.records.count, "case"), tone: tone, id: "cases") { model.screen = .record }
+                ForEach(s.letters.reversed()) { l in Row(title: l.isPromoted ? "Promoted to \(l.rank.name)" : "Not selected for \(l.rank.name)", note: "Board letter, after \(count(l.atCase, "case"))", tone: tone, id: "letter-\(l.atCase)") { model.screen = .career(.letter(l.atCase)) } }
+            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func served(_ months: Int) -> String {
+        let y = months / 12, m = months % 12
+        return y == 0 ? count(m, "month") : m == 0 ? count(y, "year") : "\(count(y, "year")), \(count(m, "month"))"
+    }
+}
+
+private struct LetterPage: View {
+    let letter: BoardLetter?, tone: Tone
+    var body: some View {
+        ScrollView {
+            if let l = letter {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(l.opening).font(.radio(15.5)).fixedSize(horizontal: false, vertical: true)
+                    part("WHAT HELPED", l.helped); part("WHAT HELD YOU BACK", l.heldBack); part("WHAT WOULD HELP", l.advice)
+                    Text(BoardLetter.closing).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                }.padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.accessibilityIdentifier("letter")
+    }
+    @ViewBuilder private func part(_ title: String, _ lines: [String]) -> some View {
+        if !lines.isEmpty { VStack(alignment: .leading, spacing: 1) { Text(title).font(.radio(12, bold: true)).foregroundStyle(tone.amber); ForEach(lines, id: \.self) { Text($0).font(.radio(14)).fixedSize(horizontal: false, vertical: true) } } }
+    }
+}
+
+/// The week's seven cases.
+private struct EventPage: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let e = model.event, today = model.today
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: -1) { Text(e.posting.name).font(.radio(18, bold: true)); Text("Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
+                HStack(spacing: 3) { ForEach(Array(e.days), id: \.self) { d in cell(d, today, e) } }
+                Text(says(today)).font(.radio(13.5)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
+                HStack { Text("Your week").foregroundStyle(tone.dim); Spacer(); Text("\(model.eventLog.total(week: e.week))").font(.radio(15, bold: true)) }.font(.radio(13.5))
+                Text("Everyone gets the same case each day. A new one starts at \(WeeklyEvent.closes(today).formatted(date: .omitted, time: .shortened)). Past days can be replayed for practice. Events don't count for promotion.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func cell(_ d: Int, _ today: Int, _ e: WeeklyEvent) -> some View {
+        let name = WeeklyEvent.weekdays[d - e.days.lowerBound], score = model.eventLog[d]?.score, isToday = d == today
+        return Button { model.playEvent(d) } label: {
+            VStack(spacing: -1) {
+                Text(name.prefix(2).uppercased()).font(.radio(10.5, bold: true)).foregroundStyle(isToday ? tone.back : tone.dim)
+                if let score { Text("\(score)").font(.radio(14, bold: true)) } else { Image(systemName: d > today ? "lock.fill" : isToday ? "play.fill" : "arrow.counterclockwise").font(.system(size: 10, weight: .bold)).frame(height: 17) }
+            }.frame(maxWidth: .infinity, minHeight: 38).background(RoundedRectangle(cornerRadius: 3).fill(isToday ? tone.amber : tone.key.opacity(d > today ? 0.45 : 1))).foregroundStyle(isToday ? tone.back : d > today ? tone.dim : tone.text)
+        }.buttonStyle(.plain).disabled(!model.canPlay(d)).accessibilityIdentifier("day\(d - e.days.lowerBound)")
+            .accessibilityLabel("\(name)\(isToday ? ", today" : "")").accessibilityValue(score.map { "\($0) of 100" } ?? (d > today ? "Not open yet" : isToday ? "Ready" : "Replay for practice"))
+    }
+    private func says(_ today: Int) -> String {
+        switch model.status(of: today) {
+        case .ready: "You get one scored try at today's case. You can leave and come back to it."
+        case .playing: "Your try at today's case is still open."
+        case .done(let n): "Today's score is \(n) of 100."
+        default: ""
+        }
+    }
+}
+
+/// The buttons under each career page.
+extension GameModel {
+    struct CareerKey { let id: String, title: String; var main = false, enabled = true; let act: () -> Void }
+    func careerKeys(_ p: CareerPage) -> [CareerKey] {
+        func back(_ to: Screen) -> CareerKey { CareerKey(id: "back", title: "BACK") { self.screen = to } }
+        switch p {
+        case .map: return [back(.home)]
+        case .service: return [back(.career(.map))]
+        case .letter: return [CareerKey(id: "go", title: "DONE", main: true) { self.screen = .career(.map) }]
+        case .posting(let id):
+            let x = Posting.byID(id)
+            switch service.status(of: x) {
+            case .here: return [back(.career(.map)), CareerKey(id: "go", title: careerCaseWaits ? "CONTINUE" : "NEW CASE", main: true) { self.playCareer() }]
+            case .open: return [back(.career(.map)), CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: service.mayMove) { self.move(to: x) }]
+            default: return [back(.career(.map))]
+            }
+        case .event:
+            let s = status(of: today)
+            return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
+                + (canPlay(today) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY TODAY", main: true) { self.playEvent(self.today) }] : [])
+        }
+    }
+    func showScores() { if !center.show(.daily) { needsGameCenter = true } }
+}

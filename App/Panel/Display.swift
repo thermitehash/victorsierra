@@ -10,6 +10,7 @@ struct Display: View {
         VStack(spacing: 0) {
             switch model.screen {
             case .home: Home(tone: tone)
+            case .career(let p): CareerPages(page: p, tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
             case .reply: title("REPLY"); replies
@@ -22,7 +23,7 @@ struct Display: View {
             case .record: title("CASE RECORD"); RecordView(tone: tone)
             case .settings: title("SETTINGS"); SettingsView(tone: tone)
             case .about: title("ABOUT"); AboutView(tone: tone)
-            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. It can't be undone.")
+            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. Scored tries at the daily cases stay used. It can't be undone.")
             }
             Spacer(minLength: 0)
             SoftKeys(tone: tone)
@@ -136,8 +137,9 @@ struct SoftKeys: View {
         func go(_ t: String, enabled: Bool = true, _ act: @escaping () -> Void) -> Soft { Soft(id: "go", title: t, main: true, enabled: enabled, act: act) }
         switch model.screen {
         case .home:
-            return [back("SETTINGS") { model.screen = .settings }] + (model.career.records.isEmpty ? [] : [Soft(id: "record", title: "RECORD") { model.screen = .record }])
+            return [back("SETTINGS") { model.screen = .settings }] + [Soft(id: "career", title: "CAREER") { model.screen = .career(.map) }]
                 + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.newCase() }]
+        case .career(let p): return model.careerKeys(p).map { Soft(id: $0.id, title: $0.title, main: $0.main, enabled: $0.enabled, act: $0.act) }
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
@@ -148,7 +150,7 @@ struct SoftKeys: View {
         case .lessons: return [back { model.closeLessons() }]
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
-        case .record: return [back { model.screen = .home }]
+        case .record: return [back { model.screen = .career(.service) }]
         case .about: return [back { model.screen = .settings }]
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
         }

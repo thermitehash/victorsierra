@@ -131,3 +131,13 @@ Things to tell me:
 17. When the paddler is aboard, tap REPLY and pick where the ambulance meets the boat. The boat should run in, and the case closes once the medics have the patient.
 18. Listen to how the crews and the station describe the paddler. Do the medical terms sound right?
 19. REPLY and ORDERS should never change their names. At the end of a case, is it clear what to tap?
+
+## Ranks, the world map and weekly events (not in a build yet)
+
+1. Tap CAREER on the first page. The world map takes the chart's place. Can you read every label on your phone? Drag, pinch, and try the plus and minus keys.
+2. Tap a few places. Is it clear which are open, locked, or coming later?
+3. Finish six cases. The board should write to you. Is the letter fair, and does it say what to do next?
+4. Open This week. Play today's case, leave the app halfway, and come back. You get one scored try.
+5. After the day changes, replay yesterday's case. It should not change your score.
+6. Tap SCORES. Game Center should ask you to sign in only then.
+7. Does six cases to a service year feel right?

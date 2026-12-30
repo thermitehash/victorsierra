@@ -5,6 +5,8 @@
 | `chart-*.jpg`, `soundings.json` and `water-mask.png` in `App/Resources/Art`: depths and soundings | NOAA BlueTopo | US government work. NOAA asks for credit | Yes | Yes |
 | Roads in `Roads.swift` | USGS National Transportation Dataset | US government work. USGS asks for credit | Yes | Yes |
 | `App/Resources/Art/chart-*.jpg` shoreline and hills | Terrain Tiles (Mapzen/Tilezen, on AWS Open Data), here mostly USGS 3DEP | Attribution required. See [the project's list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). **Confirm before the App Store** | Yes, with credit | Yes |
+| `App/Resources/Art/world.jpg`, the world map | Natural Earth, 1:50m land and lakes, drawn by `tools/world/make_world.py` | Public domain | Yes | Yes |
+| `event-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
 | Boat, kayak, station, lighthouse and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
 | App icon | Made for this game. `tools/art/finish.py` | Ours | Yes | Yes |

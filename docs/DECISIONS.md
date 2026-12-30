@@ -133,3 +133,23 @@ Heather, December 28, 2026, after asking what the red shape at the harbor was: t
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
 - Helicopters and more kinds of calls. Also phase 3.
+
+## Ranks, the world map and weekly events
+
+Heather approved building these on December 29, 2026, apart from build 10.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| A service year is six graded cases, and boards meet once a year | A guess to tune in playtests | `Rank.swift` |
+| The board for lieutenant (junior grade) reads the latest year only. It wants an average of 65 and 60% of the search planning points | A bad start is not held against someone who has improved. The numbers are guesses | `Rank.swift` |
+| The board for lieutenant and later ones do not meet yet. Time in rank already counts | They need work the game does not have: inspections, a second posting, ships | `Rank.swift` |
+| Cases from before ranks existed count, by their score | Nobody loses what they have played | `CareerModel.swift` |
+| Postings that are not built say "Coming later" | The map never promises something you can't play | `Posting.swift` |
+| Weekly events take place at Ludington for now | It is the only coast with a chart | `WeeklyEvent.swift` |
+| Each week uses a real week of wind and visibility recorded at Ludington between May and October. There are 52, then they repeat with new cases | Heather: "Could use past ship traffic with past real weather for shared events" | `tools/events/make_events.py` |
+| Past ship traffic is not in yet | The chart has no other ships to show it with | |
+| One scored try a day. Leaving resumes it, and past days replay unscored | Heather, December 29, 2026 | `WeeklyEvent.swift` |
+| The day changes at 08:00 UTC, so 3 or 4 AM in Michigan | One moment for every player, as the leaderboards need | `WeeklyEvent.swift` |
+| Clearing all progress keeps today's try used. Deleting the app does not | There is no server | `GameModel.swift` |
+| The sign-in page for Game Center appears only when you ask for the scores | Full play without it | `GameCenter.swift` |
+| A change to how cases are made changes the daily cases, so scores from two versions of the app would not compare | Start new leaderboards in the version that does it. Build 10's new kinds of case are not used in events yet | `WeeklyEvent.swift` |

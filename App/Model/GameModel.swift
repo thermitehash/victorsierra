@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, log, ship, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson }
+enum Screen: Equatable { case home, log, ship, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -26,6 +26,13 @@ final class GameModel {
     var draft: SearchPlan?
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
+    /// Which case is open: the station's own, or a daily one. See `CareerModel`.
+    private(set) var play = Play.career
+    /// The event day it is now. It is read again whenever a page needs it, because the app can stay open past the change.
+    private(set) var today = WeeklyEvent.day(Date())
+    func refreshDay() { let d = WeeklyEvent.day(Date()); if d != today { today = d } }
+    let center = GameCenter()
+    var needsGameCenter = false
     var settings: Settings { didSet { settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch } }
     /// Set when a call arrives, for the flash on the display.
     private(set) var lastCall = Date.distantPast
@@ -40,7 +47,7 @@ final class GameModel {
     @ObservationIgnored private var metronome: Metronome?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
-    @ObservationIgnored private let store: Store
+    @ObservationIgnored let store: Store
     @ObservationIgnored private let radio = RadioVoice()
     /// How much of the log has been read aloud, or was there before the case was opened.
     @ObservationIgnored private var spoken = 0
@@ -49,7 +56,8 @@ final class GameModel {
         self.store = store
         if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
-        if let s = store.loadCase() { game = Game(state: s); read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
+        if let e = store.latestEvent() { game = Game(state: e.state); play = e.play } else if let s = store.loadCase() { game = Game(state: s) }
+        if let s = game?.state { read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
         spoken = game?.state.messages.count ?? 0
         radio.volume = settings.volume; radio.squelch = settings.squelch
         radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
@@ -57,6 +65,8 @@ final class GameModel {
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
+        openService()
+        if !arguments.contains("-fresh"), !arguments.contains("-scene"), NSClassFromString("XCTestCase") == nil { center.start { [weak self] in self?.sendScores() } }
         metronome = Metronome { [weak self] in self?.tick() }
     }
 
@@ -72,8 +82,8 @@ final class GameModel {
         // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
         #endif
-        speak(); follow()
-        let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
+        speak(); follow(); refreshDay()
+        let runs = game.map { !$0.isClosed } == true && rate != .paused && !screen.isMenu
         metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(rate.rawValue))
@@ -133,7 +143,7 @@ final class GameModel {
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
-        guard game != nil, screen != .home else { return }
+        guard game != nil, !screen.isMenu else { return }
         if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
     }
 
@@ -142,29 +152,36 @@ final class GameModel {
     var hasCase: Bool { game != nil && review == nil }
     func newCase() {
         let first = career.records.isEmpty
+        play = .career
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first))
     }
     private func start(_ g: Game) {
         radio.stop(); held = []; spoken = 0; game = g; facing = [:]; followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false; lastContact = g.contacts.last; lastLanding = g.state.handover?.landing
     }
+    func begin(_ g: Game, as p: Play) { play = p; start(g) }
+    /// Takes up a saved case, in place of the one that is open.
+    func open(_ g: Game, as p: Play) {
+        radio.stop(); held = []; play = p; game = g; spoken = g.state.messages.count; review = nil; draft = nil; followed = nil; facing = [:]
+        read = (g.state.messages.count, g.state.evidence.count); lastContact = g.state.contacts?.last; lastLanding = g.state.handover?.landing; focus = .kayak; events += 1; beat += 1; continueCase()
+    }
     func continueCase() { screen = .log; rate = .live }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; followed = nil; radioAway = false
-        career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
+        file(r, game)
     }
-    func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
-    func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0 } else { game = nil }; screen = next; beat += 1 }
+    func clearEverything() { radio.stop(); held = []; store.clearCase(); career = Career(events: career.events); store.save(career); play = .career; game = nil; review = nil; screen = .home; beat += 1 }
 
-    func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
+    func save() { lastSave = Date(); guard let game, !game.isClosed else { return }; if isEvent { store.save(EventSave(play: play, state: game.state)) } else { store.save(game.state) } }
     /// Only another app stops the case. A banner, Notification Center or the app switcher makes the app inactive for a moment.
     func follow(_ phase: ScenePhase) {
         switch phase { case .background: leave(); case .active: resume(); default: break }
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
     func leave() { save(); radio.pause(); if rate != .paused { wasRunning = true; rate = .paused } }
-    func resume() { lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
+    func resume() { lastTick = Date(); refreshDay(); sendScores(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
     @ObservationIgnored private var wasRunning = false
 
     // MARK: Events on the chart
@@ -260,7 +277,7 @@ final class GameModel {
     private var radioAway = false
     private var heardBefore = 0
     /// The menus and the review need the radio's screen, so it is always there for those.
-    var canPutRadioAway: Bool { game != nil && review == nil && ![.home, .settings, .record, .about, .confirmClear].contains(screen) }
+    var canPutRadioAway: Bool { game != nil && review == nil && !screen.isMenu }
     var radioIsAway: Bool { radioAway && canPutRadioAway }
     func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
     /// Who has called while the radio was away, or is waiting for an answer.
@@ -402,6 +419,7 @@ final class GameModel {
         // Pictures of the planner are not covered by the first-time talks, except the one that shows them.
         if name != "intro" { career.heard = [Lesson.markings] + PatternKind.allCases.map(Lesson.id) }
         if name == "home" { return }
+        if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
         if name == "garbled" {

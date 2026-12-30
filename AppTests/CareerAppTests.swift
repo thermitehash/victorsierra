@@ -1,0 +1,63 @@
+import XCTest
+import StationCore
+@testable import VictorSierra
+
+@MainActor
+final class CareerAppTests: XCTestCase {
+    private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
+    /// Ends whatever case is open and puts its review away.
+    private func finish(_ m: GameModel) { m.suspend(); XCTAssertNotNil(m.review); m.putAwayReview() }
+
+    func testTheMapLinesUp() {
+        XCTAssertEqual(Art.load("world", "jpg").size.width, WorldView.art.width, accuracy: 1)
+        for s in [CGSize(width: 384, height: 375), CGSize(width: 555, height: 393), CGSize(width: 900, height: 1000)] {
+            var v = WorldView(); v.settle(s)
+            // The picture always covers the window, at any zoom and after any drag.
+            for z in [1.0, 2, 9] { for x in [-9000.0, 0, 9000] { v.zoom = z; v.middle.x += x; v.settle(s)
+                let a = v.point(.zero, s), b = v.point(CGPoint(x: WorldView.art.width, y: WorldView.art.height), s)
+                XCTAssertLessThanOrEqual(a.x, 0.01); XCTAssertLessThanOrEqual(a.y, 0.01); XCTAssertGreaterThanOrEqual(b.x, s.width - 0.01); XCTAssertGreaterThanOrEqual(b.y, s.height - 0.01)
+            } }
+        }
+        for p in Posting.all { let q = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); XCTAssertTrue(CGRect(origin: .zero, size: WorldView.art).contains(q), p.name) }
+    }
+    func testACaseCountsTowardTheBoard() {
+        let s = store(), m = GameModel(store: s, arguments: [])
+        for i in 1...6 {
+            m.newCase(); finish(m); XCTAssertEqual(m.service.marks.count, i)
+            if i < 6 { XCTAssertEqual(m.screen, .home) }
+        }
+        XCTAssertEqual(m.screen, .career(.letter(6))); XCTAssertEqual(m.service.letters.count, 1)
+        XCTAssertEqual(GameModel(store: s, arguments: []).career.unread, 6, "an unread letter waits"); m.readLetter(6); XCTAssertNil(GameModel(store: s, arguments: []).career.unread)
+        m.clearEverything(); XCTAssertEqual(m.service.rank, .ensign); XCTAssertTrue(m.service.marks.isEmpty)
+    }
+    func testAnOlderRecordOpensWithItsRank() throws {
+        let s = store(); try FileManager.default.createDirectory(at: s.folder, withIntermediateDirectories: true)
+        var c = Career(); c.records = (0..<3).flatMap { _ in CaseRecord.samples }
+        var j = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c)) as! [String: Any]; for k in ["service", "events", "unread"] { j[k] = nil }
+        try JSONSerialization.data(withJSONObject: j).write(to: s.folder.appending(path: "career.json"))
+        let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, 6); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 6)
+    }
+    func testTheDailyCaseIsKeptApart() {
+        let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.perform(.launch); let mine = m.game!.state.messages, d = m.today
+        m.openMenu(); m.playEvent(d); XCTAssertEqual(m.eventDay, d); XCTAssertNotEqual(m.game!.state.messages, mine); XCTAssertEqual(m.status(of: d), .playing)
+        m.perform(.launch); let there = m.game!.state.messages; m.leave()
+        // It comes back after the app is closed, and the station's own case still waits.
+        let again = GameModel(store: s, arguments: []); XCTAssertEqual(again.eventDay, d); XCTAssertEqual(again.game!.state.messages, there); XCTAssertTrue(again.careerCaseWaits)
+        again.playCareer(); XCTAssertFalse(again.isEvent); XCTAssertEqual(again.game!.state.messages, mine)
+        again.playEvent(d); XCTAssertEqual(again.game!.state.messages, there)
+        finish(again); XCTAssertEqual(again.screen, .career(.event)); XCTAssertTrue(again.hasCase, "back to the station's own case"); XCTAssertEqual(again.game!.state.messages, mine)
+        guard case .done(let n) = again.status(of: d) else { return XCTFail("the day is scored") }
+        XCTAssertEqual(again.eventLog.total(week: again.event.week), n); XCTAssertTrue(again.career.records.isEmpty, "events don't go on the record"); XCTAssertTrue(again.service.marks.isEmpty)
+        // One scored try: not again today, not after clearing everything.
+        again.playEvent(d); XCTAssertFalse(again.isEvent); again.clearEverything(); again.playEvent(d); XCTAssertFalse(again.isEvent)
+        XCTAssertFalse(GameModel(store: s, arguments: []).canPlay(d))
+    }
+    func testPastDaysAreForPractice() {
+        let m = GameModel(store: store(), arguments: []), d = m.today - 1; XCTAssertFalse(m.canPlay(m.today + 1))
+        m.playEvent(d); XCTAssertEqual(m.play, .event(day: d, isScored: false)); finish(m); XCTAssertNil(m.eventLog[d]); XCTAssertTrue(m.canPlay(d))
+    }
+    func testTimeStandsStillOnTheMap() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.map)
+        m.setRate(.live); XCTAssertEqual(m.rate, .paused); XCTAssertFalse(m.canPutRadioAway)
+    }
+}

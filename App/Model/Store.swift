@@ -23,25 +23,27 @@ struct Career: Codable, Equatable {
     var records: [CaseRecord] = []
     /// Lessons heard to the end. Optional, so a record from an earlier build still opens.
     var heard: [String]?
+    /// Rank, boards and posting, then the daily cases, then the board's letter still to be read. All came with ranks.
+    var service: ServiceRecord?, events: EventLog?, unread: Int?
 }
 
 /// Saves to files in the app's own folder. Nothing leaves the phone.
 struct Store {
     var folder = URL.applicationSupportDirectory.appending(path: "VictorSierra")
-    private var caseFile: URL { folder.appending(path: "case.json") }
+    var caseFile: URL { folder.appending(path: "case.json") }
     private var careerFile: URL { folder.appending(path: "career.json") }
 
-    private func write<T: Encodable>(_ v: T, _ url: URL) {
+    func write<T: Encodable>(_ v: T, _ url: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do { try JSONEncoder().encode(v).write(to: url, options: .atomic) } catch { print("Could not save \(url.lastPathComponent): \(error)") }
     }
-    private func read<T: Decodable>(_ t: T.Type, _ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(t, from: $0) } }
+    func read<T: Decodable>(_ t: T.Type, _ url: URL) -> T? { (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(t, from: $0) } }
     func save(_ s: GameState) { write(s, caseFile) }
     func save(_ c: Career) { write(c, careerFile) }
     func loadCase() -> GameState? { read(GameState.self, caseFile) }
     func loadCareer() -> Career { read(Career.self, careerFile) ?? Career() }
     func clearCase() { try? FileManager.default.removeItem(at: caseFile) }
-    func clearAll() { clearCase(); try? FileManager.default.removeItem(at: careerFile) }
+    func clearAll() { clearCase(); clearEvent(); try? FileManager.default.removeItem(at: careerFile) }
 }
 
 struct Settings: Codable, Equatable {

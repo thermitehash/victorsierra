@@ -72,3 +72,23 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 
 Breakwater lines, launch sites and radio towers are approximate or invented. The chart is not for navigation.
+
+## Ranks, postings and weekly events
+
+| What | Value | Source | Checked |
+| --- | --- | --- | --- |
+| Time in rank before promotion | 12 months to lieutenant (junior grade), then 2, 3, 4 and 4 years | 14 U.S.C. [2121 and 2113](https://www.govinfo.gov/content/pkg/USCODE-2023-title14/html/USCODE-2023-title14-subtitleII-chap21.htm) | Yes |
+| Cases in a service year, what a board accepts, a three-year tour | `Rank.swift` | | Guess |
+| Lieutenant commands Station Seattle and Station Miami Beach | `Posting.swift` | [Seattle](https://www.pacificarea.uscg.mil/Portals/8/District_13/lib/doc/factsheet/station_seattle.pdf), [Miami Beach](https://content.govdelivery.com/accounts/USDHSCG/bulletins/24e3523) | Yes |
+| Icebreaking tug: 140 feet, crew of 17, a lieutenant | `Posting.swift` | [Neah Bay](https://news.uscg.mil/Press-Releases/Article/3452954/coast-guard-cutter-neah-bay-wtgb-105-change-of-command-ceremony) | Yes |
+| Patrol cutter in Guam, a lieutenant | `Posting.swift` | [Oliver Henry](https://content.govdelivery.com/accounts/USDHSCG/bulletins/427a436) | Yes |
+| Station Cape Disappointment, a lieutenant commander until 2018 | `Posting.swift` | [Notice](https://content.govdelivery.com/accounts/USDHSCG/bulletins/1f856f0) | Yes, for before 2018 |
+| Buoy tender at Kodiak, a lieutenant commander. Crew of 48 is a sister ship's | `Posting.swift` | [Cypress](https://content.govdelivery.com/accounts/USDHSCG/bulletins/41e49fd), [Hickory](https://www.hstoday.us/subject-matter-areas/maritime-security/coast-guard-cutter-hickory-crew-holds-change-of-command-ceremony-in-homer-alaska/) | Yes |
+| Cutter Mackinaw: 240 feet, crew of 55, a commander | `Posting.swift` | [Mackinaw](https://www.dvidshub.net/news/424340/coast-guard-cutter-mackinaw-holding-change-command-ceremony) | Yes |
+| 270-foot cutter, a commander | `Posting.swift` | [Bear](https://www.news.uscg.mil/Press-Releases/Article/4533077/coast-guard-cutter-bear-returns-home-after-seizing-more-than-63-million-in-illi/) | Yes |
+| 418-foot cutter: crew up to 170, a captain | `Posting.swift` | [Waesche](https://www.news.uscg.mil/Press-Releases/Article/4540408/coast-guard-cutter-waesche-holds-change-of-command-ceremony/) | Yes |
+| Alabama Gulf Coast: a captain, six boat stations | `Posting.swift` | [Sector Mobile](https://www.atlanticarea.uscg.mil/Our-Organization/District-8/District-Units/Sector-Mobile/Units) | Yes |
+| Ranks for Chesapeake Bay, New England and Alaska | `Posting.swift` | No single unit chosen yet | Guess |
+| Event wind | Hourly, Ludington harbor gauge, 2008 to 2024 | [NOAA Integrated Surface Database](https://registry.opendata.aws/noaa-isd/), station 997261. Gaps up to three hours are filled in a line | Yes |
+| Event visibility | Middle value of the daytime hours, Manistee airport | Same database, station 726385 | Yes |
+| Event water temperature | The usual one for the time of year | `Tuning.swift` | Guess |

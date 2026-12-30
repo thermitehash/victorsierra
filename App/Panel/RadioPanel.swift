@@ -51,7 +51,7 @@ struct RadioPanel: View {
 
     /// The two big keys never change their names or what they do. Everything else is a button on the screen. See `SoftKeys`.
     private struct Key { let title: String; var enabled = true; var flashing = false; let action: () -> Void }
-    private var isWorking: Bool { model.hasCase && ![.home, .settings, .record, .about, .confirmClear, .lesson, .lessons].contains(model.screen) }
+    private var isWorking: Bool { model.hasCase && !model.screen.isMenu && ![.lesson, .lessons].contains(model.screen) }
     private var primary: Key {
         let waits = isWorking && model.game?.state.prompt != nil
         return Key(title: "REPLY", enabled: waits || isWorking && model.screen == .reply, flashing: waits && model.screen != .reply) { model.pressReply() }

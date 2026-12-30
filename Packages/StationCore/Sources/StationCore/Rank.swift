@@ -36,6 +36,7 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
     /// What a review item counts toward. Items with a name that isn't listed count as response.
     init(item: String) {
         switch item {
+        // TODO at the merge with build 10: put the skill on each review item, because titles may be reworded.
         case "Search plans", "Keeping the search moving", "Knowing when to stop", "Seeing it through": self = .planning
         case "Finding out more", "Sorting out the callers", "Using the last of the radio", "Knowing before going": self = .asking
         case "Meeting the ambulance", "Something that floats", "Keeping them together", "Ready for them ashore": self = .care
@@ -174,3 +175,6 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         posting = p.id; arrivedAt = marks.count
     }
 }
+
+/// Reviews made by hand, for pictures and tests.
+extension Review { public static func sample(_ parts: [(title: String, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(title: $0.title, note: "", points: $0.points, outOf: $0.outOf) }) } }
