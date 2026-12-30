@@ -133,7 +133,7 @@ private struct FlagRow: View {
         HStack(alignment: .top, spacing: 9) {
             YearArt.flat[flag.id]?.resizable().scaledToFit().frame(width: 48, height: 29).padding(.top, 3).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: -1) {
-                HStack(alignment: .firstTextBaseline) { Text(flag.name).font(.radio(17, bold: true)); Spacer(minLength: 4); if isNewest { Text("Newest").font(.radio(13)).foregroundStyle(tone.amber) } }
+                HStack(alignment: .firstTextBaseline) { Text(flag.name).font(.radio(17, bold: true)).lineLimit(1).minimumScaleFactor(0.75); Spacer(minLength: 4); if isNewest { Text("Newest").font(.radio(13)).foregroundStyle(tone.amber) } }
                 Text(flag.meaning).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }
         }.accessibilityElement(children: .combine).accessibilityIdentifier("flag-\(flag.id)")

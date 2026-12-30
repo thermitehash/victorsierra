@@ -55,7 +55,7 @@ struct Spot {
         }
     }
     static func of(_ id: SpecialEvent.ID) -> Spot {
-        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 10, height: -20), stays: true) }
+        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 12, height: -23), stays: true) }
     }
     static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? 1 : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
