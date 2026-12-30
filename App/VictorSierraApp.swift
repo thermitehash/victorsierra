@@ -11,6 +11,7 @@ struct VictorSierraApp: App {
                 .environment(model)
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
+                .onAppear { CloseShapes.warm() }
                 .onChange(of: phase) { _, now in model.follow(now) }
         }
     }

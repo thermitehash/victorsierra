@@ -1,0 +1,58 @@
+import Foundation
+
+/// The way in from the lake to the docks. The depth grid's squares are 50 metres wide, too coarse for a channel 40 metres across, so
+/// the way is a line down its middle, drawn over the 1 metre survey the close-up chart comes from (`tools/chart/make_harbor.py`).
+///
+/// SOURCE, who ties up where: the station is on the north side of the entrance channel and the municipal marina on the north side just
+/// inside it (Coast Pilot 6, chapter 11, Ludington Harbor). The sheriff's boat moved to the station's dock in 2026 (Mason County Press,
+/// May 11, 2026). GUESSES: the exact spots along the wall, and Harbor One's slip in the municipal marina.
+/// SOURCE, speed: 8 miles an hour, 7 knots, entering or leaving Ludington Harbor (Coast Pilot 6, chapter 11). GUESS: a rescue boat on
+/// its way out to someone in trouble goes faster, 12 knots, and slows for no one but the Wolverine.
+enum Harbor {
+    private static func at(_ lat: Double, _ lon: Double) -> Vec { Place.c.position(latitude: lat, longitude: lon) }
+    /// From open water to the innermost slip. Every dock is a point on it.
+    static let way = [Place.harborEntrance, Place.basin, at(43.95245, -86.4632), stationDock, patrolDock, at(43.9524, -86.4568), at(43.9529, -86.45585), at(43.9537, -86.4558), marina]
+    static let stationDock = at(43.95253, -86.4594), patrolDock = at(43.95251, -86.4587), marina = at(43.9540, -86.4550)
+    static let slowKnots = 7.0, outKnots = 12.0
+
+    /// Inside the breakwaters, where boats keep their speed down.
+    static func contains(_ p: Vec) -> Bool {
+        let c = Place.c.coordinate(p); return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567
+    }
+    /// Home, for a boat on its way in. A case saved before build 11 ends its run at the entrance.
+    static func isHome(_ p: Vec) -> Bool { contains(p) || p.distance(to: Place.harborEntrance) < 300 }
+    /// How fast a boat goes here, which would do `speed` in open water. In metres a second.
+    static func speed(_ speed: Double, at p: Vec, goingIn: Bool) -> Double { contains(p) ? min(speed, (goingIn ? slowKnots : outKnots) * Unit.knot) : speed }
+
+    /// Where along the way a place is: the piece of the line it is on, or nil when it is off it.
+    private static func piece(_ p: Vec) -> Int? {
+        var best = 60.0, at: Int?
+        for i in 0..<(way.count - 1) {
+            let a = way[i], ab = way[i + 1] - a, d = p - a, k = min(max((d.x * ab.x + d.y * ab.y) / (ab.length * ab.length), 0), 1), off = (a + ab * k).distance(to: p)
+            if off < best { best = off; at = i }
+        }
+        return at
+    }
+    /// Nil when neither end is in the channel.
+    static func route(from a: Vec, to b: Vec) -> [Vec]? {
+        let i = piece(a), j = piece(b)
+        // Between the entrance and the basin the open-water rules serve as well.
+        guard max(i ?? 0, j ?? 0) > 0 else { return nil }
+        var r: [Vec]
+        if let i, let j { r = i == j ? [] : i < j ? Array(way[(i + 1)...j]) : way[(j + 1)...i].reversed() }
+        else if let i {
+            let out = Array(way[1...i].reversed()), c = SeaChart.ludington      // to the basin, and on
+            if c.isClear(from: way[1], to: b) { r = out } else { guard let rest = Router.route(from: way[0], to: b) else { return nil }; return tidy(a, out + [way[0]] + rest) }
+        } else {
+            let j = j!, last = Array(way[1...j]), c = SeaChart.ludington
+            if c.isClear(from: a, to: way[1]) { r = last } else { guard let first = Router.route(from: a, to: way[0]) else { return nil }; r = first + last }
+        }
+        return tidy(a, r + [b])
+    }
+    /// Without the points a boat is already at.
+    private static func tidy(_ a: Vec, _ r: [Vec]) -> [Vec] {
+        var out: [Vec] = [], last = a
+        for p in r where p.distance(to: last) > 1 { out.append(p); last = p }
+        return out.isEmpty ? [r.last ?? a] : out
+    }
+}

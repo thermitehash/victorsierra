@@ -113,7 +113,7 @@ final class CaseTests: XCTestCase {
     func testManyCasesPlayToAFairEnd() {
         var expected = 0.0, first = 0.0, found = 0; let n = 40
         for seed in 0..<n {
-            let g = Game(seed: UInt64(seed) + 100, edition: .kayak), r = AutoPlay.run(g)
+            let g = Game(seed: UInt64(seed) + 100, edition: .kayak), r = AutoPlay.run(g, aircraft: false)       // the odds are for the boat's plan alone
             XCTAssertTrue(g.isClosed, "seed \(seed)"); XCTAssertTrue((0...100).contains(r.score))
             XCTAssertFalse(r.outcome == .safeAshore || r.outcome == .neverLaunched, "those endings arrive with the radio")
             expected += r.firstChance; if r.plans == 1, r.outcome != .suspended { first += 1 }; if r.outcome != .suspended { found += 1 }

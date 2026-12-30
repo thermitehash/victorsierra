@@ -43,7 +43,7 @@ final class AppTests: XCTestCase {
     }
     func testTheScreenOffersTheNextSearch() {
         let m = GameModel(store: store(), arguments: ["-scene", "next"])
-        XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Expanding square", "Parallel tracks"])
+        XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Sierra Sierra, expanding square", "Parallel tracks"])
         XCTAssertEqual(m.game?.state.plan?.passes, 2)
     }
     func testTheScreenOffersBothBoatsToAsk() {
@@ -85,8 +85,21 @@ final class AppTests: XCTestCase {
             guard let p = Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "webp"), let i = UIImage(contentsOfFile: p) else { XCTFail("chart-3-\(x)-\(y)"); continue }
             XCTAssertEqual(i.size.width, 1156)
         } }
-        var v = Viewport(); v.zoom = 9; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
+        var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
+    }
+    func testCountdownsFollowTheStationWithoutJumping() {
+        let s = CGSize(width: 600, height: 402); var last: CGRect?
+        for i in 0..<1400 {
+            // The station slides from far left to far right, and up and down past both edges.
+            let q = CGPoint(x: -400 + Double(i), y: 200 + 400 * sin(Double(i) / 400))
+            let at = Countdowns.place(station: q, lift: 41, in: s, top: 8, bottom: 12, harbor: [150, 170], away: [160])
+            XCTAssertEqual(at.away[0], CGRect(x: 364, y: 8, width: 160, height: 40), "the aircraft's box stays in the corner")
+            for r in at.harbor { XCTAssertTrue(CGRect(origin: .zero, size: s).contains(r)); XCTAssertFalse(r.intersects(at.away[0])) }
+            XCTAssertFalse(at.harbor[0].intersects(at.harbor[1]))
+            if let l = last { XCTAssertLessThan(hypot(at.harbor[0].midX - l.midX, at.harbor[0].midY - l.midY), 1.6, "no jump at \(i)") }
+            last = at.harbor[0]
+        }
     }
     func testDepthsNeverCrowdAndMatchTheRules() {
         XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())
@@ -184,15 +197,109 @@ final class AppTests: XCTestCase {
         let c = try JSONDecoder().decode(Career.self, from: Data(old.utf8))
         XCTAssertNil(c.records[0].kind); XCTAssertEqual(c.played, [.kayak]); XCTAssertEqual(c.best(.kayak), 90); XCTAssertNil(c.best(.ice))
     }
-    func testTheFirstWatchStartsAtOnceAndTheListComesAfter() {
+    // MARK: Progress is kept through updates
+
+    private func file(_ s: Store, _ name: String) -> URL { s.folder.appending(path: name) }
+    private func put(_ text: String, _ s: Store, _ name: String) throws {
+        try FileManager.default.createDirectory(at: s.folder, withIntermediateDirectories: true); try Data(text.utf8).write(to: file(s, name))
+    }
+    private func files(_ s: Store) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: s.folder.path)) ?? []).sorted() }
+    private let good = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","seed":4,"edition":"phone","wasFirst":true,"month":7,"day":2,"opened":50000,"minutes":80,"outcome":"foundWell","score":90}"#
+    private let odd = #"{"id":"7F9619FF-8B86-D011-B42D-00CF4FC964FF","seed":5,"edition":"phone","wasFirst":false,"month":7,"day":2,"opened":50000,"minutes":80,"outcome":"fromALaterBuild","score":70}"#
+
+    func testOneBadRecordDoesNotCostTheRest() throws {
+        let s = store(); try put(#"{"records":[\#(good),\#(odd)],"heard":["datum"],"new":{"a":1}}"#, s, "career.json")
+        let m = GameModel(store: s, arguments: [])
+        XCTAssertEqual(m.career.records.map(\.score), [90]); XCTAssertEqual(m.career.heard, ["datum"])
+        XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-career-") }.count, 1, "the whole file is kept too")
+        // A finished case adds to it, and the copy stays for a build that can read it.
+        m.newCase(); m.suspend(); XCTAssertEqual(s.loadCareer().records.count, 2)
+        XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-career-") }.count, 1)
+        let f = file(s, files(s).first { $0.hasPrefix("unread-career-") }!)
+        try Data(String(contentsOf: f, encoding: .utf8).replacingOccurrences(of: "fromALaterBuild", with: "foundWell").utf8).write(to: f)      // now it can be read
+        XCTAssertEqual(Set(s.loadCareer().records.map(\.score)).intersection([90, 70]), [90, 70]); XCTAssertEqual(s.loadCareer().records.count, 3)
+        XCTAssertEqual(files(s).filter { !$0.hasPrefix("report-") }, ["career.json"])
+    }
+    func testAnUnreadableRecordIsNeverWrittenOver() throws {
+        let s = store(); try put("not a record", s, "career.json")
+        let m = GameModel(store: s, arguments: []); XCTAssertTrue(m.career.records.isEmpty); m.newCase(); m.suspend()
+        let kept = try XCTUnwrap(files(s).first { $0.hasPrefix("unread-career-") }); XCTAssertEqual(try String(contentsOf: file(s, kept), encoding: .utf8), "not a record")
+        XCTAssertEqual(s.loadCareer().records.count, 1)
+        // An empty start never wipes what is in the file.
+        s.save(Career()); XCTAssertEqual(s.loadCareer().records.count, 1)
+        m.clearEverything(); XCTAssertEqual(files(s), [], "only the player clears everything")
+    }
+    func testAnUnreadableCaseComesBackOnceItCanBeRead() throws {
+        let s = store(), g = Game(seed: 3, edition: .phone, kind: .sinking); s.save(g.state)
+        let whole = try String(contentsOf: file(s, "case.json"), encoding: .utf8); try put(String(whole.dropLast()), s, "case.json")
+        XCTAssertNil(GameModel(store: s, arguments: []).game); XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-case-") }.count, 1)
+        try put(whole, s, files(s)[0]); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .sinking); XCTAssertEqual(files(s), ["case.json"])
+    }
+    func testAnEmptyStartLooksAgain() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); XCTAssertFalse(m.hasCase)
+        try put(#"{"records":[\#(good)]}"#, s, "career.json"); s.save(Game(seed: 3, edition: .phone, kind: .ice).state)       // the phone was unlocked
+        m.follow(.active); XCTAssertEqual(m.career.records.count, 1); XCTAssertEqual(m.game?.state.kind, .ice)
+    }
+    func testSettingsFromAnEarlierBuildAreKept() throws {
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"chart":"night","haptics":false,"volume":0.3,"squelch":0.6}"#.utf8))
+        XCTAssertEqual(old.chart, .night); XCTAssertFalse(old.haptics); XCTAssertEqual(old.volume, 0.3); XCTAssertEqual(old.squelch, 0.6); XCTAssertFalse(old.readsOnly)
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data(#"{"chart":"sepia","volume":0.3}"#.utf8)).volume, 0.3)
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(old)), old)
+    }
+
+    // MARK: Other apps' audio, and playing by reading
+
+    /// A pretend speaker, with music playing on it.
+    private final class Music { var plays = true, log: [String] = []
+        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
+    private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
+    private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
+
+    func testMusicPausesForAVoiceAndComesBack() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(1); XCTAssertEqual(c.count, 1)
+        radio.say(c)
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(radio.isAlone); XCTAssertFalse(music.plays)
+        for _ in 0..<400 where radio.isAlone { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(music.plays, "it goes on by itself"); XCTAssertEqual(music.log.first, "alone"); XCTAssertEqual(music.log.filter { $0 == "back" }.count, 1)
+    }
+    func testLeavingInTheMiddleOfACallGivesTheMusicBack() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(24_000)); radio.say(calls(1))
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
+        radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
+    }
+    func testTheStaticBetweenCallsLeavesMusicPlaying() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); radio.squelch = 0; radio.isListening = true
+        try await Task.sleep(for: .milliseconds(200)); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays); XCTAssertFalse(music.log.contains("alone")); radio.isListening = false
+    }
+    func testReadingOnlyPlaysInText() async throws {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        m.settings.readsOnly = true; XCTAssertFalse(m.hasVoices); m.newCase()
+        try await Task.sleep(for: .milliseconds(600)); XCTAssertNil(m.onAir); XCTAssertNotNil(m.callNow, "the call is there to read")
+        m.hear(m.game!.state.messages[0]); m.openLessons(); m.open(m.lessonList[0]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(m.onAir)
+        XCTAssertTrue(Settings.load().readsOnly)
+    }
+
+    func testCallsComeInByThemselvesAndGetHarder() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.chooseCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
+        m.nextCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
         m.suspend(); m.putAwayReview()
-        m.chooseCase(); XCTAssertEqual(m.screen, .cases); XCTAssertNil(m.game); XCTAssertEqual(m.suggested, .disabled, "the easiest not played yet")
-        m.newCase(m.suggested); XCTAssertEqual(m.game?.state.kind, .disabled); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
+        m.career.records = [CaseRecord.samples[0]]; m.nextCase()
+        XCTAssertEqual(m.game?.state.kind, .disabled, "the easiest kind not met yet"); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
         // It is saved, comes back, and goes on the record as what it was.
         m.leave(); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .disabled)
     }
+    func testAFinishedCaseOpensFromTheRecord() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); let calls = m.game!.state.messages.count; m.suspend(); let items = m.review!.items; m.putAwayReview()
+        let n = GameModel(store: s, arguments: []); n.screen = .record; n.open(n.career.records[0])
+        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items); XCTAssertGreaterThanOrEqual(try XCTUnwrap(n.past?.report).calls.count, calls)
+        n.closePast(); XCTAssertEqual(n.screen, .record); XCTAssertNil(n.past)
+        // One from before build 11 has no details, and still opens.
+        n.open(CaseRecord.samples[0]); XCTAssertEqual(n.screen, .past); XCTAssertNil(n.past?.report)
+        n.clearEverything(); XCTAssertEqual(files(s), [])
+    }
+    func testASecondTapPutsTheKnobAway() { let m = GameModel(store: store(), arguments: []); m.touch(.volume); XCTAssertEqual(m.knob, .volume); m.putKnobAway(); XCTAssertNil(m.knob) }
     /// Every kind opens with a call to answer, somewhere to look on the chart, a lesson, and orders with a title.
     func testEveryKindOpensOnTheScreens() {
         for k in CaseKind.allCases {
@@ -205,6 +312,26 @@ final class AppTests: XCTestCase {
             for o in g.orders { XCTAssertFalse(g.title(of: o).isEmpty) }
             m.reply(0); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
         }
+    }
+    /// Heather, December 29: real time during a call, then back to the speed that was set, except while something urgent waits.
+    func testTheSpeedDropsForACallAndComesBack() async throws {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0); m.setRate(.fast)
+        XCTAssertEqual(m.rate, .fast)
+        for _ in 0..<60 where !m.isSlowed { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(m.isSlowed); XCTAssertEqual(m.pace, .live); XCTAssertEqual(m.rate, .fast, "the player's speed is kept")
+        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0) } }
+        XCTAssertFalse(m.isSlowed); XCTAssertEqual(m.pace, m.rate); XCTAssertEqual(m.rate, .fast)
+    }
+    func testABoatInTowIsShown() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-disabled-tow"]), t = try XCTUnwrap(m.game?.tow)
+        XCTAssertEqual(t.name, "LAZY DAZE"); XCTAssertEqual(m.game?.card(.kayak)?.state, "In tow")
+        for night in [false, true] { XCTAssertEqual(Art.lazyDaze[night]!.count, 120); XCTAssertEqual(Art.windrose[night]!.count, 120) }
+    }
+    func testTheAlarmsSoundAsACrewIsSent() {
+        let g = Game(seed: 4, edition: .phone); g.perform(.launch)
+        let order = g.state.messages.first { $0.line == "launch" }!
+        XCTAssertGreaterThan(RadioVoice.alarm(for: order).count, 24_000)
+        XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])
@@ -254,7 +381,7 @@ final class AppTests: XCTestCase {
         let left = m.game!.launchCountdown!
         m.follow(.inactive); m.follow(.active); XCTAssertEqual(m.rate, .live)
         RunLoop.main.run(until: Date().addingTimeInterval(1.5)); XCTAssertLessThan(m.game!.launchCountdown!, left - 0.5, "the countdown goes on")
-        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .fast, "the player's own speed comes back")
         m.setRate(.paused); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
     }
     /// Heather, December 29: "Auto pauses too often. Should go live when you tap a continue."

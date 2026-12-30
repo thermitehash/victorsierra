@@ -84,12 +84,28 @@ public struct SearchPlan: Codable, Equatable, Sendable {
 enum Router {
     static func route(from a: Vec, to b: Vec) -> [Vec]? {
         let c = SeaChart.ludington
+        if let r = Harbor.route(from: a, to: b) { return r }
         if c.isClear(from: a, to: b) { return [b] }
         let v = [Place.harborEntrance, Place.offBigSable]
         for p in v where c.isClear(from: a, to: p) && c.isClear(from: p, to: b) { return [p, b] }
         if c.isClear(from: a, to: v[0]), c.isClear(from: v[1], to: b) { return [v[0], v[1], b] }
         if c.isClear(from: a, to: v[1]), c.isClear(from: v[0], to: b) { return [v[1], v[0], b] }
+        // In or out between the breakwaters.
+        let inside = Place.basin
+        if c.isClear(from: a, to: inside) {
+            if c.isClear(from: inside, to: b) { return [inside, b] }
+            if let rest = [[v[0]], [v[0], v[1]]].first(where: { c.isClear(from: $0.last!, to: b) }) { return [inside] + rest + [b] }
+        }
+        if c.isClear(from: inside, to: b) {
+            if c.isClear(from: a, to: v[0]) { return [v[0], inside, b] }
+            if c.isClear(from: a, to: v[1]) { return [v[1], v[0], inside, b] }
+        }
         return nil
+    }
+    /// Seconds for a run at this speed, slower inside the harbor.
+    static func time(from a: Vec, _ r: [Vec], speed: Double) -> Double {
+        let goingIn = r.last.map(Harbor.contains) ?? false
+        return zip([a] + r, r).reduce(0) { $0 + $1.0.distance(to: $1.1) / Harbor.speed(speed, at: ($1.0 + $1.1) * 0.5, goingIn: goingIn) }
     }
     static func length(from a: Vec, _ r: [Vec]) -> Double { zip([a] + r, r).reduce(0) { $0 + $1.0.distance(to: $1.1) } }
 }

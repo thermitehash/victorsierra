@@ -3,7 +3,7 @@ import Foundation
 public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
-    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry
+    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -25,12 +25,14 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .witness1: "CALLER ON THE BEACH"
         case .iceCaller: "CALLER ON THE ICE"
         case .iceTeam: "ICE TEAM"
-        case .helo: "HELICOPTER 6033"
+        case .helo: "RESCUE 6033"
         case .towboat: "MUSKEGON TOW"
         case .tug: "TUG LAKE RUNNER"
         case .freighter: "LAKE VOYAGER"
         case .harborOffice: "MANITOWOC HARBOR"
         case .ferry: "WOLVERINE"
+        case .charter: "LUCKY COHO"
+        case .windrose: "WINDROSE"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -60,7 +62,7 @@ public enum Script {
         "launch": ["Ludington State Park", "Stearns Park", "Buttersville Park"],
         "direction": ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"],
         "mark": ["the harbor", "Big Sable light"],
-        "pattern": ["Victor Sierra", "expanding square", "parallel track"],
+        "pattern": ["Victor Sierra", "Sierra Sierra", "parallel track"],
         "paddle": ["The paddle is still on its leash", "The paddle is gone"],
         "jacket": ["there's no life jacket aboard", "there's a life jacket strapped to the deck"],
         "water": ["it's nearly dry inside", "there's a few inches of water in it", "it's swamped"],
@@ -96,7 +98,7 @@ public enum Script {
         Line("kayakRoger", .fishingBoat, "Station Ludington, Second Wind, roger. We'll look it over and call you back in a couple of minutes. Over."),
         Line("thanks", .station, "Second Wind, Station Ludington, roger. Thank you for the report. Station Ludington, out."),
         Line("kayak", .fishingBoat, "Station Ludington, Second Wind. {paddle:paddle}, {jacket:jacket}, and {water:water}. We've looked around and don't see anyone. Over."),
-        Line("rogerKayak", .station, "Second Wind, Station Ludington, roger, good information. Please keep a sharp lookout. Station Ludington, out."),
+        Line("rogerKayak", .station, "Second Wind, Station Ludington, roger. Please keep a sharp lookout. Station Ludington, out."),
         // Telephone and broadcast
         Line("callCounty", .station, "County, this is Station Ludington. We have an empty kayak adrift offshore. Please check the launch sites for a vehicle with an empty rack."),
         Line("countyRoger", .county, "Copy, Station Ludington. Sending a deputy to check the beaches now. We'll call you back in about twenty minutes."),
@@ -108,62 +110,70 @@ public enum Script {
         Line("wasHome", .county, "Station Ludington, County. Good news. We found the owner at home. The kayak blew off the beach and they never knew it was gone."),
         Line("broadcast", .station, "Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break. An empty yellow kayak was found adrift off Ludington. A person may be in the water. Vessels in the area are asked to keep a sharp lookout, assist if possible, and report all sightings to Station Ludington. Out."),
         Line("sighted", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We saw someone paddling a yellow kayak at about {time:@}, about {miles:count} miles {direction:direction} of {mark:mark}. Over."),
-        Line("rogerKestrel", .station, "Kestrel, Station Ludington, roger. That helps, thank you. Station Ludington, out."),
+        Line("rogerKestrel", .station, "Kestrel, Station Ludington, roger, thank you. Station Ludington, out."),
         // The boat
-        Line("launch", .station, "Two nine five zero zero, Station Ludington. Launch for a person in the water and head for the kayak. Search plan to follow. Over."),
-        Line("mustering", .rescue29, "Station, two nine, roger. Underway in about {minutes:count} minutes. Over."),
-        Line("underway", .rescue29, "Station, two nine. Underway with four aboard, clear of the breakwaters. Over."),
-        Line("needPlan", .rescue29, "Station, two nine. Underway and clear of the breakwaters, heading for the kayak's position. Ready to copy your search plan. Over."),
-        Line("atKayak", .rescue29, "Station, two nine. We're at the kayak's position, standing by for your search plan. Over."),
-        Line("search", .station, "Two nine, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
-        Line("searchRoger", .rescue29, "Station, two nine, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
-        Line("onScene", .rescue29, "Station, two nine. On scene. Datum marker buoy is in the water. Starting the search. Over."),
-        Line("halfway", .rescue29, "Station, two nine. Halfway through the pattern, nothing sighted. Over."),
-        Line("secondPass", .rescue29, "Station, two nine. First pass complete, nothing sighted. Coming right thirty degrees for a second pass. Over."),
-        Line("askNext", .rescue29, "Station, two nine. Almost done with the Victor Sierra, nothing sighted. Do you want an expanding square next, or parallel tracks? Over."),
-        Line("nextSquare", .station, "Two nine, Station Ludington. Expanding square next. Over."),
-        Line("nextTracks", .station, "Two nine, Station Ludington. Parallel tracks next. Over."),
-        Line("nextUp", .rescue29, "Station, two nine. Victor Sierra complete. Starting the {pattern:pattern} around the marker buoy. Over."),
-        Line("complete", .rescue29, "Station, two nine. Pattern complete, nothing sighted. Seas {seas:seas}. Ready for a new plan. Over."),
-        Line("standBy", .station, "Two nine, Station Ludington, roger. Stand by for a new plan. Over."),
-        Line("rogerBoat", .station, "Two nine, Station Ludington, roger. Out."),
-        Line("sighting", .rescue29, "Station, two nine. We have something in the water, bearing {bearing:#}, {range:range} yards. Closing to check it. Over."),
-        Line("junk", .rescue29, "Station, two nine. It's {junk:junk}. Resuming the search. Over."),
-        Line("foundWell", .rescue29, "Station, two nine. We have the paddler. Conscious and alert, shivering, signs of hypothermia. Over."),
-        Line("foundPoor", .rescue29, "Station, two nine. We have the paddler. Semiconscious and breathing, signs of hypothermia. Request an ambulance. Over."),
-        Line("foundLost", .rescue29, "Station, two nine. We have recovered the paddler. Unresponsive, not breathing, no pulse. CPR in progress. Over."),
+        Line("launch", .station, "Two nine five zero zero, Station Ludington. Launch for a possible person in the water. Proceed to the kayak's position. Search plan to follow. Over."),
+        Line("mustering", .rescue29, "Station, five zero zero, roger. Underway in about {minutes:count} minutes. Over."),
+        Line("underway", .rescue29, "Station, five zero zero. Underway with four persons on board, clear of the breakwaters. Over."),
+        Line("needPlan", .rescue29, "Station, five zero zero. Underway and clear of the breakwaters, heading for the kayak's position. Ready for your search plan. Over."),
+        Line("atKayak", .rescue29, "Station, five zero zero. On scene at the kayak's position. Ready for your search plan. Over."),
+        Line("search", .station, "Five zero zero, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
+        Line("searchRogerNear", .rescue29, "Station, five zero zero, roger, {pattern:pattern}. Over."),
+        Line("searchRoger", .rescue29, "Station, five zero zero, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
+        Line("onScene", .rescue29, "Station, five zero zero. On scene. Datum marker buoy is in the water. Starting the search. Over."),
+        Line("halfway", .rescue29, "Station, five zero zero. Halfway through the pattern, nothing sighted. Over."),
+        Line("secondPass", .rescue29, "Station, five zero zero. First pass complete, nothing sighted. Coming right thirty degrees for a second pass. Over."),
+        Line("askNext", .rescue29, "Station, five zero zero. Victor Sierra nearly complete, nothing sighted. Request your next pattern, Sierra Sierra or parallel track. Over."),
+        Line("nextSquare", .station, "Five zero zero, Station Ludington. Sierra Sierra next. Over."),
+        Line("nextTracks", .station, "Five zero zero, Station Ludington. Parallel track next. Over."),
+        Line("nextUp", .rescue29, "Station, five zero zero. Victor Sierra complete. Starting {pattern:pattern}, centered on the marker buoy. Over."),
+        Line("complete", .rescue29, "Station, five zero zero. Pattern complete, nothing sighted. Seas {seas:seas}. Ready for a new search plan. Over."),
+        Line("standBy", .station, "Five zero zero, Station Ludington, roger. New search plan to follow. Wait. Out."),
+        Line("rogerBoat", .station, "Five zero zero, Station Ludington, roger. Out."),
+        Line("sighting", .rescue29, "Station, five zero zero. We have something in the water, bearing {bearing:#}, {range:range} yards. Closing to check it. Over."),
+        Line("junk", .rescue29, "Station, five zero zero. It's {junk:junk}. Resuming the search. Over."),
+        Line("foundWell", .rescue29, "Station, five zero zero. We have the paddler. Conscious and alert, shivering, signs of hypothermia. Over."),
+        Line("foundPoor", .rescue29, "Station, five zero zero. We have the paddler. Semiconscious and breathing, signs of hypothermia. Request an ambulance. Over."),
+        Line("foundLost", .rescue29, "Station, five zero zero. We have recovered the paddler. Unresponsive, not breathing, no pulse. CPR in progress. Over."),
         // Meeting the ambulance
-        Line("medicAsk", .station, "County, Station Ludington. Request an ambulance at {landing:landing}. One kayaker, {state:state}. The boat will be there in about {eta:eta}. Over."),
+        Line("medicAsk", .station, "County, Station Ludington. Request an ambulance at {landing:landing}. One kayaker, {state:state}. The boat will be there in about {eta:eta}."),
         Line("medicYes", .county, "Station Ludington, County. An ambulance is on the way to {landing:landing}."),
-        Line("medicTell", .station, "Two nine, Station Ludington. An ambulance will meet you at {landing:landing}. Over."),
-        Line("medicRoger", .rescue29, "Station, two nine, roger. Heading for {landing:landing}. Over."),
+        Line("medicTell", .station, "Five zero zero, Station Ludington. An ambulance will meet you at {landing:landing}. Over."),
+        Line("medicRoger", .rescue29, "Station, five zero zero, roger. Heading for {landing:landing}. Over."),
+        Line("medicHeard", .rescue29, "Station, five zero zero, roger. Over."),
+        Line("boatTo", .station, "Two nine five zero zero, Station Ludington. Bring your survivor to {landing:landing}. Over."),
+        Line("boatGoes", .rescue29, "Station, five zero zero. Our survivor can't wait. Heading for {landing:landing}. Over."),
+        Line("dockWaits", .rescue29, "Station, five zero zero. Moored at {landing:landing}. The ambulance isn't here yet. Over."),
+        Line("patrolWaits", .patrol, "Station Ludington, Marine Patrol. Moored at your dock. The ambulance isn't here yet. Over."),
+        Line("harborWaits", .harborOne, "Station Ludington, Harbor One. Moored at your dock. The ambulance isn't here yet. Over."),
         Line("medicThere", .county, "Station Ludington, County. The ambulance is standing by at {landing:landing}."),
-        Line("handover", .rescue29, "Station, two nine. Moored at {landing:landing}. The medics have the patient. Over."),
-        Line("recall", .station, "Two nine, Station Ludington. Return to station. Over."),
-        Line("returning", .rescue29, "Station, two nine, roger. Returning to station. Out."),
-        Line("fuelState", .rescue29, "Station, two nine. Operations normal. Fuel is at {fuel:fuel}. Over."),
-        Line("endurance", .rescue29, "Station, two nine. On-scene endurance is {endurance:endurance}. Over."),
-        Line("low", .rescue29, "Station, two nine. We have about thirty minutes left to search, then we head in. Over."),
-        Line("crewLimit", .rescue29, "Station, two nine. We're at our crew hours limit, returning to station. Over."),
-        Line("fuel", .rescue29, "Station, two nine. We're down to our fuel reserve and returning to station. Over."),
-        Line("weather", .rescue29, "Station, two nine. Seas are {seas:seas} and past our limit. We're coming in. Over."),
-        Line("ready", .rescue29, "Station, two nine. We're fueled, the crew has been relieved, and we're ready to go again."),
+        Line("handover", .rescue29, "Station, five zero zero. Moored at {landing:landing}. The medics have the patient. Over."),
+        Line("recall", .station, "Five zero zero, Station Ludington. Return to station. Over."),
+        Line("returning", .rescue29, "Station, five zero zero, roger. Returning to station. Out."),
+        Line("fuelState", .rescue29, "Station, five zero zero. Operations normal. Position {lat:#} north, {lon:#} west. Fuel is at {fuel:fuel}. Over."),
+        Line("endurance", .rescue29, "Station, five zero zero. On-scene endurance is {endurance:endurance}. Over."),
+        Line("low", .rescue29, "Station, five zero zero. Thirty minutes of search time left, then we return to station. Over."),
+        Line("crewLimit", .rescue29, "Station, five zero zero. We're at our crew hours limit, returning to station. Over."),
+        Line("fuel", .rescue29, "Station, five zero zero. We're down to our fuel reserve and returning to station. Over."),
+        Line("weather", .rescue29, "Station, five zero zero. Seas are {seas:seas}, past our limits. Returning to station. Over."),
+        Line("ready", .rescue29, "Station, five zero zero. Refueled, and the crew is relieved. Ready to launch. Over."),
         // Refusals
-        Line("refuseWeather", .rescue29, "Station, two nine, unable. It's past our limits outside, with seas at {seas:seas}. We'll be ready when it eases. Over."),
-        Line("refuseShoal", .rescue29, "Station, two nine, unable. Part of that search is on land or in water too shallow for us. Request a new plan. Over."),
-        Line("refuseFuel", .rescue29, "Station, two nine, unable. We don't have the fuel to finish that and get home. Request a shorter search. Over."),
-        Line("refuseHours", .rescue29, "Station, two nine, unable. That's past our crew hours limit. Request a shorter search. Over."),
+        Line("refuseWeather", .rescue29, "Station, five zero zero, unable. Conditions are past our limits, with seas at {seas:seas}. We'll be ready when they ease. Over."),
+        Line("refuseShoal", .rescue29, "Station, five zero zero, unable. Part of that search is on land or in water too shallow for us. Request a new plan. Over."),
+        Line("refuseFuel", .rescue29, "Station, five zero zero, unable. That search is past our fuel limit. Request a shorter search. Over."),
+        Line("refuseHours", .rescue29, "Station, five zero zero, unable. That's past our crew hours limit. Request a shorter search. Over."),
         // The sheriff's boat, which can be asked but not ordered
         Line("patrolAsk", .station, "Marine Patrol, this is Station Ludington. We have an empty kayak adrift off Ludington, possible person in the water. Request you launch and assist with the search. Advise if able. Over."),
-        Line("patrolYes", .patrol, "Station Ludington, Marine Patrol. We can help. Leaving the harbor in ten minutes. Where do you want us? Over."),
-        Line("patrolNo", .patrol, "Station Ludington, Marine Patrol. Sorry, we don't have a crew right now. Over."),
-        Line("patrolRough", .patrol, "Station Ludington, Marine Patrol. It's too rough for us. Call back if it eases. Over."),
+        Line("patrolYes", .patrol, "Station Ludington, Marine Patrol. Affirmative, we can assist. Underway in ten minutes. Where do you want us? Over."),
+        Line("patrolNo", .patrol, "Station Ludington, Marine Patrol. Negative, we have no crew available. Over."),
+        Line("patrolRough", .patrol, "Station Ludington, Marine Patrol. Negative, conditions are past our limits. Call again if they ease. Over."),
         Line("patrolBeach", .station, "Marine Patrol, Station Ludington, roger. Request you search along the beach. Report any sightings. Over."),
         Line("patrolKayak", .station, "Marine Patrol, Station Ludington, roger. Request you search the area around the kayak. Report any sightings. Over."),
-        Line("patrolOut", .patrol, "Station Ludington, Marine Patrol. Clear of the harbor, two aboard. Over."),
+        Line("patrolOut", .patrol, "Station Ludington, Marine Patrol. Clear of the harbor, two persons on board. Over."),
         Line("patrolAskStatus", .station, "Marine Patrol, Station Ludington. Request your status. Over."),
-        Line("patrolStatus", .patrol, "Station Ludington, Marine Patrol. Nothing yet, still searching. Over."),
+        Line("patrolStatus", .patrol, "Station Ludington, Marine Patrol. Nothing sighted, still searching. Over."),
         Line("patrolLow", .patrol, "Station Ludington, Marine Patrol. We have about thirty minutes left to search. Over."),
+        Line("patrolIn", .patrol, "Station Ludington, Marine Patrol. Nothing sighted. Returning to the dock. Over."),
         Line("patrolHome", .patrol, "Station Ludington, Marine Patrol. Nothing sighted. Low on fuel, heading in. Over."),
         Line("patrolWell", .patrol, "Station Ludington, Marine Patrol. We have your paddler. Conscious and alert, signs of hypothermia. Heading in. Over."),
         Line("patrolPoor", .patrol, "Station Ludington, Marine Patrol. We have your paddler. Semiconscious and breathing, signs of hypothermia. Heading in. Over."),
@@ -172,21 +182,22 @@ public enum Script {
         Line("patrolHandover", .patrol, "Station Ludington, Marine Patrol. Moored at your dock. The medics have the patient. Over."),
         // The city's boat, which keeps to the harbor and the beaches beside it
         Line("harborAsk", .station, "Harbor One, this is Station Ludington. We have an empty kayak adrift off Ludington, possible person in the water. Request you launch and search near the harbor. Advise if able. Over."),
-        Line("harborYes", .harborOne, "Station Ludington, Harbor One. Will do. We'll search the beaches near the harbor. Over."),
-        Line("harborNo", .harborOne, "Station Ludington, Harbor One. Sorry, no crew right now. Over."),
-        Line("harborRough", .harborOne, "Station Ludington, Harbor One. It's too rough for us. Over."),
+        Line("harborYes", .harborOne, "Station Ludington, Harbor One, wilco. We'll search the beaches near the harbor. Over."),
+        Line("harborNo", .harborOne, "Station Ludington, Harbor One. Negative, no crew available. Over."),
+        Line("harborRough", .harborOne, "Station Ludington, Harbor One. Negative, conditions are past our limits. Over."),
         Line("harborAskStatus", .station, "Harbor One, Station Ludington. Request your status. Over."),
-        Line("harborStatus", .harborOne, "Station Ludington, Harbor One. Nothing yet, still searching. Over."),
+        Line("harborStatus", .harborOne, "Station Ludington, Harbor One. Nothing sighted, still searching. Over."),
         Line("harborLow", .harborOne, "Station Ludington, Harbor One. We have about thirty minutes left to search. Over."),
+        Line("harborIn", .harborOne, "Station Ludington, Harbor One. Nothing sighted. Returning to the dock. Over."),
         Line("harborHome", .harborOne, "Station Ludington, Harbor One. Nothing sighted. Low on fuel, heading in. Over."),
         Line("harborFound", .harborOne, "Station Ludington, Harbor One. We have your paddler. {how:how}. Heading in. Over."),
         Line("harborMedic", .station, "Harbor One, Station Ludington, roger. An ambulance will meet you at the Station Ludington dock. Over."),
         Line("harborHandover", .harborOne, "Station Ludington, Harbor One. Moored at your dock. The medics have the patient. Over."),
         // Sector
-        Line("window", .sector, "Station Ludington, Sector Lake Michigan. By our numbers the survival window is closing. Let us know when you're ready to make a recommendation. Over."),
-        Line("rogerSector", .station, "Sector, Station Ludington, roger. We're still searching. Over."),
-        Line("suspend", .station, "Sector Lake Michigan, Station Ludington. We recommend suspending the active search, pending further information. Over."),
-        Line("suspendRoger", .sector, "Station Ludington, Sector, we concur. We'll speak with the family. Thank your crew for us. Sector, out."),
+        Line("window", .sector, "Station Ludington, Sector Lake Michigan. Our survival model shows little time left. Request your recommendation on the search. Over."),
+        Line("rogerSector", .station, "Sector, Station Ludington, roger. Continuing the search. Over."),
+        Line("suspend", .station, "Sector Lake Michigan, Station Ludington. We recommend suspending the active search, pending further developments. Over."),
+        Line("suspendRoger", .sector, "Station Ludington, Sector, we concur. Active search suspended, pending further developments. We will notify the family. Sector, out."),
         // The paddler's own radio
         Line("mayday", .paddler, "Hello? Can anybody hear me? I fell out of my kayak and I can't find it. I'm in the water. Please help."),
         Line("askCount", .station, "Person in the water, this is Station Ludington. We hear you. Hold the radio up high and count slowly to ten. Over."),
@@ -197,7 +208,7 @@ public enum Script {
         Line("sayAgain", .station, "Station calling Station Ludington, you are broken and weak. Say again. Over."),
         // A 911 call. The county states what it has and leaves the judging to the station.
         Line("phoneFix", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. At {time:@}, the phone was at {lat:#} north, {lon:#} west, within {radius:radius}."),
-        Line("phoneTower", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. All we have is the cell tower. It's the {cell:cell}."),
+        Line("phoneTower", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. All we have is a cell tower and a direction from it. That is, {cell:cell}."),
         Line("phoneNone", .county, "Station Ludington, this is Mason-Oceana 911. I've got a kayaker on the line, in the water and separated from the boat. We're not getting a location."),
         Line("takeCall", .station, "County, Station Ludington. Put them through, please."),
         Line("askRelay", .station, "County, Station Ludington. Please stay on with them and tell us what they say."),
@@ -226,7 +237,7 @@ public enum Script {
         Line("phSee", .station, "This is Station Ludington. We're here to help you. Look all the way around. What can you see?"),
         Line("phWear", .station, "Do you have a life jacket on? And what are you wearing?"),
         Line("phTime", .station, "About how long have you been in the water?"),
-        Line("phStay", .station, "Pull your knees up to stay warm, and keep that phone dry. We're going to hang up now to save your battery. Leave it on, and call back if anything changes."),
+        Line("phStay", .station, "Pull your knees up to stay warm, and keep the phone dry. We're ending this call now to save your battery. Leave the phone on, and call back if anything changes."),
         Line("phAgain", .station, "You cut out on me. Say that one more time?"),
         Line("askLink", .station, "Sector Lake Michigan, Station Ludington. Please text a location link to the kayaker's phone. Over."),
         Line("linkRoger", .sector, "Station Ludington, Sector, roger. Sending it now. Over."),
@@ -236,7 +247,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + storyLines + ferryLines
+    static let all = lines + storyLines + ferryLines + trafficLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 
@@ -303,8 +314,8 @@ public enum Script {
     static let openers: [Speaker: [String]] = [
         .station: ["Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break", "Two nine five zero zero, Station Ludington", "Sector Lake Michigan, Station Ludington", "Marine Patrol, this is Station Ludington",
                    "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
-                   "County, Station Ludington", "Two nine, Station Ludington"],
-        .rescue29: ["Station, two nine, roger", "Station, two nine"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
+                   "County, Station Ludington", "Five zero zero, Station Ludington"],
+        .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero three three, roger", "Station Ludington, Rescue six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
         .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
     ]
     /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
@@ -361,8 +372,9 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// The words in order, and when each is said, in seconds from the start of the sound. `clips` holds the length of each
-    /// recording, piece by piece, in samples.
-    public func words(clips: [[Int]]) -> [(text: String, start: Double)] {
+    /// recording, piece by piece, in samples. `times` says when each word of a recording starts, in seconds from the start of that
+    /// recording, by its name. A recording that has none, or whose times can't be right, spreads its words by their letters.
+    public func words(clips: [[Int]], times: [String: [Double]] = [:]) -> [(text: String, start: Double)] {
         var letters: [(Character, Double)] = [], at = RadioSound.lead(isInRoom: speaker == .instructor, isClean: speaker.isPhone || speaker == .station)
         let gap = speaker == .instructor ? 0 : RadioSound.gap
         for (i, p) in pieces.enumerated() {
@@ -372,9 +384,14 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             var digit = 0
             // A call that opens with a shared recording changes over where its own words begin.
             let turn = p.kind == .words && spans.count == 2 ? Script.parts(speaker, Script.spoken(p.text))[0].count + 1 : 0
+            let known = times.isEmpty ? [] : starts(p, spans, times), first = p.text.prefix { " ,.;".contains($0) }.count
+            var word = -1
             for (k, c) in text.enumerated() {
-                if p.kind == .digits {
-                    letters.append((c, digit < spans.count ? spans[digit].0 : end))
+                if p.kind == .words, k >= first, c != " ", k == first || text[k - 1] == " " { word += 1 }
+                if !known.isEmpty, let t = known[min(max(word, 0), known.count - 1)], p.kind != .digits {
+                    letters.append((c, t))
+                } else if p.kind == .digits {
+                    letters.append((c, digit < spans.count ? (digit < known.count ? known[digit] : nil) ?? spans[digit].0 : end))
                     if Script.digits.contains(String(c)) { digit += 1 }
                 } else if turn > 0 {
                     let s = k <= turn ? spans[0] : spans[1], share = k <= turn ? Double(k) / Double(turn + 1) : Double(k - turn - 1) / Double(max(text.count - turn - 1, 1))
@@ -383,6 +400,16 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             }
         }
         return letters.split { $0.0 == " " }.map { (String($0.map(\.0)), $0.first!.1) }
+    }
+    /// When each word of a piece is said, one recording after another, from the times stored with the recordings. Nil where they aren't known.
+    private func starts(_ p: Piece, _ spans: [(Double, Double)], _ times: [String: [Double]]) -> [Double?] {
+        let names = Script.clips(speaker, p); guard names.count == spans.count else { return [] }
+        let texts = p.kind == .words ? Script.parts(speaker, Script.spoken(p.text)) : names
+        return zip(zip(names, texts), spans).flatMap { clip, span -> [Double?] in
+            let n = p.kind == .words ? clip.1.split(separator: " ").count : 1
+            guard let t = times[clip.0], t.count == n, zip(t, t.dropFirst()).allSatisfy(<=), t.first! >= 0, span.0 + t.last! < span.1 else { return Array(repeating: nil, count: n) }
+            return t.map { span.0 + $0 }
+        }
     }
 
     /// How long each part would take to say, in samples, for a call with no recording yet. Its words then come up at the pace of

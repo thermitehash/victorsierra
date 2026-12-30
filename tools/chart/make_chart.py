@@ -60,7 +60,9 @@ def rose(cx, cy, r):
                 f'<path d="M{cx+l*x} {cy+l*y}L{cx+w*(x*.7+y*.7)} {cy+w*(y*.7-x*.7)}L{cx} {cy}Z" fill="none" stroke-width=".4"/>')
     n += ''.join(pt(a, r * .4, r * .1) for a in (45, 135, 225, 315)) + ''.join(pt(a, r * .58, r * .12) for a in (0, 90, 180, 270))
     return f'<g fill="none" stroke="#8c1f3a" stroke-width=".45">{s}</g><g fill="#8c1f3a" stroke="#8c1f3a" stroke-width=".3">{n}</g>'
-bs = xy(44.0577, -86.5144); nb = xy(43.9536, -86.4694); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
+# The real breakwaters, light to shore, as in Geo.swift. SOURCE: the survey in make_harbor.py.
+walls = ''.join('M' + 'L'.join('%.2f %.2f' % xy(*p) for p in w) for w in (((43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)), ((43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016))))
+bs = xy(44.0577, -86.5144); nb = xy(43.95355, -86.46955); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
 LIGHTS = [bs, nb, xy(43.65167, -86.53889), xy(44.2517, -86.3464), xy(44.09275, -87.64359)]      # Little Sable Point, Manistee, Manitowoc
 compass = rose(48, 48, 46)
 def soundings(gap=36, z0=.15, z1=3.3):
@@ -115,7 +117,7 @@ def sheet(x, y, w, h, f=1):       # f makes lines finer
 <path d="{land}" fill="#eadcb8" fill-rule="evenodd"/>
 <g clip-path="url(#L)"><image href="data:image/png;base64,{shade(x, y, w, h)}" {part} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
 <path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width="{.5*f}"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="{1.1*f}"/>
-<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>
+<path d="{walls}" stroke-linejoin="round" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>
 <path d="{grid}" stroke="{ink}" stroke-width="{.4*f}" opacity=".6"/>
 <rect {part} filter="url(#paper)" opacity=".42"/><rect {part} filter="url(#grain)" opacity=".5"/>
 <path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''

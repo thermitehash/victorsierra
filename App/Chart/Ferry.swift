@@ -11,8 +11,10 @@ extension Plot {
         c.drawLayer { l in
             l.opacity = 1 - symbols
             l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(f.heading))
-            // 410 feet by 59. Drawn larger than life like the other pieces, in the same proportion.
-            let long: CGFloat = 78, wide: CGFloat = long * 59 / 410
+            // 410 feet by 59. Drawn larger than life like the other pieces, in the same proportion. Smaller near a dock, where it
+            // would cover the station, and its true size once the chart is close enough for that.
+            let port = (Place.ferryDocks.map { $0.distance(to: f.position) }.min() ?? 0) * view.scale
+            let long: CGFloat = max(34 + 44 * min(port / 160, 1), 125 * view.scale), wide: CGFloat = long * 59 / 410
             let hull = Path { p in
                 p.move(to: CGPoint(x: 0, y: -long / 2))
                 p.addQuadCurve(to: CGPoint(x: wide / 2, y: -long * 0.27), control: CGPoint(x: wide * 0.42, y: -long * 0.42))
