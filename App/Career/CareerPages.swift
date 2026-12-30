@@ -84,8 +84,8 @@ private struct PostingPage: View {
         switch status {
         case .here: "You command here."
         case .open: s.mayMove ? "Open to you now." : "Open to you when this tour ends."
-        case .locked: "Locked. \(posting.isBuilt ? "" : "It also comes in a later version of the game.")"
-        case .later: "Your rank is enough. This posting comes in a later version of the game."
+        case .locked: "Locked. \(posting.isBuilt ? "" : "It also comes in a later version.")"
+        case .later: "Your rank is enough. Coming later."
         }
     }
 }
