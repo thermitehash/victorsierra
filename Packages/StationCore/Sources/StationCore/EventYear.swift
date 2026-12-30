@@ -58,6 +58,7 @@ public struct EventYear: Equatable, Sendable {
     public let year: Int
     /// The weeks taken part in, and how many weeks of the year can still be played, this one included if it hasn't been.
     public let weeks: [Int], left: Int
+    public init(year: Int, weeks: [Int], left: Int) { self.year = year; self.weeks = weeks; self.left = left }
     public var flags: ArraySlice<SignalFlag> { SignalFlag.all.prefix(weeks.count) }
     public var newest: SignalFlag? { flags.last }
     public var isDressed: Bool { weeks.count >= SignalFlag.all.count }

@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// The flags on the picture that `tools/flags/make_year.py` draws, cut out and packed by `tools/flags/pack_year.py`.
-struct YearArt {
+@MainActor struct YearArt {
     /// The size the places are measured in. The picture itself is finer.
     static let size = CGSize(width: 1600, height: 736)
     static let ship = Image(uiImage: Art.load("year-ship", "jpg"))
