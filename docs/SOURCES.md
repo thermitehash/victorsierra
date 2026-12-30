@@ -174,3 +174,33 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 - The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
 - The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
 - Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.
+
+## The six newer Ludington cases
+
+Each case starts from something that happened on Lake Michigan. The people, boats and details in the game are invented, and the endings are the game's own.
+
+| Case | What happened | Where it was reported |
+|---|---|---|
+| Sick sailor on a tug | September 2015: a tug's crewman with a suspected heart attack in a storm. The tug changed course for the helicopter, and weather moved the landing from one airport to another | splash247.com/?p=30424 |
+| Boat hits the pier in fog | May 2010, Manistee: a charter boat hit the pier before dawn and sank. A boat nearby picked up six people. One died | foxnews.com, "1 man dies, 6 rescued after charter boat hits pier" |
+| Children blown out on a raft | July 10, 2023, Platte River Point: two children adrift on inflatables, found alive | cbsnews.com/detroit/news/2-michigan-children-rescued-after-found-adrift-on-inflatables |
+| Boat on fire | July 18, 2017, near Big Sable Point: five people off a burning boat, picked up by another boater. Possible smoke inhalation | cbsnews.com/detroit/news/coast-guard-good-samaritans-rescue-5-from-vessel-fire |
+| A mayday with nobody there | June 24, 2024, Little Sable Point Light: a mayday sent from the lighthouse's own radio | oceanacountypress.com/2024/06/28/mayday-call-for-sinking-vessel-was-a-prank |
+| Overboard from a ship at night | August 23, 2015: a freighter's crewman missing. The ship turned back, and others joined, the car ferry among them | masoncountypress.com/?p=25225, professionalmariner.com |
+
+What the watch asks, and in what order, follows the First District's search and rescue check sheets (`d1_20checksheets.pdf` from wow.uscgaux.info): K-7 medical evacuation, K-14 collision, K-8 fire, K-5 uncorrelated mayday and probable hoax, K-11 person in the water.
+
+| Number or practice | Source | Certain? |
+|---|---|---|
+| A flight surgeon hears about the patient before a hoist | K-7, B4 | Yes |
+| For a hoist: clear the deck aft, slow down, wind on the port bow, life jacket on the patient | Helicopter evacuation checklist, nasdonline.org/1048 | Yes |
+| What the flight surgeon and the tug say | Written for the game around the questions on K-7 | The words are ours |
+| Mason County and Manistee County airports, their places and runways | airnav.com, KLDM and KMBL | Yes |
+| When fog or low cloud closes an airport | None | Guess |
+| Life jackets first in a fire, then gather far from it, and leave on the upwind side | K-8, B1, and boatingmag.com/?p=87509 | Yes |
+| How a beach raft drifts | Allen and Plourde 1999 (ADA366414), a life raft without ballast | Guess. Not checked against the printed table, and a toy isn't a life raft |
+| Playing back a recorded call, asking County about overdue boats and trailers, and Sector agreeing before the case closes | K-5, B2, B6, B9 and D1 | Yes |
+| One strange mayday in four is real | None | Guess |
+| A ship asked to turn back along its track, with lookouts | K-11 and the 2015 case | Yes |
+| How far off voices are heard in fog, how soon another boat turns up, how fast a fire spreads | None | Guesses, marked in `Ludington.swift` |
+| Tugs send out AIS | 33 CFR 164.46: commercial towing vessels of 26 feet or more and over 600 horsepower | Yes |
