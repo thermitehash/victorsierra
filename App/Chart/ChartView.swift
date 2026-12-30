@@ -94,6 +94,8 @@ enum Ink {
     static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
     /// The boats that belong to someone else.
     static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
+    /// Aircraft, and nothing else.
+    static let air = Color(red: 0.49, green: 0.77, blue: 0.95)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {

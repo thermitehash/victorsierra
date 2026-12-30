@@ -442,7 +442,7 @@ extension Game {
     var assets: [Asset] { state.story?.assets ?? [] }
     /// Helpers that show on the chart, and when the ones still getting ready should leave.
     public var shownAssets: [Asset] { isClosed ? [] : assets.filter { $0.isOut && SeaChart.ludington.contains($0.position) } }
-    public var assetCountdowns: [(name: String, seconds: Double)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.name, max(0, $0.until - state.clock)) } }
+    public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.kind, $0.name, max(0, $0.until - state.clock)) } }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
         switch a.phase { case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .helicopter ? "Hoisting" : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: "Heading in"; case .waiting: "Waiting on the shore"; default: "" }

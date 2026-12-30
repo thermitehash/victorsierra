@@ -256,7 +256,7 @@ struct Plot {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
-        taken += countdowns(&c, s, gettingReady(g), names, draws: false)
+        taken += countdowns(&c, s, g, draws: false)
         // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
         var reaches: [CGFloat] = [0, 16, 34, 56]
         if model.isPlanning, let d = model.draft {
@@ -293,37 +293,32 @@ struct Plot {
         let o = view.point(SeaChart.ludington.corner, s)
         return Art.names.filter { $0.zoom <= view.zoom }.map { n in CGRect(x: o.x + n.at.x * view.zoom - n.anchor.x, y: o.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height) }
     }
-    private func gettingReady(_ g: Game) -> [(name: String, left: Double, color: Color)] {
-        var ready: [(name: String, left: Double, color: Color)] = []
-        if let left = g.launchCountdown { ready.append(("29500", left, Ink.orange)) }
-        for p in g.helperCountdowns { ready.append((p.owner.name, p.seconds, Ink.gray)) }
-        for a in g.assetCountdowns { ready.append((a.name, a.seconds, Ink.gray)) }
-        return ready
-    }
-    /// A box above the station for each crew getting a boat ready, in that boat's color. When the station is off the chart, they wait
-    /// at the edge nearest it. Returns the space they take.
-    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)], _ names: [CGRect], draws: Bool = true) -> [CGRect] {
-        guard !list.isEmpty else { return [] }
-        let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
-        let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, isOff = q.x < 0 || q.x > s.width
-        // With the station off the side, the boxes go to the top corner, clear of the plan.
-        var foot = isOff ? top + CGFloat(list.count) * step : min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
-        // Above the town's printed name, not on it.
-        let hold = foot
-        for n in names where !isOff && n.intersects(CGRect(x: q.x - 95, y: foot - h, width: 190, height: h)) { foot = max(min(foot, n.minY - 3), top + CGFloat(list.count) * step) }
-        return list.enumerated().map { i, item in
-            let n = Int(item.left.rounded(.up))
-            let one = c.resolve(Text("\(item.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
-            let w = one.measure(in: s).width + 16, x = min(max(q.x, w / 2 + 64), s.width - w / 2 - 76)       // clear of the camera and the keys
-            let r = CGRect(x: x - w / 2, y: foot - h - CGFloat(i) * step, width: w, height: h)
-            guard draws else { return r }
-            if i == 0, hold == q.y - lift, x == q.x {
-                c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: hold + 19)) }, with: .color(item.color))
-            }
-            c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(item.color)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
-            c.draw(one, at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(two, at: CGPoint(x: r.midX, y: r.minY + 26))
-            return r
+    /// The countdown for each crew getting ready: the boats of the harbor above the station, and those from elsewhere in the corner.
+    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, draws: Bool = true) -> [CGRect] {
+        typealias Item = (name: String, left: Double, color: Color)
+        var harbor: [Item] = [], away: [Item] = []
+        if let left = g.launchCountdown { harbor.append(("29500", left, Ink.orange)) }
+        for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray)) }
+        for a in g.assetCountdowns {
+            if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air), at: 0) }
+            else if [.towboat, .tug].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray)) }
+            else { harbor.append((a.name, a.seconds, Ink.gray)) }
         }
+        let all = harbor + away; guard !all.isEmpty else { return [] }
+        func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
+        func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
+        let q = view.point(stationSpot, s), lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom), barred = model.radioIsAway && model.isPlanning
+        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
+        guard draws else { return rects }
+        if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {
+            c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(harbor[0].color))
+        }
+        for (item, r) in zip(all, rects) {
+            let n = Int(item.left.rounded(.up)), time = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
+            c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(item.color)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
+            c.draw(title(item), at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(time, at: CGPoint(x: r.midX, y: r.minY + 26))
+        }
+        return rects
     }
     private func letters(_ c: inout GraphicsContext, _ t: String, _ q: CGPoint, _ color: Color, _ size: CGFloat) {
         let r = c.resolve(Text(t).font(.plot(size, bold: true)).foregroundColor(color)), m = r.measure(in: CGSize(width: 300, height: 40))
@@ -346,7 +341,7 @@ struct Plot {
         }
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
-        defer { _ = countdowns(&c, s, gettingReady(g), printedNames(s)) }
+        defer { _ = countdowns(&c, s, g) }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)

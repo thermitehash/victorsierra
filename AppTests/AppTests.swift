@@ -88,6 +88,19 @@ final class AppTests: XCTestCase {
         var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
     }
+    func testCountdownsFollowTheStationWithoutJumping() {
+        let s = CGSize(width: 600, height: 402); var last: CGRect?
+        for i in 0..<1400 {
+            // The station slides from far left to far right, and up and down past both edges.
+            let q = CGPoint(x: -400 + Double(i), y: 200 + 400 * sin(Double(i) / 400))
+            let at = Countdowns.place(station: q, lift: 41, in: s, top: 8, bottom: 12, harbor: [150, 170], away: [160])
+            XCTAssertEqual(at.away[0], CGRect(x: 364, y: 8, width: 160, height: 40), "the aircraft's box stays in the corner")
+            for r in at.harbor { XCTAssertTrue(CGRect(origin: .zero, size: s).contains(r)); XCTAssertFalse(r.intersects(at.away[0])) }
+            XCTAssertFalse(at.harbor[0].intersects(at.harbor[1]))
+            if let l = last { XCTAssertLessThan(hypot(at.harbor[0].midX - l.midX, at.harbor[0].midY - l.midY), 1.6, "no jump at \(i)") }
+            last = at.harbor[0]
+        }
+    }
     func testDepthsNeverCrowdAndMatchTheRules() {
         XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())
         struct Square: Hashable { let x: Int, y: Int }
