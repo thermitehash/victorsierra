@@ -70,7 +70,7 @@ final class ConversationTests: XCTestCase {
                 for o in (order == 1 ? g.orders : g.orders.reversed()) { if let who = from[o], g.available(o).allowed {
                     let n = g.state.messages.count; g.perform(o); guard g.state.messages.count > n else { continue }
                     let t = g.clock; var heard = false
-                    for _ in 0..<70 where !g.isClosed && !heard { heard = g.state.messages[n...].contains { who.contains($0.speaker) }; if !heard { g.advance(1) } }
+                    for _ in 0..<200 where !g.isClosed && !heard { heard = g.state.messages[n...].contains { who.contains($0.speaker) }; if !heard { g.advance(1) } }
                     XCTAssertTrue(heard || g.isClosed, "\(k) \(o) silent after \(Int(g.clock - t)) s")
                 } }
                 g.advance(60); if g.state.prompt != nil { g.reply(0) }

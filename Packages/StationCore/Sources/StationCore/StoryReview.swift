@@ -110,12 +110,13 @@ extension Game {
             add("Asking everyone nearby", s.used.contains("broadcast") ? "You sent a mayday relay to every boat in the area." : "You didn't send a mayday relay.", s.used.contains("broadcast") ? 8 : 0, 8)
             plans(22, needed: s.raftFound == nil || s.found == nil); ending(8)
         case .overdue:
-            asked([("odOffice", "confirm when they left"), ("odHarbors", "have the harbors checked"), ("odPhone", "ask about the phone"), ("broadcast", "ask other vessels")], "Finding out more", "You confirmed when they left, checked the harbors, traced the phone and asked other vessels.", 36)
+            asked([("odOffice", "confirm when they left"), ("odHarbors", "have the harbors checked"), ("odPhone", "ask about the phone"), ("broadcast", "ask other vessels")], "Finding out more", "You confirmed when they left, checked the harbors, traced the phone and asked other vessels.", 30)
             let early = s.used.contains("blind"), sure = s.knowsDeparture
             add("Knowing before going", early ? "29500 left before anyone had confirmed the Windrose ever sailed." : sure ? "You confirmed they had left before sending anyone." : "Nobody confirmed that they had left.", early ? 4 : sure ? 12 : 0, 12)
-            if s.harbor != nil { add("Sending help", launch == nil && helo == nil ? "You found them with telephone calls alone." : "They were safe in harbor. The calls would have shown it.", launch == nil ? 20 : 14, 20) }
-            else { let m = [helo, launch].compactMap { $0 }.min(); add("Sending help", said(m, "sent help", "You never sent anyone to look."), fade(m, 25, 120, 20), 20) }
-            plans(22, needed: l.launched != nil && s.found == nil); ending(10)
+            add("Bringing them home", sailScore.text, sailScore.points, 12)
+            if s.harbor != nil { add("Sending help", launch == nil && helo == nil ? "You found them with telephone calls alone." : "They were safe in harbor. The calls would have shown it.", launch == nil ? 18 : 12, 18) }
+            else { let m = [helo, launch].compactMap { $0 }.min(); add("Sending help", said(m, "sent help", "You never sent anyone to look."), fade(m, 25, 120, 18), 18) }
+            plans(18, needed: l.launched != nil && s.found == nil && !s.isLocated); ending(10)
         case .ice:
             // SOURCE: SAR Addendum 4.9: a helicopter is the primary resource for people on drifting ice. Ask when in doubt.
             add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. For people on drifting ice, it comes first."), fade(helo, 4, 35, 34 - lift), 34 - lift); if let aloft { items.append(aloft) }

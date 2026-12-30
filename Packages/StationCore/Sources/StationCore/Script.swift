@@ -3,7 +3,7 @@ import Foundation
 public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
-    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter
+    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -32,6 +32,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .harborOffice: "MANITOWOC HARBOR"
         case .ferry: "WOLVERINE"
         case .charter: "LUCKY COHO"
+        case .windrose: "WINDROSE"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.

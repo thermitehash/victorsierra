@@ -45,6 +45,8 @@ struct Story: Codable, Equatable {
     var early: Double?
     /// Seconds the boat waited at the dock for one.
     var dockWait: Double?
+    /// The aircraft over the overdue sailboat. Added in build 11.
+    var sail: Sail?
     // Ice fishermen
     var breaks = 0.0, off = 0, isTogether = false, inWater: Double?, lost = 0, staged: Double?
 
