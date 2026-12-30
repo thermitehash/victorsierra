@@ -32,7 +32,7 @@ private struct Spot {
         case .ludington: Spot(-34, 18, left: true)
         case .chesapeake: Spot(11, -5)
         case .newEngland: Spot(10, -9)
-        case .florida: Spot(10, 3)
+        case .florida: Spot(13, 3)
         case .pugetSound: Spot(-10, -7, left: true)
         case .iceTug: Spot(18, -40)
         case .guam: Spot(10, 0)
@@ -75,7 +75,7 @@ struct WorldMap: View {
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture { tap($0) }
         .onAppear { if picture == nil { picture = Image(uiImage: Art.load("world", "jpg")) } }
-        .accessibilityIdentifier("world")
+        .accessibilityElement(children: .contain).accessibilityIdentifier("world")       // contain, or every key and label is called "world" too
     }
 
     private var drag: some Gesture {
