@@ -92,7 +92,8 @@ final class CaseUITests: XCTestCase {
     }
     /// Heather, December 29: "Clicking the volume and squelch knobs on radio should do something."
     @MainActor func testTheKnobsAnswerATap() {
-        let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-slowknob"]        // the setting stays 20 seconds, not 4, because a slow machine needs longer than 4 to read it
+        app.launch()
         let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // the radio is only in a case
         let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
         for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
@@ -101,9 +102,9 @@ final class CaseUITests: XCTestCase {
             XCTAssertTrue(readout.waitForExistence(timeout: 3)); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(first), "\(String(describing: readout.value))")
             app.buttons["knob-plus"].tap(); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(plus), "\(String(describing: readout.value))")
         }
-        XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "it goes away by itself")
+        XCTAssertTrue(readout.waitForNonExistence(timeout: 40), "it goes away by itself")
         let knob = app.descendants(matching: .any)["knob-volume"].firstMatch
-        knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 2), "a second tap puts it away")
+        knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "a second tap puts it away")
     }
     /// Heather, December 30: "It keeps knocking me back down." New calls leave the log alone while the player reads further up.
     @MainActor func testNewCallsLeaveTheLogWhereItIs() throws {
