@@ -232,8 +232,7 @@ struct Plot {
             list.append(Label(at: view.point(d, s), gap: 14, title: "DATUM \(Clock.text(g.clock))", second: "Best estimate", color: Ink.black))
         }
         let scene = g.sceneLabel
-        // A plan by the breakwater is small, so the name of the spot makes room for it.
-        if !(model.isPlanning && g.state.kind == .breakwater) { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
+        list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red))
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
@@ -252,7 +251,9 @@ struct Plot {
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
         // and of the printed names.
         let corner = view.point(SeaChart.ludington.corner, s)
-        for n in Art.names where n.zoom <= view.zoom { taken.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
+        var names: [CGRect] = []
+        for n in Art.names where n.zoom <= view.zoom { names.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
+        taken += names
         block(stationSpot, 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
@@ -262,14 +263,22 @@ struct Plot {
         if let left = g.launchCountdown { ready.append(("29500", left, Ink.orange)) }
         for p in g.helperCountdowns { ready.append((p.owner.name, p.seconds, Ink.gray)) }
         for a in g.assetCountdowns { ready.append((a.name, a.seconds, Ink.gray)) }
-        taken += countdowns(&c, s, ready)
+        taken += countdowns(&c, s, ready, names)
+        // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
+        var reaches: [CGFloat] = [0, 16, 34, 56]
+        if model.isPlanning, let d = model.draft {
+            let q = g.groundTrack(g.flown(d)).points.map { view.point($0, s) }, x = q.map(\.x), y = q.map(\.y)
+            if let l = x.min(), let r = x.max(), let t = y.min(), let b = y.max(), r - l < s.width * 0.45 {
+                taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [80, 110, 140, 170]
+            }
+        }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
             let one = c.resolve(Text(l.title).font(.plot(12, bold: true)).kerning(0.3).foregroundColor(l.color)), two = c.resolve(Text(l.second).font(.plot(10.5)).kerning(0.3).foregroundColor(l.color))
             let a = one.measure(in: s), b = two.measure(in: s), w = max(a.width, b.width), h: CGFloat = 25
             var best: (CGRect, CGFloat)?
-            for reach in [l.gap, l.gap + 16, l.gap + 34, l.gap + 56] {
+            for reach in reaches.map({ l.gap + $0 }) {
                 for (dx, dy) in [(1.0, 0.0), (-1, 0), (0.8, -0.8), (0.8, 0.8), (-0.8, -0.8), (-0.8, 0.8), (0, -1), (0, 1)] as [(CGFloat, CGFloat)] {
                     let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
                     let r = CGRect(x: x, y: y, width: w, height: h)
@@ -289,19 +298,22 @@ struct Plot {
     }
     /// A box above the station for each crew getting a boat ready, in that boat's color. When the station is off the chart, they wait
     /// at the edge nearest it. Returns the space they take.
-    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)]) -> [CGRect] {
+    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)], _ names: [CGRect]) -> [CGRect] {
         guard !list.isEmpty else { return [] }
         let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
         let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, isOff = q.x < 0 || q.x > s.width
         // With the station off the side, the boxes go to the top corner, clear of the plan.
-        let foot = isOff ? top + CGFloat(list.count) * step : min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
+        var foot = isOff ? top + CGFloat(list.count) * step : min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
+        // Above the town's printed name, not on it.
+        let hold = foot
+        for n in names where !isOff && n.intersects(CGRect(x: q.x - 95, y: foot - h, width: 190, height: h)) { foot = max(min(foot, n.minY - 3), top + CGFloat(list.count) * step) }
         return list.enumerated().map { i, item in
             let n = Int(item.left.rounded(.up))
             let one = c.resolve(Text("\(item.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
             let w = one.measure(in: s).width + 16, x = min(max(q.x, w / 2 + 64), s.width - w / 2 - 76)       // clear of the camera and the keys
             let r = CGRect(x: x - w / 2, y: foot - h - CGFloat(i) * step, width: w, height: h)
-            if i == 0, foot == q.y - lift, x == q.x {
-                c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(item.color))
+            if i == 0, hold == q.y - lift, x == q.x {
+                c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: hold + 19)) }, with: .color(item.color))
             }
             c.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(item.color)); c.stroke(Path(roundedRect: r, cornerRadius: 4), with: .color(Ink.black.opacity(0.7)), lineWidth: 0.8)
             c.draw(one, at: CGPoint(x: r.midX, y: r.minY + 10)); c.draw(two, at: CGPoint(x: r.midX, y: r.minY + 26))
