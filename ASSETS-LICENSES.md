@@ -11,7 +11,7 @@
 | `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
 | Boat, kayak, station, lighthouse and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
-| App icon | Made for this game. `tools/art/finish.py` | Ours | Yes | Yes |
+| App icon, in standard, dark and tinted versions | Made for this game, with its own rescue boat model. `tools/icon`, `tools/art` | Ours | Yes | Yes |
 | Barlow Semi Condensed | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | DINish | `@fontsource-variable/dinish` 6.0.0, two weights cut out and renamed "DINish VS" | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | IM Fell English (chart lettering; the roman font file is in the app) | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
