@@ -6,7 +6,7 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 | --- | --- | --- |
 | The station is the real Station Ludington, played as if it had a crew. The real one has had none since 2022, and the About page says so | Heather, December 29, 2026: "Use real coast guard station, locations, names, radio call signs, capabilities as possible" | `Script.swift`, `Pages.swift` |
 | The boat is 29500, "two nine" for short | Boats go by their number. No published number for Ludington's boat was found, so this one is invented | `Script.swift` |
-| People, vessels and cases are always fictional, except the car ferry Badger since build 10 | Heather, December 29, 2026: "People should always be fictional" | |
+| People, vessels and cases are always fictional | Heather, December 29, 2026: "People should always be fictional" | |
 | Live is real time. Fast is 60×, and a second press gives 240× | A real search takes hours. Any call drops back to live | `GameModel.swift` |
 | The first case is always the same and gentle. It suggests Victor Sierra first | It teaches the pattern the game is named for | `Truth.swift`, `Weather.swift` |
 | After that, every case gets random weather, season and paddler | Rule 12 | `Weather.swift` |
@@ -120,7 +120,7 @@ Heather, December 29, 2026: "Military times are rarely read as single digits but
 - The two big keys always say REPLY and ORDERS. Everything else is a button on the radio's screen, with back on the left and the way forward on the right.
 - The finest chart pictures cover the whole chart, 20 MB as WebP. The 50 meter shoreline data still sets the closest zoom.
 
-## Build 10: five new cases, the knobs and the Badger
+## Build 10: five new cases, the knobs and the Wolverine
 
 Heather, December 29, 2026: "All five suit ludington. Build all and sort by difficulty."
 
@@ -134,8 +134,8 @@ Heather, December 29, 2026: "All five suit ludington. Build all and sort by diff
 - In the boat that sinks, the raft and one person drift apart, so there are two searches. An order changes which one the plans are for.
 - A case nobody works goes to another station after 11 to 30 hours, and is graded that way.
 - Heather: "Clicking the volume and squelch knobs on radio should do something." A tap shows the setting with a minus and a plus for four seconds. Turning still works. Squelch at 0 or 1 of 10 is open and hisses between calls. Set high, it cuts off weak calls, but their words stay in the log.
-- Heather: "For ludington badger coming in and out should be a special twice daily event. Could cause marine traffic conflict." It uses the real ship's name, because the ship is a neighbor on its public timetable and does nothing wrong. To change it, edit the name in `Ferry.swift` and the two chart labels.
-- The Badger calls before it moves. If your boat or a person in the water is near the entrance, you can ask it to wait, tell 29500 to keep clear, or ask its lookouts to watch. It says no when it is too late or too windy. The review mentions it and never changes points for it.
+- Heather: "For ludington badger coming in and out should be a special twice daily event. Could cause marine traffic conflict." The game's ferry is the Wolverine, a stand-in name Heather agreed to on December 29. It keeps the real ferry's published timetable and route.
+- The Wolverine calls before it moves. If your boat or a person in the water is near the entrance, you can ask it to wait, tell 29500 to keep clear, or ask its lookouts to watch. It says no when it is too late or too windy. The review mentions it and never changes points for it.
 
 ## Planned: tap a chart symbol
 

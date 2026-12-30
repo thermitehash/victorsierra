@@ -78,9 +78,9 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Ice: a helicopter comes first, and a skiff goes only to a known place in waves of 2 feet or less | `Story.swift`, `StoryReview.swift` | SAR Addendum M16130.2D, 4.9. Sheriffs' airboats took people off in Saginaw Bay (2023) and on Lake Erie (2022) | Yes. Whether Mason County could send an airboat, its reach and its times are guesses |
 | Overdue: the first boat out searches along the route the missing boat planned, in a few long lanes out and back | `Game.swift` | SAR Addendum M16130.2D, H.5.1.2 and figure H-35 | Yes. The lane lengths tried are ours |
 | Ice drifts at about 2% of the wind | `CaseKind.swift` | Nansen's rule | From memory |
-| The Badger's timetable: May 14 to October 10, out at 9:00 AM, back at 7:00 PM, and in high summer out again at 8:45 PM and back at 6:30 AM | `Ferry.swift` | [ssbadger.com](https://ssbadger.com/schedule/), 2027 season | Yes. The few dates with other times are left out |
+| The ferry Wolverine is invented. It keeps the timetable of Ludington's real car ferry: May 14 to October 10, out at 9:00 AM, back at 7:00 PM, and in high summer out again at 8:45 PM and back at 6:30 AM | `Ferry.swift` | [ssbadger.com](https://ssbadger.com/schedule/), 2027 season | Yes. The few dates with other times are left out |
 | A small boat must not get in the way of a ship that can only pass inside the channel | `Ferry.swift` | [Inland Rule 9(b), 33 CFR 83.09](https://www.law.cornell.edu/cfr/text/33/83.09): a vessel under 20 meters "shall not impede the passage" of one that can safely navigate only inside the channel | Yes |
-| The Badger's dock position, speeds, notice before it moves, how long it will wait and in what wind | `Ferry.swift` | None found | Guess |
+| The ferry's dock position, speeds, notice before it moves, how long it will wait and in what wind | `Ferry.swift` | None found | Guess |
 | "Reach, throw, row, go" | `Lesson.swift` | [Michigan boating course](https://www.boat-ed.com/michigan/studyGuide/Reach-Throw-Row-or-Go/10102301_130051/) | Yes |
 | Squelch: where it opens, how much it cuts, and how loud its static is | `Knobs.swift` | None found | Guess |
 | An unrecorded call holds the radio at about 170 words a minute | `Script.swift` | None found | Guess |

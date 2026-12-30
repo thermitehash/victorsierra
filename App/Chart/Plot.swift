@@ -49,7 +49,7 @@ struct Plot {
     private func expectedRoute(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
         let r = g.expectedRoute; guard r.count > 1, let a = r.first, let b = r.last else { return }
         c.stroke(path(r, s), with: .color(Ink.black.opacity(0.7)), style: StrokeStyle(lineWidth: 1.1, dash: [8, 5]))
-        // Its name goes where there is room: in view, above the line, and clear of the Badger and the datum.
+        // Its name goes where there is room: in view, above the line, and clear of the Wolverine and the datum.
         var busy: [CGPoint] = []
         if let f = g.ferry?.position { busy.append(view.point(f, s)) }
         if let d = g.datum { busy.append(view.point(d, s)) }
@@ -236,7 +236,7 @@ struct Plot {
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
-        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "BADGER", second: f.note, color: Ink.black)) }
+        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
         for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: Ink.black)) }
         if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }

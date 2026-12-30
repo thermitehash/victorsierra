@@ -2,7 +2,7 @@ import XCTest
 @testable import StationCore
 
 final class FerryTests: XCTestCase {
-    /// Plays a case the same simple way until something has been asked about the Badger, or time runs out.
+    /// Plays a case the same simple way until something has been asked about the Wolverine, or time runs out.
     private static func play(_ seed: UInt64, _ kind: CaseKind, wait: Double = 0, answer: String?, hours: Double = 5, step: Double = 10) -> Game {
         let g = Game(seed: seed, edition: .phone, kind: kind), start = g.clock
         func one(_ s: Double) {
@@ -22,13 +22,13 @@ final class FerryTests: XCTestCase {
     }
     private func play(_ s: UInt64, _ k: CaseKind, wait: Double = 0, answer: String?, hours: Double = 5, step: Double = 10) -> Game { Self.play(s, k, wait: wait, answer: answer, hours: hours, step: step) }
     private func lines(_ g: Game) -> [String] { g.state.messages.map(\.line) }
-    /// The first case where a plain launch meets the Badger and the player is asked about it.
+    /// The first case where a plain launch meets the Wolverine and the player is asked about it.
     private static let met: (seed: UInt64, kind: CaseKind) = {
         for k in [CaseKind.breakwater, .disabled, .sinking, .overdue, .kayak] { for s in 0..<120 {
             let g = Game(seed: UInt64(s), edition: .phone, kind: k); guard g.ferryTimesForTesting.contains(where: { $0 > g.clock + 600 && $0 < g.clock + 5400 }) else { continue }
             if play(UInt64(s), k, answer: "ferryWait").state.messages.contains(where: { ["ferryWaits", "ferryStays", "ferryNoRoom", "ferryNoWind"].contains($0.line) }) { return (UInt64(s), k) }
         } }
-        fatalError("no case meets the Badger")
+        fatalError("no case meets the Wolverine")
     }()
 
     func testTimetable() {
@@ -59,7 +59,7 @@ final class FerryTests: XCTestCase {
             guard seen > 0, !g.isClosed else { continue }
             XCTAssertTrue(lines(g).contains("ferryIn") || lines(g).contains("ferryOut")); return
         }
-        XCTFail("the Badger never came")
+        XCTFail("the Wolverine never came")
     }
     func testAskingItToWaitOpensTheChannel() {
         let (s, k) = Self.met; print("FERRY met", s, k)
@@ -71,7 +71,7 @@ final class FerryTests: XCTestCase {
         XCTAssertFalse(lines(alone).contains("ferryWaits") || lines(alone).contains("ferryStays"))
     }
     func testACrewReadyToLeaveWaitsAtTheDock() {
-        // Launch so that 29500 is ready just as the Badger is in the channel.
+        // Launch so that 29500 is ready just as the Wolverine is in the channel.
         for s in 0..<200 {
             let g = Game(seed: UInt64(s), edition: .phone, kind: .disabled)
             guard let m = g.ferryTimesForTesting.first(where: { $0 > g.clock + 1800 && $0 < g.clock + 5 * 3600 }) else { continue }
@@ -82,7 +82,7 @@ final class FerryTests: XCTestCase {
         XCTFail("no crew ever had to wait")
     }
     func testNothingChangesWhenItIsNotThere() {
-        // A case that closes before the Badger calls has none of it in the save.
+        // A case that closes before the Wolverine calls has none of it in the save.
         let g = Game(seed: 3, edition: .phone, kind: .ice); _ = AutoPlay.run(g); XCTAssertNil(g.state.ferry); XCTAssertEqual(g.review()?.items.map(\.outOf).reduce(0, +), 100)
     }
     func testReplaysTheSameAndSaves() throws {
@@ -101,7 +101,7 @@ final class FerryTests: XCTestCase {
     func testReviewStillAddsUp() throws {
         let (s, k) = Self.met, g = play(s, k, answer: "ferryWait", hours: 1); if !g.isClosed { g.close(.relieved) }
         let r = try XCTUnwrap(g.review()); XCTAssertEqual(r.items.map(\.outOf).reduce(0, +), 100); XCTAssertEqual(r.score, g.gradedReview()?.score)
-        if g.state.ferry?.agreed == true { XCTAssertTrue(r.items.last!.note.contains("Badger waited")) }
+        if g.state.ferry?.agreed == true { XCTAssertTrue(r.items.last!.note.contains("Wolverine waited")) }
     }
     func testWords() {
         for l in Script.ferryLines { XCTAssertNil(l.template.range(of: "coast guard|uscg|—", options: [.regularExpression, .caseInsensitive]), l.id) }
