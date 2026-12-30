@@ -375,10 +375,12 @@ struct Plot {
         for i in Int((a.x / step).rounded(.down))...Int((b.x / step).rounded(.up)) { for j in Int((a.y / step).rounded(.down))...Int((b.y / step).rounded(.up)) {
             let p = Vec((Double(i) + (j % 2 == 0 ? 0.25 : 0.75)) * step, (Double(j) + 0.5) * step); if SeaChart.now.isWater(p) { spots.append(p) }
         } }
-        let flood = Vec.polar(Coast.now.floodToward, 1)
+        // They step aside for the printed names, and for what the station has marked.
+        let names = printedNames(s).map { $0.insetBy(dx: -9, dy: -7) }, flood = Vec.polar(Coast.now.floodToward, 1)
         for (p, v) in zip(spots, g.currents(at: spots)) {
             let knots = v.length / Unit.knot; guard knots > 0.15 else { continue }
             let u = CGVector(dx: v.x / v.length, dy: -v.y / v.length), long = CGFloat(9 + 11 * min(knots, 3)), m = view.point(p, s), n = CGVector(dx: -u.dy, dy: u.dx)
+            if names.contains(where: { $0.contains(m) || $0.contains(CGPoint(x: m.x + u.dx * long / 2, y: m.y + u.dy * long / 2)) || $0.contains(CGPoint(x: m.x - u.dx * long / 2, y: m.y - u.dy * long / 2)) }) { continue }
             func at(_ along: CGFloat, _ off: CGFloat) -> CGPoint { CGPoint(x: m.x + u.dx * along + n.dx * off, y: m.y + u.dy * along + n.dy * off) }
             var line = Path(); line.move(to: at(-long / 2, 0)); line.addLine(to: at(long / 2, 0)); line.move(to: at(long / 2 - 4.5, -2.6)); line.addLine(to: at(long / 2, 0)); line.addLine(to: at(long / 2 - 4.5, 2.6))
             if v.x * flood.x + v.y * flood.y > 0 { for k in 0..<2 { line.move(to: at(-long / 2 + CGFloat(k) * 3.2, 0)); line.addLine(to: at(-long / 2 - 3 + CGFloat(k) * 3.2, 3)) } }
@@ -416,7 +418,7 @@ struct Plot {
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
-        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat], isKayak = (g.state.kind ?? .kayak) == .kayak
+        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
         for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }

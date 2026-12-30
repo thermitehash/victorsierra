@@ -702,7 +702,7 @@ final class GameModel {
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if g.state.prompt != nil { g.reply(0) }
-                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
+                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .request1, .request2] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
                     if o != .helicopter || kind != .disabled && (kind != .overdue || g.clock > g.state.opened + 1500) { g.perform(o) }
                 }
                 if stage != "plan", g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
