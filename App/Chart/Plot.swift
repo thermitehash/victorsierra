@@ -280,6 +280,7 @@ struct Plot {
         func block(at q: CGPoint, _ w: CGFloat, _ h: CGFloat) { taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
+        if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
         block(at: stationSpot(s), 56, 44); block(g.kayak.position, 30, 30)
@@ -372,7 +373,7 @@ struct Plot {
     private func stationSpot(_ s: CGSize) -> CGPoint {
         guard Coast.now.id == .marquette else { return view.point(Place.station + Vec(257, 33) + Vec(843, 27) * far, s) }
         let q = view.point(Place.station + Vec(-900, 500), s), l = lightSpot(s)
-        return CGPoint(x: min(q.x, l.x - 26), y: min(q.y, l.y - 14))
+        return CGPoint(x: min(q.x, l.x - 40), y: min(q.y, l.y - 14))
     }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse

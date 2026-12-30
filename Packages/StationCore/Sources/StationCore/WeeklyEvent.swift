@@ -33,7 +33,7 @@ public struct WeeklyEvent: Equatable, Sendable {
     var pick: Int { ((week % 7) + 7) % 7 }
     /// "July 2021", when the weather was recorded.
     public var recorded: String { "\(Self.months[record.month - 1]) \(record.year)" }
-    private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     /// The date of the weather.
     var date: (month: Int, day: Int, year: Int) {
         // Weeks are all inside May to October, so only those month lengths matter.

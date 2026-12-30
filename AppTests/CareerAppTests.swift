@@ -24,6 +24,7 @@ final class CareerAppTests: XCTestCase {
         var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertEqual(v.detail, .none)
         // No symbol touches another, so each can be seen and tapped.
         let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(week: 0).latitude, longitude: WeeklyEvent.on(week: 0).longitude), s), zoom: v.zoom)]
+            + SpecialEvent.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
         for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
         // Spreading two fingers adds a line at a time.
         for d in [WorldView.Detail.name, .rank, .work] { v.zoom(by: 1.7, about: CGPoint(x: 261, y: 184), s); XCTAssertEqual(v.detail, d) }
@@ -96,7 +97,7 @@ final class CareerAppTests: XCTestCase {
         let again = GameModel(store: s, arguments: []); XCTAssertEqual(again.eventWeek, d); XCTAssertEqual(again.game!.state.messages, there); XCTAssertTrue(again.careerCaseWaits)
         again.playCareer(); XCTAssertFalse(again.isEvent); XCTAssertEqual(again.game!.state.messages, mine)
         again.playEvent(d); XCTAssertEqual(again.game!.state.messages, there)
-        finish(again); XCTAssertEqual(again.screen, .career(.event)); XCTAssertTrue(again.hasCase, "back to the station's own case"); XCTAssertEqual(again.game!.state.messages, mine)
+        finish(again); XCTAssertEqual(again.screen, .career(.year(EventLog.year(ofWeek: d))), "it shows the new flag"); XCTAssertTrue(again.yearShown!.weeks.contains(d)); XCTAssertTrue(again.hasCase, "back to the station's own case"); XCTAssertEqual(again.game!.state.messages, mine)
         guard case .done(let n) = again.status(of: d) else { return XCTFail("the week is scored") }
         XCTAssertEqual(again.eventLog[d]?.score, n); XCTAssertEqual(again.eventLog.unsent(now: d), n); XCTAssertTrue(again.career.records.isEmpty, "events don't go on the record"); XCTAssertTrue(again.service.marks.isEmpty)
         // One play: not again this week, not after clearing everything.
@@ -106,6 +107,30 @@ final class CareerAppTests: XCTestCase {
     func testPastWeeksAreForPractice() {
         let m = GameModel(store: store(), arguments: []), d = m.thisWeek - 1; XCTAssertFalse(m.canPlay(m.thisWeek + 1))
         m.playEvent(d); XCTAssertEqual(m.play, .event(week: d, isScored: false)); finish(m); XCTAssertNil(m.eventLog[d]); XCTAssertTrue(m.canPlay(d))
+    }
+    /// Testers can play the week's case as often as they like. It never touches the one scored play.
+    func testTestPlaysAreKeptApart() {
+        let m = GameModel(store: store(), arguments: []), d = m.thisWeek; XCTAssertTrue(AppInfo.isForTesting)
+        for _ in 1...2 { m.playEvent(d, isTest: true); XCTAssertEqual(m.play, .event(week: d, isScored: false)); finish(m); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.status(of: d), .ready); XCTAssertNil(m.eventLog.unsent(now: d)) }
+        // A test left open doesn't turn into the scored play, and the scored play is never pushed aside.
+        m.playEvent(d, isTest: true); m.leave(); m.playEvent(d); XCTAssertEqual(m.play, .event(week: d, isScored: true)); m.perform(.launch); let mine = m.game!.state.messages; m.leave()
+        XCTAssertFalse(m.canPractice); m.playEvent(d, isTest: true); m.playEvent(d - 1); m.playEvent(d); XCTAssertEqual(m.game!.state.messages, mine); XCTAssertEqual(m.play, .event(week: d, isScored: true))
+        finish(m); XCTAssertEqual(m.eventLog.year(m.thisYear, now: d).weeks, [d]); m.playEvent(d); XCTAssertFalse(m.isEvent); m.playEvent(d, isTest: true); XCTAssertEqual(m.play, .event(week: d, isScored: false), "still open to testers")
+    }
+    func testEveryFlagHasItsPicture() {
+        XCTAssertEqual(YearArt.flags.count, SignalFlag.all.count); XCTAssertEqual(YearArt.flat.count, SignalFlag.all.count)
+        let window = CGRect(origin: .zero, size: YearArt.size); for f in YearArt.flags { XCTAssertTrue(window.contains(f.at)) }
+        XCTAssertEqual(YearArt.nations.count, 192); XCTAssertNotNil(YearArt.nations["us"]); for r in [nil, "US", "CA", "AF", "PR", "001"] as [String?] { XCTAssertNotNil(YearArt.masthead(r)) }
+        // The goals match where the picture's line of flags reaches: the seventeenth is the last one forward of the mast.
+        let mast = YearArt.flags[16].at.midY; XCTAssertEqual(YearArt.flags.map(\.at.midY).min()!, mast, accuracy: 25)
+        let ship = Art.load("year-ship", "jpg").size; XCTAssertEqual(ship.width / ship.height, YearArt.size.width / YearArt.size.height, accuracy: 0.01)
+    }
+    func testTheSharedPictureTellsOnlyTheYear() throws {
+        let y = EventYear(year: 2027, weeks: Array(0..<14), left: 38), p = YearPicture(year: y, inARow: 5, rank: Rank.juniorLieutenant.name)
+        let i = try XCTUnwrap(UIImage(data: p.jpeg())); XCTAssertEqual(i.size, YearPicture.size)
+        XCTAssertTrue(p.words.contains("14 of 40 flags")); XCTAssertEqual(p.words.contains("http"), AppInfo.gameLink != nil)
+        for w in ["Coast Guard", "USCG", "died", "score"] { XCTAssertFalse(p.words.localizedCaseInsensitiveContains(w)) }
+        let a = XCTAttachment(image: i); a.lifetime = .keepAlways; add(a)
     }
     /// Heather: "Make updates not clear progress." A file with one part this build can't read keeps the rest, and the file itself.
     func testRankAndEventsSurviveABadPart() throws {

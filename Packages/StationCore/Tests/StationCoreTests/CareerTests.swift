@@ -130,4 +130,39 @@ final class WeeklyEventTests: XCTestCase {
         var other = EventLog(); _ = other.start(101, now: 101); other.finish(101, score: 1, now: 101); _ = other.start(102, now: 102); other.finish(102, score: 55, now: 102); _ = l.start(102, now: 102)
         let both = l.adding(other); XCTAssertEqual(both.tries.map(\.week), [100, 101, 102]); XCTAssertEqual(both.tries.map(\.score), [80, 90, 55]); XCTAssertEqual(l.adding(l), l)
     }
+    // MARK: Special events and the year
+
+    private func day(_ t: String) -> Int { SpecialEvent.dayNumber(t)! }
+    func testSpecialEventsKeepToTheirDates() {
+        func event(_ o: SpecialEvent.Opens, built: Bool = true) -> SpecialEvent { SpecialEvent(id: .novemberStorm, name: "", place: "", latitude: 0, longitude: 0, opens: o, isBuilt: built) }
+        let storm = event(.yearly(month: 11, day: 10))
+        for (monday, sunday) in [("2026-11-09", "2026-11-15"), ("2027-11-08", "2027-11-14"), ("2030-11-04", "2030-11-10")] {
+            for d in [monday, sunday] { XCTAssertTrue(storm.isOpen(day(d), isTestCopy: false), d) }
+            for d in [day(monday) - 1, day(sunday) + 1] { XCTAssertFalse(storm.isOpen(d, isTestCopy: false)); XCTAssertTrue(storm.isOpen(d, isTestCopy: true), "testers can always play") }
+        }
+        // A yearly date beside New Year opens for one week a year.
+        let newYear = event(.yearly(month: 1, day: 1)), start = day("2026-01-05"); XCTAssertEqual(Set((start..<start + 7 * 260).filter(newYear.isInSeason).map { WeeklyEvent.week(day: $0) }).count, 4, "2027 to 2030")
+        let once = event(.between("2027-06-01", "2027-06-03")); XCTAssertEqual((day("2027-05-20")...day("2027-06-20")).filter(once.isInSeason), Array(day("2027-06-01")...day("2027-06-03")))
+        XCTAssertFalse(event(.between("soon", "later")).isInSeason(day("2027-06-01"))); XCTAssertTrue(event(.always).isInSeason(0))
+        XCTAssertEqual(storm.season, "Every year, the week of November 10"); XCTAssertEqual(once.season, "June 1, 2027 to June 3, 2027")
+        // What isn't built can't be opened, and players never see it.
+        XCTAssertFalse(event(.always, built: false).isOpen(0, isTestCopy: true)); XCTAssertTrue(SpecialEvent.onMap(isTestCopy: false).allSatisfy(\.isBuilt)); XCTAssertEqual(SpecialEvent.onMap(isTestCopy: true).count, SpecialEvent.all.count)
+        XCTAssertEqual(Set(SpecialEvent.all.map(\.id)), Set(SpecialEvent.ID.allCases))
+        for e in SpecialEvent.all { if case .between(let a, let b) = e.opens { XCTAssertNotNil(SpecialEvent.dayNumber(a)); XCTAssertNotNil(SpecialEvent.dayNumber(b)) } }
+    }
+    func testEachWeekHoistsAFlag() {
+        XCTAssertEqual(SignalFlag.all.count, 40); XCTAssertEqual(Set(SignalFlag.all.map(\.id)).count, 40); XCTAssertEqual(EventYear.goals.last?.flags, 40)
+        let first = WeeklyEvent.week(day: day("2027-01-04")); XCTAssertEqual(EventLog.year(ofWeek: first), 2027); XCTAssertEqual(EventLog.year(ofWeek: first - 1), 2026, "December 28 to January 3")
+        var l = EventLog(); XCTAssertEqual(l.year(2027, now: first).left, 52); XCTAssertNil(l.year(2027, now: first).newest); XCTAssertEqual(l.years(now: first), [2027]); XCTAssertEqual(l.inARow(now: first), 0)
+        func play(_ w: Int, _ score: Int) { _ = l.start(w, now: w); l.finish(w, score: score, now: w) }
+        // A poor score earns the same flag, and a case still open earns none yet.
+        play(first - 1, 90); play(first, 0); play(first + 1, 100); _ = l.start(first + 2, now: first + 2)
+        var y = l.year(2027, now: first + 2); XCTAssertEqual(y.flags.map(\.name), ["Alfa", "Bravo"]); XCTAssertEqual(y.next?.name, "Charlie"); XCTAssertEqual(y.left, 50); XCTAssertEqual(y.goal?.name, "Gun")
+        XCTAssertEqual(l.inARow(now: first + 2), 3, "this week can still be played"); XCTAssertEqual(l.inARow(now: first + 3), 0); XCTAssertEqual(l.years(now: first + 2), [2027, 2026])
+        XCTAssertEqual(l.year(2026, now: first + 2), EventYear(year: 2026, weeks: [first - 1], left: 0))
+        // Twelve weeks can be missed.
+        l.finish(first + 2, score: 5, now: first + 3); for w in 15..<52 { play(first + w, 50) }
+        y = l.year(2027, now: first + 51); XCTAssertTrue(y.isDressed); XCTAssertNil(y.next); XCTAssertNil(y.goal); XCTAssertEqual(y.newest?.name, "Answering pennant"); XCTAssertEqual(y.left, 0)
+        play(first + 52, 50); XCTAssertEqual(l.year(2028, now: first + 52).flags.map(\.name), ["Alfa"], "a new year starts a new line")
+    }
 }

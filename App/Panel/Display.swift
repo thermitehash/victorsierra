@@ -25,7 +25,7 @@ struct Display: View {
             case .record: title("CASE RECORD"); RecordView(tone: tone)
             case .settings: title("SETTINGS"); SettingsView(tone: tone)
             case .about: title("ABOUT"); AboutView(tone: tone)
-            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. Scored tries at the daily cases stay used. It can't be undone.")
+            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. Weekly cases you have played stay played, and their flags stay. It can't be undone.")
             }
             Spacer(minLength: 0)
             SoftKeys(tone: tone)

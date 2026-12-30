@@ -138,3 +138,9 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Who works with Station Marquette | Sector Northern Great Lakes, Marquette County Central Dispatch, the sheriff's marine crew | [Station Marquette](https://www.atlanticarea.uscg.mil/), [WNMU-FM on the dispatch center](https://www.wnmufm.org/), [Mining Journal, July 2021, on a kayaker search](https://www.miningjournal.net/) | Yes |
 | What Marquette's lights look like | Red square tower, and a white tower at the breakwater's end | Coast Pilot 6, chapter 13 | Yes |
 | The model of Marquette Harbor Light | Square red brick tower, 40 feet, white lantern, on a two-story house | [History office](https://www.history.uscg.mil/Browse-by-Topic/Assets/Land/All/Article/1962179/marquette-harbor-lighthouse/), [Wikipedia](https://en.wikipedia.org/wiki/Marquette_Harbor_Light) for the height and lantern | Yes. The gray roof and the side the tower stands on are guesses |
+
+### Dressing ship and the signal flags
+
+- Flag designs, names and meanings: [NGA Pub. 102, International Code of Signals](https://www.dco.uscg.mil/Portals/9/NMC/pdfs/examinations/Pub102_2020.pdf), pages 8, 17, 18 and 21. The meanings are shortened.
+- Flags at the masthead: [NTP 13(B), Flags, Pennants and Customs](https://www.ushistory.org/BETSY/images/ntp13b.pdf). Paragraph 602: a dressed ship flies the national ensign at the flagstaff and at each masthead. Paragraph 603: when a foreign nation is honored, its ensign takes the place of the US ensign at the main, or at the masthead of a ship with one mast. Paragraph 702: only ships that are not underway dress, so ours lies still.
+- The cutter's length, beam, draft, flight deck and layout: [Legend-class cutter](https://en.wikipedia.org/wiki/Legend-class_cutter). GUESS: heights, the shape of the deckhouse and all small fittings.

@@ -12,8 +12,12 @@ struct CareerPages: View {
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
+        case .special(let id): head("SPECIAL EVENT", nil); SpecialPage(event: .byID(id), tone: tone)
+        case .year(let y): head(y == model.thisYear ? "YOUR YEAR" : "YOUR YEAR, \(y)", flags(y)); YearPage(year: y, tone: tone)
+        case .flags(let y): head("FLAGS EARNED", flags(y)); FlagsPage(year: y, tone: tone)
         }
     }
+    private func flags(_ y: Int) -> String { "\(model.eventLog.year(y, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags" }
     private func head(_ t: String, _ side: String?) -> some View {
         VStack(spacing: 5) {
             HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let side { Text(side).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true)).lineLimit(1)
@@ -23,7 +27,7 @@ struct CareerPages: View {
 }
 
 /// Fades the last lines and flashes the scroll bar, so it shows when there is more to read below.
-private struct MoreBelow: ViewModifier {
+struct MoreBelow: ViewModifier {
     func body(content: Content) -> some View {
         content.contentMargins(.bottom, 14, for: .scrollContent).scrollIndicatorsFlash(onAppear: true)
             .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) })
@@ -60,6 +64,7 @@ private struct Hub: View {
                 Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
                 Row(title: "This week: \(model.event.name)", note: note(model.status(of: model.thisWeek)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
+                Row(title: "Your year: \(model.eventLog.year(model.thisYear, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags", note: "Every weekly case you finish adds a flag.", tone: tone, id: "hub-year") { model.screen = .career(.year(model.thisYear)) }
                 Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
@@ -178,8 +183,11 @@ private struct EventPage: View {
                     Text(says(model.status(of: e.week))).font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
                     if case .done(let n) = model.status(of: e.week) { Spacer(minLength: 8); Text("\(n)").font(.radio(28, bold: true)).accessibilityLabel("\(n) of 100") }
                 }
-                Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Events don't count for promotion.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
-                Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + "For practice, not scored", tone: tone, id: "event-last") { model.playEvent(last) }
+                Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Finishing it adds a flag to your year. Events don't count for promotion. Last week's case is below, for practice.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) }
+                if AppInfo.isForTesting {
+                    Row(title: "Test this week's case", note: model.canPractice ? "Test copies only. Not scored, and your one play stays." : "Finish this week's case first", tone: tone, id: "event-test", enabled: model.canPractice) { model.playEvent(e.week, isTest: true) }
+                }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
     }
@@ -209,6 +217,11 @@ extension GameModel {
             case .open: return [back(.career(.map)), CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: service.mayMove) { self.move(to: x) }]
             default: return [back(.career(.map))]
             }
+        case .special: return [back(.career(.map))]
+        case .year(let y):
+            return [back(.career(y == thisYear ? .map : .year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
+                + (y == thisYear && canPlay(thisWeek) ? [CareerKey(id: "go", title: "PLAY", main: true) { self.screen = .career(.event) }] : [])
+        case .flags(let y): return [back(.career(.year(y)))]
         case .event:
             let s = status(of: thisWeek)
             return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]

@@ -188,8 +188,12 @@ Things to tell me:
 2. Tap a few places. Is it clear which are open, locked, or coming later?
 3. Finish six cases. The board should write to you. Is the letter fair, and does it say what to do next?
 4. Open This week. It is at Marquette on Lake Superior. Play the week's case, leave the app halfway, and come back. You get one play. Does the chart look right, and does anyone on the radio still mention Ludington?
-5. After the day changes, replay yesterday's case. It should not change your score.
+5. Scroll down on the event page. **Replay last week's case** and **Test this week's case** can be played as often as you like. Neither should change your score, use up your one play or add a flag.
 6. Tap SCORES. Game Center should ask you to sign in only then.
 7. Does six cases to a service year feel right?
 8. Your insignia is beside your rank, and a promotion letter shows the new one. Are they clear at that size, by day and at night?
 9. Tap the graduation cap on the world map. The instructor explains promotion, insignia, postings and the event. BACK should return you to the same page.
+10. Tap **Your year**. Your ship should fly one flag for every weekly case you finished, whatever the score. Tap FLAGS to read what each one says at sea.
+11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region.
+12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
+13. The purple pennant on Lake Superior is the November storm. It is only in test copies and says it is still being made.

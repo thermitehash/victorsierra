@@ -17,3 +17,5 @@
 | IM Fell English (chart lettering; the roman font file is in the app) | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | Voices | Designed for this game with [ElevenLabs](https://elevenlabs.io) on a paid plan, December 28, 2026. No real person was copied | [ElevenLabs terms: clips made on a paid plan keep a commercial license](https://elevenlabs.io/docs/help-center/account/general/what-happens-to-my-content-after-my-subscription-ends) | Yes | Kept in the private repository |
 | Static, fading and squelch | Computed as the game runs. `RadioSound.swift` | Ours | Yes | Yes |
+| The ship and signal flags of the yearly screen | Modeled and drawn for this game. `tools/flags` | Ours | Yes | Yes |
+| National flags at the masthead | `flag-icons` 7.10.0 (npm), bent and shaded by `tools/flags/nations.py` | MIT License, Copyright (c) 2013 Panayiotis Lipiridis | Yes | Yes |

@@ -184,6 +184,8 @@ struct AboutView: View {
                 Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model, and NOAA daily sea surface temperature for Lake Superior. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Weather of the weekly events: NOAA Integrated Surface Database.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
+                Text("FLAGS").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
+                Text("National flags: flag-icons, MIT License, copyright 2013 Panayiotis Lipiridis. Signal flags: NGA Pub. 102.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Barlow, DINish and IM Fell, under the SIL Open Font License.")
             }.font(.radio(13.5)).padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)

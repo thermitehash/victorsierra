@@ -2,7 +2,7 @@ import Foundation
 import StationCore
 
 /// The pages about the player's career. The world map takes the chart's place on all of them.
-enum CareerPage: Equatable { case map, posting(Posting.ID), service, letter(Int), event }
+enum CareerPage: Equatable { case map, posting(Posting.ID), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
 
 /// Which kind of case is being played.
 enum Play: Codable, Equatable {
@@ -50,19 +50,29 @@ extension GameModel {
             store.save(career); store.clearEvent(); sendScores()
         }
     }
-    /// Where to go once the review is put away.
-    var afterReview: Screen { isEvent ? .career(.event) : career.unread.map { .career(.letter($0)) } ?? .home }
+    /// Where to go once the review is put away. A scored event shows the flag it earned.
+    var afterReview: Screen {
+        if case .event(let w, let isScored) = play { return .career(isScored ? .year(EventLog.year(ofWeek: w)) : .event) }
+        return career.unread.map { .career(.letter($0)) } ?? .home
+    }
+    var thisYear: Int { EventLog.year(ofWeek: thisWeek) }
+    /// The year of flags on the screen, if a yearly page is open.
+    var yearShown: EventYear? { switch careerPage { case .year(let y), .flags(let y): eventLog.year(y, now: thisWeek); default: nil } }
 
     func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
-    func playEvent(_ week: Int) {
+    /// Only one event case is kept at a time, so practice waits until this week's one play is finished.
+    var canPractice: Bool { status(of: thisWeek) != .playing }
+    /// `isTest` is for test copies only: this week's case as often as the tester likes, without using the one play, a score or a flag.
+    func playEvent(_ week: Int, isTest: Bool = false) {
         refreshDay()
-        guard canPlay(week) else { return }
-        if eventWeek == week, review == nil { continueCase(); return }
+        let isScored = week == thisWeek && !isTest
+        guard isScored ? canPlay(week) : canPractice && (status(of: week) == .replay || (isTest && AppInfo.isForTesting && week == thisWeek)) else { return }
+        let wanted = Play.event(week: week, isScored: isScored)
+        if play == wanted, game != nil, review == nil { continueCase(); return }
         save()
-        if let e = store.loadEvent(), case .event(week: week, isScored: let scored) = e.play, scored == (week == thisWeek) { open(Game(state: e.state), as: e.play); return }
-        let isScored = week == thisWeek
+        if let e = store.loadEvent(), e.play == wanted { open(Game(state: e.state), as: e.play); return }
         // A play whose save was lost starts again from its first call.
-        if status(of: week) == .ready { var e = eventLog; _ = e.start(week, now: thisWeek); career.events = e; store.save(career) }
+        if isScored, status(of: week) == .ready { var e = eventLog; _ = e.start(week, now: thisWeek); career.events = e; store.save(career) }
         begin(WeeklyEvent.on(week: week).game(), as: .event(week: week, isScored: isScored))
     }
     /// Goes back to the station's own cases.
@@ -95,7 +105,7 @@ extension GameModel {
         }
         var s = ServiceRecord()
         switch name {
-        case "map", "mapnight", "mapclose", "service", "posting", "event", "eventdone", "maplessons", "maplesson":
+        case "map", "mapnight", "mapclose", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
         case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
@@ -104,8 +114,15 @@ extension GameModel {
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
-        if name == "mapnight" { settings.chart = .night }
+        if name == "mapnight" || name == "yearnight" { settings.chart = .night }
         if name.hasPrefix("event") { var e = EventLog(); for (w, n) in [(thisWeek - 1, 78), (thisWeek, 91)] where w < thisWeek || name == "eventdone" { _ = e.start(w, now: w); e.finish(w, score: n, now: w) }; career.events = e }
+        if name.hasPrefix("year") || name == "flags" {
+            // Weeks of this year that a player might have taken part in.
+            var e = EventLog(); let n = name == "yearfull" ? 40 : name == "yearnew" ? 0 : 14
+            for w in (thisWeek - 60...thisWeek).filter({ EventLog.year(ofWeek: $0) == thisYear }).suffix(n) { _ = e.start(w, now: w); e.finish(w, score: 70, now: w) }
+            career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
+        }
+        if name == "special" { screen = .career(.special(.novemberStorm)); return true }
         screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted"].contains(name) ? .letter(6) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true

@@ -54,13 +54,16 @@ struct Spot {
         case .largeCutter: Spot(-12, 9, left: true)
         }
     }
+    static func of(_ id: SpecialEvent.ID) -> Spot {
+        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: -1, height: -17)) }
+    }
     static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? 1 : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
 
 /// The marks on the world map. The shape says what it is, and the color repeats it.
 enum WorldMark: CaseIterable {
-    case station, ship, final, event
+    case station, ship, final, event, special
     static let radius: CGFloat = 6.5
     init(_ p: Posting) { self = p.isFinal ? .final : p.isShip ? .ship : .station }
     var ink: Color {
@@ -69,6 +72,7 @@ enum WorldMark: CaseIterable {
         case .ship: Color(red: 0.0, green: 0.40, blue: 0.38)
         case .final: Color(red: 0.55, green: 0.36, blue: 0.0)
         case .event: Color(red: 0.70, green: 0.14, blue: 0.435)
+        case .special: Color(red: 0.36, green: 0.20, blue: 0.62)
         }
     }
     /// Drawn round zero.
@@ -80,6 +84,7 @@ enum WorldMark: CaseIterable {
         case .ship: return shape([(0, -1), (0.95, 0.75), (-0.95, 0.75)])
         case .final: return shape((0..<10).map { (i: Int) -> (CGFloat, CGFloat) in let a = CGFloat(i) * .pi / 5, d: CGFloat = i % 2 == 0 ? 1.2 : 0.55; return (sin(a) * d, -cos(a) * d) })
         case .event: return shape([(0, -1.15), (1.15, 0), (0, 1.15), (-1.15, 0)])
+        case .special: return shape([(-0.8, 1.2), (-0.8, -1.2), (1.2, -0.5), (-0.35, 0.2), (-0.35, 1.2)])       // a storm pennant on its staff
         }
     }
 }
@@ -104,16 +109,21 @@ struct WorldMap: View {
             Self.paper
             if let picture { picture.resizable().frame(width: WorldView.art.width * k, height: WorldView.art.height * k).offset(x: o.x, y: o.y).accessibilityHidden(true) }
             event
+            ForEach(specials, content: special)
             ForEach(Posting.all) { posting($0) }
             if view.detail == .none { legend.transition(.opacity) }
             if night { Lamp(size: size, full: full) }
-            if model.careerPage != nil, ![.lesson, .lessons].contains(model.screen) { instructor }
+            if model.careerPage != nil, ![.lesson, .lessons].contains(model.screen) { InstructorKey(width: size.width) }
         }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped().contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture { tap($0) }
         .accessibilityZoomAction { a in withAnimation(.easeInOut(duration: 0.3)) { view.zoom(by: a.direction == .zoomIn ? 1.7 : 1 / 1.7, about: CGPoint(x: size.width / 2, y: size.height / 2), size) } }
-        .onAppear { if picture == nil { picture = Image(uiImage: Art.load("world", "jpg")) } }
+        .onAppear { if picture == nil { picture = Image(uiImage: Art.load("world", "jpg")) }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("mapclose") { view.zoom(by: 3, about: CGPoint(x: size.width * 0.74, y: size.height * 0.4), size) }      // for the automatic pictures
+            #endif
+        }
         .accessibilityElement(children: .contain).accessibilityIdentifier("world")       // contain, or every key and label is called "world" too
     }
 
@@ -128,16 +138,14 @@ struct WorldMap: View {
     private var pinch: some Gesture {
         MagnifyGesture().onChanged { g in let start = pinchFrom ?? view; pinchFrom = start; var v = start; v.zoom(by: g.magnification, about: g.startLocation, size); view = v }.onEnded { _ in pinchFrom = nil }
     }
-    /// The same key as on the case chart, in the same corner.
-    private var instructor: some View {
-        Button { model.openLessons() } label: { Image(systemName: "graduationcap.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(0.85)).frame(width: 40, height: 40) }
-            .buttonStyle(Pressed(corner: 8))
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.09, blue: 0.095)).shadow(color: .black.opacity(0.35), radius: 3, x: 1, y: 2))
-            .frame(width: 44, height: 44).accessibilityLabel("Ask your instructor").accessibilityIdentifier("world-instructor")
-            .padding(.top, 14).frame(width: size.width - 10, alignment: .trailing)
-    }
-
     // MARK: Markers
+
+    private var specials: [SpecialEvent] { SpecialEvent.onMap(isTestCopy: AppInfo.isForTesting) }
+    private func marker(_ e: SpecialEvent) -> CGPoint { Spot.of(e.id).place(view.point(WorldView.pixel(latitude: e.latitude, longitude: e.longitude), size), zoom: view.zoom) }
+    private func special(_ e: SpecialEvent) -> some View {
+        let isOpen = e.isOpen(model.today, isTestCopy: AppInfo.isForTesting), note = !e.isBuilt ? "Still being made" : isOpen ? "Open now" : "Closed"
+        return mark(.special, isPale: !isOpen, isChosen: model.careerPage == .special(e.id), lines: [e.name, note, e.season], Spot.of(e.id), marker(e), id: "special-\(e.id.rawValue)", spoken: "Special event, \(e.name), \(e.place). \(note)") { model.openCareer(.special(e.id)) }
+    }
 
     private var chosen: Posting.ID? { if case .posting(let id) = model.careerPage { id } else { nil } }
     private var onEvent: Bool { model.careerPage == .event }
@@ -192,7 +200,7 @@ struct WorldMap: View {
     /// What the symbols mean, while they have no names beside them.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 3) {
-            row(.station, "You are here", isHere: true); row(.station, "Station"); row(.ship, "Ship"); row(.final, "Final posting"); row(.event, "This week's event"); row(.station, "Pale: locked", isPale: true)
+            row(.station, "You are here", isHere: true); row(.station, "Station"); row(.ship, "Ship"); row(.final, "Final posting"); row(.event, "This week's event"); if !specials.isEmpty { row(.special, "Special event") }; row(.station, "Pale: locked", isPale: true)
         }
         .padding(.horizontal, 7).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 4).fill(Self.paper.opacity(0.88)))
         .padding(.leading, 62).padding(.bottom, 22).frame(width: size.width, height: size.height, alignment: .bottomLeading)
@@ -203,14 +211,14 @@ struct WorldMap: View {
     }
     /// A tap counts for the nearest marker.
     private func tap(_ q: CGPoint) {
-        let all = Posting.all.map { (CareerPage.posting($0.id), marker($0.id)) } + [(.event, eventMarker)]
+        let all = Posting.all.map { (CareerPage.posting($0.id), marker($0.id)) } + [(.event, eventMarker)] + specials.map { (.special($0.id), marker($0)) }
         guard let near = all.map({ ($0.0, hypot($0.1.x - q.x, $0.1.y - q.y)) }).min(by: { $0.1 < $1.1 }), near.1 < 24 else { return }
         model.openCareer(near.0)
     }
 }
 
 /// The desk lamp over the map at night, the same as over the chart.
-private struct Lamp: View {
+struct Lamp: View {
     let size: CGSize, full: CGSize
     var body: some View {
         RadialGradient(stops: [.init(color: Color(red: 0.86, green: 0.70, blue: 0.56), location: 0), .init(color: Color(red: 0.66, green: 0.56, blue: 0.50), location: 0.42), .init(color: Color(red: 0.33, green: 0.34, blue: 0.40), location: 1)],
@@ -218,3 +226,16 @@ private struct Lamp: View {
     }
 }
 extension Posting { var mapName: String { id == .columbiaBar ? "Cape Disappointment" : name } }
+
+/// The same key as on the case chart, in the same corner.
+struct InstructorKey: View {
+    let width: CGFloat
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        Button { model.openLessons() } label: { Image(systemName: "graduationcap.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(0.85)).frame(width: 40, height: 40) }
+            .buttonStyle(Pressed(corner: 8))
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.09, blue: 0.095)).shadow(color: .black.opacity(0.35), radius: 3, x: 1, y: 2))
+            .frame(width: 44, height: 44).accessibilityLabel("Ask your instructor").accessibilityIdentifier("world-instructor")
+            .padding(.top, 14).frame(width: width - 10, alignment: .trailing)
+    }
+}
