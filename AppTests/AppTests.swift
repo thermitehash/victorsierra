@@ -345,7 +345,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(Settings.load().readsOnly)
     }
 
-    func testCallsComeInByThemselvesAndGetHarder() {
+    func testCallsComeInByThemselvesAndGetHarder() throws {
         let s = store(), m = GameModel(store: s, arguments: [])
         m.nextCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
         m.suspend(); m.putAwayReview()
@@ -353,9 +353,10 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(m.game?.state.kind, .disabled, "the easiest kind not passed yet"); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
         // It is saved, comes back, and goes on the record as what it was.
         m.leave(); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .disabled)
-        // Giving up at once isn't passing, so the same kind comes in again.
-        m.suspend(); XCTAssertTrue(m.review!.verdict.hasPrefix("Not passed")); m.putAwayReview(); m.nextCase(); XCTAssertEqual(m.game?.state.kind, .disabled)
-        m.suspend(); m.putAwayReview()
+        // Doing nothing until it is over isn't passing, so the same kind comes in again. This kind can't be given up: a boat adrift has to be helped.
+        func neglect() throws { let g = try XCTUnwrap(m.game); for _ in 0..<20_000 where !g.isClosed { _ = g.advance(10) }; XCTAssertTrue(g.isClosed); m.suspend() }
+        try neglect(); XCTAssertTrue(try XCTUnwrap(m.review).verdict.hasPrefix("Not passed")); m.putAwayReview(); m.nextCase(); XCTAssertEqual(m.game?.state.kind, .disabled)
+        try neglect(); m.putAwayReview()
         // Once every kind is passed there is nothing left to start.
         func passed(_ k: CaseKind) -> CaseRecord { var g: Game; repeat { g = Game(seed: UInt64.random(in: 1...9999), edition: .phone, kind: k); _ = AutoPlay.run(g) } while g.review()!.score < 65; return CaseRecord(game: g, review: g.review()!) }
         m.career.records = CaseKind.allCases.map(passed); XCTAssertTrue(m.stationIsDone); m.nextCase(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .record)
