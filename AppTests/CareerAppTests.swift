@@ -20,6 +20,14 @@ final class CareerAppTests: XCTestCase {
         }
         for p in Posting.all { let q = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); XCTAssertTrue(CGRect(origin: .zero, size: WorldView.art).contains(q), p.name) }
     }
+    func testTheWidestMapHasOnlySymbols() {
+        var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertEqual(v.detail, .none)
+        // No symbol touches another, so each can be seen and tapped.
+        let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: Posting.byID(.ludington).latitude, longitude: Posting.byID(.ludington).longitude), s), zoom: v.zoom)]
+        for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
+        // Each press of the closer key adds a line.
+        for d in [WorldView.Detail.name, .rank, .work] { v.zoom *= 1.7; v.settle(s); XCTAssertEqual(v.detail, d) }
+    }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])
         for i in 1...6 {

@@ -134,7 +134,7 @@ Things to tell me:
 
 ## Ranks, the world map and weekly events (not in a build yet)
 
-1. Tap CAREER on the first page. The world map takes the chart's place. Can you read every label on your phone? Drag, pinch, and try the plus and minus keys.
+1. Tap CAREER on the first page. The world map takes the chart's place, with colored symbols only. Can you tell them apart? Tap one and its name appears. Zoom in with a pinch or the plus key: names come first, then ranks, then the work.
 2. Tap a few places. Is it clear which are open, locked, or coming later?
 3. Finish six cases. The board should write to you. Is the letter fair, and does it say what to do next?
 4. Open This week. Play today's case, leave the app halfway, and come back. You get one scored try.
