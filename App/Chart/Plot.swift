@@ -15,6 +15,7 @@ struct Plot {
     func drawInk(_ c: inout GraphicsContext, _ s: CGSize) {
         guard let g = model.game else { return }
         _ = model.beat
+        tide(&c, s, g)
         expectedRoute(&c, s, g)
         if !g.isClosed, let m = g.probabilityMap { likelyArea(&c, s, g, m) }
         bearings(&c, s, g)
@@ -364,17 +365,39 @@ struct Plot {
         c.draw(r, at: q)
     }
 
+    /// The way the tide is expected to run, as the tables give it, and never what the water really does where someone is adrift. As on a printed chart, a
+    /// flood arrow carries feathers and an ebb arrow is plain. SOURCE: U.S. Chart No. 1, section H 40 and 41. The arrow is longer where the water runs faster.
+    private func tide(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        guard Coast.now.hasTide, !g.isClosed else { return }
+        // They keep to a grid on the ground, so they stay with the water while the chart slides.
+        let gap = 78 / view.scale, step = Unit.nm * pow(2, (log2(gap / Unit.nm)).rounded(.up)), a = view.position(CGPoint(x: 0, y: s.height), s), b = view.position(CGPoint(x: s.width, y: 0), s)
+        var spots: [Vec] = []
+        for i in Int((a.x / step).rounded(.down))...Int((b.x / step).rounded(.up)) { for j in Int((a.y / step).rounded(.down))...Int((b.y / step).rounded(.up)) {
+            let p = Vec((Double(i) + (j % 2 == 0 ? 0.25 : 0.75)) * step, (Double(j) + 0.5) * step); if SeaChart.now.isWater(p) { spots.append(p) }
+        } }
+        let flood = Vec.polar(Coast.now.floodToward, 1)
+        for (p, v) in zip(spots, g.currents(at: spots)) {
+            let knots = v.length / Unit.knot; guard knots > 0.15 else { continue }
+            let u = CGVector(dx: v.x / v.length, dy: -v.y / v.length), long = CGFloat(9 + 11 * min(knots, 3)), m = view.point(p, s), n = CGVector(dx: -u.dy, dy: u.dx)
+            func at(_ along: CGFloat, _ off: CGFloat) -> CGPoint { CGPoint(x: m.x + u.dx * along + n.dx * off, y: m.y + u.dy * along + n.dy * off) }
+            var line = Path(); line.move(to: at(-long / 2, 0)); line.addLine(to: at(long / 2, 0)); line.move(to: at(long / 2 - 4.5, -2.6)); line.addLine(to: at(long / 2, 0)); line.addLine(to: at(long / 2 - 4.5, 2.6))
+            if v.x * flood.x + v.y * flood.y > 0 { for k in 0..<2 { line.move(to: at(-long / 2 + CGFloat(k) * 3.2, 0)); line.addLine(to: at(-long / 2 - 3 + CGFloat(k) * 3.2, 3)) } }
+            c.stroke(line, with: .color(Ink.blue.opacity(0.5)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
+        }
+    }
+
     // MARK: Pieces standing on the chart
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
     /// Beside its printed light, where the model hides neither the mark nor the water: seaward at Ludington until the chart is close, on the rocks at Marquette.
-    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Vec(-120, 40)), s) }
+    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Coast.now.id == .marquette ? Vec(-120, 40) : Vec(-60, -260)), s) }
     /// 1 far out, 0 close in.
     private var far: Double { 1 - SeaLook.smooth(2, 7, view.zoom) }
     /// Far out the model stands inland, clear of the harbor. Close in it moves to where the station is, beside the channel.
     /// Marquette's station is close to its lighthouse, so far out it steps aside to keep both in sight.
     private func stationSpot(_ s: CGSize) -> CGPoint {
+        if Coast.now.id == .littlecreek { return view.point(Place.station + Vec(150, -500) * far, s) }        // the ground is south of the harbor
         guard Coast.now.id == .marquette else { return view.point(Place.station + Vec(257, 33) + Vec(843, 27) * far, s) }
         let q = view.point(Place.station + Vec(-900, 500), s), l = lightSpot(s)
         return CGPoint(x: min(q.x, l.x - 40), y: min(q.y, l.y - 14))

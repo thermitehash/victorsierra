@@ -595,6 +595,7 @@ final class GameModel {
             career.records = CaseRecord.samples + [r]; past = (r, name == "past" ? CaseReport(game: g, review: g.review()!) : nil); screen = .past; return
         }
         if name.hasPrefix("case-") { showCase(name.split(separator: "-").dropFirst().map(String.init)); return }
+        if name.hasPrefix("bay-") { showCase(name.split(separator: "-").dropFirst().map(String.init), at: .littlecreek); return }        // Little Creek
         if name == "garbled" {
             start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return
         }
@@ -686,9 +687,9 @@ final class GameModel {
     }
     /// "case-ice" opens that kind of case. A third word goes further into it: "case-ice-orders", "-reply", "-out" once help is on the
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
-    private func showCase(_ words: [String]) {
+    private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : kind == .breakwater ? 2 : 1, edition: AppInfo.edition, kind: kind)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : kind == .breakwater ? 2 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }

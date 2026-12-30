@@ -23,8 +23,8 @@ enum Art {
     }
     static let sea = Image(uiImage: load("sea", "png"))
     /// The printed chart of the coast being played.
-    static var ground: Ground { Coast.now.id == .ludington ? ludington : marquette }
-    private static let ludington = Ground(.ludington), marquette = Ground(.marquette)
+    static var ground: Ground { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    private static let ludington = Ground(.ludington), marquette = Ground(.marquette), littlecreek = Ground(.littlecreek)
     static var chart: Image { ground.chart }
     static var water: [(at: CGRect, image: Image)] { ground.water }
     static var names: [Name] { ground.names }
@@ -192,7 +192,7 @@ struct ChartView: View {
         .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
         .onChange(of: model.isFollowing) { keepInSight() }
         .accessibilityElement()
-        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : "Chart of Lake Superior off Marquette")
+        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
     }

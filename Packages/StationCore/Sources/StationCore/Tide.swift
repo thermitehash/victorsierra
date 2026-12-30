@@ -69,6 +69,8 @@ public final class Tide: @unchecked Sendable {
 public struct TideReport: Equatable, Sendable {
     /// Flooding is into the bay, ebbing is out to sea.
     public let state: String, knots: Double, toward: Double, slack: Double, feet: Double, place: String
+    /// "Ebbing 1.8 kt toward the southeast. It turns at about 1540."
+    public var words: String { (state == "Slack" ? "slack. The next turn is" : "\(state.lowercased()) \(String(format: "%.1f", knots)) kt toward the \(Game.pointNames[Game.point(toward)].lowercased()). It turns") + " at about \(Clock.text((slack / 600).rounded() * 600))." }
     /// "Ebbing 1.8 kt"
     public var text: String { state == "Slack" ? "Slack" : "\(state) \(String(format: "%.1f", knots)) kt" }
 }

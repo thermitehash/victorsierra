@@ -23,7 +23,9 @@ public struct Coast: @unchecked Sendable {
     let climate: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)]
     let latitude: Double, longitude: Double
     /// The tide, where there is one, the place its state is told for, and the way it runs there when it floods, as a true bearing.
-    var tide: Tide? = nil, tidePlace: (name: String, position: Vec) = ("", .zero), floodToward = 0.0
+    var tide: Tide? = nil, tidePlace: (name: String, position: Vec) = ("", .zero)
+    public var floodToward = 0.0
+    public var hasTide: Bool { tide != nil }
     /// Bridges on piles. Water and people in it pass between them, and so do boats under way. A boat adrift is held against them.
     public var trestles: [[Vec]] = []
     /// Where the pile bridges stop a boat adrift that went from one place to another, or nil.
