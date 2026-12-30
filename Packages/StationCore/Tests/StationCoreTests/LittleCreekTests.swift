@@ -23,8 +23,10 @@ final class LittleCreekTests: XCTestCase {
     func testNothingSaidThereNamesAnotherStation() {
         for l in Script.all where Script.isHeard(l, on: .littlecreek) { for w in elsewhere where !(w == "breakwater" && l.id.hasPrefix("bw")) && !l.id.hasSuffix("@breakwater") { XCTAssertFalse(Script.local(l.template, .littlecreek).contains(w), "\(l.id): \(w)") } }
         for n in Script.lists.keys { XCTAssertGreaterThanOrEqual(Script.list(n, .littlecreek).count, Script.list(n, .ludington).count, n) }
-        // Nobody records for it yet, so the voice tool must not be handed its lines.
-        for r in Script.recordings { XCTAssertFalse(r.name.hasPrefix("littlecreek")); XCTAssertFalse(r.words.contains("bridge"), r.words) }
+        // Its voices are its own, and a line of its own never lands under another station's names.
+        let there = Script.recordings(at: .littlecreek); XCTAssertTrue(Set(Script.recordings.map(\.name)).isSuperset(of: there.map(\.name)))
+        for r in there where [.rescue29, .county, .sector, .patrol, .harborOne, .family, .witness1, .sailboat].contains(r.speaker) { XCTAssertTrue(r.name.hasPrefix("littlecreek"), r.name) }
+        for r in Script.recordings where !r.name.hasPrefix("littlecreek") && r.words.contains("Little Creek") { XCTAssertTrue([.station, .helo, .pilot, .bridgePolice, .cruiseShip, .sportFisher, .cutter, .coalShip, .boater].contains(r.speaker), r.words) }
     }
     /// The sea rises and falls twice a day, by as much as it does there. The surface current turns with it, but the rivers' water running out on top can
     /// drown a weak flood, so some turns are missing at the smallest tides.

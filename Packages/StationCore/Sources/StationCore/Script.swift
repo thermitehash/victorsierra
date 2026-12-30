@@ -341,18 +341,20 @@ public enum Script {
     static let openers: [Speaker: [String]] = [
         .station: ["Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break", "Two nine five zero zero, Station Ludington", "Sector Lake Michigan, Station Ludington", "Marine Patrol, this is Station Ludington",
                    "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
-                   "County, Station Ludington", "Five zero zero, Station Ludington"],
+                   "County, Station Ludington", "Five zero zero, Station Ludington",
+                   "Bridge police, Station Little Creek", "Meridian Star, Station Little Creek", "Ocean Lark, Station Little Creek", "Iron Harvest, Station Little Creek", "Blue Errand, Station Little Creek", "Petrel, Station Little Creek"],
         .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero three three, roger", "Station Ludington, Rescue six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
         .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
+        .pilot: ["Station Little Creek, Meridian Star"], .bridgePolice: ["Station Little Creek, bridge police"], .cruiseShip: ["Station Little Creek, Ocean Lark"], .coalShip: ["Station Little Creek, Iron Harvest"], .cutter: ["Station Little Creek, cutter Petrel"],
     ]
     /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
-    private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking"]
+    private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking", "lost his grip", "We see him!", "He is gray", "We are afloat"]
     /// Lines recorded before openings were shared. They stay whole.
     private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s), on: .ludington) }; return nil } })
     /// The recordings that make up some words: usually one, or a shared opening and the rest.
     static func parts(_ speaker: Speaker, _ words: String) -> [String] {
         guard !words.isEmpty else { return [] }
-        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words, on: .ludington)) else { return [words] }
+        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette), local($0, .littlecreek)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words, on: .ludington)) else { return [words] }
         return [o, spoken(String(words.dropFirst(o.count)))]
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
@@ -366,14 +368,14 @@ public enum Script {
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
-    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette], steps: (Lesson.all + Lesson.career).flatMap(\.steps)) }
+    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette, .littlecreek], steps: (Lesson.all + Lesson.career).flatMap(\.steps)) }
     /// The recordings one station needs, and its script as the voice tool reads it.
     public static func recordings(at coast: Coast.ID) -> [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [coast], steps: []) }
     public static func source(at coast: Coast.ID) -> String {
         var out = "static let lists\n"
         for k in lists.keys.sorted() { let words = list(k, coast).map { "\"" + $0 + "\"" }; out += "    \"\(k)\": [" + words.joined(separator: ", ") + "],\n" }
         out += "static let lines\n"
-        for l in all where isHeard(l, on: coast) { out += "    Line(\"\(l.id)\", .\(l.speaker.rawValue), \"" + local(l.template, coast) + "\"),\n" }
+        for l in all where isHeard(l, on: coast) && isPlayed(l, on: coast) { out += "    Line(\"\(l.id)\", .\(l.speaker.rawValue), \"" + local(l.template, coast) + "\"),\n" }
         return out
     }
     private static func names(of lines: [Line], on coasts: [Coast.ID], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
@@ -382,7 +384,7 @@ public enum Script {
             let n = clipName(s, words, on: place)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for coast in coasts { place = coast; for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) {
+        for coast in coasts { place = coast; for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) && isPlayed(l, on: coast) {
             for p in parts(l.template) {
                 switch p {
                 case .fixed(let s): for w in Script.parts(l.speaker, spoken(local(s, coast))) { add(l.speaker, w) }

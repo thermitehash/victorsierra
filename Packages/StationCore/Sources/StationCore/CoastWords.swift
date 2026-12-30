@@ -45,7 +45,7 @@ extension Script {
     /// Speakers with another voice at Marquette, because they are other people there. The station is the player's own voice everywhere, and the aircraft is the same crew.
     static let marquetteCast: Set<Speaker> = [.rescue29, .fishingBoat, .sailboat, .county, .sector, .patrol, .harborOne, .skipper, .sinking, .witness0, .witness1, .caller, .paddler, .tug]
     /// Whose voice says a line. The file names of the recordings begin with it.
-    static func voice(_ s: Speaker, _ coast: Coast.ID = Coast.now.id) -> String { coast != .ludington && marquetteCast.contains(s) ? coast.rawValue + s.rawValue.prefix(1).uppercased() + String(s.rawValue.dropFirst()) : s.rawValue }
+    static func voice(_ s: Speaker, _ coast: Coast.ID = Coast.now.id) -> String { coast != .ludington && marquetteCast.contains(s) || coast == .littlecreek && s == .family ? coast.rawValue + s.rawValue.prefix(1).uppercased() + String(s.rawValue.dropFirst()) : s.rawValue }
     /// Words for the screen, with the names of the coast being played.
     public static func shown(_ words: String) -> String { local(words, Coast.now.id) }
     /// Whether words use a name that Marquette got after its first recordings.
@@ -90,6 +90,17 @@ extension Script {
     }
     private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
                                    "heloSail", "heloHoldRoger", "heloHoistRoger", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "tellHold", "tellHoist", "divert", "liftSector"]
+    /// The lines from the rest of the script that Little Creek's ten cases use. Its voices say only these and its own (`simcase 30 kind:truck@littlecreek lines` finds them).
+    static func isPlayed(_ l: Line, on coast: Coast.ID) -> Bool { coast != .littlecreek || isLittleCreek(l.id) && !onlyLittleCreek.contains(l.id) || usedAtLittleCreek.contains(l.id) }
+    private static let usedAtLittleCreek = Set("""
+        rogerKestrel mustering search searchRogerNear searchRoger onScene halfway secondPass askNext nextSquare nextUp complete standBy sighting sightingFar junk medicYes medicTell medicRoger medicHeard
+        boatTo boatToMedic boatGoes dockWaits dockNone medicThere handover handoverThen recall returning fuel fuelState endurance low crewLimit ready weather refuseWeather refuseShoal refuseFuel refuseHours
+        patrolYes patrolNo patrolNone patrolRough patrolBeach patrolOut patrolAskStatus patrolStatus patrolLow patrolIn patrolHome patrolMedic patrolHandover patrolThen patrolWaits
+        harborNo harborNone harborRough harborAskStatus harborStatus harborLow harborIn harborHome harborMedic harborHandover harborThen harborWaits
+        window rogerSector suspend suspendRoger sayAgain skThen skDocked sectorTakes towTo takeOff towStarted offDone towMoored offMoored medicEarly earlyTell earlyStay earlyStayRoger closeAdrift closeRoger
+        askHelo heloYes heloWait tellHelo heloRoger heloAirborne heloThere heloSeesPerson heloPerson heloPersonPoor heloPersonLost heloClear heloFuel heloHome heloBingo heloAskPerson heloAskRaft heloDeploy heloHold
+        swimRoger holdRoger heloGoes heloRaftAll heloTakes tellRelease heloFreed hoistTell liftTo liftRoger liftStay liftStayRoger liftWhere liftCounty liftCountyYes liftGoes liftUrgent liftWaits liftDone liftBingo liftBack
+        """.split { " \n".contains($0) }.map(String.init))
     /// The lines that were recorded for Marquette before it had more than the kayak.
     static func wasHeard(_ l: Line) -> Bool { lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor") }
 }

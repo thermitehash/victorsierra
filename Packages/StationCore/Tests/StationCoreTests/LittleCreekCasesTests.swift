@@ -25,7 +25,7 @@ final class LittleCreekCasesTests: XCTestCase {
                 let g = make(k, seed), r = AutoPlay.run(g, aircraft: seed % 3 != 0) ; scores.append(r.score)
                 XCTAssertTrue(g.isClosed, "\(k) \(seed)"); XCTAssertGreaterThanOrEqual(r.score, ServiceRecord.passScore, "\(k) \(seed) \(r.outcome)")
                 check(g.state.messages.map(\.text) + screen(g) + (g.review()?.items.flatMap { [$0.title, $0.note] } ?? []) + [g.endLabels.start, g.endLabels.startNote, g.endLabels.end], "\(k) \(seed)")
-                for m in g.state.messages { if let l = Script.byID[m.line], !l.speaker.isSilent { XCTAssertTrue(Script.isHeard(l, on: .littlecreek), "\(m.line) is not on Little Creek's list") } }
+                for m in g.state.messages { if let l = Script.byID[m.line], !l.speaker.isSilent { XCTAssertTrue(Script.isHeard(l, on: .littlecreek) && Script.isPlayed(l, on: .littlecreek), "\(m.line) is not on Little Creek's list") } }
             }
             XCTAssertGreaterThan(scores.reduce(0, +) / scores.count, 88, "\(k) \(scores)")
         }

@@ -183,7 +183,7 @@ struct DecisionLog: Codable, Equatable {
     var when: [String: Double]?, waits: [Double]?
     /// The longest the aircraft went without being told something new, in seconds. Nil when there was never anything to tell.
     var stale: Double?, untold: Double?
-    struct Suspension: Codable, Equatable { var time: Double, unseen: Double, hoursInWater: Double, windowHours: Double }
+    struct Suspension: Codable, Equatable { var time: Double, unseen: Double, hoursInWater: Double, windowHours: Double, ashore: Double? }
 }
 
 /// Runs a case. The screen reads its public properties and sends orders; it cannot see the truth.
@@ -338,7 +338,7 @@ public final class Game {
         return (((state.clock - late) / 3600)...((state.clock - early) / 3600), h.survival)
     }
     /// How a suspended search stood when it stopped, for the balance tool.
-    public var stopped: (hours: Double, unseen: Double, inWater: Double, window: Double)? { state.log.suspended.map { (($0.time - state.opened) / 3600, $0.unseen, $0.hoursInWater, $0.windowHours) } }
+    public var stopped: (hours: Double, ashore: Double, unseen: Double, inWater: Double, window: Double)? { state.log.suspended.map { (($0.time - state.opened) / 3600, $0.ashore ?? 0, $0.unseen, $0.hoursInWater, $0.windowHours) } }
     private var knownClothing: Clothing { state.messages.contains { ["family", "relayWear", "callWearYes", "callWearNo", "lateWearYes", "lateWearNo"].contains($0.line) } ? state.truth.clothing : .street }
     /// Fuel left, as a share of a full tank.
     public var fuelLeft: Double { max(0, 1 - burned / Tuning.fuelGallons) }
@@ -819,7 +819,7 @@ public final class Game {
             say("recall"); schedule(.returning, in: 5); goHome()
         case .suspend:
             let w = survivalWindow
-            state.log.suspended = .init(time: t, unseen: belief.unseen, hoursInWater: w.hoursInWater.lowerBound, windowHours: w.survival.upperBound)
+            state.log.suspended = .init(time: t, unseen: belief.unseen, hoursInWater: w.hoursInWater.lowerBound, windowHours: w.survival.upperBound, ashore: belief.shareAshore)
             say("suspend"); say("suspendRoger"); close(.suspended)
         }
     }

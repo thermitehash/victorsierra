@@ -75,6 +75,7 @@ final class GameModel {
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
+        if arguments.contains("-slowknob") { knobStays = 20 }                       // for tests on slow machines
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
@@ -402,13 +403,14 @@ final class GameModel {
     private(set) var knob: RadioKnob?
     @ObservationIgnored private var knobTouches = 0
     @ObservationIgnored private var holdsKnob = false
+    @ObservationIgnored private var knobStays = 4.0
     func setting(_ k: RadioKnob) -> Double { k == .volume ? settings.volume : settings.squelch }
     func touch(_ k: RadioKnob) {
         if knob != k { knob = k }
         guard !holdsKnob else { return }
         knobTouches += 1; let mine = knobTouches
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : 4))
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : knobStays))
             if let self, self.knobTouches == mine { self.knob = nil }
         }
     }
