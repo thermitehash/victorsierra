@@ -125,7 +125,7 @@ struct Store {
         for f in asides("event") { if let e = read(EventSave.self, f) { if write(e, eventFile) { remove(f) }; return e } }
         return nil
     }
-    /// Once the day's case is finished, an older copy of it is of no use.
+    /// Once the event is finished, an older copy of it is of no use.
     func clearEvent() { ([eventFile] + asides("event")).forEach(remove) }
     /// The daily case, when it was played more recently than the career's.
     func latestEvent() -> EventSave? {

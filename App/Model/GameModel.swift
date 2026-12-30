@@ -36,7 +36,7 @@ final class GameModel {
     var career: Career
     /// Which case is open: the station's own, or a daily one. See `CareerModel`.
     private(set) var play = Play.career
-    /// The event day it is now. It is read again whenever a page needs it, because the app can stay open past the change.
+    /// Days on the events' calendar. It is read again whenever a page needs it, because the app can stay open past the change.
     private(set) var today = WeeklyEvent.day(Date())
     func refreshDay() { let d = WeeklyEvent.day(Date()); if d != today { today = d } }
     let center = GameCenter()

@@ -201,8 +201,8 @@ public struct Lesson: Identifiable, Sendable {
             "A tour lasts three years. When it ends, or when you are promoted, you can ask for any posting your rank opens. You can also stay.",
         ], ["Posting.swift", "Tour length is a guess, marked in Rank.swift"]) { r in "You command \(Posting.byID(r.posting).name)." },
         career("event", "The week's event", [
-            "Each week there is an event somewhere you don't command. There is a new case every day, and everyone gets the same one.",
-            "You get one scored try a day. You can leave and come back to it. After the day ends, you can replay the case for practice.",
+            "Each week there is an event somewhere you don't command. It is one case, and everyone gets the same one.",
+            "You play it once. You can leave and come back to it until the week ends. After that, you can replay the case for practice.",
             "Events don't count for promotion. They compare your decisions with other players on the same case, in the same weather.",
         ], ["WeeklyEvent.swift"]) { _ in "This week's event is marked on the map in its own color." },
     ]

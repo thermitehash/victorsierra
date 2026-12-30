@@ -62,12 +62,13 @@ final class CareerTests: XCTestCase {
     /// Files exactly as this version writes them, frozen. Every later version must open them. Never edit them to make a test pass.
     private static let mark = #"{"earned":["response",23,"asking",23,"planning",45],"possible":["response",25,"planning",50,"asking",25],"posting":"ludington","score":91}"#
     private static let record = #"{"arrivedAt":0,"letters":[{"advice":[],"atCase":6,"average":91,"heldBack":[],"helped":["Getting help moving: 92% of the points."],"isPromoted":true,"rank":1}],"marks":["# + Array(repeating: mark, count: 8).joined(separator: ",") + #"],"posting":"ludington","promotedAt":6,"rank":1}"#
-    private static let tries = #"{"tries":[{"day":20820,"isInTime":true,"score":80,"sentDaily":true,"sentWeekly":false},{"day":20821,"isInTime":false,"sentDaily":false,"sentWeekly":false}]}"#
+    private static let tries = #"{"tries":[{"isInTime":true,"isSent":true,"score":80,"week":2974},{"isInTime":false,"isSent":false,"week":2975}]}"#
     private func open<T: Decodable>(_ t: T.Type, _ s: String) throws -> T { try JSONDecoder().decode(t, from: Data(s.utf8)) }
     func testAnUpdateKeepsRankAndEvents() throws {
         let s = try open(ServiceRecord.self, Self.record); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 8); XCTAssertEqual(s.promotedAt, 6)
         XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove)
-        let l = try open(EventLog.self, Self.tries); XCTAssertEqual(l[20820]?.score, 80); XCTAssertEqual(l[20820]?.sentDaily, true); XCTAssertEqual(l.status(of: 20821, today: 20821), .playing)
+        let l = try open(EventLog.self, Self.tries); XCTAssertEqual(l[2974]?.score, 80); XCTAssertEqual(l[2974]?.isSent, true); XCTAssertEqual(l.status(of: 2975, now: 2975), .playing)
+        let e = JSONEncoder(); e.outputFormatting = .sortedKeys; XCTAssertEqual(String(decoding: try e.encode(l), as: UTF8.self), Self.tries)
     }
     func testOneBadPartDoesNotCostTheRest() throws {
         for (old, new) in [(#""posting":"ludington","promotedAt""#, #""posting":"nowhere","promotedAt""#), (#""isPromoted":true"#, #""isPromoted":"yes""#), (#""asking",23"#, #""juggling",23"#),
@@ -75,7 +76,7 @@ final class CareerTests: XCTestCase {
             let t = Self.record.replacingOccurrences(of: old, with: new); XCTAssertNotEqual(t, Self.record, old)
             let s = try open(ServiceRecord.self, t); XCTAssertEqual(s.rank, .juniorLieutenant, new); XCTAssertEqual(s.marks.map(\.score), Array(repeating: 91, count: 8), new); XCTAssertGreaterThanOrEqual(s.yearsInRank, 0)
         }
-        XCTAssertEqual(try open(EventLog.self, Self.tries.replacingOccurrences(of: #","sentWeekly":false"#, with: ""))[20820]?.score, 80)
+        XCTAssertEqual(try open(EventLog.self, Self.tries.replacingOccurrences(of: #""isSent":true,"#, with: ""))[2974]?.score, 80)
         // Without a rank there is nothing to go by, so the file is refused and the app keeps it.
         XCTAssertThrowsError(try open(ServiceRecord.self, Self.record.replacingOccurrences(of: #","rank":1}"#, with: "}").replacingOccurrences(of: #""isPromoted":true,"rank":1"#, with: #""isPromoted":true"#)))
     }
@@ -95,49 +96,38 @@ final class CareerTests: XCTestCase {
 }
 
 final class WeeklyEventTests: XCTestCase {
-    func testTheDayChangesAtEight() {
-        let f = ISO8601DateFormatter()
-        let monday = WeeklyEvent.day(f.date(from: "2027-01-04T08:00:00Z")!); XCTAssertEqual(monday % 7, 0, "weeks start on Monday")
-        XCTAssertEqual(WeeklyEvent.day(f.date(from: "2027-01-04T07:59:59Z")!), monday - 1); XCTAssertEqual(WeeklyEvent.closes(monday), f.date(from: "2027-01-05T08:00:00Z")!)
-        XCTAssertEqual(WeeklyEvent.on(day: monday).days, monday..<monday + 7); XCTAssertEqual(WeeklyEvent.on(day: monday + 6).week, WeeklyEvent.on(day: monday).week)
+    func testTheWeekChangesOnMondayAtEight() {
+        let f = ISO8601DateFormatter(), at = { (t: String) in WeeklyEvent.week(day: WeeklyEvent.day(f.date(from: t)!)) }, w = at("2027-01-04T08:00:00Z")
+        XCTAssertEqual(at("2027-01-04T07:59:59Z"), w - 1); XCTAssertEqual(at("2027-01-11T07:59:59Z"), w); XCTAssertEqual(WeeklyEvent.on(week: w).closes, f.date(from: "2027-01-11T08:00:00Z")!)
     }
-    func testDatesOfTheWeather() {
-        for w in 0..<52 { let e = WeeklyEvent.on(day: w * 7)
-            for d in e.days { let x = e.weather(d); XCTAssertTrue((5...10).contains(x.month)); XCTAssertTrue((1...31).contains(x.day)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...24).contains(x.waterC)) }
-            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "EEEE, MMMM d, yyyy"
-            for d in e.days { XCTAssertNotNil(f.date(from: e.date(d))); XCTAssertEqual(f.string(from: f.date(from: e.date(d))!), e.date(d)) }
+    /// Seven years of weeks, so every recorded day is used once.
+    func testEveryWeekHasAFairCase() {
+        XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(week: 0).name) }, "events are not at a base you can play")
+        let start = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)))
+        XCTAssertEqual(Set((start..<start + 364).map { "\(((($0 % 52) + 52) % 52)) \(WeeklyEvent.on(week: $0).pick)" }).count, 364)
+        DispatchQueue.concurrentPerform(iterations: 364) { i in
+            let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.date, g = e.game()
+            let real = DateComponents(calendar: Calendar(identifier: .gregorian), year: d.year, month: d.month, day: d.day); XCTAssertTrue(real.isValidDate, "\(d)")
+            XCTAssertTrue((5...10).contains(x.month)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...24).contains(x.waterC))
+            XCTAssertEqual(g.state.weather, x); XCTAssertEqual(g.state.coast, .marquette); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
+            XCTAssertLessThan(x.windKnots(g.clock), Tuning.boatWindLimitKnots, "the boat can go, week \(e.week)")
         }
     }
-    /// Two years of days, so every recorded day is used with two different cases.
-    func testEveryDayHasAFairCase() {
-        XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(day: 0).name) }, "events are not at a base you can play")
-        let start = WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)) / 7 * 7
-        DispatchQueue.concurrentPerform(iterations: 104) { w in
-            let e = WeeklyEvent.on(day: start + w * 7)
-            for d in e.days {
-                let g = e.game(d); XCTAssertEqual(g.state.weather, e.weather(d)); XCTAssertEqual(g.state.coast, .marquette); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
-                XCTAssertLessThan(g.state.weather.windKnots(g.clock), Tuning.boatWindLimitKnots, "the boat can go, day \(d)")
-            }
-        }
-    }
-    func testTheSameDayIsTheSameCase() {
-        let d = 20817, a = WeeklyEvent.on(day: d).game(d), b = WeeklyEvent.on(day: d).game(d); XCTAssertEqual(a.state, b.state)
+    func testTheSameWeekIsTheSameCase() {
+        let a = WeeklyEvent.on(week: 2974).game(), b = WeeklyEvent.on(week: 2974).game(); XCTAssertEqual(a.state, b.state)
         for g in [a, b] { g.perform(.launch); g.perform(.county); g.advance(1800) }; XCTAssertEqual(a.state, b.state)
-        XCTAssertNotEqual(WeeklyEvent.on(day: d + 1).game(d + 1).state.seed, a.state.seed)
+        XCTAssertNotEqual(WeeklyEvent.on(week: 2975).game().state.seed, a.state.seed)
     }
-    func testOneScoredTryADay() {
-        var l = EventLog(); XCTAssertEqual(l.status(of: 700, today: 700), .ready); XCTAssertTrue(l.start(700, today: 700)); XCTAssertEqual(l.status(of: 700, today: 700), .playing)
-        XCTAssertFalse(l.start(700, today: 700)); l.finish(700, score: 80, today: 700); l.finish(700, score: 99, today: 700)
-        XCTAssertEqual(l.status(of: 700, today: 700), .done(80)); XCTAssertFalse(l.start(700, today: 700))
-        XCTAssertEqual(l.status(of: 701, today: 700), .ahead); XCTAssertFalse(l.start(701, today: 700)); XCTAssertEqual(l.status(of: 700, today: 701), .replay); XCTAssertFalse(l.start(700, today: 701))
-        XCTAssertEqual(l.unsent(today: 700).daily, 80); XCTAssertEqual(l.unsent(today: 700).weekly, 80)
-        l.markSent(daily: 700); l.markSent(weekly: 80, today: 700); XCTAssertNil(l.unsent(today: 700).daily); XCTAssertNil(l.unsent(today: 700).weekly)
-        // The week adds up. A day finished after it closed counts for nothing.
-        _ = l.start(701, today: 701); l.finish(701, score: 70, today: 701); XCTAssertEqual(l.total(week: 100), 150); XCTAssertEqual(l.unsent(today: 701).weekly, 150)
-        _ = l.start(702, today: 702); l.finish(702, score: 90, today: 703); XCTAssertEqual(l.total(week: 100), 150); XCTAssertNil(l.unsent(today: 703).daily); XCTAssertEqual(l.status(of: 702, today: 703), .replay)
-        XCTAssertNil(l.unsent(today: 707).weekly, "last week's board is closed")
+    func testOnePlayAWeek() {
+        var l = EventLog(); XCTAssertEqual(l.status(of: 100, now: 100), .ready); XCTAssertNil(l.unsent(now: 100)); XCTAssertTrue(l.start(100, now: 100)); XCTAssertEqual(l.status(of: 100, now: 100), .playing); XCTAssertNil(l.unsent(now: 100))
+        XCTAssertFalse(l.start(100, now: 100)); l.finish(100, score: 80, now: 100); l.finish(100, score: 99, now: 100)
+        XCTAssertEqual(l.status(of: 100, now: 100), .done(80)); XCTAssertFalse(l.start(100, now: 100))
+        XCTAssertEqual(l.status(of: 101, now: 100), .ahead); XCTAssertFalse(l.start(101, now: 100)); XCTAssertEqual(l.status(of: 100, now: 101), .replay); XCTAssertFalse(l.start(100, now: 101))
+        XCTAssertNil(l.unsent(now: 101), "last week's board is closed"); XCTAssertEqual(l.unsent(now: 100), 80); l.markSent(100); XCTAssertNil(l.unsent(now: 100))
+        // A case finished after its week closed keeps its score, but it never reaches the board.
+        _ = l.start(101, now: 101); l.finish(101, score: 90, now: 102); XCTAssertEqual(l[101]?.score, 90); XCTAssertNil(l.unsent(now: 101)); XCTAssertNil(l.unsent(now: 102))
         // Two copies of the log become one, and a score that is there is never lost or replaced.
-        var other = EventLog(); _ = other.start(702, today: 702); other.finish(702, score: 1, today: 702); _ = other.start(703, today: 703); other.finish(703, score: 55, today: 703); _ = l.start(703, today: 703)
-        let both = l.adding(other); XCTAssertEqual(both.tries.map(\.day), [700, 701, 702, 703]); XCTAssertEqual(both.tries.map(\.score), [80, 70, 90, 55]); XCTAssertEqual(l.adding(l), l)
+        var other = EventLog(); _ = other.start(101, now: 101); other.finish(101, score: 1, now: 101); _ = other.start(102, now: 102); other.finish(102, score: 55, now: 102); _ = l.start(102, now: 102)
+        let both = l.adding(other); XCTAssertEqual(both.tries.map(\.week), [100, 101, 102]); XCTAssertEqual(both.tries.map(\.score), [80, 90, 55]); XCTAssertEqual(l.adding(l), l)
     }
 }

@@ -11,7 +11,7 @@ struct CareerPages: View {
         case .posting(let id): head("POSTING", Posting.byID(id).rank.short); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
-        case .event: head("THIS WEEK", "Day \(model.today - model.event.days.lowerBound + 1) of 7"); EventPage(tone: tone)
+        case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
         }
     }
     private func head(_ t: String, _ side: String?) -> some View {
@@ -53,19 +53,19 @@ private struct Hub: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
     var body: some View {
-        let s = model.service, day = model.today
+        let s = model.service
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 7) { Insignia(rank: s.rank, height: 30); Text(s.rank.name).font(.radio(18, bold: true)).fixedSize(horizontal: false, vertical: true) }
                 Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
-                Row(title: "This week: \(model.event.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
+                Row(title: "This week: \(model.event.name)", note: note(model.status(of: model.thisWeek)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
                 Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
     }
     private func note(_ s: EventLog.Status) -> String {
-        switch s { case .ready: "Today's case is ready. One scored try."; case .playing: "Today's case is waiting for you."; case .done(let n): "Today: \(n) of 100. A new case comes tomorrow."; default: "" }
+        switch s { case .ready: "One case, one play."; case .playing: "Your case is waiting for you."; case .done(let n): "You scored \(n) of 100. A new case comes on Monday."; default: "" }
     }
 }
 
@@ -164,37 +164,30 @@ private struct LetterPage: View {
     }
 }
 
-/// The week's seven cases.
+/// The week's case, and last week's to practice on.
 private struct EventPage: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
     var body: some View {
-        let e = model.event, today = model.today
+        let e = model.event, last = model.thisWeek - 1
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
-                HStack(spacing: 3) { ForEach(Array(e.days), id: \.self) { d in cell(d, today, e) } }
-                Text(says(today)).font(.radio(13.5)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
-                HStack { Text("Your week").foregroundStyle(tone.dim); Spacer(); Text("\(model.eventLog.total(week: e.week))").font(.radio(15, bold: true)) }.font(.radio(13.5))
-                Text("Everyone gets the same case each day. A new one starts at \(WeeklyEvent.closes(today).formatted(date: .omitted, time: .shortened)). Past days can be replayed for practice. Events don't count for promotion.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                Rectangle().fill(tone.line).frame(height: 1)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(says(model.status(of: e.week))).font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
+                    if case .done(let n) = model.status(of: e.week) { Spacer(minLength: 8); Text("\(n)").font(.radio(28, bold: true)).accessibilityLabel("\(n) of 100") }
+                }
+                Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Events don't count for promotion.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + "For practice, not scored", tone: tone, id: "event-last") { model.playEvent(last) }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
     }
-    private func cell(_ d: Int, _ today: Int, _ e: WeeklyEvent) -> some View {
-        let name = WeeklyEvent.weekdays[d - e.days.lowerBound], score = model.eventLog[d]?.score, isToday = d == today
-        return Button { model.playEvent(d) } label: {
-            VStack(spacing: -1) {
-                Text(name.prefix(2).uppercased()).font(.radio(10.5, bold: true)).foregroundStyle(isToday ? tone.back : tone.dim)
-                if let score { Text("\(score)").font(.radio(14, bold: true)) } else { Image(systemName: d > today ? "lock.fill" : isToday ? "play.fill" : "arrow.counterclockwise").font(.system(size: 10, weight: .bold)).frame(height: 17) }
-            }.frame(maxWidth: .infinity, minHeight: 38).background(RoundedRectangle(cornerRadius: 3).fill(isToday ? tone.amber : tone.key.opacity(d > today ? 0.45 : 1))).foregroundStyle(isToday ? tone.back : d > today ? tone.dim : tone.text)
-        }.buttonStyle(.plain).disabled(!model.canPlay(d)).accessibilityIdentifier("day\(d - e.days.lowerBound)")
-            .accessibilityLabel("\(name)\(isToday ? ", today" : "")").accessibilityValue(score.map { "\($0) of 100" } ?? (d > today ? "Not open yet" : isToday ? "Ready" : "Replay for practice"))
-    }
-    private func says(_ today: Int) -> String {
-        switch model.status(of: today) {
-        case .ready: "One scored try, and you can come back."
-        case .playing: "Your try at today's case is still open."
-        case .done(let n): "Today's score is \(n) of 100."
+    private func says(_ s: EventLog.Status) -> String {
+        switch s {
+        case .ready: "You play this case once. You can leave and come back to it."
+        case .playing: "Your case is still open."
+        case .done: "Your score this week"
         default: ""
         }
     }
@@ -217,10 +210,10 @@ extension GameModel {
             default: return [back(.career(.map))]
             }
         case .event:
-            let s = status(of: today)
+            let s = status(of: thisWeek)
             return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
-                + (canPlay(today) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY TODAY", main: true) { self.playEvent(self.today) }] : [])
+                + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.playEvent(self.thisWeek) }] : [])
         }
     }
-    func showScores() { if !center.show(.daily) { needsGameCenter = true } }
+    func showScores() { if !center.show() { needsGameCenter = true } }
 }

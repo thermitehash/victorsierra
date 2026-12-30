@@ -10,7 +10,7 @@ struct Home: View {
             Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
             Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
             if model.hasCase, let g = model.game {
-                Text(model.isEvent ? "TODAY'S EVENT" : "CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
+                Text(model.isEvent ? "THIS WEEK'S EVENT" : "CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
             } else if model.career.records.isEmpty {
                 Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
             } else {

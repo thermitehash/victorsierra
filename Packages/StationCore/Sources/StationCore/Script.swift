@@ -328,11 +328,11 @@ public enum Script {
         guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
         return [o, spoken(String(words.dropFirst(o.count)))]
     }
-    /// Lines that wait for voices, with everything only Marquette says. Until they are recorded, the game shows them as text.
+    /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them.
     static let unrecorded: [Line] = []
     public static let awaitingVoice: Set<String> = {
-        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, on: [.ludington], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, on: [.ludington, .marquette], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.

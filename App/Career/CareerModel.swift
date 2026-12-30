@@ -7,10 +7,10 @@ enum CareerPage: Equatable { case map, posting(Posting.ID), service, letter(Int)
 /// Which kind of case is being played.
 enum Play: Codable, Equatable {
     case career
-    /// The day's shared case. A replay is for practice and is never scored.
-    case event(day: Int, isScored: Bool)
+    /// The week's shared case. A replay is for practice and is never scored.
+    case event(week: Int, isScored: Bool)
 }
-/// A daily case in progress, kept apart from the career's own case so both can wait.
+/// A weekly case in progress, kept apart from the career's own case so both can wait.
 struct EventSave: Codable { let play: Play, state: GameState }
 
 extension Screen {
@@ -22,11 +22,14 @@ extension Screen {
 extension GameModel {
     var service: ServiceRecord { career.service ?? ServiceRecord() }
     var eventLog: EventLog { career.events ?? EventLog() }
-    var event: WeeklyEvent { .on(day: today) }
-    func status(of day: Int) -> EventLog.Status { eventLog.status(of: day, today: today) }
+    var thisWeek: Int { WeeklyEvent.week(day: today) }
+    var event: WeeklyEvent { .on(week: thisWeek) }
+    /// How long the week's case stays open, in words.
+    var weekLeft: String { let n = (thisWeek + 1) * 7 - today; return n == 1 ? "Last day" : "\(n) days left" }
+    func status(of week: Int) -> EventLog.Status { eventLog.status(of: week, now: thisWeek) }
     var isEvent: Bool { play != .career }
-    /// The day being played, if a daily case is open.
-    var eventDay: Int? { if case .event(let d, _) = play, game != nil { return d }; return nil }
+    /// The week being played, if an event is open.
+    var eventWeek: Int? { if case .event(let w, _) = play, game != nil { return w }; return nil }
 
     /// Ranks came after the first cases were played, so those cases are read in once.
     func openService() {
@@ -42,26 +45,25 @@ extension GameModel {
             if let letter { career.unread = letter.atCase }
             let record = CaseRecord(game: g, review: r)
             career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase()
-        case .event(let day, let isScored):
-            if isScored { var e = eventLog; e.finish(day, score: r.score, today: WeeklyEvent.day(Date())); career.events = e }
+        case .event(let week, let isScored):
+            if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
         }
     }
     /// Where to go once the review is put away.
     var afterReview: Screen { isEvent ? .career(.event) : career.unread.map { .career(.letter($0)) } ?? .home }
 
-    /// What the day's key does, or nil when there is nothing to do.
-    func canPlay(_ day: Int) -> Bool { switch status(of: day) { case .ready, .playing, .replay: true; case .done, .missed, .ahead: false } }
-    func playEvent(_ day: Int) {
+    func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
+    func playEvent(_ week: Int) {
         refreshDay()
-        guard canPlay(day) else { return }
-        if eventDay == day, review == nil { continueCase(); return }
+        guard canPlay(week) else { return }
+        if eventWeek == week, review == nil { continueCase(); return }
         save()
-        if let e = store.loadEvent(), case .event(day: day, isScored: let scored) = e.play, scored == (day == today) { open(Game(state: e.state), as: e.play); return }
-        let isScored = day == today
-        // A try whose save was lost starts again from its first call.
-        if status(of: day) == .ready { var e = eventLog; _ = e.start(day, today: today); career.events = e; store.save(career) }
-        begin(WeeklyEvent.on(day: day).game(day), as: .event(day: day, isScored: isScored))
+        if let e = store.loadEvent(), case .event(week: week, isScored: let scored) = e.play, scored == (week == thisWeek) { open(Game(state: e.state), as: e.play); return }
+        let isScored = week == thisWeek
+        // A play whose save was lost starts again from its first call.
+        if status(of: week) == .ready { var e = eventLog; _ = e.start(week, now: thisWeek); career.events = e; store.save(career) }
+        begin(WeeklyEvent.on(week: week).game(), as: .event(week: week, isScored: isScored))
     }
     /// Goes back to the station's own cases.
     var careerCaseWaits: Bool { play == .career ? hasCase : store.loadCase() != nil }
@@ -73,15 +75,13 @@ extension GameModel {
     func move(to p: Posting) { var s = service; s.move(to: p); career.service = s; store.save(career); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
 
-    /// Sends whatever the open leaderboards are still missing.
+    /// Sends the week's score, if the leaderboard doesn't have it yet.
     func sendScores() {
-        let now = WeeklyEvent.day(Date()), due = eventLog.unsent(today: now)
-        guard due.daily != nil || due.weekly != nil else { return }
-        center.send(daily: due.daily, weekly: due.weekly) { [weak self] board in
+        let now = WeeklyEvent.week(day: WeeklyEvent.day(Date()))
+        guard let score = eventLog.unsent(now: now) else { return }
+        center.send(score) { [weak self] in
             guard let self else { return }
-            var e = eventLog
-            switch board { case .daily: e.markSent(daily: now); case .weekly: if let w = due.weekly { e.markSent(weekly: w, today: now) } }
-            career.events = e; store.save(career)
+            var e = eventLog; e.markSent(now); career.events = e; store.save(career)
         }
     }
 }
@@ -95,18 +95,18 @@ extension GameModel {
         }
         var s = ServiceRecord()
         switch name {
-        case "map", "mapnight", "mapclose", "service", "posting", "event", "maplessons", "maplesson":
+        case "map", "mapnight", "mapclose", "service", "posting", "event", "eventdone", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
         case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
-        case "eventcase": playEvent(today); perform(.launch); game?.advance(1500); return true
+        case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
         if name == "mapnight" { settings.chart = .night }
-        if name == "event" { var e = EventLog(); for d in event.days where d < today { _ = e.start(d, today: d); e.finish(d, score: 71 + d % 20, today: d) }; career.events = e }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name == "event" ? .event : ["letter", "promoted"].contains(name) ? .letter(6) : .map)
+        if name.hasPrefix("event") { var e = EventLog(); for (w, n) in [(thisWeek - 1, 78), (thisWeek, 91)] where w < thisWeek || name == "eventdone" { _ = e.start(w, now: w); e.finish(w, score: n, now: w) }; career.events = e }
+        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted"].contains(name) ? .letter(6) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }

@@ -152,7 +152,7 @@ struct WorldMap: View {
                     id: "posting-\(p.id.rawValue)", spoken: "\(p.name), \(p.place). \(s == .locked ? "Locked, needs \(p.rank.name)" : note)") { model.openCareer(.posting(p.id)) }
     }
     private var event: some View {
-        mark(.event, isChosen: onEvent, lines: [model.event.name, "This week's event", "Day \(model.today - model.event.days.lowerBound + 1) of 7"], .event, eventMarker, id: "event", spoken: "This week's event, \(model.event.name), \(model.event.place)") { model.openCareer(.event) }
+        mark(.event, isChosen: onEvent, lines: [model.event.name, "This week's event", model.weekLeft], .event, eventMarker, id: "event", spoken: "This week's event, \(model.event.name), \(model.event.place)") { model.openCareer(.event) }
     }
     /// One marker, with as many of its lines as the zoom allows. The chosen one always says its name and rank.
     private func mark(_ m: WorldMark, isHere: Bool = false, isPale: Bool = false, isChosen: Bool, lines: [String], _ s: Spot, _ at: CGPoint, id: String, spoken: String, _ act: @escaping () -> Void) -> some View {

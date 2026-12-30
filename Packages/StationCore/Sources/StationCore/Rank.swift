@@ -220,9 +220,9 @@ extension EventLog {
     public init(from d: Decoder) throws { self.init(); tries = try d.container(keyedBy: CodingKeys.self).decode([Try].self, forKey: .tries) }
 }
 extension EventLog.Try {
-    enum CodingKeys: String, CodingKey { case day, score, isInTime, sentDaily, sentWeekly }
+    enum CodingKeys: String, CodingKey { case week, score, isInTime, isSent }
     public init(from d: Decoder) throws {
-        let c = try d.container(keyedBy: CodingKeys.self); self.init(day: try c.decode(Int.self, forKey: .day))
-        score = c.either(.score, nil); isInTime = c.either(.isInTime, false); sentDaily = c.either(.sentDaily, false); sentWeekly = c.either(.sentWeekly, false)
+        let c = try d.container(keyedBy: CodingKeys.self); self.init(week: try c.decode(Int.self, forKey: .week))
+        score = c.either(.score, nil); isInTime = c.either(.isInTime, false); isSent = c.either(.isSent, false)
     }
 }
