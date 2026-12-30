@@ -72,4 +72,16 @@ final class CaseUITests: XCTestCase {
         app.buttons["time0"].tap(); XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(app.buttons["time0"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["time0"].isSelected, "the player paused it")
     }
+    /// Heather, December 29: "Clicking the volume and squelch knobs on radio should do something."
+    @MainActor func testTheKnobsAnswerATap() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
+        for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
+            let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch
+            XCTAssertTrue(knob.waitForExistence(timeout: 20)); knob.tap()
+            XCTAssertTrue(readout.waitForExistence(timeout: 3)); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(first), "\(String(describing: readout.value))")
+            app.buttons["knob-plus"].tap(); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(plus), "\(String(describing: readout.value))")
+        }
+        XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "it goes away by itself")
+    }
 }

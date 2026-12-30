@@ -55,6 +55,7 @@ final class GameModel {
         radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
+        if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         metronome = Metronome { [weak self] in self?.tick() }
@@ -74,6 +75,7 @@ final class GameModel {
         #endif
         speak(); follow()
         let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
+        radio.isListening = runs || knob == .squelch
         metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(rate.rawValue))
@@ -303,6 +305,31 @@ final class GameModel {
         guard radioIsAway, let s = game?.state else { return nil }
         if let p = s.prompt, let m = s.messages.first(where: { $0.id == p.messageID }) { return m.speaker.name }
         return s.messages.dropFirst(heardBefore).last { $0.speaker != .station && !$0.speaker.isSilent }?.speaker.name
+    }
+
+    // MARK: The knobs
+
+    /// The knob whose setting is on the radio's screen. It goes away by itself a few seconds after the last touch.
+    private(set) var knob: RadioKnob?
+    @ObservationIgnored private var knobTouches = 0
+    @ObservationIgnored private var holdsKnob = false
+    func setting(_ k: RadioKnob) -> Double { k == .volume ? settings.volume : settings.squelch }
+    func touch(_ k: RadioKnob) {
+        if knob != k { knob = k }
+        guard !holdsKnob else { return }
+        knobTouches += 1; let mine = knobTouches
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : 4))
+            if let self, self.knobTouches == mine { self.knob = nil }
+        }
+    }
+    func set(_ k: RadioKnob, _ v: Double) {
+        let old = RadioKnob.step(setting(k))
+        if k == .volume { settings.volume = v } else { settings.squelch = v }
+        touch(k)
+        guard RadioKnob.step(v) != old else { return }
+        if settings.haptics { UISelectionFeedbackGenerator().selectionChanged() }
+        if k == .volume { radio.soundLevel() }
     }
 
     // MARK: The big keys

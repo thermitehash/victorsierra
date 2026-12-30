@@ -8,6 +8,8 @@ enum Panel {
     static let time = [CGRect(x: 15, y: 251, width: 70, height: 28), CGRect(x: 91, y: 251, width: 70, height: 28), CGRect(x: 167, y: 251, width: 70, height: 28)]
     static let primary = CGRect(x: 11, y: 292, width: 110, height: 59), secondary = CGRect(x: 132, y: 292, width: 109, height: 59)
     static let knobs = [CGPoint(x: 271.5, y: 35.5), CGPoint(x: 271.5, y: 104.5)]
+    /// Where a knob's setting shows, over the top of the radio's screen. The log and the keys below stay in view.
+    static let readout = CGRect(x: 12, y: 3, width: 228, height: 88)
     static let lamp = CGPoint(x: 265, y: 284)
 }
 
@@ -30,7 +32,6 @@ struct RadioPanel: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        @Bindable var model = model
         let night = model.isNight(system: scheme == .dark), tone = Tone(night: night)
         ZStack(alignment: .topLeading) {
             Art.panel[night]!.resizable().frame(width: Panel.size.width, height: Panel.size.height).accessibilityHidden(true)
@@ -40,8 +41,9 @@ struct RadioPanel: View {
             timeKey(2, "forward.fill", "Fast", model.rate.rawValue > 1, tone) { model.setRate(.fast) }
             bigKey(Panel.primary, primary, tone, id: "primary")
             bigKey(Panel.secondary, secondary, tone, id: "secondary")
-            Knob(value: $model.settings.volume, name: "Volume", tone: tone).position(Panel.knobs[0])
-            Knob(value: $model.settings.squelch, name: "Squelch", tone: tone).position(Panel.knobs[1])
+            Knob(kind: .volume, tone: tone).position(Panel.knobs[0])
+            Knob(kind: .squelch, tone: tone).position(Panel.knobs[1])
+            if let k = model.knob { KnobReadout(kind: k, tone: tone).place(Panel.readout) }
             if model.transmitting {
                 Circle().fill(Color(red: 1, green: 0.25, blue: 0.15)).frame(width: 6, height: 6).shadow(color: .red, radius: 5).position(Panel.lamp).allowsHitTesting(false)
             }
@@ -93,21 +95,68 @@ struct Glow: View {
     }
 }
 
-/// Turn by dragging up and down.
+/// Tap to see the setting, or turn by dragging up and down.
 struct Knob: View {
-    @Binding var value: Double
-    let name: String, tone: Tone
+    let kind: RadioKnob, tone: Tone
+    @Environment(GameModel.self) private var model
     @State private var start: Double?
     var body: some View {
+        let value = model.setting(kind)
         ZStack {
             Color.clear.frame(width: 50, height: 58).contentShape(Rectangle())
-            Capsule().fill(tone.legend.opacity(0.85)).frame(width: 2, height: 8).offset(y: -9.5).rotationEffect(.degrees(-135 + 270 * value)).offset(y: -2)
+            Capsule().fill(model.knob == kind ? tone.amber : tone.legend.opacity(0.85)).frame(width: 2, height: 8).offset(y: -9.5).rotationEffect(.degrees(-135 + 270 * value)).offset(y: -2)
         }
-        .gesture(DragGesture(minimumDistance: 2).onChanged { g in
-            if start == nil { start = value }
-            value = min(max(start! - g.translation.height / 130 + g.translation.width / 260, 0), 1)
+        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+            if start == nil {
+                model.touch(kind)
+                guard abs(g.translation.height) + abs(g.translation.width) > 3 else { return }        // still only a tap
+                start = value
+            }
+            model.set(kind, RadioKnob.turned(start!, right: g.translation.width, down: g.translation.height))
         }.onEnded { _ in start = nil })
-        .accessibilityElement().accessibilityLabel(name).accessibilityValue("\(Int(value * 100)) percent")
-        .accessibilityAdjustableAction { value = min(max(value + ($0 == .increment ? 0.1 : -0.1), 0), 1) }
+        .accessibilityElement().accessibilityLabel(kind.name).accessibilityValue(kind.spoken(value)).accessibilityIdentifier("knob-\(kind.rawValue)")
+        .accessibilityAddTraits(.isButton).accessibilityAction { model.touch(kind) }
+        .accessibilityAdjustableAction { model.set(kind, RadioKnob.moved(value, by: $0 == .increment ? 1 : -1)) }
+    }
+}
+
+/// The setting of the knob that was just touched, with a minus and a plus for those who would rather not turn it.
+struct KnobReadout: View {
+    let kind: RadioKnob, tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let value = model.setting(kind), n = RadioKnob.step(value)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                key("minus", "Turn \(kind.name.lowercased()) down", -1, n > 0)
+                VStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(kind.mark).font(.radio(15, bold: true)).foregroundStyle(tone.dim)
+                        Text("\(n)").font(.radio(26, bold: true)).monospacedDigit().foregroundStyle(tone.amber)
+                    }.frame(height: 26)
+                    HStack(spacing: 2.5) {
+                        ForEach(1...RadioKnob.steps, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 1).fill(i <= n ? tone.amber : tone.line).frame(width: 8, height: 8)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore).accessibilityLabel(kind.name).accessibilityValue(kind.spoken(value)).accessibilityIdentifier("knobReadout")
+                key("plus", "Turn \(kind.name.lowercased()) up", 1, n < RadioKnob.steps)
+            }.frame(height: 48)
+            Text(kind.note(value)).font(.radio(12.5)).foregroundStyle(tone.text).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 9).padding(.bottom, 3).accessibilityHidden(true)
+        }
+        .frame(width: Panel.readout.width, height: Panel.readout.height)
+        .background(tone.back, ignoresSafeAreaEdges: [])
+        .overlay(alignment: .bottom) { Rectangle().fill(tone.amber).frame(height: 1) }
+        .contentShape(Rectangle())
+    }
+    private func key(_ symbol: String, _ name: String, _ by: Int, _ on: Bool) -> some View {
+        Button { model.set(kind, RadioKnob.moved(model.setting(kind), by: by)) } label: {
+            Image(systemName: symbol).font(.system(size: 17, weight: .bold)).foregroundStyle(tone.text.opacity(on ? 1 : 0.3))
+                .frame(width: 40, height: 40).background(tone.key, in: RoundedRectangle(cornerRadius: 6)).frame(width: 52, height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!on).accessibilityLabel(name).accessibilityIdentifier("knob-\(symbol)")
     }
 }
