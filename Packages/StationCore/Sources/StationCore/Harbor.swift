@@ -12,7 +12,9 @@ enum Harbor {
     private static var isLudington: Bool { Coast.now.id == .ludington }
     private static func at(_ lat: Double, _ lon: Double) -> Vec { Place.c.position(latitude: lat, longitude: lon) }
     /// From open water to the innermost slip. Every dock is a point on it.
-    static var way: [Vec] { isLudington ? ludington : marquette }
+    static var way: [Vec] { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    /// The station's own dock on the coast being played.
+    static var dock: Vec { switch Coast.now.id { case .ludington: stationDock; case .marquette: marquetteDock; case .littlecreek: littlecreek.last! } }
     private static let ludington = [Coast.ludington.entrance, Place.basin, at(43.95245, -86.4632), stationDock, patrolDock, at(43.9524, -86.4568), at(43.9529, -86.45585), at(43.9537, -86.4558), marina]
     static let stationDock = at(43.95253, -86.4594), patrolDock = at(43.95251, -86.4587), marina = at(43.9540, -86.4550)
     /// Marquette's lower harbor: round the end of its breakwater, then north behind it to the station.
@@ -20,12 +22,16 @@ enum Harbor {
     /// put in 10 feet of water beside it.
     private static let marquette: [Vec] = { let c = SeaChart.marquette; return [Coast.marquette.entrance, c.position(latitude: 46.5325, longitude: -87.3765), marquetteDock] }()
     static let marquetteDock = SeaChart.marquette.position(latitude: 46.5428, longitude: -87.3800)
+    /// Little Creek: in between the jetties, then south to the basin. SOURCE: entered between jetties, with the basin 1.2 miles south of them (Coast Pilot 3,
+    /// chapter 9). GUESS: the bends and the dock, which follow the deepest water in the survey.
+    private static let littlecreek = [(36.9345, -76.1785), (36.9290, -76.1778), (36.9230, -76.1778), (36.9190, -76.1780), (36.9168, -76.1778)].map { SeaChart.littlecreek.position(latitude: $0.0, longitude: $0.1) }
     static let slowKnots = 7.0, outKnots = 12.0
 
     /// Inside the breakwaters, where boats keep their speed down.
     static func contains(_ p: Vec) -> Bool {
         let c = SeaChart.now.coordinate(p)
         // GUESS: boats keep to the same speed behind Marquette's breakwater.
+        if Coast.now.id == .littlecreek { return c.longitude < -76.172 && c.longitude > -76.183 && c.latitude > 36.912 && c.latitude < 36.9315 }
         guard isLudington else { return c.longitude < -87.3752 && c.longitude > -87.396 && c.latitude > 46.5322 && c.latitude < 46.5456 }
         return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567
     }

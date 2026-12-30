@@ -5,7 +5,7 @@ import Foundation
 /// Pentwater and Manistee as other choices, and five minutes for a crew to set off, are GUESSES.
 public enum Landing: Int, Codable, CaseIterable, Sendable {
     case ludington, pentwater, manistee
-    public var name: String { (Coast.now.id == .ludington ? ["Station Ludington", "Pentwater", "Manistee"] : ["Station Marquette", "Presque Isle Harbor", "Big Bay"])[rawValue] }
+    public var name: String { let all = switch Coast.now.id { case .ludington: ["Station Ludington", "Pentwater", "Manistee"]; case .marquette: ["Station Marquette", "Presque Isle Harbor", "Big Bay"]; case .littlecreek: ["Station Little Creek", "Lynnhaven Inlet", "Cape Charles"] }; return all[rawValue] }
     /// The way it is said on the radio.
     var spoken: String { Script.list("landing")[rawValue] }
     /// The station's own dock, or the entrance of the other harbors.

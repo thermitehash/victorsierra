@@ -1,4 +1,4 @@
-"""Depth and land grid for a coast that only weekly events use. Ludington has its own scripts, because its first grid must never change.
+"""Depth and land grid for a coast away from Ludington. Ludington has its own scripts, because its first grid must never change.
 
 Sources: NOAA BlueTopo for depths, Terrarium elevation tiles at zoom 12 for land.
 Usage: place_grid.py PLACE TILE_SCHEME.gpkg WORK_DIR PACKAGE_RESOURCE_DIR
@@ -12,7 +12,12 @@ from PIL import Image
 from scipy import ndimage as nd
 place, scheme, work, res = sys.argv[1:5]
 # Window (south, north, west, east), a point in open water, and the lake level in metres NAVD88 (an estimate for summer).
-P = dict(marquette=dict(box=(46.40, 47.05, -88.00, -86.55), water=(46.80, -87.20), lake=183.4))[place]
+P = dict(marquette=dict(box=(46.40, 47.05, -88.00, -86.55), water=(46.80, -87.20), lake=183.4),
+         # The mouth of the Chesapeake Bay. Depths are below mean lower low water, which stands about half a metre under NAVD88 here. GUESS for the half metre.
+         littlecreek=dict(box=(36.55, 37.45, -76.45, -75.45), water=(37.05, -76.10), lake=-0.5, low=.2,
+                          # The four islands of the bridge-tunnel, which the survey leaves out. SOURCE for the first two: Coast Pilot 3, chapter 9. The others are the ends of the road.
+                          # GUESS for their size here: about 450 by 100 metres, end to end along the road.
+                          islands=[(36.9650, -76.1131, 20), (36.9825, -76.1058, 20), (37.0315, -76.0848, 48), (37.0465, -76.0621, 48)]))[place]
 LAT0, LAT1, LON0, LON1 = P['box']; LAKE = P['lake']
 NM = 1852.0; KX = 60 * NM * math.cos(math.radians((LAT0 + LAT1) / 2)); KY = 60 * NM; CELL = 50.0
 W, H = (int(round(v / 2)) * 2 for v in ((LON1 - LON0) * KX / CELL, (LAT1 - LAT0) * KY / CELL))
@@ -61,6 +66,8 @@ isl, k = nd.label(~lake)
 for i, b in enumerate(nd.find_objects(isl), 1):
     m = isl[b] == i
     if elev[b][m].max() < flat + 2 and np.isfinite(z[b][m]).mean() > .5: lake[b] |= m; print('false island removed', round(LAT1 - b[0].start * CELL / KY, 3), round(LON0 + b[1].start * CELL / KX, 3), int(m.sum()))
+for a, o, way in P.get('islands', []):
+    e, n = (lon[None] - o) * KX, (lat[:, None] - a) * KY; t = math.radians(way); lake &= ~((np.abs(e * math.sin(t) + n * math.cos(t)) < 230) & (np.abs(e * math.cos(t) - n * math.sin(t)) < 55))
 depth = LAKE - z; depth[~lake] = np.nan
 def fill(a, mask): return a[tuple(nd.distance_transform_edt(mask, return_distances=False, return_indices=True))]
 bad = ~np.isfinite(depth); d0 = fill(depth, bad); med = nd.median_filter(d0, 21); near = nd.distance_transform_edt(lake) * CELL
@@ -70,5 +77,5 @@ g = np.where(lake, np.clip(np.round(depth * 10), 1, 32000), 0).astype('<i2')[::2
 json.dump(dict(width=g.shape[1], height=g.shape[0], cellMetres=CELL * 2, north=LAT1, west=LON0, originX=0, originY=0, middleLatitude=(P['box'][0] + P['box'][1]) / 2,
                note=f'Row 0 is the northern edge. Int16 little endian, decimetres of water below {LAKE} m NAVD88, 0 is land.'), open(f'{res}/{place}-depth.json', 'w'), indent=1)
 np.savez_compressed(f'{work}/grid.npz', depth=depth, elev=elev, lake=lake, near=near)
-json.dump(dict(place=place, W=W, H=H, CELL=CELL, LAT0=LAT0, LAT1=LAT1, LON0=LON0, LON1=LON1, KX=KX, KY=KY), open(f'{work}/grid.json', 'w'))
+json.dump(dict(place=place, W=W, H=H, CELL=CELL, LAT0=LAT0, LAT1=LAT1, LON0=LON0, LON1=LON1, KX=KX, KY=KY, **({'low': P['low']} if 'low' in P else {})), open(f'{work}/grid.json', 'w'))
 print('grid', W, H, 'deepest', float(depth.max()), 'spikes', int(spike.sum()), 'size', os.path.getsize(f'{res}/{place}-depth.bin') // 1024, 'KB')

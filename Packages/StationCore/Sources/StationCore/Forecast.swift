@@ -41,7 +41,7 @@ extension Game {
     /// When Sector said the storm would come, once it has been asked. "1630"
     public var stormWord: String? {
         guard let s = state.story, s.told != nil, s.stormAt > 0 else { return nil }
-        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
+        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : state.coast == .littlecreek ? "Little Creek" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
     }
 
     public var forecast: Forecast {
@@ -94,7 +94,7 @@ extension Game {
         let headline = strong >= 34 ? "Gale warning" : strong >= 22 || (high > 4 && !ice) ? "Small craft advisory" : stormy ? "Small craft should watch for thunderstorms" : nil
         let when = Int((issued / 86400).rounded(.down)), d = Self.date(w, when)
         return Forecast(issued: issued, stamp: "\(Clock.text(issued - Double(when) * 86400)) \(Self.weekday(w, when).prefix(3)) \(WeeklyEvent.months[d.month - 1].prefix(3)) \(d.day)",
-                        zone: state.coast == .marquette ? "Marquette to Munising" : "Pentwater to Manistee", headline: headline, periods: periods)
+                        zone: state.coast == .marquette ? "Marquette to Munising" : state.coast == .littlecreek ? "Mouth of Chesapeake Bay" : "Pentwater to Manistee", headline: headline, periods: periods)
     }
 
     /// Cases have a month and a day but no year. The days of the week are those of 2026.

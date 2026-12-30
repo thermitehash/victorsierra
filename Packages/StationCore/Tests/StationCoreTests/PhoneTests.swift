@@ -41,7 +41,7 @@ final class PhoneTests: XCTestCase {
         for s in UInt64(1)...150 {
             let g = play(s, minutes: 70, done: { !$0.phoneAreas.isEmpty }), t = g.truthForTesting
             guard let a = g.phoneAreas.first, a.toward == nil else { continue }
-            let real = t.separation + t.person.displacement(g.state.weather, t.separated, a.time)
+            let real = t.separation + t.person.displacement(g.state.weather, t.separated, a.time, from: t.separation)
             all += 1; if real.distance(to: a.center) <= a.radius { inside += 1 }
             XCTAssertLessThan(a.time, g.clock + 1)
         }
@@ -49,7 +49,7 @@ final class PhoneTests: XCTestCase {
     }
     func testAFixPullsTheSearchInAndThenItSpreads() {
         let s = Game(seed: 5, edition: .phone).state, t = s.truth, now = s.clock
-        let real = t.separation + t.person.displacement(s.weather, t.separated, now)
+        let real = t.separation + t.person.displacement(s.weather, t.separated, now, from: t.separation)
         func size(_ e: [Evidence], _ later: Double) -> Double { let b = Belief.build(kayak: t.kayakPosition, found: t.kayakFound, now: now + later, weather: s.weather, evidence: e, sweeps: [], seed: 3).summary()!; return b.along * b.across }
         let fix = [Evidence.fix(at: real, radius: 46, time: now)]
         XCTAssertLessThan(size(fix, 60), size([], 60) / 100); XCTAssertGreaterThan(size(fix, 3600), size(fix, 300) * 10, "an old position is worth less")

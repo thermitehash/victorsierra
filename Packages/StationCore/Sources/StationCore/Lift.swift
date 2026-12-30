@@ -12,13 +12,16 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
     case mason, traverse
     public var name: String { Script.shown(["Mason County Airport", "Traverse City"][rawValue]) }
     var spoken: String { Script.list("airfield")[rawValue] }
-    public var position: Vec { self == .traverse ? Place.airStation : Coast.now.id == .ludington ? Self.masonCounty : Self.sawyer }
+    public var position: Vec { if self == .traverse { return Place.airStation }; return switch Coast.now.id { case .ludington: Self.masonCounty; case .marquette: Self.sawyer; case .littlecreek: Self.norfolk } }
     private static let masonCounty = Place.c.position(latitude: 43.9625, longitude: -86.4079)
     /// SOURCE: Sawyer International Airport, south of Marquette, one runway of 12,366 feet (airnav.com/airport/KSAW).
     private static let sawyer = SeaChart.marquette.position(latitude: 46.3536, longitude: -87.3954)
+    /// SOURCE: Norfolk International Airport, 36.8946 north, 76.2012 west (airnav.com/airport/KORF). Real crews often fly patients straight to a hospital in
+    /// Norfolk. The airport is used here so that an ambulance still has to be asked for. GUESS.
+    private static let norfolk = SeaChart.littlecreek.position(latitude: 36.8946, longitude: -76.2012)
     /// Five minutes to set off, as at the docks, and the drive. The airport is three quarters of a mile from the hospital. GUESSES.
     /// Marquette's hospital is about 20 miles from Sawyer. GUESS.
-    var ambulanceMinutes: Double { self == .mason && Coast.now.id != .ludington ? 27 : [8, 11][rawValue] }
+    var ambulanceMinutes: Double { self == .mason && Coast.now.id == .marquette ? 27 : [8, 11][rawValue] }
 }
 
 extension Story {

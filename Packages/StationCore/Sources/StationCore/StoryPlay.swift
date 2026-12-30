@@ -155,8 +155,9 @@ extension Game {
         case "skDebris":
             guard story.lostTouch != nil else { return }
             // What floats off goes with the water. Working that drift backward gives the place the boat went down.
-            let drift = Drifter.windCurrent(w.run(v.separated, t).wind), p = v.separation + drift + v.person.current * (t - v.separated)
-            story.debris = .init(position: p - Drifter.windCurrent(w.run(story.lostTouch!, t).wind), radius: 900, time: story.lostTouch!)
+            let p = v.separation + Drifter.waterDrift(w, v.separated, t, from: v.separation, extra: v.person.current)
+            let back = Coast.now.tide == nil ? p - Drifter.windCurrent(w.run(story.lostTouch!, t).wind) : p + Drifter.waterDrift(w, t, story.lostTouch!, from: p)
+            story.debris = .init(position: back, radius: 900, time: story.lostTouch!)
             say("skDebris", place(p)); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
         // Overdue
         case "odHabit", "odBoat": if !hasSailRadio { offer(say(tag)) }
@@ -369,11 +370,13 @@ extension Game {
     }
     /// Where something really is. Only the rules use it, never the chart.
     func place(of t: Target) -> Vec {
-        t == .raft ? state.truth.separation + state.truth.kayak.displacement(state.weather, state.truth.separated, state.clock) : state.kind == .sinking && state.clock < state.truth.separated ? vessel(state.clock) : state.truth.position
+        t == .raft ? state.truth.separation + state.truth.kayak.displacement(state.weather, state.truth.separated, state.clock, from: state.truth.separation) : state.kind == .sinking && state.clock < state.truth.separated ? vessel(state.clock) : state.truth.position
     }
     /// The sinking boat before it goes down.
-    private func vessel(_ t: Double) -> Vec { let v = state.truth; return v.separation - expectedVessel(t, max(v.separated, t)) }
-    private func expectedVessel(_ a: Double, _ b: Double) -> Vec { Drifter.expectedDrift(.powerboat, state.weather, a, b) + state.truth.person.current * (b - a) }
+    private func vessel(_ t: Double) -> Vec {
+        let v = state.truth, end = story.pinned ?? v.separated       // held against the bridge, it goes no farther
+        return Drifter.expectedOrigin(.powerboat, state.weather, t, max(end, t), of: v.separation, extra: v.person.current)
+    }
     private var beach: Vec { let y = kayak.position.y; return Vec(SeaChart.now.shoreX(y) - 60, y) }
     /// Water between the floe and the shore.
     private var ashoreGap: Double { let p = state.truth.position; return SeaChart.now.shoreX(p.y) - p.x }
@@ -434,6 +437,7 @@ extension Game {
         let t = state.clock, w = state.weather
         switch state.kind {
         case .sinking where story.lostTouch == nil && !story.isSecured && t >= story.sinks: loseTouch()
+        case .sinking where story.pinned.map { t >= $0 } == true && story.toldPinned == nil && !story.isSecured && t < story.sinks: meetBridge()
         case .breakwater: moveDeputies()
         case .ice: moveIce()
         case .disabled:
@@ -452,6 +456,15 @@ extension Game {
     }
     private func leaveAirTrail() {
         if state.clock.truncatingRemainder(dividingBy: 20) == 0, let a = assets.last(where: { $0.kind == .helicopter }), a.isOut, story.heloTrail?.last != a.position { story.heloTrail = (story.heloTrail ?? []) + [a.position] }
+    }
+    /// The tide has set the boat against the bridge. Whoever can still speak says where, which is better than any position before it.
+    private func meetBridge() {
+        let t = state.clock, late = story.lostTouch != nil
+        // With the radio gone, somebody on the bridge has to notice. GUESS: eight minutes by day and never in the dark.
+        if late, state.weather.isDark(t) || t < story.pinned! + 8 * 60 { return }
+        let p = vessel(t); story.toldPinned = true; story.known.append(.init(position: p, radius: 60, time: t)); story.brief = nil
+        if late { say("skBridgeSeen", place(p)); offerRoger("rogerCounty", "Thank Dispatch") } else { takeBack(from: .sinking); say("skBridge", place(p)); offerRoger("rogerBridge", "Tell them to keep clear of the pilings") }
+        rebuildBelief()
     }
     private func loseTouch() {
         guard story.lostTouch == nil else { return }
@@ -718,7 +731,7 @@ extension Game {
         return story.known.count + state.evidence.count > (story.brief.flatMap { Int($0.news.split(separator: " ")[0]) } ?? 0) ? all[3] : all[4]
     }
     /// The middle of the area it was given, moved on by the drift it would expect.
-    private var heloGoal: Vec { story.brief.map { $0.center + Drifter.expectedDrift($0.sought, state.weather, $0.time, state.clock) } ?? datum ?? kayak.position }
+    private var heloGoal: Vec { story.brief.map { $0.center + Drifter.expectedDrift($0.sought, state.weather, $0.time, state.clock, from: $0.center) } ?? datum ?? kayak.position }
     /// For the chart: where the aircraft is going, what it has left to search, where it has been and the water it has looked over.
     public var aircraftChart: (course: [Vec], plan: [Vec], trail: [Vec], searched: [Vec])? {
         guard let s = state.flight, let a = s.assets.last(where: { $0.kind == .helicopter }), a.phase != .getting else { return nil }

@@ -301,14 +301,14 @@ public final class Game {
             let gap = s.time - last > 3 * Tuning.tick || abs(s.width - width) > 0.25 * max(width, 1)
             last = s.time
             if !gap, i % 3 != 0, i != sweeps.count - 1 { continue }
-            let q = s.position + expectedDrift(s.time, state.clock)
+            let q = s.position + expectedDrift(s.time, state.clock, from: s.position)
             if gap { out.append(([q], s.width)); width = s.width } else { out[out.count - 1].line.append(q) }
         }
         return out
     }
-    func frame(_ p: SearchPlan, _ t: Double) -> Vec { p.center + expectedDrift(p.reference, t) }
+    func frame(_ p: SearchPlan, _ t: Double) -> Vec { p.center + expectedDrift(p.reference, t, from: p.center) }
     /// How far whatever is being searched for should drift.
-    func expectedDrift(_ a: Double, _ b: Double) -> Vec { Drifter.expectedDrift(state.sought, state.weather, a, b) }
+    func expectedDrift(_ a: Double, _ b: Double, from p: Vec) -> Vec { Drifter.expectedDrift(state.sought, state.weather, a, b, from: p) }
     /// Bearings the direction finder has reported.
     public var bearings: [(from: Vec, degrees: Double, time: Double)] {
         state.evidence.compactMap { if case .bearing(let p, let d, let t, _) = $0 { (p, d, t) } else { nil } }
@@ -357,7 +357,7 @@ public final class Game {
         if t.fate == .neverLaunched { return nil }
         if state.story != nil { return revealedStory(end) }
         func run(_ d: Drifter, to: Double) -> [Vec] {
-            stride(from: 0.0, through: 1.0, by: 0.02).map { t.separation + d.displacement(state.weather, t.separated, t.separated + (to - t.separated) * $0) }
+            stride(from: 0.0, through: 1.0, by: 0.02).map { t.separation + d.displacement(state.weather, t.separated, t.separated + (to - t.separated) * $0, from: t.separation) }
         }
         let path = run(t.person, to: min(end, t.ashoreAt ?? end))
         return (t.separation, t.separated, path, t.position, run(t.kayak, to: t.kayakFound))
@@ -372,7 +372,7 @@ public final class Game {
         func path(_ d: Drifter, from p: Vec, _ a: Double, _ b: Double) -> [Vec] {
             guard b > a else { return [p] }
             var out = [p]
-            for i in 1...50 { let q = p + d.displacement(state.weather, a, a + (b - a) * Double(i) / 50); if !chart.isWater(q) { break }; out.append(q) }
+            for i in 1...50 { let q = p + d.displacement(state.weather, a, a + (b - a) * Double(i) / 50, from: p); if !chart.isWater(q) { break }; out.append(q) }
             return out
         }
         let stop = min(s.found ?? end, t.ashoreAt ?? end, end)
@@ -411,7 +411,7 @@ public final class Game {
         let t = state.clock, dt = Tuning.tick
         // The person
         if state.truth.fate == .inWater, state.truth.ashoreAt == nil, state.handover == nil, t > state.truth.separated, state.story?.isSecured != true, state.flight?.found == nil || state.flight?.target != .person {
-            let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t)
+            let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t, from: state.truth.position)
             if SeaChart.now.crossesBreakwater(state.truth.position, n) { } else if SeaChart.now.isWater(n) { state.truth.position = n } else {
                 state.truth.ashoreAt = t
                 if state.story != nil { storyAshore() } else
@@ -886,7 +886,7 @@ public final class Game {
         let a = belief.afloat, step = max(1, a.count / 400)
         return stride(from: 0, to: a.count, by: step).map { i in
             let g = a[i], s = max(state.clock, min(g.separated, t))
-            return (g.position + g.drifter.displacement(state.weather, s, t), g.weight)
+            return (g.position + g.drifter.displacement(state.weather, s, t, from: g.position), g.weight)
         }
     }
     private func evaluate(_ p: SearchPlan, sample: [(Vec, Double)]) -> Double {
@@ -917,7 +917,7 @@ public final class Game {
     /// The way a person is expected to drift over the next hour, from the wind alone, as a crew would work it out. North when
     /// there is next to no drift. The true drift is never used.
     public var driftHeading: Double {
-        let d = expectedDrift(state.clock, state.clock + 3600)
+        let d = expectedDrift(state.clock, state.clock + 3600, from: (Coast.now.tide == nil ? nil : datum) ?? kayak.position)
         return d.length < 90 ? 0 : normalizedDegrees(Vec.zero.bearing(to: d).rounded())
     }
 
@@ -929,7 +929,7 @@ public final class Game {
         let t = midTime(lead), pts = sample(at: t)
         let total = pts.reduce(0) { $0 + $1.1 }; guard total > 0 else { return nil }
         let mean = pts.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total)
-        let center = mean - expectedDrift(state.clock, t)
+        let center = Drifter.expectedOrigin(state.sought, state.weather, state.clock, t, of: mean)
         let sweep = state.story != nil ? sweepWidth(at: t) : Spotting.sweepWidth(state.weather, t, lifeJacket: state.evidence.contains(.wearsLifeJacket(true)) ? 1 : 0.5)
         var options: [SearchPlan] = []
         for r in state.kind == .breakwater ? [0.1, 0.15, 0.2, 0.3] : state.kind == .overdue ? [1, 2, 3] : [0.5, 0.75, 1, 1.5, 2] { options.append(SearchPlan(kind: .victorSierra, center: center, reference: state.clock, heading: driftHeading, spacing: r * Unit.nm)) }

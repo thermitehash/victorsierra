@@ -22,7 +22,7 @@ extension Game {
     private static var masts: [Vec] { Coast.now.towers }
     private static let westFaces = [315.0, 225]
     /// The sides of a tower that look out over the lake.
-    private static var faces: [Double] { Coast.now.id == .ludington ? westFaces : [45, 135] }
+    private static var faces: [Double] { Coast.now.id == .ludington ? westFaces : Coast.now.id == .littlecreek ? [315, 45] : [45, 135] }
 
     /// Where the phone has been placed, for the chart.
     public var phoneAreas: [PhoneArea] {
@@ -105,7 +105,7 @@ extension Game {
     /// A position with its circle. Nine times in ten the phone really was inside it.
     private func fix(_ radius: Double, _ word: Int, age: Double) -> ([String: String], Evidence) {
         let t = state.truth, at = (max(state.clock - age, t.separated + 30) / 60).rounded(.up) * 60, sd = radius / Tuning.ninetyPercent
-        let p = t.separation + t.person.displacement(state.weather, t.separated, at) + Vec(state.random.gaussian(0, sd), state.random.gaussian(0, sd))
+        let p = t.separation + t.person.displacement(state.weather, t.separated, at, from: t.separation) + Vec(state.random.gaussian(0, sd), state.random.gaussian(0, sd))
         let (a, b) = Clock.coordinate(p, places: 2)
         return (["time": Clock.text(at), "lat": a, "lon": b, "radius": Script.list("radius")[word]], .fix(at: p, radius: radius, time: min(at, state.clock)))
     }

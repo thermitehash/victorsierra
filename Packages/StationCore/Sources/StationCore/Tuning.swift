@@ -17,7 +17,8 @@ public enum Tuning {
     static let currentShareOfWind = 0.0123
     static let currentDegreesRight = 16.0
     /// Leftover current the wind does not explain, per axis, m/s. SOURCE: same fit.
-    static let currentResidual = 0.10
+    /// At Little Creek it is what the tide's fit leaves over: 0.12 to 0.19 from hour to hour, taken lower because part of that is the wind. GUESS.
+    static var currentResidual: Double { Coast.now.tide == nil ? 0.10 : 0.12 }
 
     // MARK: Survival
 
@@ -51,9 +52,9 @@ public enum Tuning {
     // MARK: The 29-foot boat
 
     /// SOURCE: data sheet "Nominal 29 Ft RB-S II Information": 6-foot seas, 25 knots of wind, 45 knots at most, 25 cruising.
-    /// Marquette's is a 45-foot boat. SOURCE: its operator's manual, general description (wow.uscgaux.info, 070-13-08): 8-foot seas and 30 knots of wind for
+    /// Marquette's is a 45-foot boat, and so is Little Creek's (uscg.mil, article 1825025). SOURCE: its operator's manual, general description (wow.uscgaux.info, 070-13-08): 8-foot seas and 30 knots of wind for
     /// operations, 30 knots cruising, 520 gallons of which 495 can be used, and 250 miles at 30 knots.
-    private static var isBig: Bool { Coast.now.id == .marquette }
+    private static var isBig: Bool { Coast.now.id != .ludington }
     static var boatSeaLimitFeet: Double { isBig ? 8 : 6 }
     static var boatWindLimitKnots: Double { isBig ? 30 : 25 }
     /// What the sheriff's boat goes out in, taken to be the same as for the 29-foot boat. GUESS.

@@ -43,15 +43,15 @@ struct Truth: Codable, Equatable {
             let kayak = Drifter(.emptyKayak, current: current, &r)
             let delay = first ? r.uniform(65, 85) * 60 : r.uniform(40, 270) * 60, found = sep + delay
             var ok = true
-            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20); if chart.depth(p) < 4 || !chart.startsCases(p) { ok = false } }
-            let k = sepAt + kayak.displacement(w, sep, found)
+            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20, from: sepAt); if chart.depth(p) < 4 || !chart.startsCases(p) { ok = false } }
+            let k = sepAt + kayak.displacement(w, sep, found, from: sepAt)
             guard ok, k.x > chart.cases.low.x + 4000, k.y > chart.cases.low.y + 3000, k.y < chart.cases.high.y - 3000, k.distance(to: Place.harborEntrance) > (first ? 5000 : 2500), k.distance(to: Place.harborEntrance) < 24000 else { continue }
             let clothing: Clothing = first ? .wetsuit : (r.chance(w.waterC < 15 ? 0.55 : 0.12) ? .wetsuit : .street)
             let jacket = first || r.chance(0.65)
             let person = Drifter(jacket ? .personInJacket : .person, current: current, &r)
             // How long until they reach shore, if they do.
             var p = sepAt, reach: Double? = nil, t = sep
-            while t < sep + 14 * 3600 { let n = p + person.displacement(w, t, t + 300); if !chart.isWater(n) { reach = t; break }; p = n; t += 300 }
+            while t < sep + 14 * 3600 { let n = p + person.displacement(w, t, t + 300, from: p); if !chart.isWater(n) { reach = t; break }; p = n; t += 300 }
             if edition == .kayak || first, let s = reach, s < found + 9 * 3600 { continue }
             if first, abs(p.x - sepAt.x) > 14000 { continue }
             let h = Survival.hours(waterC: w.waterC, clothing), u = first ? 0.75 : r.unit()
@@ -65,7 +65,7 @@ struct Truth: Codable, Equatable {
                          separated: sep, separation: sepAt, kayakFound: found, kayakPosition: k,
                          seenPoint: start + (mid - start) * 0.9, seenTime: launch + paddled * 0.45,
                          person: person, lifeJacket: jacket, clothing: clothing, hasRadio: edition == .radio && !first && r.chance(0.55) || device < Tuning.carriesRadio,
-                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found), ashoreAt: nil, kayak: kayak,
+                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found, from: sepAt), ashoreAt: nil, kayak: kayak,
                          phoneUntil: device >= Tuning.carriesRadio && device < Tuning.carriesRadio + Tuning.phoneWorks ? found + lasts : nil)
         }
         return nil      // this wind blows everything ashore; the caller draws new weather

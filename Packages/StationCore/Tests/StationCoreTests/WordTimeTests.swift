@@ -8,7 +8,7 @@ final class WordTimeTests: XCTestCase {
         let digits = ["43 58.2", "270", "007"], times = ["0905", "0030", "1300", "2145", "1010"]
         var out: [Message] = []
         func add(_ s: Speaker, _ line: String, _ p: [Piece]) { out.append(Message(id: out.count, time: 0, speaker: s, line: line, pieces: p, quality: 1, lost: [])) }
-        for l in Script.all where !l.speaker.isSilent {
+        for l in Script.all where !l.speaker.isSilent && Script.isHeard(l, on: .ludington) {
             let parts = Script.parts(l.template)
             let rounds = parts.map { p -> Int in switch p { case .list(_, let list): Script.lists[list]!.count; case .digits: digits.count; case .time: times.count; case .fixed: 1 } }.max() ?? 1
             for r in 0..<rounds {
