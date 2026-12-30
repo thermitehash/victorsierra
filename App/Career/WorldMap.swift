@@ -54,12 +54,12 @@ struct Spot: Equatable {
         case .chesapeake: Spot(12, -5)
         case .newEngland: Spot(12, -9)
         case .florida: Spot(14, 3)
-        case .pugetSound: Spot(-12, -7, left: true, nudge: CGSize(width: 3, height: -2))
-        case .iceTug: Spot(20, -40)
+        case .pugetSound: Spot(-12, -7, left: true, nudge: CGSize(width: 3, height: -5))
+        case .iceTug: Spot(20, -40, nudge: CGSize(width: 5, height: 5))
         case .guam: Spot(12, 0)
-        case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -2, height: 3))
+        case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -3, height: 5))
         case .alaskaTender: Spot(-12, 6, left: true)
-        case .mackinaw: Spot(-24, -56, left: true)        // three lines, clear of the event at Marquette
+        case .mackinaw: Spot(-24, -56, left: true, nudge: CGSize(width: 5, height: -8))        // three lines, clear of the event at Marquette
         case .oceanCutter: Spot(12, 8, nudge: CGSize(width: 0, height: 15), stays: true)         // its home port is beside the bay's station
         case .alaska: Spot(12, -14)
         case .alabama: Spot(-12, 2, left: true)
@@ -67,11 +67,11 @@ struct Spot: Equatable {
         }
     }
     static func of(_ id: SpecialEvent.ID) -> Spot {
-        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 5, height: -9), stays: true) }
+        switch id { case .novemberStorm: Spot(14, -10, nudge: CGSize(width: 12, height: -23), stays: true) }
     }
     /// Close in, neighbors are far apart, so the name stands right beside its marker without a line.
     var near: Spot { Spot(isLeft ? -13 : 13, 0, left: isLeft) }
-    static let event = Spot(-13, -6, left: true)
+    static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? min(max(2 - zoom / 10, 0), 1) : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
 

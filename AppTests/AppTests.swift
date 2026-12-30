@@ -284,7 +284,7 @@ final class AppTests: XCTestCase {
     /// A pretend speaker, with music playing on it.
     private final class Music { var plays = true, isBusy = 0, isTaken = false, log: [String] = []
         var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in if self.isTaken { throw CocoaError(.featureUnsupported) }; self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in if self.isBusy > 0 { self.isBusy -= 1; self.log.append("busy"); return false }; self.log.append(tell ? "back" : "close"); if tell { self.plays = true }; return true }) } }
-    private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
+    private func calls(_ n: Int) -> [Message] { let g = Game(seed: 3, edition: .phone); if n > 1 { g.reply(0) }; return Array(g.state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
     private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
 
     func testMusicPausesForAVoiceAndComesBack() async throws {
