@@ -4,6 +4,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
     case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
+    // Little Creek
+    case pilot, boater, bridgePolice, cruiseShip, sportFisher, cutter, coalShip
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -35,10 +37,17 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .ferry: "WOLVERINE"
         case .charter: "LUCKY COHO"
         case .windrose: "WINDROSE"
+        case .pilot: "MERIDIAN STAR"
+        case .boater: "CALLER ON THE BOAT"
+        case .bridgePolice: "BRIDGE POLICE"
+        case .cruiseShip: "OCEAN LARK"
+        case .sportFisher: "BLUE ERRAND"
+        case .cutter: "CUTTER PETREL"
+        case .coalShip: "IRON HARVEST"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
-    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice].contains(self) }
+    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice, .boater, .bridgePolice].contains(self) }
     public var isSilent: Bool { self == .console }
 }
 
@@ -249,9 +258,9 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + littleCreekLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
-    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
+    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? (kind?.isBay == true ? byID[id + "@bay"]?.id : nil) ?? id }
 
     enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String), time(slot: String) }
     static func parts(_ template: String) -> [Part] {

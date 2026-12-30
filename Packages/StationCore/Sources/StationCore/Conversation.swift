@@ -10,7 +10,7 @@ extension Game {
     /// The people in trouble and the ones who called for them are one conversation. County putting a caller through belongs to it too.
     func party(_ s: Speaker) -> String {
         switch s {
-        case .caller, .witness0, .witness1, .family, .iceCaller, .skipper, .sinking: "caller"
+        case .caller, .witness0, .witness1, .family, .iceCaller, .skipper, .sinking, .pilot, .boater, .bridgePolice, .cruiseShip, .sportFisher, .coalShip: "caller"
         case .county: state.phone?.mode == .offered || state.phone?.mode == .relayed ? "caller" : "county"
         default: s.rawValue
         }
@@ -66,7 +66,8 @@ extension Game {
     /// few delayed responses").
     public var callingBack: [String] {
         guard !isClosed else { return [] }
-        let who = ["odOffice": "The harbor office", "odHarbors": "County, about the harbors", "odPhone": "County, about the phone", "tug": "Any boat that can tow", "panTug": "Any boat that can help"]
+        let who = ["odOffice": "The harbor office", "odHarbors": "County, about the harbors", "odPhone": "County, about the phone", "tug": "Any boat that can tow", "panTug": "Any boat that can help",
+                   "lcrHull": "Bridge police, about the boat", "lctPiles": "Bridge police, about the pilings", "lctDivers": "Dispatch, about the truck", "lcvRamp": "Dispatch, about the ramp", "lcvPhone": "Dispatch, about the phone", "lcfSignal": "Sector, about the beacon", "lccSurgeon": "The flight surgeon", "lcgTugs": "Sector, about the tugs"]
         return state.queue.sorted { $0.time < $1.time }.compactMap { q in q.tag.flatMap { who[$0] }.map { let m = Int(((q.time - state.clock) / 60).rounded(.up)); return "\($0): \(m <= 1 ? "within a minute" : "in about \(m <= 5 ? m : (m + 4) / 5 * 5) minutes")" } }
     }
 

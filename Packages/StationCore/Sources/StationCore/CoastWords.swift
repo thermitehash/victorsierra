@@ -83,7 +83,7 @@ extension Script {
     /// Lines that are never heard away from Ludington: the overdue sailboat and the ice, the ferry, passing ships and the towing company.
     static let onlyLittleCreek: Set<String> = ["skBridge", "rogerBridge", "skBridgeSeen"]
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
-        if onlyLittleCreek.contains(l.id) { return coast == .littlecreek }
+        if isLittleCreek(l.id) { return coast == .littlecreek }
         if coast == .ludington { return true }
         if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam].contains(l.speaker) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }

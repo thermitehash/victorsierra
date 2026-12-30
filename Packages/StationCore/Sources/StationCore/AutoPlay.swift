@@ -29,6 +29,7 @@ public enum AutoPlay {
             case .breakwater: [.launch, .deputies, .harborOne, .patrol, .broadcast]
             case .sinking: [.launch, .helicopter, .broadcast]
             case .overdue: [.harborOffice, .county, .phoneCompany, .broadcast]
+            case _ where g.isBay: g.bayFirst
             default: [.helicopter, .iceTeam, .airboat, .ambulances]
             }
             for o in first where !without.contains(o) && (g.state.prompt == nil || o == .launch && g.state.kind != .disabled) { if o == .forecast ? g.story.told == nil : o == .patrol ? g.state.patrol == nil : o == .harborOne ? g.state.harborOne == nil : true { g.perform(o) } }

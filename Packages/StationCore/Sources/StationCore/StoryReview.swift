@@ -3,6 +3,7 @@ import Foundation
 extension Outcome {
     /// How a case ended, in a sentence, for the log and the record.
     public func ending(_ kind: CaseKind?) -> String {
+        if let k = kind, k.isBay { return bayEnding(k) }
         switch (self, kind ?? .kayak) {
         case (.towedIn, .overdue): return "The Windrose was towed in. Both people are safe and very tired."
         case (.towedIn, _): return "The boat was towed in. Everyone aboard is safe, and so is the boat."
@@ -43,11 +44,12 @@ extension Outcome {
         }
     }
 }
-extension CaseKind { var person: String { self == .kayak ? "paddler" : self == .breakwater ? "swimmer" : "person" } }
+extension CaseKind { var person: String { isBay ? bayPerson : self == .kayak ? "paddler" : self == .breakwater ? "swimmer" : "person" } }
 
 extension Game {
     /// The grade for the newer kinds of case. Like the kayak's, it looks only at what was decided and when, never at who lived.
     func storyReview() -> Review? {
+        if isBay { return bayReview() }
         guard isClosed, let end = state.closed, let kind = state.kind else { return nil }
         let l = state.log, open = state.opened, s = story, minutes = (end - open) / 60
         var g = Grading(state)
@@ -126,6 +128,7 @@ extension Game {
             add("Help from the shore", other == 2 ? "You sent your ice team and asked for the airboat while they were still close." : other == 1 ? "You used one of the two crews that can work from the beach." : "You didn't use the crews that can work from the beach.", fade(when("airboat"), 5, 30, 10) + fade(when("iceTeam"), 5, 30, 10), 20)
             asked([("icePeople", "ask how they were"), ("icePhone", "get a fresh position")], "Finding out more", "You kept track of how they were and where the ice had gone.", 14, by: 8, 35)
             add("Ready for them ashore", s.staged != nil ? "Ambulances were waiting at the beach." + ((g.after("order ambulances", true) ?? 0) > 15 ? " Ask as soon as the aircraft is on its way." : "") : "Nobody asked for ambulances to be waiting.", s.staged == nil ? 0 : fade(g.after("order ambulances", true), 12, 60, 14), 14)
+        default: return nil
         }
         if kind == .ice { g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12) }
         return g.review()

@@ -3,6 +3,10 @@ import Foundation
 /// The kinds of case the station gets, easiest first. A saved case with none is the empty kayak, the only kind before build 10.
 public enum CaseKind: String, Codable, CaseIterable, Sendable {
     case kayak, disabled, breakwater, sinking, overdue, ice
+    /// Little Creek's own, see LittleCreek.swift.
+    case crossing, squall, rocks, cruise, truck, lynnhaven, offshore, swimmers, collier
+    /// Ludington's list. Each other coast has its own, see `all(at:)`.
+    public static var allCases: [CaseKind] { [.kayak, .disabled, .breakwater, .sinking, .overdue, .ice] }
     public var title: String {
         switch self {
         case .kayak: "Empty kayak adrift"
@@ -11,6 +15,15 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .sinking: "Boat taking on water"
         case .overdue: "Overdue sailboat"
         case .ice: "Ice fishermen adrift"
+        case .crossing: "Sailboat in front of a ship"
+        case .squall: "Six adrift in a squall"
+        case .rocks: "Capsized at Second Island"
+        case .cruise: "Chest pains on a cruise ship"
+        case .truck: "Truck through the rail"
+        case .lynnhaven: "Kayaker out of Lynnhaven"
+        case .offshore: "Sinking far offshore"
+        case .swimmers: "Swimmers at night"
+        case .collier: "Coal ship aground"
         }
     }
     /// What makes it hard, for the list of cases that testers can pick from.
@@ -22,6 +35,15 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .sinking: "A failing radio, a raft, and someone in the water."
         case .overdue: "No distress call. Find out where to look first."
         case .ice: "Your boat can't reach them."
+        case .crossing: "A ship that can't stop, and a sailboat that won't answer."
+        case .squall: "An open boat, a dead engine, and the beach downwind."
+        case .rocks: "Four on the rocks. Was that everyone?"
+        case .cruise: "By boat or by helicopter? The sea and the doctor decide."
+        case .truck: "The driver got out. The tide has him now."
+        case .lynnhaven: "Hours overdue, with two turns of the tide to work out."
+        case .offshore: "A raft past the edge of your boat's reach."
+        case .swimmers: "It's dark, and there are only minutes."
+        case .collier: "Nobody is hurt. Wait for the tide, or push?"
         }
     }
 }
@@ -29,6 +51,8 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
 /// What a search is looking for. Each drifts and shows up differently.
 enum Target: String, Codable, Sendable {
     case person, raft, sailboat, powerboat, floe
+    /// A ship that says where it is, and people standing on rocks. Little Creek only.
+    case ship, rocks
     var leeway: Leeway {
         switch self {
         case .person: .person
@@ -36,6 +60,7 @@ enum Target: String, Codable, Sendable {
         case .sailboat: .sailboat
         case .powerboat: .powerboat
         case .floe: .floe
+        case .ship, .rocks: .sailboat      // neither drifts
         }
     }
     /// Sweep width in nautical miles at 1, 3, 5 and 10 miles of visibility, from a small boat and from a helicopter at 300 feet.
@@ -48,6 +73,9 @@ enum Target: String, Codable, Sendable {
         case .sailboat: air ? [0.8, 2.7, 4.2, 6.8] : [0.9, 2.1, 3.2, 5.3]
         case .powerboat: air ? [0.7, 2.2, 3.2, 4.8] : [0.8, 1.6, 2.4, 3.7]
         case .floe: air ? [0.6, 1.5, 2.1, 3.0] : [0.8, 2.0, 2.8, 4.0]
+        // GUESS: a lit ship shows for miles, people on an island only from close by.
+        case .ship: air ? [1.2, 5, 8, 12] : [1.2, 4, 6, 9]
+        case .rocks: air ? [0.5, 0.8, 1.0, 1.2] : [0.5, 0.8, 1.0, 1.2]
         }
     }
 }
@@ -75,7 +103,7 @@ extension Spotting {
         // The note under table H-15: four times wider for a person known to wear a life jacket, seen from the air.
         if target == .person { s *= 1 + 3 * lifeJacket }
         func fade(_ x: Double, _ a: Double, _ b: Double) -> Double { min(max((x - a) / (b - a), 0), 1) }
-        let wind = w.windKnots(t), seas = w.seasFeet(t), isSmall = target != .sailboat
+        let wind = w.windKnots(t), seas = w.seasFeet(t), isSmall = ![.sailboat, .ship].contains(target)
         let m = max(fade(wind, 12, 17), fade(seas, 2, 3.5)), rough = max(fade(wind, 22, 27), fade(seas, 4.5, 5.5))
         // SOURCE: table H-10: half and a quarter for people, rafts and boats under 30 feet, nine tenths for anything larger.
         s *= isSmall ? 1 - (1 - Tuning.sweepModerate) * m - (Tuning.sweepModerate - Tuning.sweepRough) * rough : 1 - 0.1 * m

@@ -19,6 +19,7 @@ extension Game {
         func order(_ o: Order) -> Double? { w["order " + o.rawValue] }
         func soonest(_ t: Double?...) -> Double? { t.compactMap { $0 }.min() }
         let launch = l.launched, plan = l.plans.first?.time
+        if isBay { return baySequence }
         switch state.kind ?? .kayak {
         case .kayak: return [
             // K-11, person in the water: B3 "Dispatch quickest" comes before B5 "Alert local authorities".
@@ -52,6 +53,7 @@ extension Game {
             Before(first: l.helo, then: soonest(at("airboat"), at("iceTeam"), order(.ambulances)), why: "Ask for the helicopter before the crews on the beach. It is the only one that can reach them wherever the ice goes."),
             // GUESS, after check sheet 5: what keeps them alive comes before questions.
             Before(first: at("iceAdvice"), then: soonest(at("icePeople"), at("icePhone")), why: "Tell them to stay together and away from the edge before you ask them anything.")]
+        default: return []
         }
     }
     /// The part of the grade for it, or nil when the case never put two of them side by side, or was saved before times were kept.
@@ -63,7 +65,7 @@ extension Game {
     }
     /// What a sound watchstander would answer: the most pressing question that is still open, or the first reply.
     public var soundReply: Int {
-        let best = ["bwRing", "dzPeople", "dzAnchor", "dzCalls", "skPosition", "skPeople", "skRaft", "iceAdvice"]
+        let best = ["bwRing", "dzPeople", "dzAnchor", "dzCalls", "skPosition", "skPeople", "skRaft", "iceAdvice"] + Self.bayBest
         guard let r = state.prompt?.replies else { return 0 }
         return best.lazy.compactMap { t in r.firstIndex { $0.tag == t } }.first ?? 0
     }

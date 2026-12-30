@@ -89,7 +89,7 @@ extension Game {
     }
     private func hoist(_ a: inout Asset, _ t: Target) {
         story.hold = nil; takeBack { $0.replies.contains { $0.tag == "swimIn" } }
-        a.until = state.clock + (3 + Tuning.hoistMinutes * Double(t == .raft ? story.people - 1 : 1)) * 60
+        a.until = state.clock + (3 + Tuning.hoistMinutes * Double(t == .raft ? raftCount : 1)) * 60
     }
     /// One tick of holding overhead. The aircraft guides 29500 straight to them.
     func moveHold(_ a: inout Asset, _ t: Target) {
@@ -222,7 +222,7 @@ extension Game {
 
     // MARK: Closing out
 
-    private var vesselName: String? { switch state.kind { case .disabled: "LAZY DAZE"; case .sinking: "SILVER LINING"; case .overdue: "WINDROSE"; default: nil } }
+    private var vesselName: String? { switch state.kind { case .disabled: "LAZY DAZE"; case .sinking: "SILVER LINING"; case .overdue: "WINDROSE"; default: bayVessel } }
     private var wentDown: Bool { state.kind == .sinking && !story.isSecured && story.lostTouch != nil && state.clock > state.truth.separated }
     /// A boat left behind or gone down is passed to Sector, which warns other mariners.
     /// SOURCE for warning them of hazards by broadcast: 33 CFR 72.01-25, "Marine broadcast notice to mariners".
@@ -242,6 +242,7 @@ extension Game {
         if let s = state.flight {
             if let v = vesselName {
                 switch o {
+                case _ where isBay: add(v, bayVesselFate(o))
                 case .towedIn: add(v, "Towed in to \(s.choice?.landing.name ?? "Ludington").")
                 case .takenOff: add(v, "Left adrift with nobody aboard. Sector is warning other boats.")
                 case .aground: add(v, "Aground in the surf. Getting it off is up to the owner.")
