@@ -49,7 +49,7 @@ struct YearCard: View {
                 Text(verbatim: "Dressing ship, \(y.year)").font(.printed(58)).foregroundStyle(Color(red: 0.12, green: 0.18, blue: 0.22))
                 Text("One flag for each weekly rescue case").font(.plot(28, bold: true)).foregroundStyle(Color(red: 0.18, green: 0.27, blue: 0.31))
             }.padding(.leading, 56).padding(.top, 44)
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) { Text(AppInfo.storeName.uppercased()).font(.radio(60, bold: true)).foregroundStyle(tone.amber); Spacer(); Text("A rescue command game").font(.radio(32)).foregroundStyle(tone.dim) }
                 Rectangle().fill(tone.line).frame(height: 2)
                 HStack(alignment: .top, spacing: 24) {
@@ -57,7 +57,7 @@ struct YearCard: View {
                     if let n = picture.inARow, n > 1 { part("\(n)", "Weeks in a row", tone) }
                 }
                 HStack(spacing: 14) { Insignia(rank: picture.rank, height: 50); Text(picture.rank.name).font(.radio(36)).foregroundStyle(tone.text) }
-            }.padding(.horizontal, 56).padding(.top, 30).frame(width: 1080, height: 320, alignment: .topLeading).background(tone.back).offset(y: 760)
+            }.padding(.horizontal, 56).padding(.top, 24).frame(width: 1080, height: 332, alignment: .topLeading).background(tone.back).offset(y: 748)
         }.frame(width: 1080, height: 1080, alignment: .topLeading).clipped().environment(\.colorScheme, .light)
     }
     private func part(_ a: String, _ b: String, _ tone: Tone) -> some View {

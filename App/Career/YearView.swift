@@ -74,7 +74,7 @@ struct YearPage: View {
         let log = model.eventLog, y = log.year(year, now: model.thisWeek), isNow = year == EventLog.year(ofWeek: model.thisWeek)
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                if let f = y.newest { FlagRow(flag: f, tone: tone, note: "Newest. ") } else {
+                if let f = y.newest { FlagRow(flag: f, tone: tone, isNewest: true) } else {
                     Text("Play this week's case to hoist your first flag.").font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true)
                 }
                 Rectangle().fill(tone.line).frame(height: 1)
@@ -83,7 +83,7 @@ struct YearPage: View {
                         line("This week", thisWeek, lit: model.canPlay(model.thisWeek))
                         line("Weeks in a row", "\(log.inARow(now: model.thisWeek))")
                     }
-                    if let g = y.goal { if isNow { line("Next goal", "\(g.name), \(g.flags) flags") } } else { line(isNow ? "This year" : "That year", "Fully dressed", lit: true) }
+                    if let g = y.goal { if isNow, g.flags - y.weeks.count <= y.left { line("Next goal", "\(g.name), \(g.flags) flags") } } else { line(isNow ? "This year" : "That year", "Fully dressed", lit: true) }
                 }
                 Text(says(y, isNow)).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("year-says")
                 if !y.weeks.isEmpty { ShareRow(picture: YearPicture(year: y, inARow: isNow ? log.inARow(now: model.thisWeek) : nil, rank: model.service.rank), tone: tone) }
@@ -106,6 +106,7 @@ struct YearPage: View {
         if need <= 0 { return "The whole ship is dressed. Weeks you play from here still keep your row going." }
         if spare > 0 { return "\(earns) You can miss \(spare) more \(spare == 1 ? "week" : "weeks") and still dress the whole ship." }
         if spare == 0 { return "\(earns) Play every week from here to dress the whole ship." }
+        if y.left == 0 { return "\(earns) A new line starts in January." }
         return "\(earns) \(y.left) \(y.left == 1 ? "week is" : "weeks are") left this year. A new line starts in January."
     }
 }
@@ -127,13 +128,13 @@ struct FlagsPage: View {
 }
 private struct FlagRow: View {
     let flag: SignalFlag, tone: Tone
-    var note = ""
+    var isNewest = false
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
             YearArt.flat[flag.id]?.resizable().scaledToFit().frame(width: 48, height: 29).padding(.top, 3).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: -1) {
-                Text(flag.name).font(.radio(17, bold: true))
-                Text(note + flag.meaning).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline) { Text(flag.name).font(.radio(17, bold: true)); Spacer(minLength: 4); if isNewest { Text("Newest").font(.radio(13)).foregroundStyle(tone.amber) } }
+                Text(flag.meaning).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }
         }.accessibilityElement(children: .combine).accessibilityIdentifier("flag-\(flag.id)")
     }

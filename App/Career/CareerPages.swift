@@ -40,6 +40,8 @@ extension ServiceRecord {
         if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets in \(count(n, "case"))." }
         return rank.next == nil ? "You hold the highest rank in the game." : "The \(rank.next!.name.lowercased()) board comes in a later version. Your time in rank already counts."
     }
+    /// The same in one sentence, for the first page.
+    var nextBoardShort: String { nextBoard.replacingOccurrences(of: " Your time in rank already counts.", with: "") }
 }
 
 /// The metal device of a rank. Only ranks already earned are ever shown.
