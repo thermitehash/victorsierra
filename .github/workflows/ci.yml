@@ -58,9 +58,14 @@ jobs:
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
           # The first launch on a new simulator is slow, so open the app once before the pictures.
           xcrun simctl launch "$SIM" com.thermitehash.victorsierra -fresh; sleep 25
-          for s in home open launch orders intro plan lanes planbar search pass2 next askpatrol patrol night end review record about garbled bearings ashore phone call lessons lesson; do
+          for s in map mapclose special event eventdone year yearnight yearfull yearnew flags service letter promoted eventcase home open launch orders intro plan lanes planbar search pass2 next askpatrol patrol night end review record about garbled bearings ashore phone call lessons lesson; do
             xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 14
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
+          done
+          # The masthead follows the phone's region: Canada's flag, and nothing for Puerto Rico.
+          for r in CA PR; do
+            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene year -AppleLocale en_$r; sleep 14
+            xcrun simctl io "$SIM" screenshot "shots/year-$r.png"
           done
           # The chart close in and far out, in calm and rough water, by day and night.
           for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25" "search 0.17" "search 0.35" "rough 1.9" "rough 3" "rough 0.8" "bearings 0 -radioaway" "phone 0 -radioaway" "roughnight 1 -radioaway" "case-disabled-tow 1.25" "case-disabled-tow 4" "case-sinking-out 1.25" "case-sinking-out 0.12 -radioaway" "case-sinking-out 5" "case-overdue-out 0.12 -radioaway" "case-overdue-out 0.05 -rings" "case-overdue-air 1.25" "case-sinking-air 4" "case-breakwater-with 5" "case-ice-out 1.25" "outbound 5" "homebound 5" "clocks 1.25" "aboard 5" "shipcall 1.25"; do set -- $s
