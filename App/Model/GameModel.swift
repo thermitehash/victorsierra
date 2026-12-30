@@ -360,7 +360,7 @@ final class GameModel {
 
     private var radioAway = false
     private var heardBefore = 0
-    /// The menus and the review need the radio's screen, so it is always there for those.
+    /// The review needs the radio's screen, so it is always there for that. The menus have no radio.
     var canPutRadioAway: Bool { game != nil && review == nil && !isAtMenu }
     var radioIsAway: Bool { radioAway && canPutRadioAway }
     func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
@@ -470,6 +470,7 @@ final class GameModel {
     private(set) var step = 0
     @ObservationIgnored private var lessonFrom = Screen.log
     @ObservationIgnored private var lessonRate = Rate.live
+    @ObservationIgnored var eventFromMap = false
     var heard: Set<String> { Set(career.heard ?? []) }
     /// The career page on the screen, or the one the instructor was asked from. The world map stays up behind both.
     var careerPage: CareerPage? {
@@ -483,7 +484,7 @@ final class GameModel {
     /// What a lesson says about the case or the career in front of the player.
     func note(_ l: Lesson) -> String? { careerPage != nil ? l.note(service) : game?.note(l, for: draft) }
     /// Opens a page about the career, putting away the instructor if they were talking.
-    func openCareer(_ p: CareerPage) { if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
+    func openCareer(_ p: CareerPage) { eventFromMap = p == .event; if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
@@ -562,6 +563,7 @@ final class GameModel {
         if name == "home" { return }
         if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
+        if name == "settings" { screen = .settings; return }
         if name == "about" { screen = .about; return }
         if name == "cases" { screen = .cases; return }
         if name.hasPrefix("past") {        // "past" is a case with its details, "past-old" one from before they were saved

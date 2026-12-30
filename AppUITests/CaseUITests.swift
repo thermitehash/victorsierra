@@ -5,7 +5,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertFalse(primary.isEnabled); go.tap()          // NEW CASE
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
@@ -55,11 +55,13 @@ final class CaseUITests: XCTestCase {
         let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
         XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
         // The finished case opens from the record, with its radio log.
-        let back = app.buttons["back"].firstMatch, service = app.buttons["hub-service"], past = app.buttons["cases"]
-        XCTAssertEqual(go.label, "NEW CASE"); app.buttons["career"].firstMatch.tap()
-        // The record is under CAREER. The world map is zoomed by pinching, and the instructor stays beside it.
-        XCTAssertTrue(service.waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["world-instructor"].firstMatch.exists); XCTAssertFalse(app.buttons["Zoom in"].exists)
-        for _ in 0..<4 where !service.isHittable { app.swipeUp() }
+        let back = app.buttons["back"].firstMatch, service = app.buttons["menu-service"], map = app.buttons["menu-map"], past = app.buttons["cases"]
+        XCTAssertTrue(map.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEW CASE")
+        // The world map has the whole screen, with the instructor in its corner. A place opens beside it, and every BACK leads to the menu.
+        map.tap(); XCTAssertTrue(app.buttons["world-instructor"].firstMatch.waitForExistence(timeout: 5)); XCTAssertFalse(primary.exists)
+        app.buttons["posting-ludington"].firstMatch.tap(); XCTAssertTrue(app.descendants(matching: .any)["posting-says"].firstMatch.waitForExistence(timeout: 5)); back.tap()
+        XCTAssertTrue(app.buttons["world-instructor"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(service.waitForExistence(timeout: 5))
+        // Finished cases are in the service record.
         service.tap(); XCTAssertTrue(past.waitForExistence(timeout: 5)); for _ in 0..<6 where !past.isHittable { app.swipeUp() }
         past.tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'past-'")).firstMatch
@@ -67,9 +69,9 @@ final class CaseUITests: XCTestCase {
         let calls = app.buttons["pastCalls"]; XCTAssertTrue(calls.waitForExistence(timeout: 5))
         for _ in 0..<6 where !calls.isHittable { app.swipeUp() }
         calls.tap(); back.tap(); XCTAssertTrue(row.waitForExistence(timeout: 5)); back.tap()
-        XCTAssertTrue(past.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(service.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(go.waitForExistence(timeout: 5))
-        // Testers can pick a kind in SETTINGS. BACK on the home page is the SETTINGS key.
-        XCTAssertEqual(back.label, "SETTINGS"); back.tap()
+        XCTAssertTrue(past.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(service.waitForExistence(timeout: 5))
+        // Testers can pick a kind in SETTINGS.
+        app.buttons["menu-settings"].tap()
         let pick = app.buttons["pickCase"]; XCTAssertTrue(pick.waitForExistence(timeout: 5)); pick.tap()
         XCTAssertTrue(app.buttons["case-disabled"].waitForExistence(timeout: 5)); app.buttons["case-disabled"].tap()
         XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
@@ -91,6 +93,7 @@ final class CaseUITests: XCTestCase {
     /// Heather, December 29: "Clicking the volume and squelch knobs on radio should do something."
     @MainActor func testTheKnobsAnswerATap() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // the radio is only in a case
         let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
         for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
             let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch

@@ -28,30 +28,29 @@ import StationCore
     static let flat = Dictionary(uniqueKeysWithValues: zip(SignalFlag.all.map(\.id), Art.frames("signal-flags", 10, 4)))
 }
 
-/// The player's own ship, dressed with a flag for every week they took part. It takes the world map's place on the yearly pages.
+/// The player's own ship, dressed with a flag for every week they took part. It fills the screen behind the yearly pages.
 struct YearView: View {
-    let year: EventYear, size: CGSize, full: CGSize
+    let year: EventYear, size: CGSize
     @Environment(GameModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack(alignment: .topLeading) {
-            DressedShip(flags: year.weeks.count, scale: max(full.height / YearArt.size.height, full.width / YearArt.size.width))
+            DressedShip(flags: year.weeks.count, scale: max(size.height / YearArt.size.height, size.width / YearArt.size.width))
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: "Dressing ship, \(year.year)").font(.printed(22)).foregroundStyle(Color(red: 0.12, green: 0.18, blue: 0.22))
                 Text("One flag for each week you take part").font(.plot(11.5, bold: true)).foregroundStyle(Color(red: 0.18, green: 0.27, blue: 0.31))
             }.padding(.leading, 62).padding(.top, 18)
-            if model.isNight(system: scheme == .dark) { Lamp(size: size, full: full) }
-            if ![.lesson, .lessons].contains(model.screen) { InstructorKey(width: size.width) }
+            if model.isNight(system: scheme == .dark) { Lamp(size: size, full: size) }
         }
-        .frame(width: full.width, height: full.height, alignment: .topLeading).clipped()
+        .frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
         .accessibilityElement(children: .contain).accessibilityIdentifier("year")
     }
 }
 
-/// The ship with its flags. Those still to earn show faintly, so the player sees how far the line goes.
+/// The ship with the flags earned, in the order they were earned, from the bow. Heather: "Don't show greyed out flags."
 struct DressedShip: View {
     let flags: Int, scale: CGFloat
-    var showsRest = true, region = Locale.current.region?.identifier
+    var region = Locale.current.region?.identifier
     var body: some View {
         let k = scale, size = CGSize(width: YearArt.size.width * k, height: YearArt.size.height * k)
         ZStack(alignment: .topLeading) {
@@ -59,14 +58,14 @@ struct DressedShip: View {
             Canvas { c, _ in
                 func draw(_ i: Image, _ r: CGRect) { c.draw(i, in: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k)) }
                 if let n = YearArt.masthead(region) { draw(n, CGRect(origin: CGPoint(x: YearArt.mastTop.x - YearArt.staff, y: YearArt.mastTop.y - YearArt.nationSize.height), size: YearArt.nationSize)) }
-                for (i, f) in YearArt.flags.enumerated() where i < flags || showsRest { c.opacity = i < flags ? 1 : 0.14; draw(f.image, f.at) }
+                for (i, f) in YearArt.flags.enumerated() where i < flags { draw(f.image, f.at) }
             }
         }.frame(width: size.width, height: size.height)
         .accessibilityElement(children: .ignore).accessibilityLabel("Your ship, with \(min(flags, SignalFlag.all.count)) of \(SignalFlag.all.count) signal flags flying")
     }
 }
 
-/// How the year is going, on the radio's screen.
+/// How the year is going.
 struct YearPage: View {
     let year: Int, tone: Tone
     @Environment(GameModel.self) private var model
@@ -86,7 +85,6 @@ struct YearPage: View {
                     if let g = y.goal { if isNow, g.flags - y.weeks.count <= y.left { line("Next goal", "\(g.name), \(g.flags) flags") } } else { line(isNow ? "This year" : "That year", "Fully dressed", lit: true) }
                 }
                 Text(says(y, isNow)).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("year-says")
-                if !y.weeks.isEmpty { ShareRow(picture: YearPicture(year: y, inARow: isNow ? log.inARow(now: model.thisWeek) : nil, rank: model.service.rank), tone: tone) }
                 ForEach(log.years(now: model.thisWeek).filter { $0 != year }, id: \.self) { o in
                     Row(title: String(o), note: "\(log.year(o, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags", tone: tone, id: "year-\(o)") { model.screen = .career(.year(o)) }
                 }
@@ -108,6 +106,16 @@ struct YearPage: View {
         if spare == 0 { return "\(earns) Play every week from here to dress the whole ship." }
         if y.left == 0 { return "\(earns) A new line starts in January." }
         return "\(earns) \(y.left) \(y.left == 1 ? "week is" : "weeks are") left this year. A new line starts in January."
+    }
+}
+
+/// The way to send the year to friends. It stands below the page, not in it, so it is always in sight.
+struct YearShare: View {
+    let year: Int
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let log = model.eventLog, y = log.year(year, now: model.thisWeek)
+        if !y.weeks.isEmpty { ShareRow(picture: YearPicture(year: y, inARow: year == model.thisYear ? log.inARow(now: model.thisWeek) : nil, rank: model.service.rank), tone: .menu) }
     }
 }
 

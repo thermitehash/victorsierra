@@ -1,28 +1,6 @@
 import SwiftUI
 import StationCore
 
-struct Home: View {
-    let tone: Tone
-    @Environment(GameModel.self) private var model
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("VICTOR SIERRA").font(.radio(30, bold: true)).foregroundStyle(tone.amber).accessibilityAddTraits(.isHeader)
-            Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
-            Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
-            if model.hasCase, let g = model.game {
-                Text(model.isEvent ? "THIS WEEK'S EVENT" : "CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
-            } else if model.career.records.isEmpty {
-                Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
-            } else {
-                Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); HStack(spacing: 7) { Insignia(rank: model.service.rank, height: 22); Text(model.service.rank.name).font(.radio(16, bold: true)) }.accessibilityElement(children: .combine)
-                Text(model.career.unread != nil ? "The promotion board has written to you. Open CAREER to read it." : model.service.nextBoardShort).font(.radio(15))
-            }
-            Spacer(minLength: 4)
-            Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)
-        }.padding(9).frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
 /// The parts of a review, with their points.
 struct Grades: View {
     let items: [Review.Item], tone: Tone

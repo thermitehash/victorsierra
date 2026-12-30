@@ -18,7 +18,7 @@ struct VictorSierraApp: App {
     }
 }
 
-/// The whole game: the chart table, and the marine radio on the right, which slides away to show more chart.
+/// The whole game. In a case: the chart table, and the marine radio on the right, which slides away to show more chart. Outside one: the menu, with no radio.
 struct TableView: View {
     @Environment(GameModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var lessMotion
@@ -28,12 +28,10 @@ struct TableView: View {
         GeometryReader { g in
             let scale = g.size.height / Panel.size.height, panel = Panel.size.width * scale, away = model.radioIsAway
             let open = max(g.size.width - panel, 100), slide: Animation? = lessMotion ? nil : .easeInOut(duration: 0.35)
-            ZStack(alignment: .topLeading) {
-                if let y = model.yearShown { YearView(year: y, size: CGSize(width: open, height: g.size.height), full: g.size) } else if model.careerPage != nil { WorldMap(size: CGSize(width: open, height: g.size.height), full: g.size) } else {
-                    ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
-                        .frame(width: g.size.width, height: g.size.height)
-                        .clipped()
-                }
+            if model.isAtMenu { MenuStage(size: g.size) } else { ZStack(alignment: .topLeading) {
+                ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .clipped()
                 if away, model.screen == .plan {
                     Planner(tone: Tone(night: model.isNight(system: scheme == .dark)), isBar: true)
                         .frame(width: g.size.width, height: g.size.height).transition(.opacity)
@@ -49,7 +47,7 @@ struct TableView: View {
                     .offset(x: away ? g.size.width + 12 : open)
                     .animation(slide, value: away)
                     .accessibilityHidden(away)
-            }
+            } }
         }
         .background(Color.black)
         .ignoresSafeArea()
