@@ -168,3 +168,44 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 
 /// Reviews made by hand, for pictures and tests.
 extension Review { public static func sample(_ parts: [(skill: Skill, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(skill: $0.skill, title: $0.skill.name, note: "", points: $0.points, outOf: $0.outOf) }) } }
+
+// MARK: Reading what an earlier or later version saved
+
+/// Heather: "Make updates not clear progress." A part that is new, missing or changed keeps its usual value, so it never costs the
+/// player the rest. Rank and cases have no usual value: without them the whole record fails, and the app sets the file aside.
+extension KeyedDecodingContainer {
+    func either<T: Decodable>(_ k: Key, _ usual: T) -> T { (try? decodeIfPresent(T.self, forKey: k)) ?? usual }
+    /// The items of a list that can be read.
+    func each<T: Decodable>(_ t: T.Type, _ k: Key) -> [T] { either(k, [Readable<T>]()).compactMap(\.value) }
+}
+private struct Readable<T: Decodable>: Decodable { let value: T?; init(from d: Decoder) { value = try? T(from: d) } }
+
+extension Marks {
+    private enum CodingKeys: String, CodingKey { case score, earned, possible, posting }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self); score = try c.decode(Int.self, forKey: .score)
+        // Without both, the case still counts, but with no detail.
+        let e = c.either(.earned, [Skill: Int]()), p = c.either(.possible, [Skill: Int]()), whole = !e.isEmpty && !p.isEmpty
+        earned = whole ? e : [:]; possible = whole ? p : [:]; posting = c.either(.posting, nil)
+    }
+}
+extension ServiceRecord {
+    private enum CodingKeys: String, CodingKey { case rank, marks, promotedAt, arrivedAt, posting, letters }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self); self.init()
+        rank = try c.decode(Rank.self, forKey: .rank); marks = try c.decode([Marks].self, forKey: .marks)
+        promotedAt = min(max(c.either(.promotedAt, 0), 0), marks.count); arrivedAt = min(max(c.either(.arrivedAt, 0), 0), marks.count)
+        posting = c.either(.posting, .ludington); letters = c.each(BoardLetter.self, .letters)
+    }
+}
+extension EventLog {
+    private enum CodingKeys: String, CodingKey { case tries }
+    public init(from d: Decoder) throws { self.init(); tries = try d.container(keyedBy: CodingKeys.self).decode([Try].self, forKey: .tries) }
+}
+extension EventLog.Try {
+    private enum CodingKeys: String, CodingKey { case day, score, isInTime, sentDaily, sentWeekly }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self); self.init(day: try c.decode(Int.self, forKey: .day))
+        score = c.either(.score, nil); isInTime = c.either(.isInTime, false); sentDaily = c.either(.sentDaily, false); sentWeekly = c.either(.sentWeekly, false)
+    }
+}

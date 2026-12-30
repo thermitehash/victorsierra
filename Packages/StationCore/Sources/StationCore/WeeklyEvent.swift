@@ -68,7 +68,7 @@ public struct EventLog: Codable, Equatable, Sendable {
         /// Leaderboards that have it.
         public internal(set) var sentDaily = false, sentWeekly = false
     }
-    public private(set) var tries: [Try] = []
+    public internal(set) var tries: [Try] = []
     public init() {}
     public subscript(day: Int) -> Try? { tries.first { $0.day == day } }
 

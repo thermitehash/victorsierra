@@ -50,6 +50,26 @@ final class CareerTests: XCTestCase {
         XCTAssertEqual(m.possible[.planning], 56)
     }
 
+    /// Files exactly as this version writes them, frozen. Every later version must open them. Never edit them to make a test pass.
+    private static let mark = #"{"earned":["response",23,"asking",23,"planning",45],"possible":["response",25,"planning",50,"asking",25],"posting":"ludington","score":91}"#
+    private static let record = #"{"arrivedAt":0,"letters":[{"advice":[],"atCase":6,"average":91,"heldBack":[],"helped":["Getting help moving: 92% of the points."],"isPromoted":true,"rank":1}],"marks":["# + Array(repeating: mark, count: 8).joined(separator: ",") + #"],"posting":"ludington","promotedAt":6,"rank":1}"#
+    private static let tries = #"{"tries":[{"day":20820,"isInTime":true,"score":80,"sentDaily":true,"sentWeekly":false},{"day":20821,"isInTime":false,"sentDaily":false,"sentWeekly":false}]}"#
+    private func open<T: Decodable>(_ t: T.Type, _ s: String) throws -> T { try JSONDecoder().decode(t, from: Data(s.utf8)) }
+    func testAnUpdateKeepsRankAndEvents() throws {
+        let s = try open(ServiceRecord.self, Self.record); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 8); XCTAssertEqual(s.promotedAt, 6)
+        XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove)
+        let l = try open(EventLog.self, Self.tries); XCTAssertEqual(l[20820]?.score, 80); XCTAssertEqual(l[20820]?.sentDaily, true); XCTAssertEqual(l.status(of: 20821, today: 20821), .playing)
+    }
+    func testOneBadPartDoesNotCostTheRest() throws {
+        for (old, new) in [(#""posting":"ludington","promotedAt""#, #""posting":"nowhere","promotedAt""#), (#""isPromoted":true"#, #""isPromoted":"yes""#), (#""asking",23"#, #""juggling",23"#),
+                           (#""arrivedAt":0,"#, ""), (#""promotedAt":6"#, #""promotedAt":6,"later":[1]"#), (#""promotedAt":6"#, #""promotedAt":99"#)] {
+            let t = Self.record.replacingOccurrences(of: old, with: new); XCTAssertNotEqual(t, Self.record, old)
+            let s = try open(ServiceRecord.self, t); XCTAssertEqual(s.rank, .juniorLieutenant, new); XCTAssertEqual(s.marks.map(\.score), Array(repeating: 91, count: 8), new); XCTAssertGreaterThanOrEqual(s.yearsInRank, 0)
+        }
+        XCTAssertEqual(try open(EventLog.self, Self.tries.replacingOccurrences(of: #","sentWeekly":false"#, with: ""))[20820]?.score, 80)
+        // Without a rank there is nothing to go by, so the file is refused and the app keeps it.
+        XCTAssertThrowsError(try open(ServiceRecord.self, Self.record.replacingOccurrences(of: #","rank":1}"#, with: "}").replacingOccurrences(of: #""isPromoted":true,"rank":1"#, with: #""isPromoted":true"#)))
+    }
     func testPostingsOpenWithRank() {
         XCTAssertEqual(Set(Posting.all.map(\.id)), Set(Posting.ID.allCases)); XCTAssertEqual(Posting.all.filter(\.isBuilt).map(\.id), [.ludington])
         for r in Rank.allCases { XCTAssertTrue(Posting.all.contains { $0.rank == r }, r.name) }
