@@ -98,7 +98,8 @@ extension GameModel {
         let r = career.records; var all: [String: Int] = [:]
         all[GameCenter.career] = Standings.career(rank: service.rank, scores: r.map(\.score)); all[GameCenter.bestYear] = Standings.bestYear(r.map(\.score))
         all[GameCenter.madeItCount] = Standings.bestYear(r.map { c in c.sent.map { Standings.lean(score: c.score, sent: $0) } })
-        for (y, id) in GameCenter.seasons { all[id] = eventLog.season(y) }
+        // Last year's too, in case its last score could not be sent before New Year.
+        for y in [thisYear - 1, thisYear] { if let id = GameCenter.season(y) { all[id] = eventLog.season(y) } }
         return all
     }
     /// Sends the week's score, if the leaderboard doesn't have it yet.

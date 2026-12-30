@@ -10,6 +10,12 @@ final class StandingsTests: XCTestCase {
     }
     func testASeasonCountsTheOnePlayInTime() {
         let w = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_799_100_000))); XCTAssertEqual(EventLog.year(ofWeek: w), 2027); XCTAssertEqual(EventLog.year(ofWeek: w - 1), 2026)
+        // A week that crosses New Year counts toward one season only, the year its Thursday is in.
+        for year in 2027...2040 {
+            let first = Date(timeIntervalSince1970: Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: year, month: 1, day: 1, hour: 12))!.timeIntervalSince1970), k = WeeklyEvent.week(day: WeeklyEvent.day(first))
+            var l = EventLog(); _ = l.start(k, now: k); l.finish(k, score: 70, now: k)
+            XCTAssertEqual([year - 1, year].compactMap { l.season($0) }, [70])
+        }
         var e = EventLog(); XCTAssertNil(e.season(2027))
         for (k, now) in [(w - 1, w - 1), (w, w), (w + 1, w + 1), (w + 2, w + 3)] { _ = e.start(k, now: k); e.finish(k, score: 80, now: now) }
         XCTAssertEqual(e.season(2027), 160); XCTAssertEqual(e.season(2026), 80); XCTAssertNil(e.season(2028))
