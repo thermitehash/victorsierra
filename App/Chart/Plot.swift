@@ -250,20 +250,13 @@ struct Plot {
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
         // and of the printed names.
-        let corner = view.point(SeaChart.ludington.corner, s)
-        var names: [CGRect] = []
-        for n in Art.names where n.zoom <= view.zoom { names.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
-        taken += names
+        let names = printedNames(s); taken += names
         block(stationSpot, 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
-        var ready: [(name: String, left: Double, color: Color)] = []
-        if let left = g.launchCountdown { ready.append(("29500", left, Ink.orange)) }
-        for p in g.helperCountdowns { ready.append((p.owner.name, p.seconds, Ink.gray)) }
-        for a in g.assetCountdowns { ready.append((a.name, a.seconds, Ink.gray)) }
-        taken += countdowns(&c, s, ready, names)
+        taken += countdowns(&c, s, gettingReady(g), names, draws: false)
         // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
         var reaches: [CGFloat] = [0, 16, 34, 56]
         if model.isPlanning, let d = model.draft {
@@ -296,9 +289,20 @@ struct Plot {
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
     }
+    private func printedNames(_ s: CGSize) -> [CGRect] {
+        let o = view.point(SeaChart.ludington.corner, s)
+        return Art.names.filter { $0.zoom <= view.zoom }.map { n in CGRect(x: o.x + n.at.x * view.zoom - n.anchor.x, y: o.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height) }
+    }
+    private func gettingReady(_ g: Game) -> [(name: String, left: Double, color: Color)] {
+        var ready: [(name: String, left: Double, color: Color)] = []
+        if let left = g.launchCountdown { ready.append(("29500", left, Ink.orange)) }
+        for p in g.helperCountdowns { ready.append((p.owner.name, p.seconds, Ink.gray)) }
+        for a in g.assetCountdowns { ready.append((a.name, a.seconds, Ink.gray)) }
+        return ready
+    }
     /// A box above the station for each crew getting a boat ready, in that boat's color. When the station is off the chart, they wait
     /// at the edge nearest it. Returns the space they take.
-    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)], _ names: [CGRect]) -> [CGRect] {
+    private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)], _ names: [CGRect], draws: Bool = true) -> [CGRect] {
         guard !list.isEmpty else { return [] }
         let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
         let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, isOff = q.x < 0 || q.x > s.width
@@ -312,6 +316,7 @@ struct Plot {
             let one = c.resolve(Text("\(item.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
             let w = one.measure(in: s).width + 16, x = min(max(q.x, w / 2 + 64), s.width - w / 2 - 76)       // clear of the camera and the keys
             let r = CGRect(x: x - w / 2, y: foot - h - CGFloat(i) * step, width: w, height: h)
+            guard draws else { return r }
             if i == 0, hold == q.y - lift, x == q.x {
                 c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: hold + 19)) }, with: .color(item.color))
             }
@@ -330,15 +335,18 @@ struct Plot {
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
-    private var stationSpot: Vec { Place.station + Vec(1100, 60) }
+    /// Far out the model stands inland, clear of the harbor. Close in it moves to where the station is, beside the channel.
+    private var stationSpot: Vec { Place.station + Vec(257, 33) + Vec(843, 27) * (1 - SeaLook.smooth(2, 7, view.zoom)) }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
         // Far out there is no room for the models, so only the printed marks stay.
         c.drawLayer { l in
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+            for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80) * (1 - SeaLook.smooth(2, 7, view.zoom))), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
         }
         guard let g = model.game else { return }
+        // Nothing on the chart may cover a countdown, so they go on last.
+        defer { _ = countdowns(&c, s, gettingReady(g), printedNames(s)) }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)

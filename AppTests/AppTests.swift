@@ -85,7 +85,7 @@ final class AppTests: XCTestCase {
             guard let p = Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "webp"), let i = UIImage(contentsOfFile: p) else { XCTFail("chart-3-\(x)-\(y)"); continue }
             XCTAssertEqual(i.size.width, 1156)
         } }
-        var v = Viewport(); v.zoom = 9; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
+        var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
     }
     func testDepthsNeverCrowdAndMatchTheRules() {

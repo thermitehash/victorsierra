@@ -125,11 +125,12 @@ struct Belief {
             defer { guesses[i] = g; after += g.weight }
             guard !g.ashore, next > g.separated else { continue }
             let old = g.position, new = old + g.drifter.displacement(weather, max(t, g.separated), next)
-            if chart.isWater(new) { g.position = new } else { g.ashore = true }
+            if chart.crossesBreakwater(old, new) { } else if chart.isWater(new) { g.position = new } else { g.ashore = true }
             for b in boats where abs(b.first.x - old.x) < b.far && abs(b.first.y - old.y) < b.far {
                 var h = 0.0
                 for s in b.sweeps {
                     let p = old + (g.position - old) * ((s.time - t) / max(next - t, 1)), d = s.position - p
+                    if chart.crossesBreakwater(s.position, p) { continue }        // nobody sees through it from a small boat
                     h += Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: s.run, sweep: s.width)
                 }
                 g.weight *= exp(-h)

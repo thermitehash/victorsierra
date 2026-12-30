@@ -36,6 +36,9 @@ enum Art {
     }()
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
     static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
+    /// The ground of the harbor, as a soft shadow, and where it lies in chart points. `make_harbor.py` prints the numbers.
+    static let harbor = Image(uiImage: load("harbor-ground", "webp")), harborAt = CGRect(x: 2746.048, y: 1678.771, width: 104.379, height: 104.797)
+    static let grain = Image(uiImage: load("grain", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
@@ -60,8 +63,8 @@ enum Art {
 struct Viewport: Equatable {
     /// Points per metre at zoom 1, from the approved picture: 48.5 points to a nautical mile.
     static let base = 48.5 / Unit.nm
-    /// As near as the chart goes. The shoreline is measured every 50 metres, so nearer than this it would only show corners.
-    static let closest = 5.0
+    /// As near as the chart goes: a phone's width is then about 800 metres. Past 4 the chart is drawn from shapes, see `CloseChart`.
+    static let closest = 40.0
     var center = Place.harborEntrance + Vec(-7000, 5200)
     var zoom = 1.0
     var scale: Double { Self.base * zoom }
@@ -72,7 +75,7 @@ struct Viewport: Equatable {
     mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 4.5 : 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 26 : 1.9)
         center.y += Double(top - bottom) / (2 * scale)
         settle(s)
     }

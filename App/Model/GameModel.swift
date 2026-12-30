@@ -287,11 +287,11 @@ final class GameModel {
         switch f {
         case .kayak:
             if !g.expectedRoute.isEmpty { return places(.search) }
-            return ([kayak, Place.harborEntrance], near ? 1500 : 6000)
+            return (near ? [kayak] : [kayak, Place.harborEntrance], near ? 700 : 6000)
         case .boat: return ([boat.position] + (boat.phase == .searching ? g.planPath : []), 6000)
-        case .contact: return ([g.contacts.last?.position, boat.isOut ? boat.position : nil].compactMap { $0 } + (g.contacts.isEmpty ? [kayak] : []), 3000)
+        case .contact: return ([g.contacts.last?.position, boat.isOut ? boat.position : nil].compactMap { $0 } + (g.contacts.isEmpty ? [kayak] : []), 700)        // as near as the crew's report allows
         case .landing: return ([g.state.handover?.landing?.position, g.rescuer].compactMap { $0 } + (g.state.handover == nil ? [kayak] : []), 4000)
-        case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, 6000)
+        case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, near ? 700 : 6000)
         case .phone:
             guard let a = g.phoneAreas.last else { return places(.search) }
             var angles: [Double] = Array(stride(from: 0.0, through: 350.0, by: 10.0)), points: [Vec] = []
@@ -306,7 +306,7 @@ final class GameModel {
             if let a = g.probabilityMap?.area90.joined() { p += a }
             if let r = g.revealed { p += r.track + r.kayakTrack }
             p += g.shownAssets.filter { [.searching, .working].contains($0.phase) }.map(\.position)
-            return (p, near ? 1200 : 3000)
+            return (p, near ? 700 : 3000)
         }
     }
     /// Directions matter while a search is being planned and while a bearing is news.

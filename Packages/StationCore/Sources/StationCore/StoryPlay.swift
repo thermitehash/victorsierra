@@ -334,6 +334,7 @@ extension Game {
         for k in lookedFor {
             if state.isRescued, k == .person { continue }
             let q = place(of: k), d = q - p
+            if !air, SeaChart.ludington.crossesBreakwater(p, q) { continue }
             var width = Spotting.sweepWidth(state.weather, t, k, lifeJacket: state.truth.lifeJacket ? 1 : 0, air: air) * factor
             if k == .raft, story.used.contains("skRaft") { width *= 1.4 }          // a light and a radio in the raft. GUESS
             let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: width)

@@ -13,6 +13,7 @@ struct ChartSheet: View, Animatable {
     var body: some View {
         ZStack {
             Paper(view: view, size: size, full: full)
+            CloseChart(view: view, size: size, full: full).equatable()
             SeaLayer(model: model, view: view, size: size, full: full, still: still)
             Print(view: view, size: size, full: full, compass: model.showsCompass)
             Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawInk(&c, size) }

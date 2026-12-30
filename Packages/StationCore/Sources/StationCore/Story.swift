@@ -131,19 +131,27 @@ extension Story {
         return (w, truth(.powerboat, at: p, &r, opened: open, since: open, reported: p), story, open)
     }
 
+    /// A place beside the outer leg of the north breakwater: so far from the light toward the shore, and so far out into the lake.
+    /// A negative `out` is on the harbor side.
+    static func beside(_ light: Vec, along: Double, out: Double) -> Vec {
+        let a = Place.breakwaters[0][1] - light, u = a * (1 / a.length); return light + u * along + Vec(-u.y, u.x) * out
+    }
+
     private static func breakwater(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
-        let wind = r.uniform(16, 22), from = r.uniform(255, 320), open = minute(r.uniform(12, 18) * 3600)
+        let wind = r.uniform(16, 22), from = r.uniform(205, 255), open = minute(r.uniform(12, 18) * 3600)
         let w = weather(&r, month: r.pick([6, 7, 8, 9, 9, 10]), visibility: 8) { _ in wind } from: { _ in from }
         guard (3.4...5.2).contains(w.seasFeet(open)), w.seasFeet(open + 2 * 3600) < 5.6, w.windKnots(open) < 23 else { return nil }
         let lake = r.chance(0.6), light = Place.breakwaterLight
-        let p = light + (lake ? Vec(r.uniform(80, 420), r.uniform(130, 300)) : Vec(r.uniform(80, 380), -r.uniform(70, 150)))
+        let p = beside(light, along: r.uniform(60, 420), out: lake ? r.uniform(60, 190) : -r.uniform(12, 30))
         guard c.depth(p) > 2 else { return nil }
         let since = open - r.uniform(100, 200)
-        var t = truth(.person, at: p, &r, opened: open, since: since, reported: light + Vec(200, 60), jacket: false, current: 0.4)
+        var t = truth(.person, at: p, &r, opened: open, since: since, reported: beside(light, along: 200, out: 0), jacket: false, current: 0.4)
         // Inside the breakwater the water is sheltered, and they are holding on to the rocks.
         if !lake { t.person.isStill = true }
         let last = r.uniform(Tuning.roughSwim.lowerBound, Tuning.roughSwim.upperBound) * 60 * min(max(w.waterC / 18, 0.6), 1.15) * (lake ? 1 : 1.5)
         t.exhaustion = since + last * 0.75; t.death = since + last; t.position = p + t.person.displacement(w, since, open)
+        // The waves run along the breakwater toward the beach, not through it.
+        guard !(1...12).contains(where: { c.crossesBreakwater(p, p + t.person.displacement(w, since, since + Double($0) * 900)) }) else { return nil }
         var story = Story(target: .person, people: 1)
         story.isLakeSide = lake; story.watcher = r.chance(0.5) ? 0 : 1
         return (w, t, story, open)
@@ -227,7 +235,7 @@ extension Belief {
             if let k = story.known.last { for _ in 0..<n { add(around(k), Drifter(.person, current: current(0.4), &r), k.time) }; break }
             for _ in 0..<n {
                 var d = Drifter(.person, current: current(0.4), &r)
-                if r.chance(lake) { add(light + Vec(r.uniform(0, 520), r.uniform(80, 360)), d, s.opened - 150) } else { d.isStill = true; add(light + Vec(r.uniform(0, 480), -r.uniform(40, 190)), d, s.opened - 150) }
+                if r.chance(lake) { add(Story.beside(light, along: r.uniform(0, 500), out: r.uniform(30, 260)), d, s.opened - 150) } else { d.isStill = true; add(Story.beside(light, along: r.uniform(0, 480), out: -r.uniform(5, 70)), d, s.opened - 150) }
             }
         case .sinking:
             let end = story.lostTouch ?? now, k = story.debris ?? story.known.last!

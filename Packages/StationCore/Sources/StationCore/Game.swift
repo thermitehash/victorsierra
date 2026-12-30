@@ -387,7 +387,7 @@ public final class Game {
         // The person
         if state.truth.fate == .inWater, state.truth.ashoreAt == nil, state.handover == nil, t > state.truth.separated, state.story?.isSecured != true, state.story?.found == nil || state.story?.target != .person {
             let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t)
-            if SeaChart.ludington.isWater(n) { state.truth.position = n } else {
+            if SeaChart.ludington.crossesBreakwater(state.truth.position, n) { } else if SeaChart.ludington.isWater(n) { state.truth.position = n } else {
                 state.truth.ashoreAt = t
                 if state.story != nil { storyAshore() } else
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
@@ -563,7 +563,8 @@ public final class Game {
             state.track[state.track.count - 1].append(f1 + goal)
             let at = t - left / speed; note(0, true, frame(p, at) + goal, state.boat.heading, at: at)
         }
-        state.boat.position = f1 + rel
+        // The pattern drifts. A leg that has drifted onto a breakwater is cut short, and the boat turns for the next one.
+        if SeaChart.ludington.crossesBreakwater(state.boat.position, f1 + rel) { state.boat.leg += 1 } else { state.boat.position = f1 + rel }
         look(run: distance - left, factor: 1)
         guard state.boat.phase == .searching else { return }
         if state.boat.leg >= path.count {
@@ -612,11 +613,11 @@ public final class Game {
     private func falseAlarm(_ t: Double) {
         guard t >= state.nextFalseSighting else { return }
         state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
-        state.falseSighting = true
         let way = state.random.uniform(0, 360)
         // Logs and gulls are noticed at the same distances as people, so the call gives nothing away. Kept off the case's own dice.
         var r = SeededRandom(seed: state.seed ^ UInt64(t)); let far = Spotting.sweepWidth(state.weather, t, lifeJacket: 1) * r.uniform(0.1, 1.2)
-        startSighting(state.boat.position + Vec.polar(way, max(far, 60)))
+        let spot = state.boat.position + Vec.polar(way, max(far, 60)); guard !SeaChart.ludington.crossesBreakwater(state.boat.position, spot) else { return }
+        state.falseSighting = true; startSighting(spot)
     }
     /// Lookouts on deck. The same spotting curve thins the player's map and decides the real sighting.
     private func look(run: Double, factor: Double) {
@@ -628,7 +629,7 @@ public final class Game {
             return
         }
         let p = state.truth
-        guard p.onSurface(t), !state.isRescued else { return }
+        guard p.onSurface(t), !state.isRescued, !SeaChart.ludington.crossesBreakwater(state.boat.position, p.position) else { return }
         let d = p.position - state.boat.position
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: p.lifeJacket ? 1 : 0) * factor)
         if h > 0, state.random.chance(1 - exp(-h)) { state.falseSighting = false; startSighting(p.position) }
@@ -659,9 +660,11 @@ public final class Game {
     private func closeIn(_ dt: Double) {
         if !state.falseSighting { state.boat.spot = state.story == nil ? state.truth.position : place(of: state.boat.sighted ?? .person) }        // they have it in sight
         guard let goal = state.boat.spot ?? state.plan.flatMap({ p in state.boat.leftOff.map { frame(p, state.clock) + $0 } }) else { return }
-        let d = state.boat.position.distance(to: goal), left = max(state.boat.until - state.clock + dt, dt); guard d > 1 else { return }
-        state.boat.heading = state.boat.position.bearing(to: goal); state.boat.speedKnots = d / left / Unit.knot
-        state.boat.position += (goal - state.boat.position) * min(dt / left, 1)
+        // Straight over, or around the end of a breakwater if one is in the way.
+        let here = state.boat.position, way = SeaChart.ludington.crossesBreakwater(here, goal) ? Router.route(from: here, to: goal) ?? [goal] : [goal]
+        let d = Router.length(from: here, way), left = max(state.boat.until - state.clock + dt, dt), step = d * min(dt / left, 1); guard d > 1 else { return }
+        state.boat.heading = here.bearing(to: way[0]); state.boat.speedKnots = d / left / Unit.knot
+        state.boat.position = here + (way[0] - here) * min(step / max(here.distance(to: way[0]), 1), 1)
     }
     func checked(_ what: String, isPaddler: Bool = false) {
         guard var c = state.contacts?.popLast() else { return }
@@ -905,10 +908,12 @@ public final class Game {
         let budget = (state.kind == .overdue ? 200 : 75.0) * 60, least = state.kind == .breakwater ? 3.0 * 60 : 10 * 60
         var best: (SearchPlan, Double, Double)?
         // Off the breakwater a few hundred metres is a long way, so there the plan moves out only as far as it has to.
-        for shift in near ? [0.0, 100, 200, 300, 450, 600] : [0.0, 1200] {
+        // There it may also move away from the breakwater, on either side of it.
+        let light = Place.breakwaterLight, out = Story.beside(light, along: 0, out: 1) - light
+        for shift in near ? [Vec.zero, Vec(-150, 0), Vec(-300, 0)] + [60.0, 120, 180, 260, -50, -100, -160, -220].map({ out * $0 }) : [.zero, Vec(-1200, 0)] {
             for var p in options {
                 // If the plan touches shoal water, try it a little farther offshore.
-                p.center.x -= shift
+                p.center += shift
                 guard (least...budget).contains(timing(p).search), objectionLine(p) == nil else { continue }
                 let c = evaluate(p, sample: pts), score = c - 0.02 * timing(p).search / 3600
                 // The first case teaches Victor Sierra, so it gets the nod when it is close, above all one with room for both passes.

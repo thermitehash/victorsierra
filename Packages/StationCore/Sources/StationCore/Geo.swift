@@ -102,7 +102,13 @@ public final class SeaChart: @unchecked Sendable {
     public func isClear(from a: Vec, to b: Vec, minDepth: Double = 1.5) -> Bool {
         let n = max(1, Int(a.distance(to: b) / 60))
         for k in 0...n where depth(a + (b - a) * (Double(k) / Double(n))) < minDepth { return false }
-        return true
+        return !crossesBreakwater(a, b)
+    }
+    /// True when a straight run would cross one of the Ludington breakwaters, which are far thinner than the squares of the depth grid.
+    public func crossesBreakwater(_ a: Vec, _ b: Vec) -> Bool {
+        guard min(a.x, b.x) < Place.wallEast, max(a.x, b.x) > Place.wallWest, min(a.y, b.y) < Place.wallNorth, max(a.y, b.y) > Place.wallSouth else { return false }
+        func side(_ p: Vec, _ q: Vec, _ r: Vec) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
+        return Place.breakwaters.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
     }
 }
 
@@ -114,7 +120,17 @@ public enum Place {
     public static let station = c.position(latitude: 43.9528, longitude: -86.4620)
     public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
     /// The light at the end of the north breakwater.
-    public static let breakwaterLight = c.position(latitude: 43.9536, longitude: -86.4694)
+    public static let breakwaterLight = c.position(latitude: 43.95355, longitude: -86.46955)
+    /// The two breakwaters, each from its light to the shore. SOURCE: USACE topobathy lidar of 2019, 1 metre grid, from NOAA's
+    /// public bucket (`tools/chart/fetch_harbor.py`). The chart draws them from the same survey.
+    public static let breakwaters = [
+        [(43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)],
+        [(43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016)]
+    ].map { $0.map { c.position(latitude: $0.0, longitude: $0.1) } }
+    static let wallWest = breakwaters.joined().map(\.x).min()!, wallEast = breakwaters.joined().map(\.x).max()!
+    static let wallSouth = breakwaters.joined().map(\.y).min()!, wallNorth = breakwaters.joined().map(\.y).max()!
+    /// Sheltered water just inside the entrance, where a boat turns once it is past the lights.
+    static let basin = c.position(latitude: 43.9528, longitude: -86.4667)
     /// The lights printed on the chart. SOURCE for the last three: their Wikipedia pages, read December 29, 2026.
     public static let lights = [bigSablePoint, breakwaterLight,
                                 c.position(latitude: 43.65167, longitude: -86.53889),      // Little Sable Point
