@@ -328,6 +328,8 @@ public final class Game {
         return nil
     }
     /// The published survival range for what is known, in hours since they could have gone in.
+    /// How a suspended search stood when it stopped, for the balance tool.
+    public var stopped: (hours: Double, unseen: Double, inWater: Double, window: Double)? { state.log.suspended.map { (($0.time - state.opened) / 3600, $0.unseen, $0.hoursInWater, $0.windowHours) } }
     public var survivalWindow: (hoursInWater: ClosedRange<Double>, survival: ClosedRange<Double>) {
         let s = belief.guesses.map(\.separated).sorted()
         let early = s.isEmpty ? state.opened : s[s.count / 20], late = s.isEmpty ? state.opened : s[s.count * 19 / 20]
@@ -777,7 +779,8 @@ public final class Game {
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
         case .suspend:
             if b.phase == .investigating || b.phase == .recovering { return (false, "The boat is checking a sighting.") }
-            if state.isRescued { return (false, "Another boat has the \((state.kind ?? .kayak).person).") }
+            // With two searches, one side being safe doesn't end the search for the other.
+            if state.isRescued, !(state.kind?.hasTwoSearches == true && story.found != nil && story.raftFound == nil) { return (false, "Another boat has the \((state.kind ?? .kayak).person).") }
             return (true, "Ends the case. Sector will want to know why.")
         }
     }

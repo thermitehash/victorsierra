@@ -92,7 +92,7 @@ extension Game {
                 add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched and \(checked) of 4 checks made." + (looked && checked == 4 ? "" : " You couldn't yet know that nobody was there."), looked && checked == 4 ? outOf : looked || checked == 4 ? outOf / 2 : 0, outOf)
             } else if let x = l.suspended {
                 // An overdue or sinking case has more than the water temperature to go by, so what counts most is how much was searched.
-                let late = kind == .overdue || x.hoursInWater > x.windowHours, done = x.unseen < 0.25
+                let late = kind == .overdue || kind == .overboard || x.hoursInWater > x.windowHours, done = x.unseen < 0.25
                 add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched." + (late && done ? "" : " There was still reason to keep looking."), late && done ? outOf : late || done ? outOf / 2 : 0, outOf)
             } else if state.outcome == .relieved { add("Seeing it through", "Sector had to take the case over.", 0, outOf) }
             g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12)
@@ -115,8 +115,8 @@ extension Game {
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 1, 10, 20), 20)
             let foot = g.after("order deputies", s.deputiesAt != nil), relay = when("broadcast")
             add("Help close by", (foot != nil && relay != nil ? "You sent deputies along the breakwater and called every boat nearby." : foot != nil ? "You sent deputies, but never called the boats nearby." : relay != nil ? "You called the boats nearby, but sent nobody out along the breakwater to listen." : "You didn't ask for the help nearby."), fade(foot, 4, 25, 8) + fade(relay, 4, 25, 8), 16)
-            if s.raftFound != nil || s.found != nil {
-                let m = more
+            let m = more, checked = s.used.contains("prCount") || s.used.contains("prNames") || state.messages.contains { $0.line == "prManifest" }
+            if s.raftFound != nil, m.trap || checked || s.used.contains("crewCounted") {
                 add("Deciding alongside", m.trap ? "You took a number that nobody had checked, and brought them in with one person still in the water. Count by name, crew included." : s.used.contains("crewCounted") ? "You didn't answer, so the crew counted again on its own and found one missing." : "You made sure of the count before anyone went home.", m.trap ? 0 : s.used.contains("crewCounted") ? 5 : 18, 18)
             }
             plans(14, needed: minutes > 40 && launch != nil); ending(10)

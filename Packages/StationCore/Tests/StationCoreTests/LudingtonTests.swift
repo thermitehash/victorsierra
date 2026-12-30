@@ -16,7 +16,7 @@ final class LudingtonTests: XCTestCase {
     /// The flight surgeon decides on the hoist, and nobody is flown when the answer is no.
     func testTheSurgeonDecides() {
         var yes = 0, no = 0
-        for seed in 0..<30 as Range<UInt64> {
+        for seed in 0..<60 as Range<UInt64> {
             let g = Game(seed: seed, edition: .phone, kind: .tug); _ = AutoPlay.run(g)
             XCTAssertEqual(lines(g).contains("surgeonYes"), g.more.grave, "seed \(seed)")
             if g.more.grave { yes += 1 } else { no += 1; XCTAssertFalse(lines(g).contains("heloPerson")) }
@@ -28,6 +28,22 @@ final class LudingtonTests: XCTestCase {
         var short = 0
         for seed in 0..<30 as Range<UInt64> { let g = Game(seed: seed, edition: .phone, kind: .pier); _ = AutoPlay.run(g); XCTAssertFalse(g.more.trap, "seed \(seed)"); if lines(g).contains(where: { ["prNamesDone", "prBoatNames", "prShort", "prBoatShort"].contains($0) }) { short += 1 } }
         XCTAssertGreaterThan(short, 5)
+    }
+    /// Finding the deckhand first must not lock the search for the others open for ever.
+    func testASearchForTheOthersCanStillBeStopped() {
+        for k in [CaseKind.pier, .sinking] { for seed in 0..<60 as Range<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: k)
+            for _ in 0..<1500 where !g.isClosed {
+                if g.state.prompt != nil { g.reply(g.soundReply) }
+                for o in [Order.launch, .helicopter] where g.available(o).allowed { g.perform(o) }
+                g.advance(30)
+                if let s = g.state.story, s.found != nil, s.raftFound == nil, !g.isClosed, ![.investigating, .recovering].contains(g.state.boat.phase) { XCTAssertTrue(g.available(.suspend).allowed, "\(k) \(seed)") }
+            }
+        } }
+    }
+    /// Someone who does nothing gets no credit for a count they never checked.
+    func testNoCreditForACountNobodyChecked() {
+        for seed in 0..<30 as Range<UInt64> { let g = Game(seed: seed, edition: .phone, kind: .pier); while !g.isClosed, g.clock < g.state.opened + 40 * 3600 { g.advance(120) }; XCTAssertLessThanOrEqual(g.review()?.items.first { $0.title == "Deciding alongside" }?.points ?? 0, 5, "\(seed)") }
     }
     /// The false call is sometimes real, and nothing on the screens says which before the case ends.
     func testAFalseCallIsSometimesReal() {

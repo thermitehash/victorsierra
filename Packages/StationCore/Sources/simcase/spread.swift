@@ -9,6 +9,8 @@ let habits = [Habits(name: "best", wait: 5...15, forgets: 0, wrong: 0, off: 0, p
               Habits(name: "average", wait: 90...300, forgets: 0.3, wrong: 0.35, off: 1200, plans: true, acts: true), Habits(name: "careless", wait: 400...1200, forgets: 0.6, wrong: 0.6, off: 3500, plans: true, acts: true),
               Habits(name: "nothing", wait: 1e9...1e9, forgets: 1, wrong: 0, off: 0, plans: false, acts: false)]
 
+/// How the searches that were given up stood, printed under each row.
+nonisolated(unsafe) var stops: [String] = []
 func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
     var r = SeededRandom(seed: seed &* 977 &+ 5), planAt: Double?, answerAt: Double?, asked: Int?
     let first: [Order] = switch g.state.kind {
@@ -52,17 +54,19 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
         g.advance(10)
     }
     if !g.isClosed { g.perform(.suspend) }
+    if let s = g.stopped { stops.append(String(format: "%.1fh/%.0f%% unseen/%.1fh in water of %.1f", s.hours, s.unseen * 100, s.inWater, s.window)) }
     return g.review()
 }
 
 func spread(_ n: Int, _ kinds: [CaseKind]) {
     for k in kinds {
         for h in habits {
-            var all: [Int] = [], parts: [String: (Int, Int)] = [:], order: [String] = []
+            var all: [Int] = [], parts: [String: (Int, Int)] = [:], order: [String] = []; stops = []
             for i in 1...n { if let v = playthrough(Game(seed: UInt64(i), edition: .phone, kind: k), h, seed: UInt64(i)) { all.append(v.score); for x in v.items { if parts[x.title] == nil { order.append(x.title) }; let o = parts[x.title] ?? (0, 0); parts[x.title] = (o.0 + x.points, o.1 + x.outOf) } } }
             all.sort(); guard !all.isEmpty else { continue }
             func at(_ q: Double) -> Int { all[min(all.count - 1, Int(Double(all.count) * q))] }
             print(k.rawValue.padding(toLength: 11, withPad: " ", startingAt: 0), h.name.padding(toLength: 9, withPad: " ", startingAt: 0), "low", at(0.1), "middle", at(0.5), "high", at(0.9), "100s", all.filter { $0 == 100 }.count, "of", all.count, "|", order.map { "\($0) \(parts[$0]!.0 * 100 / max(1, parts[$0]!.1))" }.joined(separator: ", "))
+            if !stops.isEmpty { print("            given up", stops.count, "|", stops.prefix(12).joined(separator: ", ")) }
         }
     }
 }
