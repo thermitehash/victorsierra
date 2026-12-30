@@ -50,10 +50,18 @@ struct Plot {
         let r = g.expectedRoute; guard r.count > 1, let a = r.first, let b = r.last else { return }
         c.stroke(path(r, s), with: .color(Ink.black.opacity(0.7)), style: StrokeStyle(lineWidth: 1.1, dash: [8, 5]))
         // Its name goes where there is room: in view, above the line, and clear of the Badger and the datum.
-        let busy = [g.ferry?.position, g.datum].compactMap { $0 }.map { view.point($0, s) }
-        let spots = stride(from: 0.04, through: 0.96, by: 0.02).map { view.point(b + (a - b) * $0, s) }
-            .filter { $0.x > 110 && $0.x < s.width - 120 && $0.y > 24 && $0.y < s.height - 24 }.filter { q in !busy.contains { abs($0.x - q.x) < 130 && abs($0.y - q.y) < 60 } }
-        if let q = spots.max(by: { $0.x < $1.x }) { letters(&c, "Expected route", CGPoint(x: q.x, y: q.y - 11), Ink.black, 10) }
+        var busy: [CGPoint] = []
+        if let f = g.ferry?.position { busy.append(view.point(f, s)) }
+        if let d = g.datum { busy.append(view.point(d, s)) }
+        let room = CGRect(x: 110, y: 24, width: max(s.width - 230, 0), height: max(s.height - 48, 0))
+        var best: CGPoint?
+        for i in 2...48 {
+            let q: CGPoint = view.point(b + (a - b) * (Double(i) / 50), s)
+            guard room.contains(q), q.x > (best?.x ?? 0) else { continue }
+            let isCrowded = busy.contains { (o: CGPoint) -> Bool in abs(o.x - q.x) < 130 && abs(o.y - q.y) < 60 }
+            if !isCrowded { best = q }
+        }
+        if let q = best { letters(&c, "Expected route", CGPoint(x: q.x, y: q.y - 11), Ink.black, 10) }
     }
     /// The line without its last few points, so it doesn't run through the wake.
     private func shortened(_ q: [CGPoint], by gap: CGFloat) -> Path {
@@ -98,7 +106,10 @@ struct Plot {
         let even = FillStyle(eoFill: true)
         // Nobody adrift is on land, so the shading stops at the shore.
         var lake = Path(), y: CGFloat = 0; lake.move(to: CGPoint(x: -10, y: -10))
-        while y <= s.height + 6 { lake.addLine(to: CGPoint(x: view.point(Vec(SeaChart.ludington.shore(beside: view.position(CGPoint(x: 0, y: y), s).y), 0), s).x, y: y)); y += 3 }
+        while y <= s.height + 6 {
+            let north: Double = view.position(CGPoint(x: 0, y: y), s).y, edge: Double = SeaChart.ludington.shore(beside: north)
+            lake.addLine(to: CGPoint(x: view.point(Vec(edge, north), s).x, y: y)); y += 3
+        }
         lake.addLine(to: CGPoint(x: -10, y: s.height + 10)); lake.closeSubpath()
         c.drawLayer { w in
         w.clip(to: lake)
