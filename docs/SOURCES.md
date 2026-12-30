@@ -157,6 +157,17 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Zone names and everyday wording | Forecasts for Pentwater to Manistee (Grand Rapids office) and Marquette to Munising (Marquette office), https://www.ndbc.noaa.gov/data/Forecasts/FZUS53.KMQT.html |
 | Great Lakes small craft advisory (22 to 33 knots, or waves over 4 feet) and gale warning (34 to 47 knots) | https://www.weather.gov/marine/cwd |
 
+## The order of decisions, releasing the aircraft and positions
+
+| What | Source |
+|---|---|
+| The order on a first call: position, persons on board, nature of distress, description, life jackets, then sending help and the broadcast | Initial SAR Check Sheet, COMDTINST M16130.2F, appendix G, https://wow.uscgaux.info/Uploads_wowII/114-01/Comms/Initial_SAR_Check_Sheets_CIM_16130_2F.pdf |
+| The numbered steps for each kind of case (K-6 disabled, K-8 taking on water, K-9 overdue, K-11 person in the water) | First District check sheets, https://wow.uscgaux.info/Uploads_wowII/070-17-09/d1_20checksheets.pdf |
+| Ask for a tow before sending the station's own boat. The aircraft comes first for people on drifting ice. When a broadcast is an urgency | SAR Addendum, COMDTINST M16130.2D, 4.1.5.3, 4.9 and 2.6.1 |
+| Talk, reach, throw, and never go in | National Fire Chiefs Council, https://nfcc.org.uk/?p=18511. GUESS: that it comes before the questions |
+| A unit stays in touch until it is released, and calls before it leaves | Boat Crew Seamanship Manual, M16114.5C; SAR Addendum, C.2.2 |
+| "Degrees", "minutes" and "decimal" are always said | NENA-STA-048.1-2026, 4.3 |
+
 ### Weekly events at Marquette
 
 - Weather of the event days: hourly records of the Stannard Rock light station (ISD 994200) from NOAA's public Integrated Surface Database, picked by `tools/events/make_days.py`. The wind is brought from 35 m down to 10 m with the usual power law, exponent 0.11.

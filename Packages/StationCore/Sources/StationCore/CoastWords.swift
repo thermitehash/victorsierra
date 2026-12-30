@@ -58,7 +58,7 @@ extension Script {
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }
     private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
-                                   "heloSail", "heloHoldRoger", "heloHoistRoger", "heloFreed", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "tellHold", "tellHoist", "tellRelease", "divert", "liftSector"]
+                                   "heloSail", "heloHoldRoger", "heloHoistRoger", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "tellHold", "tellHoist", "divert", "liftSector"]
     /// The lines that were recorded for Marquette before it had more than the kayak.
     static func wasHeard(_ l: Line) -> Bool { lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor") }
 }
