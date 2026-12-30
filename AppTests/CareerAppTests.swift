@@ -8,6 +8,9 @@ final class CareerAppTests: XCTestCase {
     /// Ends whatever case is open and puts its review away.
     private func finish(_ m: GameModel) { m.suspend(); XCTAssertNotNil(m.review); m.putAwayReview() }
 
+    /// Files a case as passed, without playing it.
+    private func pass(_ m: GameModel) { m.newCase(); m.file(.sample([(.planning, 40, 50), (.response, 22, 25), (.asking, 23, 25)]), m.game!) }
+
     func testTheMapLinesUp() {
         XCTAssertEqual(Art.load("world", "jpg").size.width, WorldView.art.width, accuracy: 1)
         for s in [CGSize(width: 384, height: 375), CGSize(width: 555, height: 393), CGSize(width: 900, height: 1000)] {
@@ -70,11 +73,9 @@ final class CareerAppTests: XCTestCase {
     }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        for i in 1...6 {
-            m.newCase(); finish(m); XCTAssertEqual(m.service.marks.count, i)
-            if i < 6 { XCTAssertEqual(m.screen, .home) }
-        }
-        XCTAssertEqual(m.screen, .career(.letter(6))); XCTAssertEqual(m.service.letters.count, 1)
+        m.newCase(); finish(m); XCTAssertEqual(m.screen, .home); XCTAssertEqual(m.service.marks.count, 1); XCTAssertEqual(m.service.casesToBoard, m.service.marks[0].isPassed ? 5 : 6); m.clearEverything()
+        for i in 1...6 { pass(m); XCTAssertEqual(m.service.marks.count, i); XCTAssertEqual(m.afterReview, i < 6 ? .home : .career(.letter(6))) }
+        XCTAssertEqual(m.service.letters.count, 1)
         XCTAssertEqual(GameModel(store: s, arguments: []).career.unread, 6, "an unread letter waits"); m.readLetter(6); XCTAssertNil(GameModel(store: s, arguments: []).career.unread)
         m.clearEverything(); XCTAssertEqual(m.service.rank, .ensign); XCTAssertTrue(m.service.marks.isEmpty)
     }
@@ -153,7 +154,7 @@ final class CareerAppTests: XCTestCase {
     }
     /// Heather: "Make updates not clear progress." A file with one part this build can't read keeps the rest, and the file itself.
     func testRankAndEventsSurviveABadPart() throws {
-        let s = store(), m = GameModel(store: s, arguments: []); for _ in 1...6 { m.newCase(); finish(m) }
+        let s = store(), m = GameModel(store: s, arguments: []); for _ in 1...6 { pass(m) }
         m.readLetter(6); m.playEvent(m.thisWeek); finish(m); let d = m.thisWeek, file = s.folder.appending(path: "career.json"), whole = try String(contentsOf: file, encoding: .utf8)
         XCTAssertEqual(s.loadCareer(), m.career); guard case .done(let n) = m.status(of: d) else { return XCTFail("the week is scored") }
         // The tries can't be read, but the rank can.
@@ -204,10 +205,11 @@ final class CareerAppTests: XCTestCase {
     }
     func testTheBoardsComeFromTheRecord() {
         let s = store(), m = GameModel(store: s, arguments: []); XCTAssertTrue(m.standings.isEmpty)
-        for i in 1...6 { m.newCase(); if i % 2 == 0 { m.perform(.launch) }; finish(m); XCTAssertEqual(m.career.records.last?.sent, i % 2 == 0 ? 1 : 0) }
-        let again = GameModel(store: s, arguments: []), total = m.career.records.map(\.score).reduce(0, +)
-        XCTAssertEqual(again.standings, m.standings); XCTAssertEqual(m.standings[GameCenter.bestYear], total); XCTAssertEqual(m.standings[GameCenter.career], (m.service.rank.rawValue + 1) * 100_000 + total)
-        XCTAssertLessThanOrEqual(m.standings[GameCenter.madeItCount]!, total)
+        for i in 1...2 { m.newCase(); if i == 2 { m.perform(.launch) }; finish(m); XCTAssertEqual(m.career.records.last?.sent, i - 1) }
+        for _ in 1...6 { pass(m) }
+        // Each kind counts once, by its best pass.
+        let again = GameModel(store: s, arguments: []), best = Dictionary(grouping: m.career.records.filter { $0.score >= ServiceRecord.passScore }) { $0.kind ?? .kayak }.values.map { $0.map(\.score).max()! }
+        XCTAssertEqual(again.standings, m.standings); XCTAssertEqual(m.standings[GameCenter.career], (m.service.rank.rawValue + 1) * 100_000 + best.reduce(0, +)); XCTAssertEqual(m.standings[GameCenter.bestYear] != nil, best.count >= 6)
         // Each year has its own season board, and the first is 2027's.
         XCTAssertNil(GameCenter.season(2026)); XCTAssertEqual(GameCenter.season(2027), "com.thermitehash.victorsierra.events2027"); XCTAssertEqual(GameCenter.season(2028), "com.thermitehash.victorsierra.events2028")
         // A test play of the event is not on any board.

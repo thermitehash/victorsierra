@@ -184,11 +184,11 @@ public struct Lesson: Identifiable, Sendable {
     /// What the instructor explains at the world map. Not recorded yet, so these are read.
     public static let career: [Lesson] = [
         career("boards", "How you get promoted", [
-            "Every finished case goes on your record. Six cases make a year. When your time in rank is up, a board reads your latest year.",
-            "The board reads your decisions. It doesn't count luck, or how a case ended. It looks at the whole year, and at your search planning.",
-            "If you aren't selected, the board looks again in a year. Its letter tells you what held you back and what would help.",
+            "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Six passed cases make a year of service, and then a board can meet.",
+            "The board reads your decisions. It doesn't count luck, or how a case ended. It looks at the whole year, and only at the cases you passed.",
+            "Its letter tells you why you were chosen, and what to keep working on.",
         ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
-            if let n = r.casesToBoard { return "Your next board meets in \(n) case\(n == 1 ? "" : "s")." }
+            if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
             return r.rank.next == nil ? "You hold the highest rank in the game." : "Your next board comes in a later version. Your time in rank already counts."
         },
         career("insignia", "Reading rank insignia", [

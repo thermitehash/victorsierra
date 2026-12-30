@@ -25,26 +25,32 @@ final class CareerTests: XCTestCase {
         // No further board in this version, but time still counts.
         XCTAssertNil(s.casesToBoard); for _ in 0..<12 { XCTAssertNil(s.add(marks(1))) }; XCTAssertEqual(s.yearsInRank, 2); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.monthsServed, 36)
     }
-    func testBeingPassedOverCostsAYearAndSaysWhy() {
+    func testFailedTriesCostTimeAndNothingElse() {
         var s = ServiceRecord(); var l: BoardLetter?
         for _ in 0..<6 { l = s.add(marks(0.4)) }
-        XCTAssertEqual(l?.isPromoted, false); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.casesToBoard, 6); XCTAssertFalse(l!.heldBack.isEmpty); XCTAssertFalse(l!.advice.isEmpty)
-        // The bad year is not held against a better one.
-        for _ in 0..<5 { XCTAssertNil(s.add(marks(0.85))) }
-        XCTAssertEqual(s.add(marks(0.85))?.isPromoted, true); XCTAssertEqual(s.letters.count, 2)
+        XCTAssertNil(l, "failed tries are no time served"); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.casesToBoard, 6); XCTAssertEqual(s.monthsServed, 0); XCTAssertFalse(s.standing.isEmpty)
+        // They are not held against the cases passed later, wherever they come.
+        for _ in 0..<5 { XCTAssertNil(s.add(marks(0.85))); XCTAssertNil(s.add(marks(0.3))) }
+        l = s.add(marks(0.85)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(l?.average, 85); XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.monthsServed, 12)
     }
     func testAHighScoreDoesNotHidePoorSearchPlans() {
         var s = ServiceRecord(); var l: BoardLetter?
         for _ in 0..<6 { l = s.add(marks(0.95, planning: 0.5)) }
-        XCTAssertGreaterThan(l!.average, ServiceRecord.passScore); XCTAssertEqual(l?.isPromoted, false); XCTAssertTrue(l!.heldBack.contains { $0.contains(Skill.planning.fault) })
+        XCTAssertGreaterThan(l!.average, ServiceRecord.passScore); XCTAssertEqual(l?.isPromoted, true, "there would be no case left to make up for it"); XCTAssertTrue(l!.heldBack.contains { $0.contains(Skill.planning.fault) })
     }
-    func testEveryRefusalGivesAReason() {
+    func testEveryoneWhoPassesAYearIsPromotedWithAReason() {
         for a in stride(from: 0.0, through: 1, by: 0.05) { for b in stride(from: 0.0, through: 1, by: 0.05) {
             var s = ServiceRecord(); var l: BoardLetter?
             for _ in 0..<6 { l = s.add(marks(a, planning: b)) }
-            if !l!.isPromoted { XCTAssertFalse(l!.heldBack.isEmpty); XCTAssertFalse(l!.advice.isEmpty) } else { XCTAssertFalse(l!.helped.isEmpty) }
-            for w in l!.strengths + l!.faults + l!.advice { XCTAssertFalse(w.contains("point") || w.contains("%"), w) }
+            guard let l else { XCTAssertFalse(marks(a, planning: b).isPassed); continue }
+            XCTAssertTrue(l.isPromoted); XCTAssertFalse(l.helped.isEmpty)
+            for w in l.strengths + l.faults + l.advice { XCTAssertFalse(w.contains("point") || w.contains("%"), w) }
         } }
+    }
+    /// Build 12 could turn someone down for weak search planning. With each case played once, they would wait for ever.
+    func testAnEarlierNoIsLookedAtAgain() throws {
+        var s = try open(ServiceRecord.self, Self.record.replacingOccurrences(of: #""isPromoted":true"#, with: #""isPromoted":false"#).replacingOccurrences(of: #""promotedAt":6,"rank":1"#, with: #""promotedAt":0,"rank":0"#))
+        XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.meet()?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertNil(s.meet()); XCTAssertEqual(s.letters.count, 2)
     }
     func testEarlierCasesCount() {
         let s = ServiceRecord(earlier: [94, 81, 70, 77, 90, 88, 60]); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 7); XCTAssertEqual(s.letters.count, 1)

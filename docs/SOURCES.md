@@ -144,3 +144,10 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 - Flag designs, names and meanings: [NGA Pub. 102, International Code of Signals](https://www.dco.uscg.mil/Portals/9/NMC/pdfs/examinations/Pub102_2020.pdf), pages 8, 17, 18 and 21. The meanings are shortened.
 - Flags at the masthead: [NTP 13(B), Flags, Pennants and Customs](https://www.ushistory.org/BETSY/images/ntp13b.pdf). Paragraph 602: a dressed ship flies the national ensign at the flagstaff and at each masthead. Paragraph 603: when a foreign nation is honored, its ensign takes the place of the US ensign at the main, or at the masthead of a ship with one mast. Paragraph 702: only ships that are not underway dress, so ours lies still.
 - The cutter's length, beam, draft, flight deck and layout: [Legend-class cutter](https://en.wikipedia.org/wiki/Legend-class_cutter). GUESS: heights, the shape of the deckhouse and all small fittings.
+
+### Weekly events at Marquette
+
+- Weather of the event days: hourly records of the Stannard Rock light station (ISD 994200) from NOAA's public Integrated Surface Database, picked by `tools/events/make_days.py`. The wind is brought from 35 m down to 10 m with the usual power law, exponent 0.11.
+- The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
+- The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
+- Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.

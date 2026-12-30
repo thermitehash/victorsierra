@@ -33,7 +33,12 @@ extension GameModel {
 
     /// Ranks came after the first cases were played, so those cases are read in once.
     func openService() {
-        guard career.service == nil, !career.records.isEmpty else { return }
+        if var s = career.service {
+            // Someone an earlier version's board turned down may have passed enough cases by now.
+            if let l = s.meet() { career.service = s; career.unread = l.atCase; store.save(career) }
+            return
+        }
+        guard !career.records.isEmpty else { return }
         let s = ServiceRecord(earlier: career.records.map(\.score)); career.service = s; career.unread = s.letters.last?.atCase
         store.save(career)
     }
@@ -98,8 +103,9 @@ extension GameModel {
     /// Where the player stands on the boards for the whole game. Only what has a value yet.
     var standings: [String: Int] {
         let r = career.records; var all: [String: Int] = [:]
-        all[GameCenter.career] = Standings.career(rank: service.rank, scores: r.map(\.score)); all[GameCenter.bestYear] = Standings.bestYear(r.map(\.score))
-        all[GameCenter.madeItCount] = Standings.bestYear(r.map { c in c.sent.map { Standings.lean(score: c.score, sent: $0) } })
+        let scores = Standings.passes(r.map { ($0.kind, $0.score, $0.score) }), lean = Standings.passes(r.map { c in (c.kind, c.score, c.sent.map { Standings.lean(score: c.score, sent: $0) }) })
+        all[GameCenter.career] = Standings.career(rank: service.rank, scores: scores.compactMap { $0 }); all[GameCenter.bestYear] = Standings.bestYear(scores)
+        all[GameCenter.madeItCount] = Standings.bestYear(lean)
         // Last year's too, in case its last score could not be sent before New Year.
         for y in [thisYear - 1, thisYear] { if let id = GameCenter.season(y) { all[id] = eventLog.season(y) } }
         return all
@@ -127,7 +133,9 @@ extension GameModel {
         switch name {
         case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
-        case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
+        case "letter":
+            // No board in this version says no. Letters from earlier versions still can.
+            s = try! JSONDecoder().decode(ServiceRecord.self, from: Data(#"{"rank":0,"marks":[{"score":60}],"letters":[{"rank":1,"isPromoted":false,"atCase":6,"average":72,"helped":["Getting help moving: 92% of the points."],"heldBack":["Search planning: 48% of the points."],"advice":["Take cases with a long search. Put the plan where the drift says they are now."]}]}"#.utf8))
         case "promoted", "sealed": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true

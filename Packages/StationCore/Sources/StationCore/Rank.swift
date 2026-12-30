@@ -94,6 +94,8 @@ public struct Marks: Codable, Equatable, Sendable {
     let earned: [Skill: Int], possible: [Skill: Int]
     /// Where it was served.
     let posting: Posting.ID?
+    /// Good enough to move on to the next case.
+    public var isPassed: Bool { score >= ServiceRecord.passScore }
 
     public init(_ r: Review, at posting: Posting.ID? = .ludington) {
         score = r.score; self.posting = posting
@@ -133,10 +135,11 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     public private(set) var posting = Posting.ID.ludington
     public private(set) var letters: [BoardLetter] = []
 
-    /// Graded cases that make up a year of service. GUESS, to tune in playtests.
+    /// Passed cases that make up a year of service: one of each kind. GUESS, to tune in playtests.
     public static let casesInYear = 6
-    /// The lowest average a board accepts, and the lowest share of the points for search planning. GUESS.
-    static let passScore = 65, passPlanning = 0.6
+    /// The lowest score that passes a case, the same as "mostly sound decisions". Then the share under which the board names a skill as weak. GUESS.
+    public static let passScore = Review.soundEnough
+    static let passPlanning = 0.6
     /// A tour lasts this many years. GUESS: about what published change of command notices show.
     static let tourYears = 3
     /// The highest rank with a board in this version. Later ones need work the game doesn't have yet.
@@ -149,8 +152,12 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     /// Adds a finished case. Returns the board's letter if a board met because of it.
     @discardableResult
     public mutating func add(_ m: Marks) -> BoardLetter? {
-        marks.append(m)
-        guard casesToBoard == 0, let next = rank.next else { return nil }
+        marks.append(m); return meet()
+    }
+    /// Holds the board if one is due. Also called when a record is opened, because an earlier version may have turned down someone who has passed enough.
+    @discardableResult
+    public mutating func meet() -> BoardLetter? {
+        guard casesToBoard == 0, let next = rank.next, letters.last?.atCase != marks.count else { return nil }
         let l = board(for: next); letters.append(l)
         if l.isPromoted { rank = next; promotedAt = marks.count }
         return l
@@ -158,38 +165,37 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 
     /// Every rank held so far, first to latest.
     public var earned: [Rank] { Rank.allCases.filter { $0 <= rank } }
-    public var yearsInRank: Int { (marks.count - promotedAt) / Self.casesInYear }
-    /// Months of service, two for each case.
-    public var monthsServed: Int { marks.count * 12 / Self.casesInYear }
+    /// Heather: "Should only play once. But have to replay if you fail until you pass." So only a case that was passed is time served. If failed tries
+    /// counted, a board could meet in the middle of them, and with every case played once the next one would never come.
+    private func passed(since n: Int) -> [Marks] { marks.dropFirst(n).filter(\.isPassed) }
+    public var yearsInRank: Int { passed(since: promotedAt).count / Self.casesInYear }
+    /// Months of service, two for each case passed.
+    public var monthsServed: Int { passed(since: 0).count * 12 / Self.casesInYear }
     public var hasBoard: Bool { rank.next.map { $0 <= Self.highestBoard } ?? false }
-    /// Cases left until the next board, or nil when no board is coming in this version. Zero only while one is meeting.
+    /// Cases left to pass until the next board, or nil when no board is coming in this version. Zero only while one is meeting.
     public var casesToBoard: Int? {
         guard hasBoard, let next = rank.next else { return nil }
-        let first = next.yearsBelow * Self.casesInYear, done = marks.count - promotedAt
-        // A board met at this very count unless its letter is still to be written.
-        if done >= first, done % Self.casesInYear == 0, letters.last?.atCase != marks.count { return 0 }
-        return done < first ? first - done : Self.casesInYear - done % Self.casesInYear
+        return max(0, next.yearsBelow * Self.casesInYear - passed(since: promotedAt).count)
     }
 
-    /// The cases the next board will read: the latest year. A bad start is not held against anyone who has improved.
-    var underReview: ArraySlice<Marks> { marks.suffix(min(Self.casesInYear, marks.count - promotedAt)) }
-    /// Share of the points earned in the latest year, for each skill that was tested.
-    public var standing: [(skill: Skill, share: Double)] { standing(in: underReview.isEmpty ? marks.suffix(Self.casesInYear) : underReview) }
-    private func standing(in year: ArraySlice<Marks>) -> [(skill: Skill, share: Double)] {
+    /// The cases the next board will read: the latest year. Tries that failed are not held against anyone who passed later.
+    var underReview: [Marks] { passed(since: promotedAt).suffix(Self.casesInYear) }
+    /// Share of the points earned in the latest year, for each skill that was tested. Until a case is passed it shows the latest tries.
+    public var standing: [(skill: Skill, share: Double)] { standing(in: shown) }
+    private var shown: [Marks] { let p = passed(since: 0); return !underReview.isEmpty ? underReview : Array((p.isEmpty ? marks : p).suffix(Self.casesInYear)) }
+    private func standing(in year: [Marks]) -> [(skill: Skill, share: Double)] {
         Skill.allCases.compactMap { s in
             let of = year.reduce(0) { $0 + ($1.possible[s] ?? 0) }
             return of == 0 ? nil : (s, Double(year.reduce(0) { $0 + ($1.earned[s] ?? 0) }) / Double(of))
         }
     }
-    public var average: Int? {
-        let year = underReview.isEmpty ? marks.suffix(Self.casesInYear) : underReview
-        return year.isEmpty ? nil : Int((Double(year.reduce(0) { $0 + $1.score }) / Double(year.count)).rounded())
-    }
+    public var average: Int? { let year = shown; return year.isEmpty ? nil : Int((Double(year.reduce(0) { $0 + $1.score }) / Double(year.count)).rounded()) }
 
     private func board(for next: Rank) -> BoardLetter {
-        let skills = standing(in: underReview), avg = average ?? 0, plan = skills.first { $0.skill == .planning }?.share
-        // Older cases kept no detail. A board can't hold what it can't read against anyone.
-        let isPromoted = avg >= Self.passScore && (plan ?? 1) >= Self.passPlanning
+        let skills = standing(in: underReview), avg = average ?? 0
+        // Every case it reads was passed, so for now it always says yes. Weak search planning is named in the letter instead: there would be no case left to
+        // make up for it.
+        let isPromoted = avg >= Self.passScore
         let strong = skills.filter { $0.share >= 0.8 }.sorted { $0.share > $1.share }.prefix(2)
         // A letter that turns someone down always says why, even when no single skill stands out.
         var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
@@ -203,7 +209,7 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     // MARK: Postings
 
     /// You may move when a tour ends or after a promotion, and may always stay.
-    public var mayMove: Bool { marks.count > arrivedAt && (promotedAt > arrivedAt || marks.count - arrivedAt >= Self.tourYears * Self.casesInYear) }
+    public var mayMove: Bool { marks.count > arrivedAt && (promotedAt > arrivedAt || passed(since: arrivedAt).count >= Self.tourYears * Self.casesInYear) }
     public func status(of p: Posting) -> Posting.Status {
         p.id == posting ? .here : rank < p.rank ? .locked : p.isBuilt ? .open : .later
     }
