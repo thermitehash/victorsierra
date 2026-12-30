@@ -72,6 +72,7 @@ extension Game {
                 // An overdue or sinking case has more than the water temperature to go by, so what counts most is how much was searched.
                 let late = kind == .overdue || x.hoursInWater > x.windowHours, done = x.unseen < 0.25
                 add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched." + (late && done ? "" : " There was still reason to keep looking."), late && done ? outOf : late || done ? outOf / 2 : 0, outOf)
+            } else if state.outcome == .relieved { add("Seeing it through", "Sector had to take the case over.", 0, outOf)
             } else { add("Seeing it through", "You kept the case open until it was resolved.", outOf, outOf) }
         }
         switch kind {
@@ -108,8 +109,8 @@ extension Game {
             plans(22, needed: s.raftFound == nil || s.found == nil); ending(8)
         case .overdue:
             asked([("odOffice", "confirm when they left"), ("odHarbors", "have the harbors checked"), ("odPhone", "ask about the phone"), ("broadcast", "ask other vessels")], "Finding out more", "You confirmed when they left, checked the harbors, traced the phone and asked other vessels.", 36)
-            let early = s.used.contains("blind")
-            add("Knowing before going", early ? "29500 left before anyone had confirmed the Windrose ever sailed." : "You confirmed they had left before sending anyone.", early ? 4 : 12, 12)
+            let early = s.used.contains("blind"), sure = s.knowsDeparture
+            add("Knowing before going", early ? "29500 left before anyone had confirmed the Windrose ever sailed." : sure ? "You confirmed they had left before sending anyone." : "Nobody confirmed that they had left.", early ? 4 : sure ? 12 : 0, 12)
             if s.harbor != nil { add("Sending help", launch == nil && helo == nil ? "You found them with telephone calls alone." : "They were safe in harbor. The calls would have shown it.", launch == nil ? 20 : 14, 20) }
             else { let m = [helo, launch].compactMap { $0 }.min(); add("Sending help", said(m, "sent help", "You never sent anyone to look."), fade(m, 25, 120, 20), 20) }
             plans(22, needed: l.launched != nil && s.found == nil); ending(10)
