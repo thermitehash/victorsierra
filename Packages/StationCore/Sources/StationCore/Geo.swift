@@ -115,6 +115,8 @@ public final class SeaChart: @unchecked Sendable {
 /// Real places near Ludington. The station itself is fictional.
 public enum Place {
     static let c = SeaChart.ludington
+    /// The car ferry's two docks, in Ludington and Manitowoc.
+    public static let ferryDocks = [FerryTimes.dock, FerryTimes.manitowoc]
     /// Just outside the Ludington breakwaters, where a boat clears the harbor.
     public static let harborEntrance = c.position(latitude: 43.9528, longitude: -86.4740)
     /// Where 29500 ties up, on the north side of the channel (see `Harbor`).

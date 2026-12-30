@@ -646,7 +646,9 @@ final class GameModel {
         switch stage {
         case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 }; screen = .log
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
-        case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10); swing(g, 10) }; screen = .log
+        case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
+        case "air":     // the aircraft at work, on its card
+            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }

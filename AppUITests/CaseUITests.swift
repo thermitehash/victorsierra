@@ -7,7 +7,8 @@ final class CaseUITests: XCTestCase {
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertFalse(primary.isEnabled); go.tap()          // NEW CASE
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
-        secondary.tap(); app.buttons["order-launch"].tap()
+        // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
+        app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.exists)
         // Run fast until the boat is outside and asks for a plan.
