@@ -22,6 +22,19 @@ extension CaseRecord {
         CaseRecord(seed: 7, edition: .phone, wasFirst: false, month: 7, day: 21, opened: 48000, minutes: 71, outcome: .towedIn, score: 88, kind: .disabled),
     ]
 }
+/// The details of a finished case, for the record.
+struct CaseReport: Codable, Equatable {
+    struct Call: Codable, Equatable { let time: Double, name: String, text: String, isOurs: Bool }
+    let items: [Review.Item], story: String?
+    let windKnots: Double, seasFeet: Double, waterC: Double
+    let calls: [Call]
+    init(game g: Game, review: Review) {
+        let s = g.state
+        items = review.items; story = g.revealed != nil || s.kind == .overdue ? g.endStory : nil
+        windKnots = s.weather.windKnots(s.opened); seasFeet = s.weather.seasFeet(s.opened); waterC = s.weather.waterC
+        calls = s.messages.map { Call(time: $0.time, name: $0.speaker.name, text: $0.text, isOurs: $0.speaker == .station) }
+    }
+}
 struct Career: Codable, Equatable {
     var records: [CaseRecord] = []
     /// Lessons heard to the end. Optional, so a record from an earlier build still opens.
@@ -110,9 +123,16 @@ struct Store {
         }
         return all
     }
+    /// What the review said and the calls of a finished case, each in a file of its own so that the record stays small.
+    private func reportFile(_ id: UUID) -> URL { folder.appending(path: "report-\(id.uuidString).json") }
+    func save(_ r: CaseReport, for id: UUID) { _ = write(r, reportFile(id)) }
+    /// Nothing for a case finished before build 11, or if it can't be read. It is never written over.
+    func loadReport(_ id: UUID) -> CaseReport? { read(CaseReport.self, reportFile(id)) }
+    private var reports: [URL] { ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix("report-") } }
+
     func clearCase() { remove(caseFile) }
     /// Only the player's own CLEAR ALL does this.
-    func clearAll() { clearCase(); remove(careerFile); (asides("case") + asides("career")).forEach(remove) }
+    func clearAll() { clearCase(); remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
 }
 
 struct Settings: Codable, Equatable {

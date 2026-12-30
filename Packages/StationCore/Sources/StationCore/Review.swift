@@ -5,7 +5,10 @@ public struct Review: Codable, Equatable, Sendable {
     public struct Item: Codable, Equatable, Sendable { public let title: String, note: String, points: Int, outOf: Int }
     public let items: [Item]
     public var score: Int { items.reduce(0) { $0 + $1.points } }
-    public var summary: String { score >= 85 ? "Sound decisions" : score >= 65 ? "Mostly sound decisions" : score >= 40 ? "Some decisions to rethink" : "Decisions to rethink" }
+    /// The least that counts as mostly sound decisions.
+    static let soundEnough = 65
+    public var summary: String { Self.summary(score) }
+    public static func summary(_ score: Int) -> String { score >= 85 ? "Sound decisions" : score >= soundEnough ? "Mostly sound decisions" : score >= 40 ? "Some decisions to rethink" : "Decisions to rethink" }
 }
 
 extension Game {

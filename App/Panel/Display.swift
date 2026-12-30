@@ -10,7 +10,8 @@ struct Display: View {
         VStack(spacing: 0) {
             switch model.screen {
             case .home: Home(tone: tone)
-            case .cases: title("PICK A CASE"); CasesView(tone: tone)
+            case .cases: title("PICK A CASE, FOR TESTING"); CasesView(tone: tone)
+            case .past: title("FINISHED CASE"); PastView(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
             case .reply: title("REPLY"); replies
@@ -139,8 +140,8 @@ struct SoftKeys: View {
         switch model.screen {
         case .home:
             return [back("SETTINGS") { model.screen = .settings }] + (model.career.records.isEmpty ? [] : [Soft(id: "record", title: "RECORD") { model.screen = .record }])
-                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.chooseCase() }]
-        case .cases: return [back { model.screen = .home }, go("PLAY NEXT") { model.newCase(model.suggested) }]
+                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.nextCase() }]
+        case .cases: return [back { model.screen = .settings }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
@@ -152,6 +153,7 @@ struct SoftKeys: View {
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
         case .record: return [back { model.screen = .home }]
+        case .past: return [back { model.closePast() }]
         case .about: return [back { model.screen = .settings }]
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
         }

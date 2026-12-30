@@ -15,6 +15,10 @@ extension Script {
         // Shared by several kinds of case
         Line("sightingFar", .rescue29, "Station, two nine. We have something in sight, bearing {bearing:#}, about {miles:count} miles off. Going to check it. Over."),
         Line("callBack", .station, "This is Station Ludington, calling you back. We have a few more questions."),
+        Line("callHere", .county, "Station Ludington, County. They're still on the line. Go ahead."),
+        Line("callHere@disabled", .skipper, "Station Ludington, Lazy Daze. We're still here. Go ahead. Over."),
+        Line("callHere@sinking", .sinking, "We hear you, Station! Go ahead!"),
+        Line("callHere@overdue", .family, "Yes, I'm here. Have you found them? Ask me anything."),
         Line("askForecast", .station, "Sector Lake Michigan, Station Ludington. Request the latest marine forecast for Ludington, out to fifteen miles. Over."),
         Line("askHelo", .station, "Sector Lake Michigan, Station Ludington. Request a helicopter for this case. Over."),
         Line("heloYes", .sector, "Station Ludington, Sector. Traverse City is launching Helicopter six zero three three. On scene in about {eta:longEta}. Over."),
@@ -106,6 +110,7 @@ extension Script {
         Line("bwRingNo", .county, "Station Ludington, County. They threw the life ring. It didn't get to them."),
         Line("bwStandBy", .station, "County, Station Ludington. Keep both callers on the line. Tell us the moment they see anything new."),
         Line("askDeputies", .station, "County, Station Ludington. Please send deputies on foot, with life jackets and a throw rope."),
+        Line("deputiesWhere", .county, "Station Ludington, County. Will do. Where do you want them?"),
         Line("deputiesPier", .station, "Send them out along the breakwater, and to hang on. The waves are still coming over."),
         Line("deputiesBeach", .station, "Send them to the beach on the north side of the breakwater."),
         Line("bwDeputiesRoger", .county, "Copy, Station Ludington. Two deputies are on the way. Under ten minutes."),

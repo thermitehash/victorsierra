@@ -82,6 +82,9 @@ extension Game {
             guard inTouch, !story.isSecured else { return }
             located(60)
             say(w.seasFeet(t) > 4 || w.windKnots(t) > 22 ? "dzRough" : story.holds ? "dzHolding" : "dzDrifting", place(v.position)); later("dzCall", in: 20 * 60)
+        // The other side always answers before the player is asked for anything.
+        case "callHere": if inTouch, state.prompt == nil { offer(say("callHere")) }
+        case "deputiesWhere": if story.deputiesAt == nil, story.found == nil { ask(say("deputiesWhere"), [Reply(label: "To the end of the breakwater", line: "deputiesPier", effect: .story, tag: "deputiesPier"), Reply(label: "To the beach beside it", line: "deputiesBeach", effect: .story, tag: "deputiesBeach")]) }
         case "forecast":
             let s = (story.stormAt / 900).rounded() * 900
             say(t < story.stormAt ? "forecastStorm" : "forecastNow", t < story.stormAt ? ["time": Clock.text(s)] : [:]); story.told = t
@@ -215,6 +218,7 @@ extension Game {
         switch o {
         case .callBack:
             if !inTouch { return (false, state.kind == .sinking ? "Their radio is dead." : "They're not on the line.") }
+            if state.queue.contains(where: { $0.tag == "callHere" }) { return (false, "Calling them now.") }
             if state.prompt != nil { return (false, "Someone is waiting for your answer.") }
             return open.isEmpty ? (false, "You've asked everything you can.") : (true, "\(open.count) more thing\(open.count == 1 ? "" : "s") to ask.")
         case .forecast: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "When does the weather turn?")
@@ -230,6 +234,7 @@ extension Game {
             if let a = s.assets.last(where: { $0.kind == .helicopter }), a.phase != .gone { return (false, a.phase == .getting ? "Getting ready." : a.phase == .leaving ? "On its way back." : "It's on the case.") }
             return state.queue.contains { $0.tag == "helo" } ? (false, "Asked. Waiting for an answer.") : (true, "From Traverse City. Sector decides.")
         case .deputies:
+            if state.queue.contains(where: { $0.tag == "deputiesWhere" }) { return (false, "Asked. Waiting for an answer.") }
             return s.deputiesAt == nil ? (true, "On foot, with a rope to throw.") : (false, "Asked. They're at the \(s.deputiesAt == "pier" ? "breakwater" : "beach").")
         case .seek:
             if s.lostTouch == nil { return (false, "They're still aboard.") }
@@ -255,14 +260,14 @@ extension Game {
         let t = state.clock
         func request(_ line: String, _ tag: String, _ wait: ClosedRange<Double>) { let d = r(tag + "wait"); say(line); story.used.append(tag); later(tag, in: d.uniform(wait.lowerBound, wait.upperBound)) }
         switch o {
-        case .callBack: say("callBack"); offer(state.messages.last { $0.speaker == contactSpeaker }?.id ?? 0)
+        case .callBack: say("callBack"); later("callHere", in: 5)
         case .forecast: say("askForecast"); if !story.used.contains("forecast") { story.used.append("forecast") }; later("forecast", in: 25)
         case .assist: request("assist", "tug", 180...540)
         case .towboat: request("askTowboat", "towboat", 20...60)
         case .sheriffTow: request("askSheriffTow", "sheriffTow", 12...30)
         case .helicopter: say("askHelo"); if !story.used.contains("askHelo") { story.used.append("askHelo"); state.log.helo = t }; later("helo", in: 20)
         case .deputies:
-            ask(say("askDeputies"), [Reply(label: "To the end of the breakwater", line: "deputiesPier", effect: .story, tag: "deputiesPier"), Reply(label: "To the beach beside it", line: "deputiesBeach", effect: .story, tag: "deputiesBeach")])
+            say("askDeputies"); later("deputiesWhere", in: 5)
         case .seek: story.seeking = story.seeking == .raft ? .person : .raft; cachedSuggestionReset(); rebuildBelief()
         case .harborOffice: request("askOffice", "odOffice", 60...150)
         case .phoneCompany: request("askPhoneCompany", "odPhone", 700...1500)
@@ -277,7 +282,6 @@ extension Game {
         }
         return true
     }
-    private var contactSpeaker: Speaker { switch state.kind! { case .disabled: .skipper; case .sinking: .sinking; case .overdue: .family; default: .county } }
     /// What follows a broadcast. True when the kayak's own answer should not come.
     func storyBroadcast() -> Bool {
         guard state.story != nil else { return false }

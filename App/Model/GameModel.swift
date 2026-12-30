@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, reply, orders, plan, confirmSuspend, review, record, settings, about, confirmClear, lessons, lesson }
+enum Screen: Equatable { case home, cases, log, ship, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -173,10 +173,9 @@ final class GameModel {
     // MARK: Cases
 
     var hasCase: Bool { game != nil && review == nil }
-    /// The kind the list of cases points to: the easiest one not played yet. Picked when the list opens, so it holds still.
-    private(set) var suggested = CaseKind.kayak
-    /// NEW CASE. The very first watch starts at once. After that, the player picks from the list.
-    func chooseCase() { if career.records.isEmpty { newCase() } else { suggested = CaseKind.next(played: career.played); screen = .cases } }
+    /// NEW CASE. Whatever comes in: simple at first, then slowly harder.
+    func nextCase() { start(NextCase.game(past: career.records.map { ($0.kind ?? .kayak, $0.score) }, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max)))) }
+    /// A chosen kind, for testers and pictures.
     func newCase(_ kind: CaseKind = .kayak) {
         let first = career.records.isEmpty && kind == .kayak
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first, kind: kind))
@@ -189,8 +188,14 @@ final class GameModel {
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; followed = nil; radioAway = false
-        career.records.append(CaseRecord(game: game, review: r)); store.save(career); store.clearCase()
+        let record = CaseRecord(game: game, review: r)
+        career.records.append(record); store.save(career); store.save(CaseReport(game: game, review: r), for: record.id); store.clearCase()
     }
+    /// A finished case opened from the record, and its details if they were saved.
+    private(set) var past: (record: CaseRecord, report: CaseReport?)?
+    @ObservationIgnored private var pastFrom = Screen.record
+    func open(_ r: CaseRecord) { past = (r, store.loadReport(r.id)); pastFrom = screen; screen = .past }
+    func closePast() { past = nil; screen = pastFrom }
     func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
     func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
 
@@ -312,7 +317,7 @@ final class GameModel {
     private var radioAway = false
     private var heardBefore = 0
     /// The menus and the review need the radio's screen, so it is always there for those.
-    var canPutRadioAway: Bool { game != nil && review == nil && ![.home, .cases, .settings, .record, .about, .confirmClear].contains(screen) }
+    var canPutRadioAway: Bool { game != nil && review == nil && ![.home, .cases, .settings, .record, .past, .about, .confirmClear].contains(screen) }
     var radioIsAway: Bool { radioAway && canPutRadioAway }
     func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
     /// Who has called while the radio was away, or is waiting for an answer.
@@ -339,6 +344,8 @@ final class GameModel {
             if let self, self.knobTouches == mine { self.knob = nil }
         }
     }
+    /// A second tap puts the setting away.
+    func putKnobAway() { if !holdsKnob { knobTouches += 1; knob = nil } }
     func set(_ k: RadioKnob, _ v: Double) {
         let old = RadioKnob.step(setting(k))
         if k == .volume { settings.volume = v } else { settings.squelch = v }
@@ -492,7 +499,11 @@ final class GameModel {
         if name == "home" { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "about" { screen = .about; return }
-        if name == "cases" { career.records = [CaseRecord.samples[0]]; chooseCase(); return }
+        if name == "cases" { screen = .cases; return }
+        if name.hasPrefix("past") {        // "past" is a case with its details, "past-old" one from before they were saved
+            let g = Game(seed: 0, edition: AppInfo.edition, isFirst: true); _ = AutoPlay.run(g); let r = CaseRecord(game: g, review: g.review()!)
+            career.records = CaseRecord.samples + [r]; past = (r, name == "past" ? CaseReport(game: g, review: g.review()!) : nil); screen = .past; return
+        }
         if name.hasPrefix("case-") { showCase(name.split(separator: "-").dropFirst().map(String.init)); return }
         if name == "garbled" {
             start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return
@@ -618,6 +629,14 @@ enum AppInfo {
     static let edition = Edition.phone
     /// The recordings live in a private repository and are added when a TestFlight build is made.
     static let hasVoices = RadioVoice.hasRecordings
+    /// A copy from TestFlight or Xcode, where a tester may pick the kind of case. Never true in the App Store version.
+    static let isForTesting: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }()
     static var version: String {
         let i = Bundle.main.infoDictionary
         return "\(i?["CFBundleShortVersionString"] as? String ?? "0") (\(i?["CFBundleVersion"] as? String ?? "0"))"

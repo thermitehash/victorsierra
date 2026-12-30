@@ -47,15 +47,23 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
-    /// Finish a case, pick another kind from the list, and answer its first call.
+    /// Finish a case, look it up in the record, start another kind, and answer its first call.
     @MainActor func testPickAnotherKindOfCase() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
         let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
         XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
-        XCTAssertEqual(go.label, "NEW CASE"); go.tap()
-        XCTAssertTrue(app.buttons["case-kayak"].waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "PLAY NEXT")
-        app.buttons["back"].firstMatch.tap(); XCTAssertEqual(go.label, "NEW CASE"); go.tap()
-        app.buttons["case-disabled"].tap()
+        // The finished case opens from the record, with its radio log.
+        let back = app.buttons["back"].firstMatch, record = app.buttons["record"].firstMatch
+        XCTAssertEqual(go.label, "NEW CASE"); record.tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'past-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        let calls = app.buttons["pastCalls"]; XCTAssertTrue(calls.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !calls.isHittable { app.swipeUp() }
+        calls.tap(); back.tap(); XCTAssertTrue(row.waitForExistence(timeout: 5)); back.tap()
+        // Testers can pick a kind in SETTINGS. BACK on the home page is the SETTINGS key.
+        XCTAssertEqual(back.label, "SETTINGS"); back.tap()
+        let pick = app.buttons["pickCase"]; XCTAssertTrue(pick.waitForExistence(timeout: 5)); pick.tap()
+        XCTAssertTrue(app.buttons["case-disabled"].waitForExistence(timeout: 5)); app.buttons["case-disabled"].tap()
         XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
         XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
         app.buttons["time0"].tap(); secondary.tap()
@@ -83,5 +91,7 @@ final class CaseUITests: XCTestCase {
             app.buttons["knob-plus"].tap(); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(plus), "\(String(describing: readout.value))")
         }
         XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "it goes away by itself")
+        let knob = app.descendants(matching: .any)["knob-volume"].firstMatch
+        knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 2), "a second tap puts it away")
     }
 }

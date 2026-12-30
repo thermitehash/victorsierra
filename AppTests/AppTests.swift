@@ -205,7 +205,7 @@ final class AppTests: XCTestCase {
         let f = file(s, files(s).first { $0.hasPrefix("unread-career-") }!)
         try Data(String(contentsOf: f, encoding: .utf8).replacingOccurrences(of: "fromALaterBuild", with: "foundWell").utf8).write(to: f)      // now it can be read
         XCTAssertEqual(Set(s.loadCareer().records.map(\.score)).intersection([90, 70]), [90, 70]); XCTAssertEqual(s.loadCareer().records.count, 3)
-        XCTAssertEqual(files(s), ["career.json"])
+        XCTAssertEqual(files(s).filter { !$0.hasPrefix("report-") }, ["career.json"])
     }
     func testAnUnreadableRecordIsNeverWrittenOver() throws {
         let s = store(); try put("not a record", s, "career.json")
@@ -268,15 +268,25 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(Settings.load().readsOnly)
     }
 
-    func testTheFirstWatchStartsAtOnceAndTheListComesAfter() {
+    func testCallsComeInByThemselvesAndGetHarder() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.chooseCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
+        m.nextCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
         m.suspend(); m.putAwayReview()
-        m.chooseCase(); XCTAssertEqual(m.screen, .cases); XCTAssertNil(m.game); XCTAssertEqual(m.suggested, .disabled, "the easiest not played yet")
-        m.newCase(m.suggested); XCTAssertEqual(m.game?.state.kind, .disabled); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
+        m.career.records = [CaseRecord.samples[0]]; m.nextCase()
+        XCTAssertEqual(m.game?.state.kind, .disabled, "the easiest kind not met yet"); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
         // It is saved, comes back, and goes on the record as what it was.
         m.leave(); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .disabled)
     }
+    func testAFinishedCaseOpensFromTheRecord() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); let calls = m.game!.state.messages.count; m.suspend(); let items = m.review!.items; m.putAwayReview()
+        let n = GameModel(store: s, arguments: []); n.screen = .record; n.open(n.career.records[0])
+        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items); XCTAssertGreaterThanOrEqual(try XCTUnwrap(n.past?.report).calls.count, calls)
+        n.closePast(); XCTAssertEqual(n.screen, .record); XCTAssertNil(n.past)
+        // One from before build 11 has no details, and still opens.
+        n.open(CaseRecord.samples[0]); XCTAssertEqual(n.screen, .past); XCTAssertNil(n.past?.report)
+        n.clearEverything(); XCTAssertEqual(files(s), [])
+    }
+    func testASecondTapPutsTheKnobAway() { let m = GameModel(store: store(), arguments: []); m.touch(.volume); XCTAssertEqual(m.knob, .volume); m.putKnobAway(); XCTAssertNil(m.knob) }
     /// Every kind opens with a call to answer, somewhere to look on the chart, a lesson, and orders with a title.
     func testEveryKindOpensOnTheScreens() {
         for k in CaseKind.allCases {
