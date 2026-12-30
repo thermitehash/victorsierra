@@ -504,9 +504,9 @@ struct Plot {
     private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
         let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3
         for i in 0..<7 {
-            let k = Double(i) + drift, r = 3 + 2.4 * k, d = 7 * k, side = 2 * sin(k * 1.7)
+            let k = Double(i) + drift, r = 4 + 3.4 * k, d = 6 + 9 * k, side = 3 * sin(k * 1.7)
             let p = CGPoint(x: q.x + d * sin(a) + side * cos(a), y: q.y - d * cos(a) + side * sin(a))
-            c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(Color(white: 0.25).opacity(0.42 * (1 - k / 7))))
+            c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(Color(white: 0.12).opacity(0.6 * (1 - k / 7))))
         }
     }
     private func onFoot(_ c: inout GraphicsContext, at q: CGPoint) {

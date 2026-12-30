@@ -545,7 +545,7 @@ extension Game {
     public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double, position: Vec)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.kind, $0.name, max(0, $0.until - state.clock), $0.position) } }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
-        switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .searchShip ? "Holding a light on them" : [.goodBoat, .fireBoat].contains(a.kind) ? "Taking them aboard" : a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .searchShip ? "Standing by" : a.kind == .helicopter ? state.flight?.release != nil ? "Waiting to be released" : "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
+        switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: state.kind == .tug ? "Over the tug" : "Searching"; case .working: a.kind == .searchShip ? "Holding a light on them" : [.goodBoat, .fireBoat].contains(a.kind) ? "Taking them aboard" : a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .searchShip ? "Standing by" : a.kind == .helicopter ? state.flight?.release != nil ? "Waiting to be released" : "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
     }
 
     private func sendTow(_ k: Asset.Kind) {
@@ -946,7 +946,7 @@ extension Game {
         return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "")
     }
     /// The boat in trouble has been reached, so nobody needs an estimate of where it is.
-    public var isReached: Bool { state.story?.isSecured == true || !isLooking }
+    public var isReached: Bool { state.story?.isSecured == true || !isLooking || state.kind == .fire && more.inWater == nil }
     /// What the red circle on the chart is.
     public var sceneLabel: (title: String, second: String) { let l = plainSceneLabel; return (Script.shown(l.title), Script.shown(l.second)) }
     private var plainSceneLabel: (title: String, second: String) {

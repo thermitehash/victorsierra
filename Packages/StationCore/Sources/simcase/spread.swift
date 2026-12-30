@@ -54,7 +54,7 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
         g.advance(10)
     }
     if !g.isClosed { g.perform(.suspend) }
-    if let s = g.stopped { stops.append(String(format: "%.1fh/%.0f%% unseen/%.1fh in water of %.1f", s.hours, s.unseen * 100, s.inWater, s.window)) }
+    if let s = g.stopped { stops.append(String(format: "%.1fh/%.0f%% ashore/%.0f%% unseen/%.1fh in water of %.1f", s.hours, s.ashore * 100, s.unseen * 100, s.inWater, s.window)) }
     return g.review()
 }
 

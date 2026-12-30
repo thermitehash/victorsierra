@@ -92,8 +92,11 @@ extension Game {
                 add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched and \(checked) of 4 checks made." + (looked && checked == 4 ? "" : " You couldn't yet know that nobody was there."), looked && checked == 4 ? outOf : looked || checked == 4 ? outOf / 2 : 0, outOf)
             } else if let x = l.suspended {
                 // An overdue or sinking case has more than the water temperature to go by, so what counts most is how much was searched.
-                let late = kind == .overdue || kind == .overboard || x.hoursInWater > x.windowHours, done = x.unseen < 0.25
-                add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched." + (late && done ? "" : " There was still reason to keep looking."), late && done ? outOf : late || done ? outOf / 2 : 0, outOf)
+                // Whoever has drifted ashore can't be found by searching the water, so in the newer cases only what is left afloat counts.
+                // From a ship, the water searched is far too wide to clear: half a day, four searches and a third of it is thorough. GUESS.
+                let left = kind.isNewer ? x.unseen * (1 - (x.ashore ?? 0)) : x.unseen, far = kind == .overboard
+                let late = kind == .overdue || (far ? x.time - state.opened > 11 * 3600 && l.plans.count >= 4 : x.hoursInWater > x.windowHours), done = left < (far ? 0.65 : 0.25)
+                add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched\(kind.isNewer && (x.ashore ?? 0) > 0.3 ? ", and most likely they had drifted ashore by then" : "")." + (late && done ? "" : " There was still reason to keep looking."), late && done ? outOf : late || done ? outOf / 2 : 0, outOf)
             } else if state.outcome == .relieved { add("Seeing it through", "Sector had to take the case over.", 0, outOf) }
             g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12)
         }
