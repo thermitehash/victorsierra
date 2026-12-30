@@ -21,6 +21,8 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var isSending = false
     @ObservationIgnored private var isWanted = false
+    /// The LinkListener, kept here for as long as the game runs. A plain NSObject because iOS 17 doesn't know its type.
+    @ObservationIgnored private var links: NSObject?
 
     func start(_ whenReady: @escaping () -> Void) {
         guard !hasStarted else { return }; hasStarted = true
@@ -35,7 +37,8 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     /// Hears from links, and asks whether there is a challenge to offer.
     private func listen() {
         guard #available(iOS 26, *) else { return }
-        GKLocalPlayer.local.unregisterListener(self); GKLocalPlayer.local.register(self)
+        let l = links as? LinkListener ?? LinkListener(self); links = l
+        GKLocalPlayer.local.unregisterListener(l); GKLocalPlayer.local.register(l)
         Task { @MainActor in hasChallenge = ((try? await GKChallengeDefinition.all) ?? []).contains { $0.identifier == Self.challenge } }
     }
     /// Apple's own page for inviting friends to play this week's event.
@@ -72,11 +75,14 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     }
 }
 
-extension GameCenter: GKLocalPlayerListener {
+/// Apart from GameCenter because Apple's listener for links needs iOS 26, and the game runs from iOS 17.
+@available(iOS 26, *)
+final class LinkListener: NSObject, GKLocalPlayerListener {
+    @MainActor private weak var center: GameCenter?
+    @MainActor init(_ center: GameCenter) { self.center = center }
     /// The player tapped Play in the Games app, in a challenge or in an invitation.
-    @available(iOS 26, *)
     nonisolated func player(_ player: GKPlayer, wantsToPlay activity: GKGameActivity) async -> Bool {
         let id = activity.activityDefinition.identifier
-        return await MainActor.run { follow(link: id) }
+        return await MainActor.run { center?.follow(link: id) ?? false }
     }
 }
