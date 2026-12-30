@@ -58,7 +58,7 @@ final class CaseUITests: XCTestCase {
         let back = app.buttons["back"].firstMatch, service = app.buttons["hub-service"], past = app.buttons["cases"]
         XCTAssertEqual(go.label, "NEW CASE"); app.buttons["career"].firstMatch.tap()
         // The record is under CAREER. The world map is zoomed by pinching, and the instructor stays beside it.
-        XCTAssertTrue(service.waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["instructor"].firstMatch.exists); XCTAssertFalse(app.buttons["Zoom in"].exists)
+        XCTAssertTrue(service.waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["world-instructor"].firstMatch.exists); XCTAssertFalse(app.buttons["Zoom in"].exists)
         for _ in 0..<4 where !service.isHittable { app.swipeUp() }
         service.tap(); XCTAssertTrue(past.waitForExistence(timeout: 5)); for _ in 0..<6 where !past.isHittable { app.swipeUp() }
         past.tap()
