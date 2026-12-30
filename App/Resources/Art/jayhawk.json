@@ -1,0 +1,11 @@
+{
+ "pixels": 720,
+ "metersPerPixel": 0.03333333333333333,
+ "anchorX": 0.5,
+ "anchorY": 0.5,
+ "points": "up",
+ "rotorRadius": 8.18,
+ "rotorTurns": "counterclockwise",
+ "nose": 4.93,
+ "tail": -11.61
+}

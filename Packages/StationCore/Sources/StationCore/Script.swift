@@ -370,8 +370,9 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// The words in order, and when each is said, in seconds from the start of the sound. `clips` holds the length of each
-    /// recording, piece by piece, in samples.
-    public func words(clips: [[Int]]) -> [(text: String, start: Double)] {
+    /// recording, piece by piece, in samples. `times` says when each word of a recording starts, in seconds from the start of that
+    /// recording, by its name. A recording that has none, or whose times can't be right, spreads its words by their letters.
+    public func words(clips: [[Int]], times: [String: [Double]] = [:]) -> [(text: String, start: Double)] {
         var letters: [(Character, Double)] = [], at = RadioSound.lead(isInRoom: speaker == .instructor, isClean: speaker.isPhone || speaker == .station)
         let gap = speaker == .instructor ? 0 : RadioSound.gap
         for (i, p) in pieces.enumerated() {
@@ -381,9 +382,14 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             var digit = 0
             // A call that opens with a shared recording changes over where its own words begin.
             let turn = p.kind == .words && spans.count == 2 ? Script.parts(speaker, Script.spoken(p.text))[0].count + 1 : 0
+            let known = times.isEmpty ? [] : starts(p, spans, times), first = p.text.prefix { " ,.;".contains($0) }.count
+            var word = -1
             for (k, c) in text.enumerated() {
-                if p.kind == .digits {
-                    letters.append((c, digit < spans.count ? spans[digit].0 : end))
+                if p.kind == .words, k >= first, c != " ", k == first || text[k - 1] == " " { word += 1 }
+                if !known.isEmpty, let t = known[min(max(word, 0), known.count - 1)], p.kind != .digits {
+                    letters.append((c, t))
+                } else if p.kind == .digits {
+                    letters.append((c, digit < spans.count ? (digit < known.count ? known[digit] : nil) ?? spans[digit].0 : end))
                     if Script.digits.contains(String(c)) { digit += 1 }
                 } else if turn > 0 {
                     let s = k <= turn ? spans[0] : spans[1], share = k <= turn ? Double(k) / Double(turn + 1) : Double(k - turn - 1) / Double(max(text.count - turn - 1, 1))
@@ -392,6 +398,16 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             }
         }
         return letters.split { $0.0 == " " }.map { (String($0.map(\.0)), $0.first!.1) }
+    }
+    /// When each word of a piece is said, one recording after another, from the times stored with the recordings. Nil where they aren't known.
+    private func starts(_ p: Piece, _ spans: [(Double, Double)], _ times: [String: [Double]]) -> [Double?] {
+        let names = Script.clips(speaker, p); guard names.count == spans.count else { return [] }
+        let texts = p.kind == .words ? Script.parts(speaker, Script.spoken(p.text)) : names
+        return zip(zip(names, texts), spans).flatMap { clip, span -> [Double?] in
+            let n = p.kind == .words ? clip.1.split(separator: " ").count : 1
+            guard let t = times[clip.0], t.count == n, zip(t, t.dropFirst()).allSatisfy(<=), t.first! >= 0, span.0 + t.last! < span.1 else { return Array(repeating: nil, count: n) }
+            return t.map { span.0 + $0 }
+        }
     }
 
     /// How long each part would take to say, in samples, for a call with no recording yet. Its words then come up at the pace of

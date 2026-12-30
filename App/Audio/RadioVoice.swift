@@ -209,7 +209,7 @@ final class RadioVoice {
             // A call with no recording yet holds the radio for as long as it would take to say, and its words come up in silence.
             let isSilent = clips == nil && Script.recordings.first.flatMap { load($0.name) } != nil
             let samples = clips.map { Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
-            let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []))
+            let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times)
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
                 guard let samples, self.start(voice: true), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
@@ -283,6 +283,8 @@ final class RadioVoice {
         init(from d: Decoder) throws { var c = try d.unkeyedContainer(); sheet = try c.decode(String.self); start = try c.decode(Int.self); count = try c.decode(Int.self) }
     }
     nonisolated static let sheets: [String: Spot] = Bundle.main.url(forResource: "sheets", withExtension: "json").flatMap { try? JSONDecoder().decode([String: Spot].self, from: Data(contentsOf: $0)) } ?? [:]
+    /// When each word of a recording is said, in seconds from its start. Empty in a public build, or if the file is missing.
+    nonisolated static let times: [String: [Double]] = Bundle.main.url(forResource: "times", withExtension: "json").flatMap { try? JSONDecoder().decode([String: [Double]].self, from: Data(contentsOf: $0)) } ?? [:]
     nonisolated static func recording(_ name: String) -> [Float]? {
         if let s = sheets[name] { return Bundle.main.url(forResource: s.sheet, withExtension: "m4a").flatMap { samples($0, from: s.start, count: s.count) } }
         return Bundle.main.url(forResource: name, withExtension: "m4a").flatMap { samples($0) }
