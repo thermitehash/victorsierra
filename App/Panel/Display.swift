@@ -11,6 +11,7 @@ struct Display: View {
             switch model.screen {
             case .home: Home(tone: tone)
             case .career(let p): CareerPages(page: p, tone: tone)
+            case .cases: title("PICK A CASE"); CasesView(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
             case .reply: title("REPLY"); replies
@@ -84,7 +85,7 @@ struct Display: View {
         if let g = model.game, let p = g.state.prompt {
             ScrollView {
                 VStack(spacing: 5) {
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
@@ -100,7 +101,8 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Active searching stops and the case closes.")
                 Text(g.state.track.isEmpty ? "The boat hasn't searched any water yet." : "The blue lines on the chart show where the boat has searched.").foregroundStyle(tone.amber)
-                Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).")
+                if g.state.kind == .overdue { Text("They should still be aboard the boat, so what counts most is how much of the likely water has been searched.") }
+                else { Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).") }
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
             }.font(.radio(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8)
         }
@@ -138,8 +140,9 @@ struct SoftKeys: View {
         switch model.screen {
         case .home:
             return [back("SETTINGS") { model.screen = .settings }] + [Soft(id: "career", title: "CAREER") { model.screen = .career(.map) }]
-                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.newCase() }]
+                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.chooseCase() }]
         case .career(let p): return model.careerKeys(p).map { Soft(id: $0.id, title: $0.title, main: $0.main, enabled: $0.enabled, act: $0.act) }
+        case .cases: return [back { model.screen = .home }, go("PLAY NEXT") { model.newCase(model.suggested) }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
@@ -221,7 +224,7 @@ struct LogView: View {
                     if let r = model.review, let o = model.game?.state.outcome {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("CASE CLOSED").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                            Text(o.ending).font(.radio(15)); Text("\(r.summary): \(r.score) of 100").font(.radio(15, bold: true)); Text("The chart now shows what really happened.").font(.radio(13)).foregroundStyle(tone.dim)
+                            Text(o.ending(model.game?.state.kind)).font(.radio(15)); Text("\(r.summary): \(r.score) of 100").font(.radio(15, bold: true)); Text("The chart now shows what really happened.").font(.radio(13)).foregroundStyle(tone.dim)
                         }.id("end").frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("closed")
                     }
                 }.padding(.horizontal, 9).padding(.vertical, 4)
@@ -244,7 +247,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o)
-                    Row(title: o.title, note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
+                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -319,7 +322,7 @@ struct Planner: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
-                        word("On kayak", "center-kayak") { model.movePlan(to: g.kayak.position) }
+                        if SeaChart.ludington.contains(g.kayak.position) { word("On \(g.sceneName)", "center-kayak") { model.movePlan(to: g.kayak.position) } }
                         if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
                         if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
                         Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
@@ -353,12 +356,12 @@ struct Planner: View {
         Button(action: act) { Text(t).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, minHeight: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
     @ViewBuilder private func sizes(_ d: SearchPlan) -> some View {
-        let nm = Unit.nm
+        let r = model.reach
         HStack(spacing: 5) {
             switch d.kind {
-            case .victorSierra: Stepper2(name: "RADIUS", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.25 * nm * $0, 0.25 * nm, 3 * nm) }; turn(d)
-            case .expandingSquare: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.05 * nm * $0, 0.1 * nm, nm) }; Stepper2(name: "SIZE", text: miles(d.width), tone: tone) { step(\.width, 0.25 * nm * $0, 0.25 * nm, 5 * nm) }
-            case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, 0.05 * nm * $0, 0.1 * nm, nm) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, 0.25 * nm * $0, 0.5 * nm, 8 * nm) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, 0.25 * nm * $0, 0.25 * nm, 6 * nm) }
+            case .victorSierra: Stepper2(name: "RADIUS", text: miles(d.spacing), tone: tone) { step(\.spacing, r.step * $0, r.step, max(3 * Unit.nm, r.radius * 2)) }; turn(d)
+            case .expandingSquare: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "SIZE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
+            case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, r.step * $0, 2 * r.least, r.long) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
             }
         }
         if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) }.frame(maxWidth: isBar ? 105 : .infinity) }
@@ -366,7 +369,10 @@ struct Planner: View {
     private func turn(_ d: SearchPlan) -> some View {
         Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { model.turnFirstLeg($0) }
     }
-    private func miles(_ m: Double) -> String { String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm" }
+    private func miles(_ m: Double) -> String {
+        if m >= 9.95 * Unit.nm { return String(format: "%.1f", m / Unit.nm).replacingOccurrences(of: ".0", with: "") + " nm" }       // short enough for its box
+        return String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm"
+    }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
 }
 struct PatternPicker: View {

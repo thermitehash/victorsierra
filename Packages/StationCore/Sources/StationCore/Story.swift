@@ -1,0 +1,269 @@
+import Foundation
+
+/// Everything the five newer kinds of case need beside `Truth`, both what is hidden and what the station has been told.
+///
+/// `Truth` keeps its shape. In these cases `person` and `position` are the thing being looked for: the swimmer, the person who
+/// missed the raft, the sailboat, the boat with the dead engine, or the ice floe. `kayakPosition` is the first place reported.
+struct Story: Codable, Equatable {
+    var target: Target
+    /// How many people the case is about.
+    var people: Int
+    /// Questions already asked, and orders already used, by tag.
+    var used: [String] = []
+    /// Places the station has been given for it, newest last: the 90 percent circle and the time it was true.
+    var known: [Known] = []
+    struct Known: Codable, Equatable { var position: Vec, radius: Double, time: Double }
+    var assets: [Asset] = []
+    var heloSweeps: [Sweep] = []
+    /// When the thing in `Truth`, and the raft, were reached.
+    var found: Double?, raftFound: Double?, aboard = 0, worst: Int?
+    /// It is known exactly where they are, so nobody has to search.
+    var isLocated = false
+    /// Tied to a rescue boat, so it no longer drifts.
+    var isSecured = false
+
+    // Engine dead, storm coming
+    var stormAt = 0.0, holds = false, tugAnswers = false, choice: Choice?, parted: Double?, told: Double?
+    struct Choice: Codable, Equatable { var isTow: Bool, landing: Landing, at: Double }
+    // Swept off the breakwater
+    /// Which caller can see the swimmer now: 0 is by the light, 1 is on the beach. Each says a side; the one who can see is right.
+    var isLakeSide = true, watcher = 0, hasRing = false, deputiesAt: String?, deputiesDue: Double?
+    // Boat taking on water
+    var turns = 0, sinks = 0.0, lostTouch: Double?, seeking: Target?, raftSpot: Known?, debris: Known?
+    // Overdue sailboat
+    var departed = 0.0, broke = 0.0, speed = 0.0, harbor: Landing?, knowsDeparture = false, seen: Known?, isMichiganSide: Bool?, phoneAt: Double?
+    // Ice fishermen
+    var breaks = 0.0, off = 0, isTogether = false, inWater: Double?, lost = 0, staged: Double?
+
+    var remaining: Int { people - off - lost }
+}
+
+/// A helper the station asks for but does not steer: a helicopter, a tow, the county's airboat, an ice team.
+public struct Asset: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam }
+    public enum Phase: String, Codable, Sendable { case getting, coming, searching, working, leaving, waiting, gone }
+    public let kind: Kind
+    public internal(set) var phase = Phase.getting, position: Vec, heading = 270.0, speedKnots = 0.0
+    var until = 0.0, route: [Vec] = [], plan: SearchPlan?, leg = 0, since: Double?, sighted: Target?
+    init(_ k: Kind, at p: Vec, until: Double) { kind = k; position = p; self.until = until }
+    /// Something to draw on the chart.
+    public var isOut: Bool { ![.getting, .gone].contains(phase) }
+    public var name: String {
+        switch kind { case .helicopter: "HELICOPTER 6033"; case .towboat: "MUSKEGON TOW"; case .tug: "TUG LAKE RUNNER"; case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM" }
+    }
+}
+
+extension Tuning {
+    // MARK: The five newer cases
+    /// SOURCE: SAR Addendum M16130.2D: search aircraft are ready within 30 minutes (B-0); a hoist basket; about 125 knots and six hours
+    /// aloft (table 5-6). Ten to twenty five minutes to get away and four minutes a hoist are GUESSES.
+    static let heloReady = 12.0...28.0, heloKnots = 125.0, heloSearchKnots = 80.0, heloHours = 3.5, hoistMinutes = 4.0
+    /// Air Station Traverse City.
+    static let heloHome = Place.c.position(latitude: 44.7406, longitude: -85.5822)
+    /// SOURCE for how careful towing in a sea has to be: Boat Crew Seamanship Manual M16114.5C, chapter 17. The speeds are GUESSES.
+    static func towKnots(seasFeet s: Double) -> Double { s < 2 ? 9 : s < 4 ? 7 : 5 }
+    static let towRigMinutes = 8.0, takeOffMinutes = 6.0, partedPerHour = 1.5     // GUESS
+    /// Who would really tow at Ludington. No tug or towing company was found based there. SOURCE for the nearest commercial tow boat:
+    /// it is on the Muskegon channel and covers Muskegon and Grand Haven (boatingindustry.com, p=9568). SOURCE for the sheriff's boat:
+    /// it brought in a powerless 23-foot boat with four aboard from two miles off (Mason County Press, May 26, 2024). SOURCE for tugs:
+    /// they push barges in and out of the port (Mason County Press, April 19 and July 24, 2026). A tug answering the call is a GUESS, and
+    /// so are all the speeds, limits and odds here. Names are invented.
+    static let muskegon = Place.c.position(latitude: 43.2273, longitude: -86.3465)
+    static func towHelp(_ k: Asset.Kind) -> (ready: Double, knots: Double, windLimit: Double, seaLimit: Double) {
+        switch k { case .tug: (15, 11, 38, 10); case .sheriff: (10, 26, 22, 4); default: (20, 24, 27, 6) }
+    }
+    static let tugInPort = 0.45, towboatFree = 0.85, sheriffReachNM = 6.0
+    /// Minutes a tired swimmer without a life jacket lasts in breaking waves. SOURCE for the idea: cold incapacitation takes 5 to 30
+    /// minutes (SAR Addendum, cold water notes). The exact range is a GUESS. Something that floats makes it several times longer.
+    static let roughSwim = 14.0...38.0, ringFactor = 3.5
+    static let deputyMinutes = 6.0...11.0                                          // GUESS
+    /// SOURCE: ice skiffs go only to a known place and not in waves above 2 feet (SAR Addendum, 4.9). The reach is a GUESS.
+    static let iceTeamMinutes = 18.0, iceTeamReach = 550.0, iceTeamTrip = 11.0, iceTeamSeats = 2
+    /// SOURCE: sheriffs' airboats took 2 to 4 people a trip in Saginaw Bay (2023) and Lake Erie (2022). Reach, wind and times are GUESSES.
+    static let airboatMinutes = 24.0, airboatReach = 3200.0, airboatTrip = 14.0, airboatSeats = 3, airboatWindKnots = 24.0, airboatFree = 0.75
+}
+
+extension Story {
+    private static let c = SeaChart.ludington
+    static let manitowoc = Place.c.position(latitude: 44.0915, longitude: -87.6350)
+
+    /// Draws cases until a believable one appears.
+    static func generate(_ kind: CaseKind, _ r: inout SeededRandom) -> (weather: Weather, truth: Truth, story: Story, opened: Double) {
+        while true {
+            let made: (Weather, Truth, Story, Double)?
+            switch kind {
+            case .disabled: made = disabled(&r)
+            case .breakwater: made = breakwater(&r)
+            case .sinking: made = sinking(&r)
+            case .overdue: made = overdue(&r)
+            case .ice: made = ice(&r)
+            case .kayak: preconditionFailure("The kayak has its own start")
+            }
+            if let m = made { return m }
+        }
+    }
+    /// Two days of wind that follows `speed` and `from`, given by the hour.
+    private static func weather(_ r: inout SeededRandom, month: Int, visibility: Double, _ speed: (Double) -> Double, from: (Double) -> Double) -> Weather {
+        let c = Tuning.climate[month - 1]; var s: [Double] = [], f: [Double] = []
+        for h in 0...48 { s.append(max(speed(Double(h)) + r.gaussian(0, 0.6), 1)); f.append(normalizedDegrees(from(Double(h)) + r.gaussian(0, 4))) }
+        return Weather(month: month, day: Int(r.uniform(1, 28.99)), speedKnots: s, fromDegrees: f, waterC: min(max(r.gaussian(c.mean, c.sd), c.low), c.high), visibilityNM: visibility)
+    }
+    private static func truth(_ target: Target, at p: Vec, _ r: inout SeededRandom, opened: Double, since: Double, reported: Vec, jacket: Bool = true, current: Double = 1) -> Truth {
+        let v = Vec(r.gaussian(0, Tuning.currentResidual), r.gaussian(0, Tuning.currentResidual)) * current
+        let d = Drifter(target == .person && jacket ? .personInJacket : target.leeway, current: v, &r), raft = Drifter(.raft, current: v, &r)
+        return Truth(fate: .inWater, launchSite: 0, launchTime: opened, separated: since, separation: p, kayakFound: opened, kayakPosition: reported, seenPoint: p, seenTime: opened,
+                     person: d, lifeJacket: jacket, clothing: .street, hasRadio: false, exhaustion: 1e9, death: 1e9, position: p, ashoreAt: nil, kayak: raft, phoneUntil: nil)
+    }
+    private static func minute(_ t: Double) -> Double { (t / 60).rounded() * 60 }
+
+    private static func disabled(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
+        let open = minute(r.uniform(12, 16) * 3600), storm = open / 3600 + r.uniform(1.4, 4.6), base = r.uniform(7, 12), peak = r.uniform(31, 36)
+        let first = r.uniform(190, 235), later = r.uniform(270, 310)
+        // A line of storms: half an hour from a breeze to a gale, and several hours of it.
+        func rise(_ h: Double) -> Double { min(max((h - storm + 0.7) / 1.0, 0), 1) }
+        let w = weather(&r, month: r.pick([6, 7, 7, 8, 8, 9]), visibility: 8) { base + (peak - base) * rise($0) } from: { first + (later - first) * rise($0) }
+        let p = Place.harborEntrance + Vec.polar(r.uniform(225, 330), r.uniform(4, 13) * Unit.nm)
+        guard c.startsCases(p), c.depth(p) > 6, c.shoreX(p.y) - p.x > 5500, Router.route(from: Place.harborEntrance, to: p) != nil, w.seasFeet(open) < 3 else { return nil }
+        guard let s = stride(from: open, to: open + 8 * 3600, by: 60).first(where: { w.windKnots($0) > Tuning.boatWindLimitKnots }), s > open + 70 * 60 else { return nil }
+        var story = Story(target: .powerboat, people: Int(r.uniform(2, 5.99)))
+        story.stormAt = s; story.tugAnswers = r.chance(Tuning.tugInPort)
+        story.known = [Known(position: p, radius: 60, time: open)]
+        return (w, truth(.powerboat, at: p, &r, opened: open, since: open, reported: p), story, open)
+    }
+
+    private static func breakwater(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
+        let wind = r.uniform(16, 22), from = r.uniform(255, 320), open = minute(r.uniform(12, 18) * 3600)
+        let w = weather(&r, month: r.pick([6, 7, 8, 9, 9, 10]), visibility: 8) { _ in wind } from: { _ in from }
+        guard (3.4...5.2).contains(w.seasFeet(open)), w.seasFeet(open + 2 * 3600) < 5.6, w.windKnots(open) < 23 else { return nil }
+        let lake = r.chance(0.6), light = Place.breakwaterLight
+        let p = light + (lake ? Vec(r.uniform(80, 420), r.uniform(130, 300)) : Vec(r.uniform(80, 380), -r.uniform(70, 150)))
+        guard c.depth(p) > 2 else { return nil }
+        let since = open - r.uniform(100, 200)
+        var t = truth(.person, at: p, &r, opened: open, since: since, reported: light + Vec(200, 60), jacket: false, current: 0.4)
+        // Inside the breakwater the water is sheltered, and they are holding on to the rocks.
+        if !lake { t.person.isStill = true }
+        let last = r.uniform(Tuning.roughSwim.lowerBound, Tuning.roughSwim.upperBound) * 60 * min(max(w.waterC / 18, 0.6), 1.15) * (lake ? 1 : 1.5)
+        t.exhaustion = since + last * 0.75; t.death = since + last; t.position = p + t.person.displacement(w, since, open)
+        var story = Story(target: .person, people: 1)
+        story.isLakeSide = lake; story.watcher = r.chance(0.5) ? 0 : 1
+        return (w, t, story, open)
+    }
+
+    private static func sinking(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
+        let wind = r.uniform(13, 19), from = r.uniform(180, 360), open = minute(r.uniform(9, 16) * 3600)
+        let w = weather(&r, month: r.pick([5, 6, 7, 8, 9, 9, 10]), visibility: r.pick([10, 8, 6])) { _ in wind } from: { _ in from }
+        guard (2...4.6).contains(w.seasFeet(open)), w.seasFeet(open + 5 * 3600) < 5.2 else { return nil }
+        // They know roughly where they are: miles and a direction from something ashore.
+        let mark = r.pick([Place.harborEntrance, Place.bigSablePoint]), miles = Double(Int(r.uniform(6, 13.99))), way = Double(r.pick([5, 6, 6, 7])) * 45
+        let said = mark + Vec.polar(way, miles * Unit.nm), p = mark + Vec.polar(way + r.gaussian(0, 9), miles * Unit.nm + r.gaussian(0, 1300))
+        guard c.startsCases(p), c.startsCases(said), c.depth(p) > 15, c.shoreX(p.y) - p.x > 7000, Router.route(from: Place.harborEntrance, to: p) != nil else { return nil }
+        let sinks = open + r.uniform(5, 16) * 60, jacket = r.chance(0.5)
+        var t = truth(.person, at: p, &r, opened: open, since: sinks, reported: said, jacket: jacket)
+        // The boat itself drifts until it goes down.
+        t.separation = p + Drifter(.powerboat, current: t.person.current, &r).displacement(w, open, sinks); t.position = t.separation
+        let ashore = [t.person, t.kayak].contains { d in (1...16).contains { !c.isWater(t.separation + d.displacement(w, sinks, sinks + Double($0) * 1800)) } }
+        guard !ashore else { return nil }
+        // How long they last is settled when they go in, because a life jacket may have gone on by then.
+        var story = Story(target: .person, people: Int(r.uniform(3, 5.99)))
+        story.sinks = sinks; story.turns = Int(r.uniform(2, 4.99)); story.seeking = .raft
+        story.known = [Known(position: said, radius: 2.6 * Unit.nm, time: open)]
+        return (w, t, story, open)
+    }
+
+    private static func overdue(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
+        let wind = r.uniform(8, 14), from = r.uniform(180, 340), veer = r.gaussian(0, 1.5)
+        let w = weather(&r, month: r.pick([6, 6, 7, 7, 8]), visibility: r.pick([10, 10, 8])) { _ in wind } from: { from + veer * $0 }
+        let open = minute(r.uniform(16.5, 18) * 3600), left = minute(r.uniform(5, 6.8) * 3600), speed = r.uniform(4.8, 6.4) * Unit.knot
+        let a = manitowoc, b = Place.harborEntrance, whole = a.distance(to: b), course = a.bearing(to: b)
+        let share = r.uniform(0.3, 0.88), broke = left + share * whole / speed
+        guard left + whole / speed < open - 1.2 * 3600, w.seasFeet(open) < 3.4 else { return nil }
+        let p = a + Vec.polar(course, share * whole) + Vec.polar(course + 90, r.gaussian(0, 1900))
+        var t = truth(.sailboat, at: p, &r, opened: open, since: broke, reported: a)
+        t.position = p + t.person.displacement(w, broke, open)
+        var story = Story(target: .sailboat, people: 2)
+        story.departed = left; story.broke = broke; story.speed = speed
+        if r.chance(0.18) { story.harbor = r.pick([.pentwater, .manistee]); t.fate = .neverLaunched }
+        for k in 1...20 where !c.isWater(p + t.person.displacement(w, broke, broke + (open + 9 * 3600 - broke) * Double(k) / 20)) { return nil }
+        guard c.contains(t.position), c.depth(t.position) > 5, Router.route(from: b, to: t.position) != nil else { return nil }
+        return (w, t, story, open)
+    }
+
+    private static func ice(_ r: inout SeededRandom) -> (Weather, Truth, Story, Double)? {
+        let wind = r.uniform(15, 21), from = r.uniform(65, 115), open = minute(r.uniform(8.5, 13) * 3600)
+        let w = weather(&r, month: r.pick([2, 2, 3]), visibility: 8) { _ in wind } from: { _ in from }
+        let y = Place.breakwaterLight.y + r.uniform(1500, 7000), p = Vec(c.shoreX(y) - r.uniform(180, 420), y)
+        guard c.isWater(p), w.windKnots(open) < 23, w.seasFeet(open) < 2.6 else { return nil }
+        let t = truth(.floe, at: p, &r, opened: open, since: open, reported: p, current: 0.4)
+        for k in 1...12 where !c.isWater(p + t.person.displacement(w, open, open + Double(k) * 1500)) { return nil }
+        var story = Story(target: .floe, people: Int(r.uniform(3, 7.99)))
+        story.breaks = open + r.uniform(1.7, 3.6) * 3600
+        story.known = [Known(position: p + Vec(r.gaussian(0, 60), r.gaussian(0, 60)), radius: 250, time: open)]
+        return (w, t, story, open)
+    }
+}
+
+extension Belief {
+    /// Guesses for one of the newer cases, from what the station has been told and nothing else.
+    static func build(_ s: GameState, logs: [[Sweep]], seed: UInt64) -> Belief {
+        guard let story = s.story else { preconditionFailure("Only the newer cases have a story") }
+        var r = SeededRandom(seed: seed)
+        let w = s.weather, now = s.clock, n = Tuning.particleCount, chart = SeaChart.ludington, sought = s.sought
+        var starts: [Guess] = []
+        func around(_ k: Story.Known) -> Vec { let sd = k.radius / Tuning.ninetyPercent; return k.position + Vec(r.gaussian(0, sd), r.gaussian(0, sd)) }
+        func current(_ share: Double = 1) -> Vec { Vec(r.gaussian(0, Tuning.currentResidual), r.gaussian(0, Tuning.currentResidual)) * share }
+        func add(_ p: Vec, _ d: Drifter, _ t: Double, _ weight: Double = 1) { if chart.isWater(p) { starts.append(Guess(position: p, drifter: d, weight: weight, ashore: false, separated: t)) } }
+        let jacket = s.evidence.compactMap { if case .wearsLifeJacket(let j) = $0 { j } else { nil } }.last
+        switch s.kind ?? .kayak {
+        case .disabled, .ice, .kayak:
+            let k = story.known.last!
+            for _ in 0..<n { var d = Drifter(sought.leeway, current: current(s.kind == .ice ? 0.4 : 1), &r); if story.holds { d.isStill = true }; add(around(k), d, k.time) }
+        case .breakwater:
+            // Each caller points to one side. The one who can still see them counts for more, once asked.
+            let light = Place.breakwaterLight, says = [story.watcher == 0 ? story.isLakeSide : !story.isLakeSide, story.watcher == 1 ? story.isLakeSide : !story.isLakeSide]
+            var lake = 0.5
+            for i in 0..<2 where story.used.contains("bwCaller\(i)") {
+                let trust = i == story.watcher ? 0.9 : 0.42, odds = lake / (1 - lake) * (says[i] ? trust / (1 - trust) : (1 - trust) / trust); lake = odds / (1 + odds)
+            }
+            if let k = story.known.last { for _ in 0..<n { add(around(k), Drifter(.person, current: current(0.4), &r), k.time) }; break }
+            for _ in 0..<n {
+                var d = Drifter(.person, current: current(0.4), &r)
+                if r.chance(lake) { add(light + Vec(r.uniform(0, 520), r.uniform(80, 360)), d, s.opened - 150) } else { d.isStill = true; add(light + Vec(r.uniform(0, 480), -r.uniform(40, 190)), d, s.opened - 150) }
+            }
+        case .sinking:
+            let end = story.lostTouch ?? now, k = story.debris ?? story.known.last!
+            for _ in 0..<n {
+                let v = current(), sank = story.debris?.time ?? end + r.uniform(0, 12) * 60
+                let raft = Drifter(.raft, current: v, &r), person = Drifter(jacket == false ? .person : .personInJacket, current: v, &r)
+                // Whoever is found first shows where the boat went down: run its drift backward.
+                let spot: Vec
+                if let f = story.raftSpot { spot = f.position - (sought == .raft ? person : raft).displacement(w, sank, f.time) + Vec(r.gaussian(0, 60), r.gaussian(0, 60)) }
+                else { spot = around(k) + Drifter(.powerboat, current: v, &r).displacement(w, k.time, max(sank, k.time)) }
+                add(spot, sought == .raft ? raft : person, sank)
+            }
+        case .overdue:
+            if story.isLocated, let k = story.known.last { for _ in 0..<n { add(around(k), Drifter(.sailboat, current: current(), &r), k.time) }; break }
+            let a = Story.manitowoc, b = Place.harborEntrance, whole = a.distance(to: b), course = a.bearing(to: b)
+            var tries = 0
+            while starts.count < n, tries < 60 * n {
+                tries += 1
+                let left = story.knowsDeparture ? story.departed + r.gaussian(0, 240) : r.uniform(4, 10) * 3600, speed = r.uniform(4.2, 7) * Unit.knot
+                let broke = left + r.uniform(0.02, 1) * whole / speed, side = r.gaussian(0, 2300)
+                func track(_ t: Double) -> Vec { let k = min(max((t - left) * speed / whole, 0), 1); return a + Vec.polar(course, k * whole) + Vec.polar(course + 90, side * sin(.pi * k)) }
+                guard broke < now else { continue }
+                let d = Drifter(.sailboat, current: current(), &r), p = track(broke)
+                var weight = 1.0
+                func at(_ t: Double) -> Vec { t < broke ? track(t) : p + d.displacement(w, broke, t) }
+                if let f = story.seen { let off = at(f.time).distance(to: f.position) / f.radius; weight *= exp(-off * off / 2); if broke < f.time { weight *= 0.05 } }
+                if let east = story.isMichiganSide, let t = story.phoneAt {
+                    // A phone reaches a tower within about a dozen miles.
+                    let off = max((east ? at(t).distance(to: b) : at(t).distance(to: a)) - Tuning.cellReach, 0) / 2500; weight *= exp(-off * off / 2)
+                    if !east { let later = max(at(now).distance(to: b), 0); if later < Tuning.cellReach * 0.8 { weight *= 0.3 } }
+                }
+                if weight < 1, !r.chance(max(weight, 0.0005)) { continue }
+                add(p, d, broke)
+            }
+        }
+        if starts.isEmpty { starts = [Guess(position: s.truth.kayakPosition, drifter: Drifter(sought.leeway, current: .zero, &r), weight: 1, ashore: false, separated: s.opened)] }
+        return build(starts: starts, from: min(starts.map(\.separated).min()!, now), now: now, weather: w, evidence: [], logs: logs, seed: seed &+ 1)
+    }
+}

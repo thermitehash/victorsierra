@@ -47,6 +47,20 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
+    /// Finish a case, pick another kind from the list, and answer its first call.
+    @MainActor func testPickAnotherKindOfCase() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
+        let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
+        XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
+        XCTAssertEqual(go.label, "NEW CASE"); go.tap()
+        XCTAssertTrue(app.buttons["case-kayak"].waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "PLAY NEXT")
+        app.buttons["back"].firstMatch.tap(); XCTAssertEqual(go.label, "NEW CASE"); go.tap()
+        app.buttons["case-disabled"].tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
+        XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
+        app.buttons["time0"].tap(); secondary.tap()
+        XCTAssertTrue(app.buttons["order-forecast"].waitForExistence(timeout: 5)); app.buttons["order-forecast"].tap(); XCTAssertEqual(app.state, .runningForeground)
+    }
     /// Heather, December 29: coming back from another app must not leave the case stopped.
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
@@ -57,5 +71,17 @@ final class CaseUITests: XCTestCase {
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected, "still live"); sleep(3)
         app.buttons["time0"].tap(); XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(app.buttons["time0"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["time0"].isSelected, "the player paused it")
+    }
+    /// Heather, December 29: "Clicking the volume and squelch knobs on radio should do something."
+    @MainActor func testTheKnobsAnswerATap() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
+        for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
+            let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch
+            XCTAssertTrue(knob.waitForExistence(timeout: 20)); knob.tap()
+            XCTAssertTrue(readout.waitForExistence(timeout: 3)); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(first), "\(String(describing: readout.value))")
+            app.buttons["knob-plus"].tap(); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(plus), "\(String(describing: readout.value))")
+        }
+        XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "it goes away by itself")
     }
 }

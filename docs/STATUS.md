@@ -11,11 +11,13 @@
 | 7 | Search plans drawn as the real path over the drifting water, a second Victor Sierra pass, a choice of what to search next, fuel by speed with radio reports, and two local boats to ask for help | commit [`97b0793`](https://github.com/thermitehash/victorsierra/tree/97b07932d4ffc4c9ffe85a8a12d2699fc394b14a) |
 | 8 | An ambulance to meet the boat and hand the paddler over, radio keys that never change their names, sightings plotted as they are called in, every boat and its track on the chart, times said in pairs, formal calls between agencies, and a chart that is sharp everywhere | never uploaded; it went out as part of build 9 |
 | 9 | Tap a boat to see it in the sidebar while the chart follows it, and land vehicles on the chart | commit [`5e15693`](https://github.com/thermitehash/victorsierra/tree/5e15693e68495bd60f2fad28224da5b948dec76f) |
+| 10 | Five new kinds of case, tows and tugs to ask for, the Badger's daily crossings, and radio knobs that answer a tap | in progress |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
 ## Not done yet
 
+- Build 10 has 13 new voices, and new ones for Marine Patrol and Harbor One, that Heather hasn't judged yet.
 - These builds were checked on a simulator only, not on a real iPhone.
 - Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, builds 5 and 6 on the morning of December 29. Build 7 followed the same afternoon, and build 9, which also holds everything from build 8, at 4:08 PM. Build 9 is waiting for Heather's playtest.
 - Following a boat costs about 36% to 46% of one processor core on a simulator. The chart's drawing cost fell from about 130% to 40% of one processor core on a simulator. Heat on a real iPhone is not measured.

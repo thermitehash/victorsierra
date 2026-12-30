@@ -6,7 +6,7 @@ Heather approved builds 1 and 2 on December 28, 2026. These smaller choices were
 | --- | --- | --- |
 | The station is the real Station Ludington, played as if it had a crew. The real one has had none since 2022, and the About page says so | Heather, December 29, 2026: "Use real coast guard station, locations, names, radio call signs, capabilities as possible" | `Script.swift`, `Pages.swift` |
 | The boat is 29500, "two nine" for short | Boats go by their number. No published number for Ludington's boat was found, so this one is invented | `Script.swift` |
-| People, vessels and cases are always fictional | Heather, December 29, 2026: "People should always be fictional" | |
+| People, vessels and cases are always fictional, except the car ferry Badger since build 10 | Heather, December 29, 2026: "People should always be fictional" | |
 | Live is real time. Fast is 60×, and a second press gives 240× | A real search takes hours. Any call drops back to live | `GameModel.swift` |
 | The first case is always the same and gentle. It suggests Victor Sierra first | It teaches the pattern the game is named for | `Truth.swift`, `Weather.swift` |
 | After that, every case gets random weather, season and paddler | Rule 12 | `Weather.swift` |
@@ -120,6 +120,23 @@ Heather, December 29, 2026: "Military times are rarely read as single digits but
 - The two big keys always say REPLY and ORDERS. Everything else is a button on the radio's screen, with back on the left and the way forward on the right.
 - The finest chart pictures cover the whole chart, 20 MB as WebP. The 50 meter shoreline data still sets the closest zoom.
 
+## Build 10: five new cases, the knobs and the Badger
+
+Heather, December 29, 2026: "All five suit ludington. Build all and sort by difficulty."
+
+- Order, easiest first: the kayak, engine dead with a storm coming, swept off the breakwater, boat taking on water, overdue sailboat, people adrift on ice. The first watch is always the kayak. After that NEW CASE opens a list with the easiest unplayed kind marked NEXT, and "Surprise me" at the end.
+- Every line has a voice since December 29, when Heather upgraded the voice plan. Lines still to be recorded go in `Script.unrecorded`: such a call shows its words at the pace of speech, in silence, and the next call waits for it.
+- Heather: "Remember to sprite it up to save room and usage." An opening such as "Station Ludington, County" is recorded once and shared by every new call that starts with it (`Script.openers`). Calls full of feeling, such as a mayday or a report of someone not breathing, are recorded whole. The app holds one packed sheet per speaker instead of a file per clip, with a list of where each clip starts.
+- Marine Patrol and Harbor One have new voices. The first two were left over from other parts. The voices Heather picked are unchanged.
+- Heather: "Need rescue tugs you can ask for depending on station." At Ludington you can ask every vessel nearby, where a visiting tug may answer, the sheriff's boat close to shore, or the tow boat from Muskegon, which takes about two hours. Any of them may say no. Their names are invented.
+- An order never shows in a case it has no use in.
+- The overdue boat may be safe in another harbor. Calls alone can settle it.
+- In the boat that sinks, the raft and one person drift apart, so there are two searches. An order changes which one the plans are for.
+- A case nobody works goes to another station after 11 to 30 hours, and is graded that way.
+- Heather: "Clicking the volume and squelch knobs on radio should do something." A tap shows the setting with a minus and a plus for four seconds. Turning still works. Squelch at 0 or 1 of 10 is open and hisses between calls. Set high, it cuts off weak calls, but their words stay in the log.
+- Heather: "For ludington badger coming in and out should be a special twice daily event. Could cause marine traffic conflict." It uses the real ship's name, because the ship is a neighbor on its public timetable and does nothing wrong. To change it, edit the name in `Ferry.swift` and the two chart labels.
+- The Badger calls before it moves. If your boat or a person in the water is near the entrance, you can ask it to wait, tell 29500 to keep clear, or ask its lookouts to watch. It says no when it is too late or too windy. The review mentions it and never changes points for it.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
@@ -153,4 +170,4 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The day changes at 08:00 UTC, so 3 or 4 AM in Michigan | One moment for every player, as the leaderboards need | `WeeklyEvent.swift` |
 | Clearing all progress keeps today's try used. Deleting the app does not | There is no server | `GameModel.swift` |
 | The sign-in page for Game Center appears only when you ask for the scores | Full play without it | `GameCenter.swift` |
-| A change to how cases are made changes the daily cases, so scores from two versions of the app would not compare | Start new leaderboards in the version that does it. Build 10's new kinds of case are not used in events yet | `WeeklyEvent.swift` |
+| A change to how cases are made changes the daily cases, so scores from two versions of the app would not compare | Start new leaderboards in the version that does it. Build 10's new kinds of case are not used in events: they are written for Ludington | `WeeklyEvent.swift` |

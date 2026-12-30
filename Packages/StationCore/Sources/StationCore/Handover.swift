@@ -120,7 +120,7 @@ extension Game {
         }
         guard let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
         say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:])
-        close([.foundWell, .foundPoor, .foundDeceased][h.condition])
+        if state.kind == .sinking { close(state.story?.worst == 2 ? .someLost : .allFound) } else { close([.foundWell, .foundPoor, .foundDeceased][h.condition]) }
     }
     /// One step toward the landing. True once it is there.
     private func sail(_ h: Handover, _ dt: Double) -> Bool {

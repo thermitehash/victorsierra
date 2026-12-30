@@ -78,6 +78,8 @@ public final class SeaChart: @unchecked Sendable {
     }
     /// Where the lake meets the Michigan shore, going east along one latitude from the middle of the lake.
     func shoreX(_ y: Double) -> Double { shoreline[min(max(Int(((corner.y - y) / header.cellMetres).rounded(.down)), 0), header.height - 1)] }
+    /// The lake shore beside this place, for the chart.
+    public func shore(beside y: Double) -> Double { shoreX(y) }
     private let shoreline: [Double]
     private static func findShore(_ header: Header, _ cells: [Int16], _ end: Double) -> [Double] { (0..<header.height).map { j in
         // Skip specks: land counts once it runs for half a kilometre.

@@ -15,7 +15,7 @@ struct EventSave: Codable { let play: Play, state: GameState }
 
 extension Screen {
     /// Pages that belong to no case. Time stands still on them and the big keys do nothing.
-    var isMenu: Bool { if case .career = self { return true }; return [.home, .settings, .record, .about, .confirmClear].contains(self) }
+    var isMenu: Bool { if case .career = self { return true }; return [.home, .cases, .settings, .record, .about, .confirmClear].contains(self) }
     var isCareer: Bool { if case .career = self { return true }; return false }
 }
 
@@ -65,9 +65,9 @@ extension GameModel {
     /// Goes back to the station's own cases.
     var careerCaseWaits: Bool { play == .career ? hasCase : store.loadCase() != nil }
     func playCareer() {
-        if play == .career { hasCase ? continueCase() : newCase(); return }
+        if play == .career { hasCase ? continueCase() : chooseCase(); return }
         save()
-        if let s = store.loadCase() { open(Game(state: s), as: .career) } else { newCase() }
+        if let s = store.loadCase() { open(Game(state: s), as: .career) } else { chooseCase() }
     }
     func move(to p: Posting) { var s = service; s.move(to: p); career.service = s; store.save(career); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
@@ -103,7 +103,7 @@ extension GameModel {
     /// Career pages for the automatic pictures. True when the name was one of them.
     func showCareerScene(_ name: String) -> Bool {
         func year(_ good: Double, planning: Double) -> Marks {
-            Marks(.sample([("Search plans", 36, planning), ("Keeping the search moving", 10, good), ("Knowing when to stop", 10, good), ("Getting the boat out", 20, good), ("Finding out more", 24, good)].map { ($0.0, Int(Double($0.1) * $0.2), $0.1) }))
+            Marks(.sample([(.planning, 36, planning), (.planning, 20, good), (.response, 20, good), (.asking, 24, good)].map { (s: Skill, of: Int, share: Double) in (s, Int(Double(of) * share), of) }))
         }
         var s = ServiceRecord()
         switch name {

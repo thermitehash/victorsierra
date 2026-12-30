@@ -1,7 +1,14 @@
 import Foundation
 
 /// Something on the chart the player can tap for more about it.
-public enum Ship: Int, CaseIterable, Sendable { case ours, sheriff, city, finder, kayak }
+public enum Ship: Int, CaseIterable, Sendable {
+    case ours, sheriff, city, finder, kayak
+    // Helpers in the newer kinds of case
+    case helicopter, towboat, tug, sheriffTow, airboat, iceTeam
+    public init(_ k: Asset.Kind) {
+        switch k { case .helicopter: self = .helicopter; case .towboat: self = .towboat; case .tug: self = .tug; case .sheriff: self = .sheriffTow; case .airboat: self = .airboat; case .iceTeam: self = .iceTeam }
+    }
+}
 
 /// What the station knows about one of them. Its own boat reports everything. The others show only what they send out by AIS,
 /// what they have said on the radio, and what is published about them.
@@ -17,23 +24,26 @@ extension Game {
         case .ours:
             let b = shownBoat; guard b.isOut, !isClosed else { return nil }
             let legs = state.plan.map { $0.path.count - 1 }
-            let doing: String
+            let doing: String, person = (state.kind ?? .kayak).person, isSinking = state.kind == .sinking
             switch b.phase {
+            case .assisting: doing = state.story?.choice == nil ? "Alongside, waiting for your answer" : state.story?.choice?.isTow == true ? "Passing the towline" : "Taking everyone off"
+            case .towing: doing = "\(state.story?.choice?.isTow == true ? "Towing them" : "Bringing them") to \(state.story?.choice?.landing.name ?? "the harbor")"
+            case .investigating where [.disabled, .overdue].contains(state.kind) && contacts.last?.what == nil: doing = "Going alongside"
             case .transit: doing = "On the way to the search"
             case .searching: doing = legs.map { "Searching, leg \(min(max(state.boat.leg, 1), $0)) of \($0)" } ?? "Searching"
             case .investigating: doing = contacts.last?.what == nil ? "Checking something in the water" : "Going back to the search"
-            case .recovering: doing = state.handover?.moored != nil ? "At the dock" : state.handover?.landing.map { "Taking the paddler to \($0.name)" } ?? "Paddler aboard"
+            case .recovering: doing = state.handover?.moored != nil ? "At the dock" : state.handover?.landing.map { "Taking \(isSinking ? "them" : "the \(person)") to \($0.name)" } ?? (isSinking ? "Survivors aboard" : "\(person.capitalized) aboard")
             case .returning: doing = "Heading home"
-            default: doing = b.route.isEmpty ? "Waiting for a plan" : "Heading for the kayak"
+            default: doing = b.route.isEmpty ? "Waiting for a plan" : state.kind == .overdue ? "Heading for the sailboat" : [.disabled, .sinking].contains(state.kind) ? "Heading for their position" : "Heading for the \(sceneName)"
             }
             return BoatCard(ship: s, name: "29500", kind: "29-foot rescue boat, crew of 4", state: doing, position: b.position, speedKnots: b.speedKnots, heading: b.heading, fuel: fuelLeft, crewHours: crewHoursLeft, source: "Your own boat, live.")
         case .sheriff, .city:
             guard !isClosed, let p = shownHelpers.first(where: { $0.owner == (s == .sheriff ? .sheriff : .city) }) else { return nil }
             let doing: String
             switch p.phase {
-            case .recovering: doing = "Paddler aboard"
+            case .recovering: doing = "\((state.kind ?? .kayak).person.capitalized) aboard"
             case .returning: doing = "Heading home"
-            default: doing = p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the kayak" : "Searching along the beach"
+            default: doing = p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the \(sceneName)" : "Searching along the beach"
             }
             let last = state.messages.last { $0.speaker == (s == .sheriff ? .patrol : .harborOne) }
             return BoatCard(ship: s, name: p.owner.name, kind: s == .sheriff ? "25-foot sheriff's boat, 2 aboard" : "26-foot fire and police boat", state: doing, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
@@ -41,6 +51,32 @@ extension Game {
         case .finder:
             guard let f = finder else { return nil }
             return BoatCard(ship: s, name: "SECOND WIND", kind: "Fishing boat that found the kayak", state: f.isHere ? "Standing by the kayak" : "Signed off", position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "Position by radio. Last call \(Clock.text(f.heard)).")
+        case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam:
+            guard let a = shownAssets.last(where: { Ship($0.kind) == s }) else { return nil }
+            let last = state.messages.last { $0.speaker == [.helicopter: .helo, .towboat: .towboat, .tug: .tug, .sheriff: .patrol, .airboat: .county, .iceTeam: .iceTeam][a.kind] }
+            let what = switch a.kind {
+            case .helicopter: "Rescue helicopter from Traverse City, crew of 4"
+            case .towboat: "Commercial tow boat from Muskegon"
+            case .tug: "Harbor tug, here with a barge"
+            case .sheriff: "25-foot sheriff's boat, 2 aboard"
+            case .airboat: "Sheriff's airboat, runs on ice and water"
+            case .iceTeam: "Your crew of 4, on foot with a skiff"
+            }
+            let ashore = a.phase == .waiting
+            return BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
+                            source: ([.airboat, .iceTeam].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
+        case .kayak where state.story != nil:
+            guard !isClosed, SeaChart.ludington.contains(kayak.position) else { return nil }
+            let what = switch state.kind ?? .kayak {
+            case .disabled: "Motorboat with a dead engine"
+            case .breakwater: "Someone swept off by a wave"
+            case .sinking: "Motorboat, taking on water"
+            case .overdue: "White 30-foot sailboat, 2 aboard"
+            case .ice: "Ice fishermen on a drifting floe"
+            case .kayak: "Yellow kayak"
+            }
+            let l = sceneLabel
+            return BoatCard(ship: s, name: l.title, kind: what, state: l.second, position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "The latest place you were given. It has drifted since then, unless it is at anchor.")
         case .kayak:
             return BoatCard(ship: s, name: "KAYAK", kind: "Yellow kayak, found empty", state: "Reported at \(Clock.text(kayak.time))", position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "Where Second Wind reported it.")
         }

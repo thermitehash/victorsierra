@@ -33,16 +33,6 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
         case .care: "Care of people"
         }
     }
-    /// What a review item counts toward. Items with a name that isn't listed count as response.
-    init(item: String) {
-        switch item {
-        // TODO at the merge with build 10: put the skill on each review item, because titles may be reworded.
-        case "Search plans", "Keeping the search moving", "Knowing when to stop", "Seeing it through": self = .planning
-        case "Finding out more", "Sorting out the callers", "Using the last of the radio", "Knowing before going": self = .asking
-        case "Meeting the ambulance", "Something that floats", "Keeping them together", "Ready for them ashore": self = .care
-        default: self = .response
-        }
-    }
     /// What would help next time, for the board's letter.
     var advice: String {
         switch self {
@@ -64,8 +54,8 @@ public struct Marks: Codable, Equatable, Sendable {
 
     public init(_ r: Review, at posting: Posting.ID? = .ludington) {
         score = r.score; self.posting = posting
-        earned = r.items.reduce(into: [:]) { $0[Skill(item: $1.title), default: 0] += $1.points }
-        possible = r.items.reduce(into: [:]) { $0[Skill(item: $1.title), default: 0] += $1.outOf }
+        earned = r.items.reduce(into: [:]) { $0[$1.skill, default: 0] += $1.points }
+        possible = r.items.reduce(into: [:]) { $0[$1.skill, default: 0] += $1.outOf }
     }
     /// A case from before the service record was kept, when only the score was saved.
     public init(score: Int) { self.score = score; earned = [:]; possible = [:]; posting = .ludington }
@@ -177,4 +167,4 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 }
 
 /// Reviews made by hand, for pictures and tests.
-extension Review { public static func sample(_ parts: [(title: String, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(title: $0.title, note: "", points: $0.points, outOf: $0.outOf) }) } }
+extension Review { public static func sample(_ parts: [(skill: Skill, points: Int, outOf: Int)]) -> Review { Review(items: parts.map { .init(skill: $0.skill, title: $0.skill.name, note: "", points: $0.points, outOf: $0.outOf) }) } }

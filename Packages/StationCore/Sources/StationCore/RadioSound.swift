@@ -54,12 +54,13 @@ public enum RadioSound {
 
     /// An FM receiver, worked out sample by sample. The noise joins the radio signal, not the sound, so a good signal is
     /// quiet and a failing one crackles, then breaks into static.
-    private static func receive(_ sent: [Double], _ gone: [Bool], _ body: Int, _ call: Call, _ r: inout SeededRandom, _ out: inout [Float]) {
+    static func receive(_ sent: [Double], _ gone: [Bool], _ body: Int, _ call: Call, _ r: inout SeededRandom, _ out: inout [Float]) {
         let rate = sampleRate, swing = 2 * Double.pi * 3000 / rate, best = margin(call.quality), depth = 5 - 3 * min(max(call.quality, 0), 1)
         let p = (r.uniform(0, 6), r.uniform(0, 6)), f = (r.uniform(0.35, 0.7), r.uniform(1.1, 1.7))
         // Noise is held to the width of the channel.
         var width = (Biquad(highPass: false, 7000), Biquad(highPass: false, 7000)), noiseHP = Biquad(highPass: true, 300), noiseLP = Biquad(highPass: false, 3000)
-        var angle = 0.0, last = (1.0, 0.0), soft = 0.0, level = best, open = 1.0, dB = best
+        var angle = 0.0, last = (1.0, 0.0), soft = 0.0, level = best, open = 1.0, dB = best, isShut = false
+        let needed = Squelch.needed(call.squelch)
         for i in sent.indices {
             let t = Double(i) / rate
             var aim = best + depth * (sin(t * f.0 * 6.283 + p.0) + 0.6 * sin(t * f.1 * 6.283 + p.1)) / 1.6
@@ -77,8 +78,8 @@ public enum RadioSound {
             let x = noiseLP.run(noiseHP.run(soft))
             // With no signal the raw noise is far louder than speech, so the set turns it down.
             let tame = level > 8 ? 1 : max(0.22, 0.22 + 0.78 * (level + 2) / 10)
-            let shut = i < body && level < call.squelch * 22 - 3
-            open += ((shut ? 0 : 1) - open) * 0.003
+            if i < body { isShut = level < needed }            // a call that never opened the squelch has no ending either
+            open += ((isShut ? 0 : 1) - open) * 0.003
             let ending = i >= body ? max(0, 1 - call.squelch * 0.8) : 1        // the brief static as the squelch closes
             out[i] = Float(min(max(x * loudness * tame * open * ending, -0.98), 0.98))
         }

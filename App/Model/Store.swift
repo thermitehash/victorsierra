@@ -7,16 +7,19 @@ struct CaseRecord: Codable, Identifiable, Equatable {
     let seed: UInt64, edition: Edition, wasFirst: Bool
     let month: Int, day: Int, opened: Double, minutes: Double
     let outcome: Outcome, score: Int
+    /// Which kind of case it was. Optional, because every case before build 10 was the empty kayak.
+    var kind: CaseKind?
 }
 extension CaseRecord {
     init(game: Game, review: Review) {
         let s = game.state
         self.init(seed: s.seed, edition: s.edition, wasFirst: s.isFirst, month: s.weather.month, day: s.weather.day, opened: s.opened,
-                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score)
+                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind)
     }
     static let samples = [
         CaseRecord(seed: 0, edition: .kayak, wasFirst: true, month: 9, day: 12, opened: 50000, minutes: 65, outcome: .foundWell, score: 94),
         CaseRecord(seed: 6, edition: .kayak, wasFirst: false, month: 5, day: 3, opened: 58000, minutes: 214, outcome: .suspended, score: 81),
+        CaseRecord(seed: 7, edition: .phone, wasFirst: false, month: 7, day: 21, opened: 48000, minutes: 71, outcome: .towedIn, score: 88, kind: .disabled),
     ]
 }
 struct Career: Codable, Equatable {
@@ -25,6 +28,9 @@ struct Career: Codable, Equatable {
     var heard: [String]?
     /// Rank, boards and posting, then the daily cases, then the board's letter still to be read. All came with ranks.
     var service: ServiceRecord?, events: EventLog?, unread: Int?
+    /// The kinds of case played so far.
+    var played: Set<CaseKind> { Set(records.map { $0.kind ?? .kayak }) }
+    func best(_ k: CaseKind) -> Int? { records.filter { ($0.kind ?? .kayak) == k }.map(\.score).max() }
 }
 
 /// Saves to files in the app's own folder. Nothing leaves the phone.

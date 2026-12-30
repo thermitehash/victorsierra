@@ -2,43 +2,44 @@ import Foundation
 
 /// How the player's decisions are graded. Luck is left out: nothing here looks at whether the person was found alive.
 public struct Review: Codable, Equatable, Sendable {
-    public struct Item: Codable, Equatable, Sendable { public let title: String, note: String, points: Int, outOf: Int }
+    public struct Item: Codable, Equatable, Sendable { public let skill: Skill, title: String, note: String, points: Int, outOf: Int }
     public let items: [Item]
     public var score: Int { items.reduce(0) { $0 + $1.points } }
     public var summary: String { score >= 85 ? "Sound decisions" : score >= 65 ? "Mostly sound decisions" : score >= 40 ? "Some decisions to rethink" : "Decisions to rethink" }
 }
 
 extension Game {
-    public func review() -> Review? {
+    func gradedReview() -> Review? {
+        if state.story != nil { return storyReview() }
         guard isClosed, let end = state.closed, let outcome = state.outcome else { return nil }
         let l = state.log, start = state.opened
         func minutes(_ t: Double?) -> Double? { t.map { ($0 - start) / 60 } }
         func fade(_ m: Double?, _ full: Double, _ none: Double, _ out: Int) -> Int { guard let m else { return 0 }; return Int((Double(out) * min(max(1 - (m - full) / (none - full), 0), 1)).rounded()) }
         var items: [Review.Item] = []
         let m = minutes(l.launched)
-        items.append(.init(title: "Getting the boat out", note: m.map { $0 < 1 ? "You launched right away." : "You launched after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s")." } ?? "You never launched the boat.", points: fade(m, 5, 30, 20), outOf: 20))
+        items.append(.init(skill: .response, title: "Getting the boat out", note: m.map { $0 < 1 ? "You launched right away." : "You launched after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s")." } ?? "You never launched the boat.", points: fade(m, 5, 30, 20), outOf: 20))
         let short = (end - start) / 60 < 25
         let asks: [(String, Double?)] = [("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)]
         let missed = asks.filter { $0.1 == nil }.map(\.0)
-        items.append(.init(title: "Finding out more", note: missed.isEmpty ? "You used the finders, County and the broadcast to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area.",
+        items.append(.init(skill: .asking, title: "Finding out more", note: missed.isEmpty ? "You used the finders, County and the broadcast to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area.",
                            points: asks.reduce(0) { $0 + (short && $1.1 == nil ? 6 : fade(minutes($1.1), 12, 60, 8)) }, outOf: 24))
         let ratio = l.plans.isEmpty ? 0 : l.plans.reduce(0) { $0 + min(1, $1.best > 0.001 ? $1.chance / $1.best : 1) } / Double(l.plans.count)
         let early = l.plans.isEmpty && (outcome == .safeAshore || outcome == .neverLaunched)
-        items.append(.init(title: "Search plans", note: early ? "The case closed before a search was needed." : l.plans.isEmpty ? "You never sent a search plan." : "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((ratio * 100).rounded()))% as good as the best one available at the time. \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water." + (l.refusals > 0 ? " The crew turned down \(l.refusals)." : ""),
+        items.append(.init(skill: .planning, title: "Search plans", note: early ? "The case closed before a search was needed." : l.plans.isEmpty ? "You never sent a search plan." : "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((ratio * 100).rounded()))% as good as the best one available at the time. \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water." + (l.refusals > 0 ? " The crew turned down \(l.refusals)." : ""),
                            points: early ? 36 : max(0, Int((36 * min(1, ratio / 0.9)).rounded()) - 3 * l.refusals), outOf: 36))
-        items.append(.init(title: "Keeping the search moving", note: l.idle < 600 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders.", points: fade(l.idle / 60, 8, 60, 10), outOf: 10))
+        items.append(.init(skill: .planning, title: "Keeping the search moving", note: l.idle < 600 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders.", points: fade(l.idle / 60, 8, 60, 10), outOf: 10))
         if let s = l.suspended {
             let pastWindow = s.hoursInWater > s.windowHours, thorough = s.unseen < 0.25
             let pts = pastWindow && thorough ? 10 : pastWindow || thorough ? 6 : 0
-            items.append(.init(title: "Knowing when to stop", note: "You stopped with \(Int(((1 - s.unseen) * 100).rounded()))% of the likely water searched, \(pastWindow ? "after" : "before") the published survival window closed." + (pts == 0 ? " There was still reason to keep looking." : ""), points: pts, outOf: 10))
+            items.append(.init(skill: .planning, title: "Knowing when to stop", note: "You stopped with \(Int(((1 - s.unseen) * 100).rounded()))% of the likely water searched, \(pastWindow ? "after" : "before") the published survival window closed." + (pts == 0 ? " There was still reason to keep looking." : ""), points: pts, outOf: 10))
         } else if let h = state.handover {
             // Only the choices count, never how the person was.
             let wait = h.asked.map { ($0 - h.found) / 60 }, late = max(0, ((h.picked ?? 0) - (h.best ?? 0)) / 60)
             let where_ = h.landing.map(\.name) ?? ""
-            items.append(.init(title: "Meeting the ambulance", note: wait == nil ? "You never called County, so the crew called for an ambulance from the dock." : "You called County \(Int(wait!.rounded())) minutes after they were aboard. " + (late < 3 ? "\(where_) was the quickest place to meet." : "Another harbor would have been about \(Int(late.rounded())) minutes quicker than \(where_)."),
+            items.append(.init(skill: .care, title: "Meeting the ambulance", note: wait == nil ? "You never called County, so the crew called for an ambulance from the dock." : "You called County \(Int(wait!.rounded())) minutes after they were aboard. " + (late < 3 ? "\(where_) was the quickest place to meet." : "Another harbor would have been about \(Int(late.rounded())) minutes quicker than \(where_)."),
                                points: wait == nil ? 0 : fade(wait, 4, 20, 5) + fade(late, 3, 20, 5), outOf: 10))
         } else {
-            items.append(.init(title: "Knowing when to stop", note: "You kept the case open until it was resolved.", points: 10, outOf: 10))
+            items.append(.init(skill: .planning, title: "Knowing when to stop", note: "You kept the case open until it was resolved.", points: 10, outOf: 10))
         }
         return Review(items: items)
     }

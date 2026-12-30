@@ -68,6 +68,22 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Meeting at Pentwater or Manistee, ambulance minutes, first aid and dock times, the order of the calls | `Handover.swift` | None found | Guess |
 | A sighting is called in with a bearing and yards, a quarter out at most | `Game.swift` | Boat Crew Seamanship Manual for the form. The error is not from a source | Guess |
 | The boat's number, 29500 | Radio lines | None found | Guess |
+| Engine dead: with nobody in distress, ask others for a tow first, wait about ten minutes, and send the station's own boat if nobody can come within about an hour or it may get worse. The wording of the broadcast | `Story.swift`, `StoryReview.swift`, `StoryScript.swift` | SAR Addendum M16130.2D, 4.1.5.3 | Yes |
+| Who tows at Ludington | No towing company or harbor tug was found based there. The nearest tow boat works from Muskegon ([Boating Industry](https://boatingindustry.com/?p=9568)). The sheriff's boat brought in a powerless 23-foot boat from two miles off ([Mason County Press, May 2024](https://www.masoncountypress.com/?p=89142)). Tugs come and go with barges ([April 2026](https://www.masoncountypress.com/?p=108668), [July 2026](https://www.masoncountypress.com/?p=112264)) | Same | Yes. That a visiting tug answers, how often, and how fast each arrives are guesses. Their names are invented |
+| Towing in a sea, and a line that can part | `Story.swift` | Boat Crew Seamanship Manual M16114.5C, chapter 17 | Yes for the care needed. Speeds and the chance of a break are guesses |
+| Drift of a raft, a sailboat, a power boat and a person | `CaseKind.swift` | SAR Addendum M16130.2D, table H-3 | Yes. Halving the cross slope is a guess |
+| How far off a boat or a helicopter sees each of them, and how weather cuts it | `CaseKind.swift` | SAR Addendum M16130.2D, tables H-10, H-15 and H-19 | Yes. The ice floe uses the raft for ten, a guess |
+| Helicopter: ready within 30 minutes, about 125 knots, hoists | `Story.swift` | SAR Addendum M16130.2D, B-0 and table 5-6 | Yes. Ten to twenty-five minutes to get away and four minutes a hoist are guesses |
+| Swept off the breakwater: cold water takes the strength to swim in 5 to 30 minutes | `Story.swift` | SAR Addendum M16130.2D, cold water notes. A real case: Ludington, November 28, 2020 ([Mason County Press](https://www.masoncountypress.com/?p=60076)) | Yes. How much a life ring adds is a guess |
+| Ice: a helicopter comes first, and a skiff goes only to a known place in waves of 2 feet or less | `Story.swift`, `StoryReview.swift` | SAR Addendum M16130.2D, 4.9. Sheriffs' airboats took people off in Saginaw Bay (2023) and on Lake Erie (2022) | Yes. Whether Mason County could send an airboat, its reach and its times are guesses |
+| Overdue: the first boat out searches along the route the missing boat planned, in a few long lanes out and back | `Game.swift` | SAR Addendum M16130.2D, H.5.1.2 and figure H-35 | Yes. The lane lengths tried are ours |
+| Ice drifts at about 2% of the wind | `CaseKind.swift` | Nansen's rule | From memory |
+| The Badger's timetable: May 14 to October 10, out at 9:00 AM, back at 7:00 PM, and in high summer out again at 8:45 PM and back at 6:30 AM | `Ferry.swift` | [ssbadger.com](https://ssbadger.com/schedule/), 2027 season | Yes. The few dates with other times are left out |
+| A small boat must not get in the way of a ship that can only pass inside the channel | `Ferry.swift` | [Inland Rule 9(b), 33 CFR 83.09](https://www.law.cornell.edu/cfr/text/33/83.09): a vessel under 20 meters "shall not impede the passage" of one that can safely navigate only inside the channel | Yes |
+| The Badger's dock position, speeds, notice before it moves, how long it will wait and in what wind | `Ferry.swift` | None found | Guess |
+| "Reach, throw, row, go" | `Lesson.swift` | [Michigan boating course](https://www.boat-ed.com/michigan/studyGuide/Reach-Throw-Row-or-Go/10102301_130051/) | Yes |
+| Squelch: where it opens, how much it cuts, and how loud its static is | `Knobs.swift` | None found | Guess |
+| An unrecorded call holds the radio at about 170 words a minute | `Script.swift` | None found | Guess |
 | Look of the waves, rocking and wake for each sea state | `Sea.swift` | Tuned by eye. Drawn for looks, not to the chart's scale | Guess |
 | Radio range | 1.23 × square root of height in feet, per antenna | Standard line-of-sight formula | No |
 

@@ -4,7 +4,7 @@ import XCTest
 final class CareerTests: XCTestCase {
     private func marks(_ share: Double, planning: Double? = nil) -> Marks {
         func p(_ of: Int, _ s: Double) -> Int { Int((Double(of) * s).rounded()) }
-        return Marks(Review(items: [.init(title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(title: "Finding out more", note: "", points: p(25, share), outOf: 25)]))
+        return Marks(Review(items: [.init(skill: .planning, title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(skill: .response, title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(skill: .asking, title: "Finding out more", note: "", points: p(25, share), outOf: 25)]))
     }
     func testRanksFollowTheLaw() {
         XCTAssertEqual(Rank.allCases.map(\.yearsBelow), [0, 1, 2, 3, 4, 4]); XCTAssertEqual(Rank.allCases.map(\.yearsBelow).reduce(0, +), 14)
