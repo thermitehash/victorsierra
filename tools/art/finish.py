@@ -1,10 +1,11 @@
 """Grade the renders like the approved pictures, clean sprite edges, and draw the app icon.
-Usage: finish.py RENDER_DIR CHART.jpg ART_DIR ICON.png"""
+Usage: finish.py RENDER_DIR CHART.jpg ART_DIR ICON.png. Pictures that were not rendered are left as they are."""
 import sys, os, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 src, chart, out, icon = sys.argv[1:5]; os.makedirs(out, exist_ok=True)
 for m, (k, s) in dict(day=(1.17, 1.16), night=(1.12, 1.04)).items():
-    for n in ('panel', 'boat', 'kayak', 'station', 'light'):
+    for n in ('panel', 'boat', 'kayak', 'station', 'light', 'marquette-light'):
+        if not os.path.exists(f'{src}/{n}-{m}.png'): continue
         im = Image.open(f'{src}/{n}-{m}.png').convert('RGBA'); a = np.asarray(im).astype(np.float32); c, al = a[..., :3], a[..., 3]
         l = c.mean(-1, keepdims=True); c = (l + (c - l) * s) * k; c = np.where(c > 205, 205 + 50 * (1 - np.exp(-(c - 205) / 50)), c)
         if n == 'panel': Image.fromarray(np.clip(c, 0, 255).astype('u1')).save(f'{out}/{n}-{m}.jpg', quality=92); continue
@@ -12,6 +13,7 @@ for m, (k, s) in dict(day=(1.17, 1.16), night=(1.12, 1.04)).items():
         yy, xx = np.mgrid[0:h, 0:w]; e = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)); f = np.tile(np.clip(e / (w * .12), 0, 1), (rows, cols))
         al = np.where(al > 235, al, np.clip((al - 5) * 1.02, 0, 255) * f)
         Image.fromarray(np.dstack([np.clip(c, 0, 255), al]).astype('u1')).quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(f'{out}/{n}-{m}.png')
+if not os.path.exists(f'{src}/boat-day.png'): sys.exit()
 # icon: the Victor Sierra pattern plotted on the chart, with the rescue boat on its last leg
 S = 2048; c = Image.open(chart).convert('RGB').crop((1500, 1500, 2300, 2300)).resize((S, S), Image.LANCZOS)
 c = Image.blend(c, Image.new('RGB', (S, S), '#efe5cd'), .45); d = ImageDraw.Draw(c, 'RGBA'); O = S / 2; R = S * .365; H = 330

@@ -40,17 +40,19 @@ enum Art {
     /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
     struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
     static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
-    static let light = [false: Image(uiImage: load("light-day", "png")), true: Image(uiImage: load("light-night", "png"))]
     static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
 }
 
 /// One coast's printed chart. `tools/chart/make_chart.py` draws the files. Ludington's have plain names, and every other coast's start with its own.
 struct Ground {
     let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], printed: CGSize, soundings: [Sounding]
+    /// The model of the coast's own lighthouse, by day and by night.
+    let light: [Bool: Image]
 
     static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
     @MainActor init(_ c: Coast.ID) {
         let p = Self.prefix(c), list: Names? = Self.read(p + "names")
+        light = [false: Image(uiImage: Art.load(p + "light-day", "png")), true: Image(uiImage: Art.load(p + "light-night", "png"))]
         printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
         chart = Image(uiImage: Art.load(p + "chart-0-0-0", "jpg")); water = Self.squares(p + "water-mask", printed)
         names = (list?.names ?? []).map { Art.Name(image: Image(uiImage: Art.load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }

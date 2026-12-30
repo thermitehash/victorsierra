@@ -1,5 +1,5 @@
 """Render the game's art layers from the approved A1 scene (Blender as a module, `pip install bpy`).
-Usage: VS_FONTS=dir/ python render.py {panel|boat|kayak|station|light} {day|night} OUT_DIR [samples]
+Usage: VS_FONTS=dir/ python render.py {panel|boat|kayak|station|light|marquette-light} {day|night} OUT_DIR [samples]
 The boat is drawn at 24 headings so its light and shadow stay right as it turns."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -79,3 +79,13 @@ else:
         for i in range(3): cyl(x, y, 4.6 - i * .45, .02 + i * .14, .14, lb if i == 1 else wall, 0, r2=4.15 - i * .45)
         cyl(x, y, 4.1, .44, .012, lb, 0); cyl(x, y, 2.2, .452, .06, mat('#e8cf8c', .4, emit=8 if night else .3), 0); cyl(x, y, 2.7, .512, .045, lb, 0, r2=.4)
         lights(); shot(name('light'), 260, 160, 340, 240, clear=True)
+    elif what == 'marquette-light':
+        # SOURCE: Marquette Harbor Light, a square red brick tower 40 feet tall with a white lantern, on a two-story dwelling (history.uscg.mil; Wikipedia).
+        # The gray roof and which side the tower stands on are guesses.
+        red = worn('#a5281f', .7, 0, .08, '#5a1c17', .25, scale=18); roof = worn('#4a4c4e', .75, 0, .1, dirtamt=.2); white = worn('#dedbd0', .65, 0, .05); x, y = cx, cy_; q = lambda a, b, z: (X(x + a), Y(y + b), z)
+        box(x - 15, y - 8, x + 3, y + 7, .015, .02, worn('#9a968c', .85), .003); box(x - 14, y - 7, x + 1, y + 6, .03, .20, red, .003); z = .23
+        mesh([q(-15, 7, z), q(2, 7, z), q(2, -8, z), q(-15, -8, z), q(-15, -.5, z + .09), q(2, -.5, z + .09)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], roof)
+        box(x - 10, y - 2, x - 7.4, y + .6, z + .05, .08, red, .002)
+        box(x - .5, y - 4.4, x + 7, y + 3.4, .03, .40, red, .003); box(x - 1.3, y - 5.2, x + 7.8, y + 4.2, .43, .018, white, .002); X0, Y0 = x + 3.25, y - .5
+        cyl(X0, Y0, 2.6, .448, .03, white, 0, verts=10); cyl(X0, Y0, 2.2, .478, .055, mat('#e8cf8c', .4, emit=8 if night else .3), 0, verts=10); cyl(X0, Y0, 2.8, .533, .045, white, 0, verts=10, r2=.4)
+        lights(); shot(name('marquette-light'), 260, 160, 340, 240, clear=True)

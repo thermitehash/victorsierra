@@ -264,14 +264,15 @@ struct Plot {
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
         // Lettering keeps clear of the pieces standing on the chart.
-        func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
+        func block(at q: CGPoint, _ w: CGFloat, _ h: CGFloat) { taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
+        func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
         // and of the printed names.
         let corner = view.point(SeaChart.now.corner, s)
         var names: [CGRect] = []
         for n in Art.names where n.zoom <= view.zoom { names.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
         taken += names
-        block(stationSpot, 56, 44); block(g.kayak.position, 30, 30)
+        block(at: stationSpot(s), 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
@@ -317,7 +318,7 @@ struct Plot {
     /// at the edge nearest it. Returns the space they take.
     private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)], _ names: [CGRect]) -> [CGRect] {
         guard !list.isEmpty else { return [] }
-        let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
+        let q = stationSpot(s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
         let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, isOff = q.x < 0 || q.x > s.width
         // With the station off the side, the boxes go to the top corner, clear of the plan.
         var foot = isOff ? top + CGFloat(list.count) * step : min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
@@ -347,13 +348,20 @@ struct Plot {
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
-    private var stationSpot: Vec { Place.station + (Coast.now.id == .ludington ? Vec(1100, 60) : Vec(-900, 500)) }       // inland, clear of the town's name
+    /// Beside its printed light, where the model hides neither the mark nor the water: seaward at Ludington, on the rocks at Marquette.
+    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) : Vec(-120, 40)), s) }
+    /// Inland, clear of the town's name. Marquette's station is close to its lighthouse, so far out it steps aside to keep both in sight.
+    private func stationSpot(_ s: CGSize) -> CGPoint {
+        guard Coast.now.id == .marquette else { return view.point(Place.station + Vec(1100, 60), s) }
+        let q = view.point(Place.station + Vec(-900, 500), s), l = lightSpot(s)
+        return CGPoint(x: min(q.x, l.x - 26), y: min(q.y, l.y - 14))
+    }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
         // Far out there is no room for the models, so only the printed marks stay.
         c.drawLayer { l in
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            for (i, p) in [(Art.light[night]!, Place.farLight + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+            for (i, q) in [(Art.ground.light[night]!, lightSpot(s)), (Art.station[night]!, stationSpot(s))] { l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
         }
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
