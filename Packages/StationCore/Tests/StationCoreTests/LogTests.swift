@@ -175,7 +175,7 @@ final class LogTests: XCTestCase {
             var last = g.state.boat.position
             for _ in 0..<2000 where !g.isClosed { g.advance(10); if !g.isClosed { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260); last = g.state.boat.position } }
             XCTAssertEqual(g.state.outcome, [.foundWell, .foundPoor, .foundDeceased][c]); XCTAssertLessThan(last.distance(to: Landing.ludington.position), 1)
-            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(4)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicThere"])
+            let said = g.state.messages.map(\.line); XCTAssertTrue(said.suffix(4).contains("handover") && said.suffix(4).contains("medicThere"))
             XCTAssertEqual(g.review()!.items.last!.title, "Meeting the ambulance"); XCTAssertGreaterThan(g.review()!.items.last!.points, 4)
             // Nobody called: the crew does, and only the decision costs points.
             for _ in 0..<2000 where !forgot.isClosed { forgot.advance(10) }

@@ -116,7 +116,9 @@ extension Game {
         if asked { p += 2 } else { text += " You didn't ask how they were." }
         if isHurt { if story.sail?.choice == "hoist" { p += 4; text += " One of them was hurt, and the hoist saved hours." } else { p += 1; text += " One of them was hurt. The aircraft was overhead and could have saved hours." } }
         else { p += story.sail?.choice == "hoist" ? 2 : 4; text += story.sail?.choice == "hoist" ? " Neither was hurt, so a tow would have saved the boat too." : "" }
-        return (text, min(12, p))
+        // SOURCE: SAR Unit Operations, COMDTINST 16101.13, 2.4.1 and 5.3.1: a unit in contact stays until relieved, and marks the spot.
+        if story.sail?.choice == "release" { p -= 4; text += " You released the aircraft before anyone was alongside. It normally stays until it is relieved." }
+        return (text, min(12, max(0, p)))
     }
 }
 

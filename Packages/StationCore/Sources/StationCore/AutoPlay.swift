@@ -38,7 +38,7 @@ public enum AutoPlay {
             if g.state.boat.phase == .standingBy, g.state.boat.route.isEmpty, g.state.plan == nil, g.available(.search).allowed, g.state.kind != .disabled {
                 if let s = g.suggestion() { g.order(s.plan) } else { g.perform(.recall) }
             }
-            if g.searched > 0.92, g.clock > g.state.opened + 5 * 3600 || g.clock > g.state.opened + 14 * 3600 { g.perform(.suspend) }
+            if g.searched > 0.92 && g.clock > g.state.opened + 5 * 3600 || g.clock > g.state.opened + 14 * 3600 { g.perform(.suspend) }
         }
         return Result(outcome: g.state.outcome ?? .suspended, minutes: (g.clock - g.state.opened) / 60, plans: g.state.log.plans.count, searched: g.searched, score: g.review()?.score ?? 0, firstChance: g.state.log.plans.first?.chance ?? 0)
     }
