@@ -116,3 +116,5 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Marquette breakwaters | They end at their lights. The shore ends and the bend are read off the grid | Coast Pilot 6 for the lights | Shape is a guess |
 | Marquette wind | Hourly, harbor gauge, 52 real weeks from May to October | NOAA Integrated Surface Database, station 997262 | Yes |
 | Marquette visibility | Middle value of the daytime hours at Sawyer airport, about 20 km inland and 190 m above the lake | Same database, station 726284 | Lake fog may differ |
+| Marquette launch sites, radio towers, nearby hill | McCarty's Cove, the beach by Presque Isle Park, Little Presque Isle, Sugarloaf Mountain | `Coast.swift`. Positions read off the grid, towers invented | Guess |
+| Lake Superior water temperature by month, and open water by wind direction | 2 to 15.5 °C | `Coast.swift`. To be replaced with NOAA CoastWatch figures | Guess |

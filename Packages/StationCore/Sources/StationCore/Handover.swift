@@ -9,7 +9,7 @@ public enum Landing: Int, Codable, CaseIterable, Sendable {
     /// The way it is said on the radio.
     var spoken: String { Script.lists["landing"]![rawValue] }
     /// The harbor entrance, in water deep enough for the boat.
-    public var position: Vec { [Place.harborEntrance, Place.c.position(latitude: 43.7822, longitude: -86.4475), Place.c.position(latitude: 44.2516, longitude: -86.3510)][rawValue] }
+    public var position: Vec { Coast.now.landings[rawValue] }
     /// From County's call until it is at the dock.
     var ambulanceMinutes: Double { 5 + driveMinutes }
     /// By the roads in `Roads`, at an ordinary speed for each class of road.

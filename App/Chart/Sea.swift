@@ -87,7 +87,7 @@ private struct OpenWater: View, Equatable {
     let view: Viewport, size: CGSize, full: CGSize
     var body: some View {
         Canvas { c, _ in
-            let o = view.point(SeaChart.ludington.corner, size)
+            let o = view.point(SeaChart.now.corner, size)
             let window = CGRect(origin: .zero, size: full), z = view.zoom
             for w in Art.water { let q = CGRect(x: o.x + w.at.minX * z, y: o.y + w.at.minY * z, width: w.at.width * z, height: w.at.height * z); if q.intersects(window) { c.draw(w.image, in: q) } }
         }

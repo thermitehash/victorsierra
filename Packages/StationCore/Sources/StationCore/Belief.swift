@@ -44,7 +44,7 @@ struct Belief {
     /// `sweeps` is every ten seconds of searching so far.
     static func build(kayak: Vec, found: Double, now: Double, weather: Weather, evidence: [Evidence], sweeps: [Sweep], others: [[Sweep]] = [], seed: UInt64) -> Belief {
         var r = SeededRandom(seed: seed), b = Belief()
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
         var early = found - 5 * 3600, late = found - 600, jacket: Bool? = nil
         for e in evidence {
             switch e {
@@ -116,7 +116,7 @@ struct Belief {
 
     /// `sweeps` holds one list for each boat.
     mutating func step(from t: Double, to next: Double, weather: Weather, sweeps: [[Sweep]]) {
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
         var before = 0.0, after = 0.0
         let boats = sweeps.compactMap { s in s.first.map { (first: $0.position, far: 6 * (s.map(\.width).max()! / Spotting.shape) + 900, sweeps: s) } }
         for i in guesses.indices {
@@ -167,7 +167,7 @@ struct Belief {
         var sums: [Double] = [], total = 0.0
         for g in from { let d = g.position.distance(to: p) / wide; total += g.weight * max(exp(-d * d / 2), 1e-6); sums.append(total) }
         guard total > 0 else { return }
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
         guesses = (0..<guesses.count).map { _ in
             let u = r.unit() * total; var low = 0, high = sums.count - 1
             while low < high { let m = (low + high) / 2; if sums[m] < u { low = m + 1 } else { high = m } }

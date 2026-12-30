@@ -129,6 +129,8 @@ public struct GameState: Codable, Equatable {
     var story: Story?
     /// The car ferry's calls. Optional so older saves still open.
     var ferry: FerryLog?
+    /// Missing means Ludington.
+    var coast: Coast.ID?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
     /// One of the boats has the paddler.
@@ -168,7 +170,8 @@ public final class Game {
 
     // MARK: Starting and loading
 
-    public init(seed: UInt64, edition: Edition, isFirst: Bool = false, kind: CaseKind = .kayak, weather given: Weather? = nil) {
+    public init(seed: UInt64, edition: Edition, isFirst: Bool = false, kind: CaseKind = .kayak, weather given: Weather? = nil, coast: Coast.ID = .ludington) {
+        Coast.now = .byID(coast)
         var r = SeededRandom(seed: seed)
         if kind != .kayak {
             let s = Story.generate(kind, &r)
@@ -180,6 +183,7 @@ public final class Game {
         while truth == nil { weather = given ?? Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
         let t = (truth!.kayakFound / 60).rounded() * 60
         state = GameState(seed: seed, edition: edition, isFirst: isFirst, weather: weather, clock: t, opened: t, truth: truth!, random: r)
+        state.coast = coast == .ludington ? nil : coast
         belief = Belief.build(kayak: truth!.kayakPosition, found: truth!.kayakFound, now: t, weather: weather, evidence: [], sweeps: [], seed: seed)
         state.boat.position = Place.station
         let id = say("report", place(truth!.kayakPosition))
@@ -188,6 +192,7 @@ public final class Game {
         if edition != .kayak { scheduleRadioEvents() }
     }
     public init(state: GameState) {
+        Coast.now = .byID(state.coast ?? .ludington)
         self.state = state
         self.state.messages = state.messages.map { $0.refreshed() }
         self.state.clean = state.clean.mapValues { $0.refreshed() }
@@ -342,7 +347,7 @@ public final class Game {
 
     /// The newer cases: the path of whatever was adrift, until somebody reached it. The second line is the raft's.
     private func revealedStory(_ end: Double) -> (separation: Vec, separated: Double, track: [Vec], final: Vec, kayakTrack: [Vec])? {
-        let t = state.truth, s = story, chart = SeaChart.ludington
+        let t = state.truth, s = story, chart = SeaChart.now
         guard s.harbor == nil else { return nil }
         let begin = min(t.separated, end)
         /// Follows the drift, and stops where it reaches the shore.
@@ -370,6 +375,7 @@ public final class Game {
     @discardableResult
     public func advance(_ seconds: Double) -> Bool {
         guard !isClosed else { return false }
+        Coast.now = .byID(state.coast ?? .ludington)
         let calls = state.calls, end = state.clock + seconds
         while state.clock < end, !isClosed {
             // Whole ticks keep a case identical however fast it is played.
@@ -387,7 +393,7 @@ public final class Game {
         // The person
         if state.truth.fate == .inWater, state.truth.ashoreAt == nil, state.handover == nil, t > state.truth.separated, state.story?.isSecured != true, state.story?.found == nil || state.story?.target != .person {
             let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t)
-            if SeaChart.ludington.isWater(n) { state.truth.position = n } else {
+            if SeaChart.now.isWater(n) { state.truth.position = n } else {
                 state.truth.ashoreAt = t
                 if state.story != nil { storyAshore() } else
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
@@ -768,7 +774,7 @@ public final class Game {
     /// Why the crew would turn a plan down, or nil if they will take it.
     public func objection(to p: SearchPlan) -> String? { objectionLine(p).map { id, v in Script.pieces(id, v).1.map(\.text).joined() } }
     private func objectionLine(_ p: SearchPlan) -> (String, [String: String])? {
-        let pts = groundTrack(p).points, c = SeaChart.ludington
+        let pts = groundTrack(p).points, c = SeaChart.now
         for (a, b) in zip(pts, pts.dropFirst()) where !c.isClear(from: a, to: b) { return ("refuseShoal", [:]) }
         guard Router.route(from: origin, to: pts[0]) != nil else { return ("refuseShoal", [:]) }
         let e = timing(p)
@@ -962,7 +968,7 @@ public final class Game {
             say("safe"); close(state.story != nil && state.truth.exhaustion < state.clock ? .foundPoor : .safeAshore)
         case .wasHome: say("wasHome"); close(.neverLaunched)
         case .sighted:
-            let marks = [Place.harborEntrance, Place.bigSablePoint], i = marks[0].distance(to: t.seenPoint) < marks[1].distance(to: t.seenPoint) ? 0 : 1
+            let marks = [Place.harborEntrance, Place.farLight], i = marks[0].distance(to: t.seenPoint) < marks[1].distance(to: t.seenPoint) ? 0 : 1
             let miles = min(max((marks[i].distance(to: t.seenPoint) / Unit.nm).rounded(), 2), 20), d = Int((marks[i].bearing(to: t.seenPoint) / 45).rounded()) % 8
             let at = (t.seenTime / 600).rounded() * 600
             say("sighted", ["time": Clock.text(at), "miles": String(Int(miles)), "direction": r["direction"]![d], "mark": r["mark"]![i]])
@@ -1008,7 +1014,7 @@ public final class Game {
             let id = say("counting"); takeBearings(q, long: true)
             ask(id, (canTalkMore ? [Reply(label: "Ask what they can see", line: "askSee", effect: .askView)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         case .see:
-            let light = t.position.distance(to: Place.bigSablePoint) < 7 * Unit.nm, shore = SeaChart.ludington.depth(t.position + Vec(2500, 0)) == 0
+            let light = t.position.distance(to: Place.farLight) < 7 * Unit.nm, shore = Coast.now.id == .ludington ? SeaChart.now.depth(t.position + Vec(2500, 0)) == 0 : SeaChart.now.toLand(t.position) < 2500
             let id = say("see", ["view": Script.lists["view"]![shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
             ask(id, (canTalkMore ? [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         default: break
@@ -1092,7 +1098,7 @@ public enum Clock {
             var parts = Int((v * 60 * Double(k)).rounded()); let d = parts / (60 * k); parts %= 60 * k
             return String(format: "%0\(width)d %02d.%0\(places)d", d, parts / k, parts % k)
         }
-        let c = SeaChart.ludington.coordinate(p)
+        let c = SeaChart.now.coordinate(p)
         return (f(c.latitude, 2), f(-c.longitude, 3))
     }
 }

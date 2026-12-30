@@ -66,7 +66,7 @@ extension Game {
             return BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
                             source: ([.airboat, .iceTeam].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
         case .kayak where state.story != nil:
-            guard !isClosed, SeaChart.ludington.contains(kayak.position) else { return nil }
+            guard !isClosed, SeaChart.now.contains(kayak.position) else { return nil }
             let what = switch state.kind ?? .kayak {
             case .disabled: "Motorboat with a dead engine"
             case .breakwater: "Someone swept off by a wave"

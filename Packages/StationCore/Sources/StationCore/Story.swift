@@ -154,7 +154,7 @@ extension Story {
         let w = weather(&r, month: r.pick([5, 6, 7, 8, 9, 9, 10]), visibility: r.pick([10, 8, 6])) { _ in wind } from: { _ in from }
         guard (2...4.6).contains(w.seasFeet(open)), w.seasFeet(open + 5 * 3600) < 5.2 else { return nil }
         // They know roughly where they are: miles and a direction from something ashore.
-        let mark = r.pick([Place.harborEntrance, Place.bigSablePoint]), miles = Double(Int(r.uniform(6, 13.99))), way = Double(r.pick([5, 6, 6, 7])) * 45
+        let mark = r.pick([Place.harborEntrance, Place.farLight]), miles = Double(Int(r.uniform(6, 13.99))), way = Double(r.pick([5, 6, 6, 7])) * 45
         let said = mark + Vec.polar(way, miles * Unit.nm), p = mark + Vec.polar(way + r.gaussian(0, 9), miles * Unit.nm + r.gaussian(0, 1300))
         guard c.startsCases(p), c.startsCases(said), c.depth(p) > 15, c.shoreX(p.y) - p.x > 7000, Router.route(from: Place.harborEntrance, to: p) != nil else { return nil }
         let sinks = open + r.uniform(5, 16) * 60, jacket = r.chance(0.5)

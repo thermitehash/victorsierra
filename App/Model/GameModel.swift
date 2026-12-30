@@ -279,7 +279,7 @@ final class GameModel {
         guard let g = game else { return nil }
         let boat = g.state.boat, near = g.state.kind == .breakwater
         // An overdue boat's last known place is across the lake, off this chart. Until it is seen, look at where it could be.
-        let kayak = SeaChart.ludington.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
+        let kayak = SeaChart.now.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
         switch f {
         case .kayak:
             if !g.expectedRoute.isEmpty { return places(.search) }
@@ -392,7 +392,7 @@ final class GameModel {
     /// Turns the plan so its first leg points this way.
     func turn(to heading: Double) { guard var p = draft else { return }; p.heading = normalizedDegrees(heading.rounded()); draft = p }
     /// Places a plan can be centered on, all known to the station.
-    var snapPoints: [Vec] { game.map { g in [SeaChart.ludington.contains(g.kayak.position) ? g.kayak.position : nil, g.datum, g.lastSeen?.position].compactMap { $0 } + g.contacts.map(\.position) } ?? [] }
+    var snapPoints: [Vec] { game.map { g in [SeaChart.now.contains(g.kayak.position) ? g.kayak.position : nil, g.datum, g.lastSeen?.position].compactMap { $0 } + g.contacts.map(\.position) } ?? [] }
     /// Moves the plan, catching on a known place within reach. True when it catches on one it was not on before.
     @discardableResult
     func movePlan(to p: Vec, reach: Double = 0) -> Bool {

@@ -75,14 +75,15 @@ extension Game {
     /// Where the patrol looks: two lanes along the beach, or a square around where the kayak was found. Harbor One
     /// keeps to the beaches beside the harbor. Only water deep enough for it.
     func patrolPath(nearKayak: Bool, _ o: Patrol.Owner = .sheriff) -> [Vec] {
-        let c = SeaChart.ludington
+        let c = SeaChart.now, isStraight = Coast.now.id == .ludington
         var want: [Vec] = []
         if nearKayak {
             let gap = max(Spotting.sweepWidth(state.weather, state.clock, lifeJacket: 0.5), 0.1 * Unit.nm)
             want = SearchPlan(kind: .expandingSquare, center: .zero, reference: state.clock, heading: driftHeading, spacing: gap, width: 2 * Unit.nm).path.map { kayak.position + $0 }
         } else {
             let middle = o == .city ? Place.harborEntrance : datum ?? kayak.position, half = o == .city ? 4 : 6      // each step is 700 m
-            for (offshore, way) in [(350.0, 1.0), (800, -1)] {
+            if !isStraight { for (off, isBack) in [(350.0, false), (800, true)] { let l = lane(beside: middle, off, half); want += isBack ? l.reversed() : l } }
+            for (offshore, way) in [(350.0, 1.0), (800, -1)] where isStraight {
                 for k in -half...half {
                     var q = Vec(middle.x, middle.y + Double(k) * way * 700)
                     while c.isWater(q), q.x < middle.x + 40_000 { q.x += 50 }
@@ -93,6 +94,18 @@ extension Game {
         var path: [Vec] = []
         for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(Place.harborEntrance), let r = Router.route(from: last, to: q) { path += r } }
         return path
+    }
+
+    /// Points 700 m apart that follow a bending shore, this far off it.
+    private func lane(beside p: Vec, _ off: Double, _ half: Int) -> [Vec] {
+        let c = SeaChart.now
+        func settle(_ q: Vec) -> Vec { var q = q; for _ in 0..<12 { q += Vec.polar(c.offshore(q), min(max(off - c.toLand(q), -1500), 1500)) }; return q }
+        func walk(_ side: Double) -> [Vec] {
+            var q = settle(p), out: [Vec] = []
+            for _ in 0..<half { for _ in 0..<7 { q = q + Vec.polar(c.offshore(q) + side, 100); q += Vec.polar(c.offshore(q), min(max(off - c.toLand(q), -100), 100)) }; out.append(q) }
+            return out
+        }
+        return walk(-90).reversed() + [settle(p)] + walk(90)
     }
 
     func movePatrol(_ dt: Double, _ o: Patrol.Owner) {

@@ -78,7 +78,7 @@ struct Viewport: Equatable {
     }
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
-        let c = SeaChart.ludington
+        let c = SeaChart.now
         zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), Self.closest)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
         center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
@@ -229,7 +229,7 @@ struct ChartView: View {
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }
         let k = Clock.coordinate(g.kayak.position), isKayak = (g.state.kind ?? .kayak) == .kayak, l = g.sceneLabel
-        var s = isKayak ? "Kayak found at \(k.0) north, \(k.1) west. " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.ludington.contains(g.kayak.position) ? ", \(k.0) north, \(k.1) west. " : ". ")
+        var s = isKayak ? "Kayak found at \(k.0) north, \(k.1) west. " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.now.contains(g.kayak.position) ? ", \(k.0) north, \(k.1) west. " : ". ")
         if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }

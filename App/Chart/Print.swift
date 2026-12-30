@@ -9,7 +9,7 @@ struct Print: View {
 
     var body: some View {
         Canvas { c, _ in
-            let corner = view.point(SeaChart.ludington.corner, size), window = CGRect(origin: .zero, size: full).insetBy(dx: -20, dy: -20)
+            let corner = view.point(SeaChart.now.corner, size), window = CGRect(origin: .zero, size: full).insetBy(dx: -20, dy: -20)
             func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: corner.x + x * view.zoom, y: corner.y + y * view.zoom) }
             func number(_ t: String, _ size: CGFloat) -> GraphicsContext.ResolvedText { c.resolve(Text(t).font(.printed(size)).foregroundColor(Ink.print)) }
 
@@ -54,10 +54,10 @@ struct Print: View {
     private struct Mark { let at: Vec, text: String, minute: Int }
     private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
     private static let latitudes: [Mark] = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
+        Mark(at: SeaChart.now.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
     }
     private static let longitudes: [Mark] = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
+        Mark(at: SeaChart.now.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
     }
 }
 

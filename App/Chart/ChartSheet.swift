@@ -39,7 +39,7 @@ struct Paper: View {
 
     var body: some View {
         let need = Tile.needed(view, size, full), level = need.first?.level ?? 0
-        let o = view.point(SeaChart.ludington.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
+        let o = view.point(SeaChart.now.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
         func place(_ r: CGRect) -> CGRect { CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z) }
         let shown = tiles.ready.filter { $0.key.level <= level && place($0.key.rect).intersects(window) }.sorted { $0.key.level < $1.key.level }
         // Pictures that only move, not a canvas: following a boat slides the chart many times a second, and a canvas repaints it all.
@@ -71,7 +71,7 @@ struct Tile: Hashable, Sendable {
     }
     @MainActor private static func tiles(_ level: Int, _ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
         guard let a = across[level] else { return [] }
-        let o = v.point(SeaChart.ludington.corner, size), k = a * v.zoom
+        let o = v.point(SeaChart.now.corner, size), k = a * v.zoom
         let last = (Int((Art.printed.width / a).rounded(.up)) - 1, Int((Art.printed.height / a).rounded(.up)) - 1)
         func span(_ from: Double, _ to: Double, _ last: Int) -> [Int] { let i = max(Int((from / k).rounded(.down)), 0), j = min(Int((to / k).rounded(.down)), last); return i <= j ? Array(i...j) : [] }
         let rows = span(-o.y, full.height - o.y, last.1)

@@ -322,7 +322,7 @@ struct Planner: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
-                        if SeaChart.ludington.contains(g.kayak.position) { word("On \(g.sceneName)", "center-kayak") { model.movePlan(to: g.kayak.position) } }
+                        if SeaChart.now.contains(g.kayak.position) { word("On \(g.sceneName)", "center-kayak") { model.movePlan(to: g.kayak.position) } }
                         if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
                         if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
                         Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")

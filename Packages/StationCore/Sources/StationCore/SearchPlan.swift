@@ -83,12 +83,20 @@ public struct SearchPlan: Codable, Equatable, Sendable {
 /// How the boat gets somewhere without crossing land.
 enum Router {
     static func route(from a: Vec, to b: Vec) -> [Vec]? {
-        let c = SeaChart.ludington
+        let c = SeaChart.now
         if c.isClear(from: a, to: b) { return [b] }
-        let v = [Place.harborEntrance, Place.offBigSable]
+        let v = Coast.now.waypoints
         for p in v where c.isClear(from: a, to: p) && c.isClear(from: p, to: b) { return [p, b] }
-        if c.isClear(from: a, to: v[0]), c.isClear(from: v[1], to: b) { return [v[0], v[1], b] }
-        if c.isClear(from: a, to: v[1]), c.isClear(from: v[0], to: b) { return [v[1], v[0], b] }
+        // Longer ways round, with the fewest turns first.
+        let near = v.indices.filter { c.isClear(from: a, to: v[$0]) }, ends = Set(v.indices.filter { c.isClear(from: v[$0], to: b) })
+        var ways = near.map { [$0] }
+        while let w = ways.first {
+            ways.removeFirst()
+            for i in v.indices where !w.contains(i) && Coast.now.joined[w.last!][i] {
+                if ends.contains(i) { return (w + [i]).map { v[$0] } + [b] }
+                ways.append(w + [i])
+            }
+        }
         return nil
     }
     static func length(from a: Vec, _ r: [Vec]) -> Double { zip([a] + r, r).reduce(0) { $0 + $1.0.distance(to: $1.1) } }

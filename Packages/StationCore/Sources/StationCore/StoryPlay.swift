@@ -13,7 +13,7 @@ extension Game {
         case .disabled: offer(say("dzReport", place(state.truth.kayakPosition).merging([:]) { a, _ in a }))
         case .breakwater: offer(say("bwReport"))
         case .sinking:
-            let k = story.known[0], marks = [Place.harborEntrance, Place.bigSablePoint]
+            let k = story.known[0], marks = [Place.harborEntrance, Place.farLight]
             // The report was made as miles and a direction from one of the two marks.
             let i = marks.indices.min { off(k.position, marks[$0]) < off(k.position, marks[$1]) }!, d = marks[i].distance(to: k.position) / Unit.nm
             offer(say("skMayday", ["miles": String(Int(d.rounded())), "direction": Script.lists["direction"]![Int((marks[i].bearing(to: k.position) / 45).rounded()) % 8], "mark": Script.lists["mark"]![i]]))

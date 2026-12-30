@@ -107,7 +107,7 @@ struct Plot {
         // Nobody adrift is on land, so the shading stops at the shore.
         var lake = Path(), y: CGFloat = 0; lake.move(to: CGPoint(x: -10, y: -10))
         while y <= s.height + 6 {
-            let north: Double = view.position(CGPoint(x: 0, y: y), s).y, edge: Double = SeaChart.ludington.shore(beside: north)
+            let north: Double = view.position(CGPoint(x: 0, y: y), s).y, edge: Double = SeaChart.now.shore(beside: north)
             lake.addLine(to: CGPoint(x: view.point(Vec(edge, north), s).x, y: y)); y += 3
         }
         lake.addLine(to: CGPoint(x: -10, y: s.height + 10)); lake.closeSubpath()
@@ -251,7 +251,7 @@ struct Plot {
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { let q = view.point(p, s); taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 165))        // the keys on the glass
         // and of the printed names.
-        let corner = view.point(SeaChart.ludington.corner, s)
+        let corner = view.point(SeaChart.now.corner, s)
         for n in Art.names where n.zoom <= view.zoom { taken.append(CGRect(x: corner.x + n.at.x * view.zoom - n.anchor.x, y: corner.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height)) }
         block(stationSpot, 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
@@ -324,7 +324,7 @@ struct Plot {
         // Far out there is no room for the models, so only the printed marks stay.
         c.drawLayer { l in
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+            for (i, p) in [(Art.light[night]!, Place.farLight + Vec(150, -80)), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
         }
         guard let g = model.game else { return }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
@@ -364,7 +364,7 @@ struct Plot {
         if sym > 0 {
             c.drawLayer { l in
                 l.opacity = sym
-                if SeaChart.ludington.contains(g.kayak.position) { l.eventMark(at: empty) }
+                if SeaChart.now.contains(g.kayak.position) { l.eventMark(at: empty) }
                 if let f = g.finder { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
                 for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
                 if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }

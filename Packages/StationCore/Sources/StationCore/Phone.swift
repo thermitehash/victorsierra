@@ -19,7 +19,8 @@ public struct PhoneArea: Equatable, Sendable {
 
 extension Game {
     private static let radii = [46.0, 274, 805, 3219], spans = [15.0, 30, 45, 60, 90, 120, 180, 240, 330]
-    private static let masts = [Place.southTower, Place.northTower], faces = [315.0, 225]
+    private static var masts: [Vec] { Coast.now.towers }
+    private static let faces = [315.0, 225]
 
     /// Where the phone has been placed, for the chart.
     public var phoneAreas: [PhoneArea] {
