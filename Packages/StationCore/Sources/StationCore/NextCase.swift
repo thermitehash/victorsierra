@@ -5,7 +5,7 @@ import Foundation
 /// Heather, December 30: "Should only play once. But have to replay if you fail until you pass sorted by difficulty"
 public enum NextCase {
     /// Passing means mostly sound decisions. It never looks at how the case turned out.
-    public static func isPassed(_ score: Int) -> Bool { score >= Review.soundEnough }
+    public static func isPassed(_ score: Int) -> Bool { score >= ServiceRecord.passScore }
 
     /// The easiest kind that isn't passed yet, or nil when all of them are. A kind passed in any earlier build stays passed.
     public static func kind(past: [(kind: CaseKind, score: Int)]) -> CaseKind? {
