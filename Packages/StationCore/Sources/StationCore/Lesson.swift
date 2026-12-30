@@ -15,6 +15,9 @@ public struct Lesson: Identifiable, Sendable {
     /// The same idea with this case's numbers, written but not spoken. It uses only what the player can already see.
     let here: @Sendable (Game, SearchPlan?) -> String?
 
+    /// Written for build 10 and not recorded yet. Some of the steps are the same words as an older lesson, which are.
+    var isUnvoiced: Bool { ["markings-other", "start-other", "tow", "throw", "sinking", "overdue", "ice"].contains(id) }
+
     /// One step as something the radio's speaker can say.
     public func message(_ step: Int) -> Message {
         Message(id: -1 - step, time: 0, speaker: .instructor, line: "lesson", pieces: [Piece(kind: .words, text: steps[step])], quality: 1, lost: [])

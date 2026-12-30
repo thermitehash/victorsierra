@@ -53,4 +53,13 @@ final class ScreensTests: XCTestCase {
             }
         }
     }
+    /// A call with no recording still takes the time it would take to say, and every word of it comes up in order.
+    func testACallWithNoRecordingScrollsAtThePaceOfSpeech() {
+        for k in CaseKind.allCases where k != .kayak {
+            let m = Game(seed: 6, edition: .phone, kind: k).state.messages[0], words = m.words(clips: m.silentClips), length = Double(m.silentLength) / RadioSound.sampleRate
+            XCTAssertEqual(words.map(\.start), words.map(\.start).sorted()); XCTAssertGreaterThan(words.last!.start, words[0].start + 2)
+            XCTAssertLessThan(words.last!.start, length); XCTAssertLessThan(length, 45, m.text); XCTAssertGreaterThan(length, 5)
+        }
+        XCTAssertFalse(Script.awaitingVoice.isEmpty); XCTAssertFalse(Script.awaitingVoice.contains(Script.recordings[0].name))
+    }
 }

@@ -149,7 +149,7 @@ final class AppTests: XCTestCase {
     }
     func testEveryRecordingIsPresentAndReadable() throws {
         try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
-        for r in Script.recordings { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
+        for r in Script.recordings where !Script.awaitingVoice.contains(r.name) { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
     }
     func testAKnobShowsItsSettingAndPutsItAway() async throws {
         let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }

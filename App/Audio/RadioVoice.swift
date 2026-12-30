@@ -155,8 +155,11 @@ final class RadioVoice {
         let level = squelch, load = load
         onChange(m)
         Task.detached(priority: .userInitiated) {
-            let clips = Self.clips(for: m, load: load), samples = clips.map { Self.sound(for: m, clips: $0, squelch: level) }
-            let words = m.words(clips: (clips ?? []).map { $0.map(\.count) })
+            let clips = Self.clips(for: m, load: load)
+            // A call with no recording yet holds the radio for as long as it would take to say, and its words come up in silence.
+            let isSilent = clips == nil && Script.recordings.first.flatMap { load($0.name) } != nil
+            let samples = clips.map { Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
+            let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []))
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
                 guard let samples, self.start(), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }

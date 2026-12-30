@@ -683,6 +683,11 @@ extension Game {
         if state.boat.phase == .assisting {
             // The crew won't sit there while it gets worse.
             if story.choice == nil, w.windKnots(t) > Tuning.boatWindLimitKnots || seas > 5 { state.prompt = nil; say("offNow"); story.choice = .init(isTow: false, landing: .ludington, at: t); state.boat.until = t + Tuning.takeOffMinutes * 60; story.used.append("crewChose") }
+            if story.choice == nil, let found = story.found {
+                // Another call can push the question off the screen. It comes back, and after three quarters of an hour the crew settles it.
+                if t > found + 45 * 60 { state.prompt = nil; say("towNow"); story.choice = .init(isTow: true, landing: .ludington, at: t); state.boat.until = t + Tuning.towRigMinutes * 60; story.used.append("crewChose") }
+                else if state.prompt == nil, let m = state.messages.last(where: { $0.line == "dzAlongside" || $0.line == "odAlongside" }) { askTow(m.id) }
+            }
             guard t >= state.boat.until, let c = story.choice else { return }
             state.boat.phase = .towing; state.boat.route = Router.route(from: state.boat.position, to: c.landing.position) ?? [c.landing.position]
             say(c.isTow ? "towStarted" : "offDone", c.isTow ? [:] : ["count": String(story.people)]); return

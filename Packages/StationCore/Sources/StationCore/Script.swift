@@ -299,14 +299,21 @@ public enum Script {
         case .time: return timeWords(speaker, piece.text).map { clipName(speaker, $0) }
         }
     }
+    /// Lines written for build 10 that wait for voices. Until they are recorded, the game shows them as text.
+    /// To record them, empty this and run the voice tool.
+    public static let awaitingVoice: Set<String> = {
+        let new = Set((storyLines + ferryLines).map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        return Set(recordings.map(\.name)).subtracting(old.map(\.name))
+    }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
-    public static var recordings: [(name: String, speaker: Speaker, words: String)] {
+    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, steps: Lesson.all.flatMap(\.steps)) }
+    private static func names(of lines: [Line], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
         var seen = Set<String>(), out: [(String, Speaker, String)] = []
         func add(_ s: Speaker, _ words: String) {
             let n = clipName(s, words)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for l in all where !l.speaker.isSilent {
+        for l in lines where !l.speaker.isSilent {
             for p in parts(l.template) {
                 switch p {
                 case .fixed(let s): add(l.speaker, spoken(s))
@@ -318,7 +325,7 @@ public enum Script {
                 }
             }
         }
-        for l in Lesson.all { for s in l.steps { add(.instructor, spoken(s)) } }
+        for s in steps { add(.instructor, spoken(s)) }
         return out
     }
 }
@@ -352,6 +359,22 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             }
         }
         return letters.split { $0.0 == " " }.map { (String($0.map(\.0)), $0.first!.1) }
+    }
+
+    /// How long each part would take to say, in samples, for a call with no recording yet. Its words then come up at the pace of
+    /// speech, in silence, and the calls after it wait their turn.
+    public var silentClips: [[Int]] {
+        pieces.enumerated().map { i, p in
+            if lost.contains(i) { return [Int(0.4 * RadioSound.sampleRate)] }
+            let n = Script.clips(speaker, p).count
+            let each = p.kind == .words ? Double(p.text.count) / 17 : p.kind == .digits ? 0.32 : 0.45        // GUESS: about 170 words a minute
+            return Array(repeating: Int(each * RadioSound.sampleRate), count: n)
+        }
+    }
+    /// The whole length of such a call, in samples.
+    public var silentLength: Int {
+        let clips = silentClips.flatMap { $0 }, lead = RadioSound.lead(isInRoom: speaker == .instructor, isClean: speaker.isPhone || speaker == .station)
+        return clips.reduce(0, +) + Int((lead + Double(clips.count) * (speaker == .instructor ? 0 : RadioSound.gap) + 0.3) * RadioSound.sampleRate)
     }
 
     /// The same call in today's words. A case saved in an older build keeps its log, and that log would otherwise mix old

@@ -82,6 +82,7 @@ extension Script {
         Line("towRoger", .rescue29, "Station, two nine, roger. Life jackets are on. Passing the towline now. Over."),
         Line("offRoger", .rescue29, "Station, two nine, roger. Bringing them across one at a time. Over."),
         Line("offNow", .rescue29, "Station, two nine. We can't wait out here, it's building fast. We're taking everyone off. Over."),
+        Line("towNow", .rescue29, "Station, two nine. We haven't heard back, and we can't sit out here. We're taking them in tow to the station. Over."),
         Line("towStarted", .rescue29, "Station, two nine. The tow is made up and riding well. Heading in slowly. Over."),
         Line("offDone", .rescue29, "Station, two nine. We have all {count:count} aboard. The boat is adrift with a light on it. Heading in. Over."),
         Line("towParted", .rescue29, "Station, two nine. The towline parted in these seas. We're not trying again. Taking everyone off now. Over."),
