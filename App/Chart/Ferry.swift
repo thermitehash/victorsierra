@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 extension Plot {
-    /// The car ferry Badger. Close in it is a long dark hull seen from above, far bigger than the boats. Farther out it is the
+    /// The car ferry Wolverine. Close in it is a long dark hull seen from above, far bigger than the boats. Farther out it is the
     /// plotter's symbol for another vessel, and it changes at the same zoom as they do.
     func ferry(_ c: inout GraphicsContext, _ s: CGSize, _ f: Ferry, _ symbols: Double) {
         let q = view.point(f.position, s)

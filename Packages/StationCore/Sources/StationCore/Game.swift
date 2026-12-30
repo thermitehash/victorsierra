@@ -81,7 +81,7 @@ public enum Order: String, CaseIterable, Sendable {
 /// Something a crew has called in from the water, where they said it was. Nothing here comes from the truth: the bearing and
 /// the distance are the crew's own, and until they have looked, it says only that there is something there.
 public struct Contact: Codable, Equatable, Sendable {
-    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the helicopter, 4 the Badger.
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the helicopter, 4 the Wolverine.
     public let boat: Int
     public internal(set) var time: Double, position: Vec
     /// What it turned out to be, in the crew's words. Nil until they have looked.
@@ -89,7 +89,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Helicopter 6033", "the Badger"][min(boat, 4)] }
+    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Helicopter 6033", "the Wolverine"][min(boat, 4)] }
 }
 
 /// Everything about a case in progress. This is the save file.
