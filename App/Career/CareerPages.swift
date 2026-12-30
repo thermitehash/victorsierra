@@ -7,7 +7,7 @@ struct CareerPages: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .map: head("CAREER", nil); Hub(tone: tone)
+        case .map: head("CAREER", "Tap a place on the map"); Hub(tone: tone)
         case .posting(let id): head("POSTING", Posting.byID(id).rank.short); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
@@ -50,7 +50,6 @@ private struct Hub: View {
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
                 Row(title: "This week: \(model.event.posting.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
                 Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
-                Text("Tap a place on the map to learn about it.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
     }
@@ -168,7 +167,7 @@ private struct EventPage: View {
     }
     private func says(_ today: Int) -> String {
         switch model.status(of: today) {
-        case .ready: "You get one scored try at today's case. You can leave and come back to it."
+        case .ready: "One scored try, and you can come back."
         case .playing: "Your try at today's case is still open."
         case .done(let n): "Today's score is \(n) of 100."
         default: ""
