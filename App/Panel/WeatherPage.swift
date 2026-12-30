@@ -11,8 +11,8 @@ struct WeatherPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(alignment: .top, spacing: 6) { cell("WIND", now.wind, now.windTrend); cell("WAVES", now.waves, now.wavesTrend); cell("WATER", now.water, "") }
-                    HStack(alignment: .top, spacing: 6) { cell("VISIBILITY", now.visibility, ""); cell("LIGHT", now.light, "") }
-                    Text("Read at the harbor. It can differ where your boat is.").font(.radio(11.5)).foregroundStyle(tone.dim)
+                    // One line, so that the forecast shows without scrolling.
+                    Text("Visibility \(now.visibility). \(now.light).").font(.radio(12.5)).lineLimit(1).minimumScaleFactor(0.7)
                     rule
                     Text("FORECAST").font(.radio(14, bold: true)).foregroundStyle(tone.amber)
                     Text("\(f.zone)\nIssued \(f.stamp)").font(.radio(12)).foregroundStyle(tone.dim).accessibilityIdentifier("forecast-issued")
@@ -21,7 +21,7 @@ struct WeatherPage: View {
                         VStack(alignment: .leading, spacing: 0) { Text(p.name.uppercased()).font(.radio(12.5, bold: true)); Text(p.text).font(.radio(13)) }.accessibilityElement(children: .combine)
                     }
                     if let s = g.stormWord { rule; Text(s).font(.radio(13, bold: true)).foregroundStyle(tone.amber).accessibilityIdentifier("storm-word") }
-                    Text("A forecast can be wrong. Simulated, not for navigation.").font(.radio(11.5)).foregroundStyle(tone.dim)
+                    Text("Read at the harbor. It can differ where your boat is. A forecast can be wrong. Simulated, not for navigation.").font(.radio(11.5)).foregroundStyle(tone.dim)
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.vertical, 6)
             }.accessibilityIdentifier("weather")
         }

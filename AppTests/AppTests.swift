@@ -145,8 +145,11 @@ final class AppTests: XCTestCase {
             }
             XCTAssertGreaterThan(count, 100)
         }
-        for s in Sounding.all.prefix(300) {
-            let c = SeaChart.ludington.corner, p = Vec(c.x + s.x / Viewport.base, c.y - s.y / Viewport.base), feet = SeaChart.ludington.depth(p) * 3.28084
+        // The printed chart runs farther than the depths the game knows, so only the numbers inside those can be compared.
+        let c = SeaChart.ludington.corner, known = Sounding.all.map { ($0, Vec(c.x + $0.x / Viewport.base, c.y - $0.y / Viewport.base)) }.filter { SeaChart.ludington.contains($0.1) }
+        XCTAssertGreaterThan(known.count, 5000)
+        for (s, p) in known.prefix(300) {
+            let feet = SeaChart.ludington.depth(p) * 3.28084
             XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
         }
     }
