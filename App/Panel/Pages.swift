@@ -14,7 +14,8 @@ struct Home: View {
             } else if model.career.records.isEmpty {
                 Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
             } else {
-                Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text(model.career.unread != nil ? "The promotion board has written to you. Open CAREER to read it." : "\(model.service.rank.name). \(model.service.nextBoard)").font(.radio(15))
+                Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); HStack(spacing: 7) { Insignia(rank: model.service.rank, height: 22); Text(model.service.rank.name).font(.radio(16, bold: true)) }.accessibilityElement(children: .combine)
+                Text(model.career.unread != nil ? "The promotion board has written to you. Open CAREER to read it." : model.service.nextBoard).font(.radio(15))
             }
             Spacer(minLength: 4)
             Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)

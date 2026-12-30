@@ -86,7 +86,7 @@ struct YearPage: View {
                     if let g = y.goal { if isNow { line("Next goal", "\(g.name), \(g.flags) flags") } } else { line(isNow ? "This year" : "That year", "Fully dressed", lit: true) }
                 }
                 Text(says(y, isNow)).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("year-says")
-                if !y.weeks.isEmpty { ShareRow(picture: YearPicture(year: y, inARow: isNow ? log.inARow(now: model.thisWeek) : nil, rank: model.service.rank.name), tone: tone) }
+                if !y.weeks.isEmpty { ShareRow(picture: YearPicture(year: y, inARow: isNow ? log.inARow(now: model.thisWeek) : nil, rank: model.service.rank), tone: tone) }
                 ForEach(log.years(now: model.thisWeek).filter { $0 != year }, id: \.self) { o in
                     Row(title: String(o), note: "\(log.year(o, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags", tone: tone, id: "year-\(o)") { model.screen = .career(.year(o)) }
                 }

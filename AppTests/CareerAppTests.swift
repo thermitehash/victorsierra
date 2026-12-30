@@ -126,7 +126,7 @@ final class CareerAppTests: XCTestCase {
         let ship = Art.load("year-ship", "jpg").size; XCTAssertEqual(ship.width / ship.height, YearArt.size.width / YearArt.size.height, accuracy: 0.01)
     }
     func testTheSharedPictureTellsOnlyTheYear() throws {
-        let y = EventYear(year: 2027, weeks: Array(0..<14), left: 38), p = YearPicture(year: y, inARow: 5, rank: Rank.juniorLieutenant.name)
+        let y = EventYear(year: 2027, weeks: Array(0..<14), left: 38), p = YearPicture(year: y, inARow: 5, rank: .juniorLieutenant)
         let i = try XCTUnwrap(UIImage(data: p.jpeg())); XCTAssertEqual(i.size, YearPicture.size)
         XCTAssertTrue(p.words.contains("14 of 40 flags")); XCTAssertEqual(p.words.contains("http"), AppInfo.gameLink != nil)
         for w in ["Coast Guard", "USCG", "died", "score"] { XCTAssertFalse(p.words.localizedCaseInsensitiveContains(w)) }
