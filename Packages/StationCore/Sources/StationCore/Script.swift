@@ -256,11 +256,11 @@ public enum Script {
         guard let line = byID[id] else { preconditionFailure("No line called \(id)") }
         return (line.speaker, parts(line.template).map { p in
             switch p {
-            case .fixed(let s): return Piece(kind: .words, text: s)
+            case .fixed(let s): return Piece(kind: .words, text: local(s, Coast.now.id))
             case .digits(let slot): return Piece(kind: .digits, text: values[slot]!)
             case .time(let slot): return Piece(kind: .time, text: values[slot]!)
             case .list(let slot, let list):
-                precondition(lists[list]!.contains(values[slot]!), "\(values[slot]!) is not in the \(list) list")
+                precondition(Script.list(list).contains(values[slot]!), "\(values[slot]!) is not in the \(list) list")
                 return Piece(kind: .words, text: values[slot]!)
             }
         })
@@ -314,36 +314,36 @@ public enum Script {
     /// The recordings that make up some words: usually one, or a shared opening and the rest.
     static func parts(_ speaker: Speaker, _ words: String) -> [String] {
         guard !words.isEmpty else { return [] }
-        guard let o = openers[speaker]?.first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
+        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
         return [o, spoken(String(words.dropFirst(o.count)))]
     }
-    /// Lines that wait for voices. Until they are recorded, the game shows them as text.
+    /// Lines that wait for voices, with everything only Marquette says. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them.
     static let unrecorded: [Line] = []
     public static let awaitingVoice: Set<String> = {
-        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, on: [.ludington], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
-    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, steps: Lesson.all.flatMap(\.steps)) }
-    private static func names(of lines: [Line], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
+    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette], steps: Lesson.all.flatMap(\.steps)) }
+    private static func names(of lines: [Line], on coasts: [Coast.ID], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
         var seen = Set<String>(), out: [(String, Speaker, String)] = []
         func add(_ s: Speaker, _ words: String) {
             let n = clipName(s, words)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for l in lines where !l.speaker.isSilent {
+        for coast in coasts { for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) {
             for p in parts(l.template) {
                 switch p {
-                case .fixed(let s): for w in Script.parts(l.speaker, spoken(s)) { add(l.speaker, w) }
-                case .list(_, let list): for w in lists[list]! { add(l.speaker, spoken(w)) }
+                case .fixed(let s): for w in Script.parts(l.speaker, spoken(local(s, coast))) { add(l.speaker, w) }
+                case .list(_, let list): for w in Script.list(list, coast) { add(l.speaker, spoken(w)) }
                 case .digits: for d in digits { add(l.speaker, "digit " + d) }
                 case .time:
                     for d in digits { add(l.speaker, "digit " + d) }
                     for m in 0..<1440 { for w in timeWords(l.speaker, String(format: "%02d%02d", m / 60, m % 60)) { add(l.speaker, w) } }
                 }
             }
-        }
+        } }
         for s in steps { add(.instructor, spoken(s)) }
         return out
     }
@@ -413,11 +413,11 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         var new: [Piece] = []
         for (p, o) in zip(parts, old) {
             switch p {
-            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: s))
+            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: Script.local(s, Coast.now.id)))
             case .digits, .time: guard o.kind != .words else { return self }; new.append(o)
             case .list(_, let list):
                 let was = Script.formerLaunchSites.firstIndex(of: o.text)
-                new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.lists["launch"]![was!]) : o)
+                new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.list("launch")[was!]) : o)
             }
         }
         return Message(id: id, time: time, speaker: speaker, line: line, pieces: new, quality: quality, lost: gone)

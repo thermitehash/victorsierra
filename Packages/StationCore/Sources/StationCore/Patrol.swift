@@ -174,7 +174,7 @@ extension Game {
         state[keyPath: place]!.phase = .recovering; state[keyPath: place]!.until = t + 5 * 60; state[keyPath: place]!.position = v.position; state[keyPath: place]!.speedKnots = 0
         state.contacts = contacts + [Contact(boat: p.owner == .sheriff ? 1 : 2, time: t, position: v.position, what: "the \((state.kind ?? .kayak).person)", isPaddler: true)]
         let how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
-        let id = p.owner == .city ? say("harborFound", ["how": Script.lists["how"]![how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])
+        let id = p.owner == .city ? say("harborFound", ["how": Script.list("how")[how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])
         begin(p.owner == .sheriff ? 1 : 2, how, call: id)
     }
 }

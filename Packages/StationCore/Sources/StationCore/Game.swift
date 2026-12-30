@@ -323,12 +323,12 @@ public final class Game {
     }
     /// Which word a crew uses for the fuel left: 1 is three quarters, 3 is a quarter. At 0 there is nothing to say yet.
     static func fuelStep(_ share: Double) -> Int { share > 0.87 ? 0 : share > 0.62 ? 1 : share > 0.37 ? 2 : 3 }
-    static func fuelWord(_ share: Double) -> [String: String] { ["fuel": Script.lists["fuel"]![max(fuelStep(share), 1) - 1]] }
+    static func fuelWord(_ share: Double) -> [String: String] { ["fuel": Script.list("fuel")[max(fuelStep(share), 1) - 1]] }
     /// How long the boat can search before it must turn for home. SOURCE: Joint Pub 3-50 (1991), chapter 1, 137.C asks search units for it.
     private func tellEndurance() {
         state.boat.speedKnots = Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock))
         state.boat.toldFuel = Self.fuelStep(fuelLeft)
-        say("endurance", ["endurance": Script.lists["endurance"]![min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
+        say("endurance", ["endurance": Script.list("endurance")[min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
     }
 
     /// The true story, only once the case is closed.
@@ -659,7 +659,7 @@ public final class Game {
             state.contacts![contacts.count - 1].position = from + Vec.polar(bearing.rounded(), miles * Unit.nm)
             state.boat.until = state.clock + max(120, true_ / (Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot))
             say("sightingFar", ["bearing": three(bearing), "miles": String(Int(miles))])
-        } else { say("sighting", ["bearing": three(bearing), "range": Script.lists["range"]![far.index]]) }
+        } else { say("sighting", ["bearing": three(bearing), "range": Script.list("range")[far.index]]) }
     }
     /// The boat goes over to what it saw, and afterwards back to the place where it left the pattern.
     private func closeIn(_ dt: Double) {
@@ -676,7 +676,7 @@ public final class Game {
     private func resolveSighting() {
         if state.falseSighting {
             if state.boat.spot != nil {
-                let what = state.random.pick(Script.lists["junk"]!); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
+                let what = state.random.pick(Script.list("junk")); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
                 if let p = state.plan, let o = state.boat.leftOff {
                     let d = state.boat.position.distance(to: frame(p, state.clock) + o)
                     state.boat.until = state.clock + max(d / (Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot), 1); return
@@ -805,7 +805,7 @@ public final class Game {
         if state.boat.phase != .preparing { headForSearch() }
         return true
     }
-    static func word(_ k: PatternKind) -> String { Script.lists["pattern"]![PatternKind.allCases.firstIndex(of: k)!] }
+    static func word(_ k: PatternKind) -> String { Script.list("pattern")[PatternKind.allCases.firstIndex(of: k)!] }
 
     public func reply(_ i: Int) {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
@@ -956,11 +956,11 @@ public final class Game {
         case .countyRoger: say("countyRoger")
         case .car:
             let slip = t.launchTime - 300
-            say("car", ["site": r["launch"]![t.launchSite], "time": Clock.text(slip)])
+            say("car", ["site": Script.list("launch")[t.launchSite], "time": Clock.text(slip)])
             offerRoger("rogerCounty", "Thank County")
             learn(.launched(at: Truth.sites[t.launchSite], time: slip)); schedule(.family, in: state.random.uniform(6, 14) * 60)
         case .family:
-            say("family", ["habit": r["habit"]![t.lifeJacket ? 0 : 1], "clothes": r["clothes"]![t.clothing == .wetsuit ? 0 : 1]])
+            say("family", ["habit": Script.list("habit")[t.lifeJacket ? 0 : 1], "clothes": Script.list("clothes")[t.clothing == .wetsuit ? 0 : 1]])
             offerRoger("rogerCounty", "Thank County"); learn(.wearsLifeJacket(t.lifeJacket))
         case .noCar: say("noCar"); offerRoger("rogerCounty", "Thank County"); schedule(.wasHome, in: state.random.uniform(20, 50) * 60)
         case .safe:
@@ -971,7 +971,7 @@ public final class Game {
             let marks = [Place.harborEntrance, Place.farLight], i = marks[0].distance(to: t.seenPoint) < marks[1].distance(to: t.seenPoint) ? 0 : 1
             let miles = min(max((marks[i].distance(to: t.seenPoint) / Unit.nm).rounded(), 2), 20), d = Int((marks[i].bearing(to: t.seenPoint) / 45).rounded()) % 8
             let at = (t.seenTime / 600).rounded() * 600
-            say("sighted", ["time": Clock.text(at), "miles": String(Int(miles)), "direction": r["direction"]![d], "mark": r["mark"]![i]])
+            say("sighted", ["time": Clock.text(at), "miles": String(Int(miles)), "direction": Script.list("direction")[d], "mark": Script.list("mark")[i]])
             offerRoger("rogerKestrel", "Thank them")
             learn(.seen(at: marks[i] + Vec.polar(Double(d) * 45, miles * Unit.nm), time: at, error: 1200))
         case .mustering:
@@ -1015,7 +1015,7 @@ public final class Game {
             ask(id, (canTalkMore ? [Reply(label: "Ask what they can see", line: "askSee", effect: .askView)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         case .see:
             let light = t.position.distance(to: Place.farLight) < 7 * Unit.nm, shore = Coast.now.id == .ludington ? SeaChart.now.depth(t.position + Vec(2500, 0)) == 0 : SeaChart.now.toLand(t.position) < 2500
-            let id = say("see", ["view": Script.lists["view"]![shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
+            let id = say("see", ["view": Script.list("view")[shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
             ask(id, (canTalkMore ? [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         default: break
         }
@@ -1029,7 +1029,7 @@ public final class Game {
             let quality = RadioPath.quality(from: state.truth.position, to: tower, height: 0.5, watts: 5, seed: state.seed &+ UInt64(i))
             guard quality > 0.12 else { continue }
             let b = normalizedDegrees(tower.bearing(to: state.truth.position) + state.random.gaussian(0, e)).rounded()
-            say("bearing", ["tower": Script.lists["tower"]![i], "bearing": three(b)])
+            say("bearing", ["tower": Script.list("tower")[i], "bearing": three(b)])
             found.append(.bearing(from: tower, degrees: b, time: state.clock, error: e))
         }
         if !found.isEmpty { state.evidence += found; rebuildBelief() }

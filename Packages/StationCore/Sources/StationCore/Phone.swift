@@ -20,7 +20,9 @@ public struct PhoneArea: Equatable, Sendable {
 extension Game {
     private static let radii = [46.0, 274, 805, 3219], spans = [15.0, 30, 45, 60, 90, 120, 180, 240, 330]
     private static var masts: [Vec] { Coast.now.towers }
-    private static let faces = [315.0, 225]
+    private static let westFaces = [315.0, 225]
+    /// The sides of a tower that look out over the lake.
+    private static var faces: [Double] { Coast.now.id == .ludington ? westFaces : [45, 135] }
 
     /// Where the phone has been placed, for the chart.
     public var phoneAreas: [PhoneArea] {
@@ -35,7 +37,7 @@ extension Game {
     /// Orders this case can use. Older saved cases have no phones.
     public var orders: [Order] {
         if state.handover != nil { return [.medic] }
-        return state.story != nil ? storyOrders : [.launch, .search, .broadcast, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter { $0 != .locate || state.edition == .phone }
+        return state.story != nil ? storyOrders : [.launch, .search, .broadcast, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter { ($0 != .locate || state.edition == .phone) && ($0 != .harborOne || Coast.now.id == .ludington) }
     }
     var phoneInUse: Bool { [.offered, .direct].contains(state.phone?.mode) }
     /// Sector needs the caller's number, which comes with the first call.
@@ -94,7 +96,7 @@ extension Game {
         } else if first, u < Tuning.phoneTowerOdds {
             let p = state.truth.position, m = Self.masts.indices.min { Self.masts[$0].distance(to: p) < Self.masts[$1].distance(to: p) }!
             let b = Self.masts[m].bearing(to: p), f = abs(angleDifference(b, Self.faces[0])) < abs(angleDifference(b, Self.faces[1])) ? 0 : 1
-            id = say("phoneTower", ["cell": Script.lists["cell"]![m * 2 + f]]); learn(.cell(from: Self.masts[m], toward: Self.faces[f], time: state.clock))
+            id = say("phoneTower", ["cell": Script.list("cell")[m * 2 + f]]); learn(.cell(from: Self.masts[m], toward: Self.faces[f], time: state.clock))
         } else { id = say(first ? "phoneNone" : "backNone"); learn(.calledAt(state.clock)) }
         ask(id, [Reply(label: "Put the caller through", line: "takeCall", effect: .takeCall), Reply(label: "Have County ask and relay", line: "askRelay", effect: .relayCall)])
     }
@@ -103,7 +105,7 @@ extension Game {
         let t = state.truth, at = (max(state.clock - age, t.separated + 30) / 60).rounded(.up) * 60, sd = radius / Tuning.ninetyPercent
         let p = t.separation + t.person.displacement(state.weather, t.separated, at) + Vec(state.random.gaussian(0, sd), state.random.gaussian(0, sd))
         let (a, b) = Clock.coordinate(p, places: 2)
-        return (["time": Clock.text(at), "lat": a, "lon": b, "radius": Script.lists["radius"]![word]], .fix(at: p, radius: radius, time: min(at, state.clock)))
+        return (["time": Clock.text(at), "lat": a, "lon": b, "radius": Script.list("radius")[word]], .fix(at: p, radius: radius, time: min(at, state.clock)))
     }
     private func linkResult() {
         let now = state.clock; state.phone!.linkBack = now
@@ -135,22 +137,22 @@ extension Game {
 
     private func answer(_ e: Scheduled.Event, relayed: Bool) {
         let t = state.truth, now = state.clock, late = isLate, r = Script.lists
-        let clothes = ["clothes": r["clothes"]![t.clothing == .wetsuit ? 0 : 1]]
+        let clothes = ["clothes": Script.list("clothes")[t.clothing == .wetsuit ? 0 : 1]]
         let id: Int
         switch e {
         case .callerSee, .relaySee:
             let s = Landmarks.describe(t.position, state.weather, now, &state.random)
-            id = relayed ? say("relaySee", ["sees": r["seesRelay"]![s.rawValue]]) : say(late ? "lateSee" : "callSee", ["sees": r[late ? "seesLate" : "sees"]![s.rawValue]])
+            id = relayed ? say("relaySee", ["sees": Script.list("seesRelay")[s.rawValue]]) : say(late ? "lateSee" : "callSee", ["sees": Script.list(late ? "seesLate" : "sees")[s.rawValue]])
             state.phone!.asked.append("see"); learn(.sees(s, time: now))
         case .callerWear, .relayWear:
-            id = relayed ? say("relayWear", clothes.merging(["vest": r["vest"]![t.lifeJacket ? 0 : 1]]) { a, _ in a })
+            id = relayed ? say("relayWear", clothes.merging(["vest": Script.list("vest")[t.lifeJacket ? 0 : 1]]) { a, _ in a })
                 : say((late ? "lateWear" : "callWear") + (t.lifeJacket ? "Yes" : "No"), clothes)
             state.phone!.asked.append("wear"); learn(.wearsLifeJacket(t.lifeJacket))
         case .callerTime, .relayTime:
             // People misjudge time, more so when they are cold.
             let felt = (now - t.separated) / 60 * exp(min(max(state.random.gaussian(0, 0.15), -0.2), 0.2))
             let i = Self.spans.indices.min { abs(log(Self.spans[$0] / felt)) < abs(log(Self.spans[$1] / felt)) }!, m = Self.spans[i] * 60
-            id = say(relayed ? "relayTime" : late ? "lateTime" : "callTime", ["span": r["span"]![i]])
+            id = say(relayed ? "relayTime" : late ? "lateTime" : "callTime", ["span": Script.list("span")[i]])
             state.phone!.asked.append("time")
             learn(.inWaterSince((now - (i == Self.spans.count - 1 ? 14 * 3600 : m * 1.75))...(i == 0 ? now : now - m * 0.55)))
         default: id = say(state.phone!.greeted == true ? (late ? "lateAgain" : "callAgain") : late ? "lateHello" : "callHello"); state.phone!.greeted = true; learn(.calledAt(now))

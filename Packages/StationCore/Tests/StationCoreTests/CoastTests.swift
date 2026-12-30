@@ -12,6 +12,15 @@ final class CoastTests: XCTestCase {
         Coast.now = m; XCTAssertNotNil(Router.route(from: m.entrance, to: m.landings[2]), "round the points to Big Bay")
         XCTAssertGreaterThan(c.toLand(c.position(latitude: 46.75, longitude: -87.1)), 20_000)
     }
+    /// Names that belong to Ludington.
+    private var elsewhere: [String] { ["Ludington", "Pentwater", "Manistee", "Stearns", "Buttersville", "Big Sable", "Lake Michigan", "Mason", "Harbor One", "Wolverine"] }
+    func testNothingSaidAtMarquetteNamesLudington() {
+        for l in Script.lines where Script.isHeard(l, on: .marquette) { for w in elsewhere { XCTAssertFalse(Script.local(l.template, .marquette).contains(w), l.id) } }
+        for n in Script.lists.keys { XCTAssertEqual(Script.list(n, .marquette).count, Script.list(n, .ludington).count, n) }
+        Coast.now = .marquette
+        for l in Landing.allCases { XCTAssertLessThan(Roads.ambulance[l.rawValue].last!.distance(to: l.position), 1700, l.name) }
+        for (a, b) in zip(Roads.sites, Coast.marquette.sites) { XCTAssertLessThan(a.distance(to: b), 1100) }
+    }
     func testCasesPlayOutAtMarquette() {
         var ends: [Outcome: Int] = [:], areas: [Double] = []
         for seed in 1...40 {
@@ -23,7 +32,9 @@ final class CoastTests: XCTestCase {
             for q in g.patrolPath(nearKayak: false) { XCTAssertTrue(SeaChart.marquette.isWater(q)) }
             for _ in 0..<200 where !g.isClosed { _ = g.advance(240) }
             if let o = g.state.outcome { ends[o, default: 0] += 1 }
-            XCTAssertEqual(Game(state: g.state).state.coast, .marquette)
+            let again = Game(state: g.state); XCTAssertEqual(again.state.coast, .marquette); XCTAssertEqual(again.state.messages, g.state.messages)
+            for m in g.state.messages { for w in elsewhere { XCTAssertFalse(m.text.contains(w), m.text) } }
+            for r in g.review()?.items ?? [] { for w in elsewhere { XCTAssertFalse("\(r)".contains(w), "\(r)") } }
         }
         print("ENDS", ends)
     }

@@ -5,15 +5,15 @@ import Foundation
 /// Pentwater and Manistee as other choices, and five minutes for a crew to set off, are GUESSES.
 public enum Landing: Int, Codable, CaseIterable, Sendable {
     case ludington, pentwater, manistee
-    public var name: String { ["Station Ludington", "Pentwater", "Manistee"][rawValue] }
+    public var name: String { (Coast.now.id == .ludington ? ["Station Ludington", "Pentwater", "Manistee"] : ["Station Marquette", "Presque Isle Harbor", "Big Bay"])[rawValue] }
     /// The way it is said on the radio.
-    var spoken: String { Script.lists["landing"]![rawValue] }
+    var spoken: String { Script.list("landing")[rawValue] }
     /// The harbor entrance, in water deep enough for the boat.
     public var position: Vec { Coast.now.landings[rawValue] }
     /// From County's call until it is at the dock.
     var ambulanceMinutes: Double { 5 + driveMinutes }
     /// By the roads in `Roads`, at an ordinary speed for each class of road.
-    var driveMinutes: Double { [4, 12, 5][rawValue] }
+    var driveMinutes: Double { Coast.now.driveMinutes[rawValue] }
 }
 
 /// From the moment someone is aboard until the medics have them.
@@ -89,14 +89,14 @@ extension Game {
         h.landing = l; h.asked = t; h.ambulance = t + l.ambulanceMinutes * 60 + 30
         h.best = choices.map(meets).min(); h.picked = boat.map(meets)
         state.handover = h
-        say("medicAsk", ["landing": l.spoken, "state": Script.lists["state"]![h.condition], "eta": Self.eta((boat?.arrives ?? t) - t)])
+        say("medicAsk", ["landing": l.spoken, "state": Script.list("state")[h.condition], "eta": Self.eta((boat?.arrives ?? t) - t)])
         schedule(.medicYes, in: 15)
         if h.boat == 0, t >= h.found + Self.aboard { state.boat.route = Router.route(from: state.boat.position, to: l.position) ?? [l.position] }
     }
     /// The nearest thing a watchstander would say.
     static func eta(_ seconds: Double) -> String {
         let m = [5.0, 10, 20, 30, 45, 60, 90], i = m.indices.min { abs(m[$0] - seconds / 60) < abs(m[$1] - seconds / 60) }!
-        return Script.lists["eta"]![i]
+        return Script.list("eta")[i]
     }
     func handleMedic(_ e: Scheduled.Event) {
         guard let h = state.handover, let l = h.landing else { return }

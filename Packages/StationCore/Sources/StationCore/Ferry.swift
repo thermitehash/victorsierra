@@ -73,7 +73,8 @@ extension Game {
     /// Nil out of season, at its dock, and more than fifteen miles out.
     public var ferry: Ferry? { isClosed ? nil : ferry(at: state.clock - Tuning.tick) }
 
-    private var movements: [(time: Double, inbound: Bool)] { F.movements(month: state.weather.month, day: state.weather.day) }
+    /// The Wolverine sails only from Ludington.
+    private var movements: [(time: Double, inbound: Bool)] { Coast.now.id != .ludington ? [] : F.movements(month: state.weather.month, day: state.weather.day) }
     /// Metres from its dock along its way, and whether it has stopped to wait.
     private func along(_ m: (time: Double, inbound: Bool), _ t: Double) -> (Double, Bool) {
         var t = t, waits = false

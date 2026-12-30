@@ -15,7 +15,7 @@ public struct Coast: @unchecked Sendable {
     let waypoints: [Vec]
     /// Where kayaks set out, as often as each is listed, and the ways people paddle from there.
     let sites: [Vec], siteOdds: [Int], headings: [Double]
-    let landings: [Vec]
+    let landings: [Vec], driveMinutes: [Double]
     /// What someone in the water can recognize: the far light and the breakwater light, in feet above the water, and high ground.
     let farLightFeet: Double, breakwaterFeet: Double, hill: Vec, hillFeet: Double
     /// Open water upwind, km, for every 30 degrees of wind direction from north.
@@ -39,7 +39,7 @@ public struct Coast: @unchecked Sendable {
                      towers: [p(43.9560, -86.4400), p(44.1450, -86.4050)],
                      waypoints: [entrance, p(44.0610, -86.5480)],       // off Big Sable Point
                      sites: [p(44.0322, -86.5085), p(43.9600, -86.4640), p(43.9380, -86.4590)], siteOdds: [0, 0, 1, 1, 2], headings: [335, 180, 200, 270, 300, 240],
-                     landings: [entrance, p(43.7822, -86.4475), p(44.2516, -86.3510)],
+                     landings: [entrance, p(43.7822, -86.4475), p(44.2516, -86.3510)], driveMinutes: [4, 12, 5],
                      // SOURCE: heights above water from Coast Pilot 6, chapter 11, in feet. The bluffs south of the city run 150 to 250, roughly placed.
                      farLightFeet: 106, breakwaterFeet: 55, hill: p(43.900, -86.450), hillFeet: 200,
                      // Measured roughly on a map of Lake Michigan (GUESS).
@@ -57,17 +57,18 @@ public struct Coast: @unchecked Sendable {
                      lights: [harborLight, breakwater, p(46.57444, -87.37444), p(46.84333, -87.68333), p(46.72083, -87.41139), p(46.55972, -86.68)],
                      towers: [p(46.5300, -87.4300), p(46.7300, -87.6100)],
                      waypoints: ways,
-                     // GUESS: McCarty's Cove, the beach by Presque Isle Park and Little Presque Isle are all used by paddlers. How often is invented.
-                     sites: [p(46.5500, -87.3790), p(46.5760, -87.3920), p(46.6380, -87.4640)], siteOdds: [0, 0, 1, 1, 2], headings: [350, 20, 45, 70, 90, 120],
-                     landings: [entrance, p(46.5740, -87.3790), p(46.8290, -87.7230)],
+                     // GUESS: McCarty's Cove, South Beach and Little Presque Isle are all used by paddlers. How often is invented.
+                     sites: [p(46.5500, -87.3790), p(46.5270, -87.3900), p(46.6380, -87.4640)], siteOdds: [0, 0, 1, 1, 2], headings: [350, 20, 45, 70, 90, 120],
+                     landings: [entrance, p(46.5740, -87.3790), p(46.8290, -87.7230)], driveMinutes: [4, 7, 41],       // GUESS: the road lengths over a speed for each class of road
                      farLightFeet: 77, breakwaterFeet: 36, hill: p(46.6040, -87.4590), hillFeet: 450,      // Sugarloaf Mountain, GUESS from the elevation tiles
                      // Measured roughly on a map of Lake Superior (GUESS).
                      fetch: [230, 210, 190, 150, 40, 15, 10, 8, 8, 10, 25, 110],
                      climate: superior, latitude: 46.54, longitude: -87.38, joined: ways.map { a in ways.map { c.isClear(from: a, to: $0) } })
     }()
-    /// Surface temperature of Lake Superior near shore, °C, and usual wind. GUESS: rounded from the well-known yearly run, 2 to 4 in spring and a peak near 15 in August.
+    /// Surface temperature off Marquette, °C: mean, spread, lowest and highest. SOURCE: NOAA daily OISST v2.1 (public domain), the cell at 46.625 N
+    /// 87.375 W, four days a month from 2016 to 2025. The winds are a GUESS, and events use the recorded weather instead.
     private static let superior: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)] = [
-        (2.5, 0.8, 0.5, 4, 15), (1.2, 0.8, 0.2, 3, 14), (1.2, 0.8, 0.2, 3, 13), (2.2, 0.8, 1, 4, 12), (4.0, 1.2, 2.5, 7, 10), (7.5, 2.2, 4, 12.5, 8.5),
-        (13.0, 2.8, 6.5, 18.5, 8), (15.5, 2.6, 8, 20, 8.5), (13.5, 2.2, 7.5, 17.5, 10.5), (9.5, 1.6, 6, 12.5, 13), (6.0, 1.2, 4, 8.5, 14.5), (4.0, 0.9, 2.5, 6, 15.5),
+        (2.2, 0.9, 0.2, 4.3, 15), (1.6, 0.9, 0.4, 3.9, 14), (1.3, 0.7, 0.4, 3.0, 13), (1.6, 0.7, 0.2, 2.8, 12), (3.6, 1.1, 1.6, 6.0, 10), (7.5, 2.5, 4.0, 12.6, 8.5),
+        (15.9, 2.5, 8.6, 19.6, 8), (18.2, 1.3, 15.6, 21.0, 8.5), (15.9, 1.7, 10.5, 19.2, 10.5), (12.0, 2.6, 6.2, 16.8, 13), (7.4, 2.1, 2.3, 11.8, 14.5), (3.9, 1.1, 1.9, 6.3, 15.5),
     ]
 }
