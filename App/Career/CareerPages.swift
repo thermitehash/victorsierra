@@ -43,8 +43,8 @@ struct Insignia: View {
     let rank: Rank, height: CGFloat
     static let pictures: [Rank: Image] = Dictionary(uniqueKeysWithValues: Rank.allCases.map { ($0, Image(uiImage: Art.load("insignia-\($0)", "png"))) })
     var body: some View {
-        // The bars are narrow, so their empty sides are trimmed.
-        Self.pictures[rank]!.resizable().scaledToFill().frame(width: height * (rank < .lieutenant ? 0.45 : 1), height: height).clipped()
+        // The eagle is wide, so it is drawn less tall to sit well beside the others.
+        Self.pictures[rank]!.resizable().scaledToFit().frame(height: height * (rank == .captain ? 0.62 : 1)).frame(height: height)
             .accessibilityElement().accessibilityLabel(rank.insignia).accessibilityIdentifier("insignia-\(rank)")
     }
 }

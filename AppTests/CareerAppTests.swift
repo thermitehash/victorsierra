@@ -46,7 +46,7 @@ final class CareerAppTests: XCTestCase {
         m.continueCase(); m.openLessons(); XCTAssertNil(m.careerPage); XCTAssertFalse(m.lessonList.contains { $0.id.hasPrefix("career") })
     }
     func testEveryRankHasItsPicture() {
-        for r in Rank.allCases { XCTAssertGreaterThan(Art.load("insignia-\(r)", "png").size.width, 100, r.name) }
+        for r in Rank.allCases { XCTAssertGreaterThan(Art.load("insignia-\(r)", "png").size.height, 100, r.name) }
     }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])
