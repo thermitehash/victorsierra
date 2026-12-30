@@ -24,7 +24,8 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     @ObservationIgnored private var signIn: UIViewController?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var isSending = false
-    @ObservationIgnored private var isWanted = false, wantsAll = false
+    @ObservationIgnored private var isWanted = false
+    @ObservationIgnored private var wantsAll = false
     /// The LinkListener, kept here for as long as the game runs. A plain NSObject because iOS 17 doesn't know its type.
     @ObservationIgnored private var links: NSObject?
 
