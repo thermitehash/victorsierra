@@ -105,4 +105,25 @@ final class CaseUITests: XCTestCase {
         let knob = app.descendants(matching: .any)["knob-volume"].firstMatch
         knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 2), "a second tap puts it away")
     }
+    /// Heather, December 30: "It keeps knocking me back down." New calls leave the log alone while the player reads further up.
+    @MainActor func testNewCallsLeaveTheLogWhereItIs() throws {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "transit"]; app.launch()        // paused, with the boat about to arrive
+        let log = app.scrollViews["log"].firstMatch, key = app.buttons["newCalls"], pause = app.buttons["time0"], fast = app.buttons["time2"]
+        XCTAssertTrue(log.waitForExistence(timeout: 60)); XCTAssertFalse(key.exists, "at the end there is nothing to go to")
+        func isInSight(_ e: XCUIElement) -> Bool { e.exists && log.frame.insetBy(dx: 0, dy: 5).intersects(e.frame) }
+        func drag(from a: Double, to b: Double) { log.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: log.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: .default, thenHoldForDuration: 0.2) }
+        // A drag starts above the key, which would take the touch. How far it glides differs, so the call to watch is whichever one is in sight.
+        func readUp() throws -> XCUIElement {
+            for _ in 0..<3 { drag(from: 0.2, to: 0.85) }; sleep(1); XCTAssertTrue(key.exists)
+            let call = try XCTUnwrap(log.staticTexts.allElementsBoundByIndex.first { isInSight($0) }).label
+            return log.staticTexts.matching(NSPredicate(format: "label == %@", call)).firstMatch
+        }
+        let old = try readUp(), y = old.frame.minY; XCTAssertEqual(key.label, "LATEST")
+        fast.tap(); let new = expectation(for: NSPredicate(format: "label CONTAINS 'NEW CALL'"), evaluatedWith: key); wait(for: [new], timeout: 180)
+        sleep(6); pause.tap(); XCTAssertEqual(old.frame.minY, y, accuracy: 1, "the log moved")
+        // The key goes to the end, and so does a finger. Either way the log follows the calls again.
+        key.tap(); XCTAssertTrue(key.waitForNonExistence(timeout: 5)); sleep(1); XCTAssertFalse(isInSight(old))
+        let again = try readUp(); for _ in 0..<30 where key.exists { drag(from: 0.6, to: 0.05) }
+        XCTAssertFalse(key.exists); XCTAssertFalse(isInSight(again))
+    }
 }

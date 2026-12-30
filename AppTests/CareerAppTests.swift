@@ -24,16 +24,19 @@ final class CareerAppTests: XCTestCase {
         for p in Posting.all { let q = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); XCTAssertTrue(CGRect(origin: .zero, size: WorldView.art).contains(q), p.name) }
     }
     func testTheWidestMapHasOnlySymbols() {
-        var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertFalse(v.hasNames)
-        // No symbol touches another, so each can be seen and tapped.
-        let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(week: 0).latitude, longitude: WeeklyEvent.on(week: 0).longitude), s), zoom: v.zoom)]
-            + SpecialEvent.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
-        for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
-        v.zoom(by: 1.7, about: CGPoint(x: 261, y: 184), s); XCTAssertTrue(v.hasNames)
-        // All the way in, two neighbors at their true places still don't touch.
-        v.zoom = WorldView.closest
-        let near = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
-        for i in near.indices { for j in near.indices where j > i { XCTAssertGreaterThan(hypot(near[i].x - near[j].x, near[i].y - near[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
+        // Beside the radio, and the whole screen of the usual and the smallest iPhone.
+        for s in [CGSize(width: 522, height: 368), CGSize(width: 874, height: 402), CGSize(width: 667, height: 375)] {
+            var v = WorldView(); v.settle(s); XCTAssertFalse(v.hasNames)
+            // No symbol touches another, so each can be seen and tapped.
+            let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(week: 0).latitude, longitude: WeeklyEvent.on(week: 0).longitude), s), zoom: v.zoom)]
+                + SpecialEvent.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
+            for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j) at \(s)") } }
+            v.zoom(by: 1.7, about: CGPoint(x: s.width / 2, y: s.height / 2), s); XCTAssertTrue(v.hasNames)
+            // All the way in, two neighbors at their true places still don't touch.
+            v.zoom = WorldView.closest
+            let near = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
+            for i in near.indices { for j in near.indices where j > i { XCTAssertGreaterThan(hypot(near[i].x - near[j].x, near[i].y - near[j].y), 2 * WorldMark.radius, "\(i) and \(j) at \(s)") } }
+        }
     }
     func testTheSharpCoastIsWhole() throws {
         let c = WorldCoast.shared, s = CGSize(width: 522, height: 368); XCTAssertTrue(c.isLoaded)
