@@ -231,7 +231,7 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         // The two that cost the most go back.
         let back = isPromoted ? [] : CaseKind.allCases.filter { f.weight[$0] != nil }.sorted { f.weight[$0]! > f.weight[$1]! }.prefix(2), again = CaseKind.allCases.filter(back.contains)
         let strong = skills.filter { $0.share >= 0.8 }.sorted { $0.share > $1.share }.prefix(2)
-        var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
+        let weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
         // The failed tries come first, for they weigh the most.
         var held = CaseKind.allCases.filter { f.tries[$0] ?? 0 > 1 || again.contains($0) }.map { k in "You failed “\(k.title)” \(f.tries[k]! == 1 ? "once" : f.tries[k]! == 2 ? "twice" : "\(f.tries[k]!) times")." }
         if !isPromoted { for s in f.repeated.prefix(2) { held.append("The same part went wrong more than once. \(s.fault)") } }

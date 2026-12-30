@@ -270,6 +270,7 @@ struct LogView: View {
                 }.padding(.horizontal, 9).padding(.vertical, 4)
                 .background(ScrollWatch { end in if follows, !end { seen = all.count }; if follows != end { follows = end } })
             }
+            .accessibilityIdentifier("log")         // on the list itself, or the key below it is called "log" too
             .overlay(alignment: .bottom) {
                 if !follows {
                     let new = all.count - seen
@@ -284,7 +285,7 @@ struct LogView: View {
             .onChange(of: model.wordsSaid) { if follows, model.onAir != nil { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } }
             .onChange(of: model.onAir?.id) { if follows, model.onAir == nil, !model.isReplay { r.scrollTo(model.review == nil ? AnyHashable(all.last?.id) : AnyHashable("end"), anchor: .bottom) } }
             .onChange(of: model.review) { follows = true; r.scrollTo("end", anchor: .bottom) }
-        }.accessibilityIdentifier("log")
+        }
     }
 }
 
