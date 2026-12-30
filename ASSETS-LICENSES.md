@@ -5,11 +5,17 @@
 | `chart-*.jpg`, `soundings.json` and `water-mask.png` in `App/Resources/Art`: depths and soundings | NOAA BlueTopo | US government work. NOAA asks for credit | Yes | Yes |
 | Roads in `Roads.swift` | USGS National Transportation Dataset | US government work. USGS asks for credit | Yes | Yes |
 | `App/Resources/Art/chart-*.jpg` shoreline and hills | Terrain Tiles (Mapzen/Tilezen, on AWS Open Data), here mostly USGS 3DEP | Attribution required. See [the project's list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). **Confirm before the App Store** | Yes, with credit | Yes |
+| `marquette-*` in `App/Resources/Art`: Marquette's chart | The same sources as Ludington's chart | As above | Yes | Yes |
+| Water temperatures off Marquette in `Coast.swift` | NOAA daily OISST v2.1 | US government work | Yes | Yes |
+| `App/Resources/Art/world.jpg`, the world map | Natural Earth, 1:50m land and lakes, drawn by `tools/world/make_world.py` | Public domain | Yes | Yes |
+| `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
 | Boat, kayak, station, lighthouse and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
-| App icon | Made for this game. `tools/art/finish.py` | Ours | Yes | Yes |
+| App icon, in standard, dark and tinted versions | Made for this game, with its own rescue boat model. `tools/icon`, `tools/art` | Ours | Yes | Yes |
 | Barlow Semi Condensed | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | DINish | `@fontsource-variable/dinish` 6.0.0, two weights cut out and renamed "DINish VS" | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | IM Fell English (chart lettering; the roman font file is in the app) | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | Voices | Designed for this game with [ElevenLabs](https://elevenlabs.io) on a paid plan, December 28, 2026. No real person was copied | [ElevenLabs terms: clips made on a paid plan keep a commercial license](https://elevenlabs.io/docs/help-center/account/general/what-happens-to-my-content-after-my-subscription-ends) | Yes | Kept in the private repository |
 | Static, fading and squelch | Computed as the game runs. `RadioSound.swift` | Ours | Yes | Yes |
+| The ship and signal flags of the yearly screen | Modeled and drawn for this game. `tools/flags` | Ours | Yes | Yes |
+| National flags at the masthead | `flag-icons` 7.10.0 (npm), bent and shaded by `tools/flags/nations.py` | MIT License, Copyright (c) 2013 Panayiotis Lipiridis | Yes | Yes |

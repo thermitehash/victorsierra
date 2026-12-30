@@ -21,16 +21,28 @@ public struct BoatCard: Equatable, Sendable {
     public let ship: Ship, name: String, kind: String, state: String
     public let position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?
     public let source: String
+    init(ship: Ship, name: String, kind: String, state: String, position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?, source: String) {
+        self.ship = ship; self.name = Script.shown(name); self.kind = Script.shown(kind); self.state = Script.shown(state); self.position = position
+        self.speedKnots = speedKnots; self.heading = heading; self.fuel = fuel; self.crewHours = crewHours; self.source = Script.shown(source)
+    }
 }
 
 /// A boat being towed in, and by whom. The chart draws it on its line behind the tower.
 public struct Tow: Equatable, Sendable { public let by: Ship, position: Vec, heading: Double, name: String, isSail: Bool }
 
+/// How a towed boat follows. The line pulls it toward the boat ahead, so it cuts inside a turn and settles in behind, and never swings out.
+public enum Towline {
+    /// The heading of a towed boat after the boat ahead has gone `distance` metres on `course`. Exact for any distance, so it holds in fast mode too.
+    public static func pulled(_ heading: Double, toward course: Double, by distance: Double, length: Double) -> Double {
+        let off = min(max(angleDifference(heading, course), -179), 179)
+        return normalizedDegrees(course + 2 * atan(tan(off * .pi / 360) * exp(-distance / max(length, 1))) * 180 / .pi)
+    }
+}
 extension Game {
     /// The boat in tow, if any: behind 29500, a tug, the tow boat or the sheriff's boat.
     public var tow: Tow? {
         guard !isClosed, let s = state.story, [.disabled, .overdue, .sinking].contains(state.kind) else { return nil }
-        let name = state.kind == .overdue ? "WINDROSE" : state.kind == .sinking ? "SILVER LINING" : "LAZY DAZE"
+        let name = Script.shown(state.kind == .overdue ? "WINDROSE" : state.kind == .sinking ? "SILVER LINING" : "LAZY DAZE")
         if state.boat.phase == .towing, s.choice?.isTow == true { return Tow(by: .ours, position: shownBoat.position, heading: shownBoat.heading, name: name, isSail: state.kind == .overdue) }
         return s.assets.first { [.tug, .towboat, .sheriff].contains($0.kind) && $0.phase == .leaving && $0.since != nil }
             .map { Tow(by: Ship($0.kind), position: $0.position, heading: $0.heading, name: name, isSail: state.kind == .overdue) }
@@ -90,7 +102,7 @@ extension Game {
             return BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
                             source: ([.airboat, .iceTeam].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
         case .kayak where state.story != nil:
-            guard !isClosed, SeaChart.ludington.contains(kayak.position) else { return nil }
+            guard !isClosed, SeaChart.now.contains(kayak.position) else { return nil }
             let what = switch state.kind ?? .kayak {
             case .disabled: "Motorboat with a dead engine"
             case .breakwater: "Someone swept off by a wave"

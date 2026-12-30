@@ -11,13 +11,14 @@ struct VictorSierraApp: App {
                 .environment(model)
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
+                .alert("Game Center is off", isPresented: $model.needsGameCenter) { Button("OK") {} } message: { Text("Turn it on in the Settings app, under Game Center, to compare scores. Your own scores are kept here either way.") }
                 .onAppear { CloseShapes.warm() }
                 .onChange(of: phase) { _, now in model.follow(now) }
         }
     }
 }
 
-/// The whole game: the chart table, and the marine radio on the right, which slides away to show more chart.
+/// The whole game. In a case: the chart table, and the marine radio on the right, which slides away to show more chart. Outside one: the menu, with no radio.
 struct TableView: View {
     @Environment(GameModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var lessMotion
@@ -27,7 +28,7 @@ struct TableView: View {
         GeometryReader { g in
             let scale = g.size.height / Panel.size.height, panel = Panel.size.width * scale, away = model.radioIsAway
             let open = max(g.size.width - panel, 100), slide: Animation? = lessMotion ? nil : .easeInOut(duration: 0.35)
-            ZStack(alignment: .topLeading) {
+            if model.isAtMenu { MenuStage(size: g.size) } else { ZStack(alignment: .topLeading) {
                 ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
                     .frame(width: g.size.width, height: g.size.height)
                     .clipped()
@@ -46,7 +47,7 @@ struct TableView: View {
                     .offset(x: away ? g.size.width + 12 : open)
                     .animation(slide, value: away)
                     .accessibilityHidden(away)
-            }
+            } }
         }
         .background(Color.black)
         .ignoresSafeArea()

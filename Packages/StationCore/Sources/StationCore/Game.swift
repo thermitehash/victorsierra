@@ -40,7 +40,7 @@ public struct Reply: Codable, Equatable, Sendable {
     let line: String, effect: Effect
     /// Which question or choice this is, in the newer kinds of case.
     var tag: String?
-    init(label: String, line: String, effect: Effect, tag: String? = nil) { self.label = label; self.line = line; self.effect = effect; self.tag = tag }
+    init(label: String, line: String, effect: Effect, tag: String? = nil) { self.label = Script.shown(label); self.line = line; self.effect = effect; self.tag = tag }
 }
 /// A call waiting for an answer.
 public struct Prompt: Codable, Equatable, Sendable { public let messageID: Int, replies: [Reply]; var expires: Double }
@@ -90,7 +90,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho"][min(boat, 6)] }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho"][min(boat, 6)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -136,6 +136,8 @@ public struct GameState: Codable, Equatable {
     var waiting: [Prompt]?, talk: Talk?
     /// The car ferry's calls. Optional so older saves still open.
     var ferry: FerryLog?
+    /// Missing means Ludington.
+    public internal(set) var coast: Coast.ID?
     /// What passing vessels are doing about a broadcast. Optional so older saves still open.
     var traffic: TrafficLog?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
@@ -160,6 +162,8 @@ struct DecisionLog: Codable, Equatable {
     struct Planned: Codable, Equatable { var time: Double, chance: Double, best: Double, kind: PatternKind; var isOwn: Bool? }
     var plans: [Planned] = []
     var idle = 0.0, refusals = 0
+    /// Seconds the boat, the aircraft and callers were left without orders, and since when they wait now. Added in build 13, in place of `idle`.
+    var idleBy: [String: Double]?, idleSince: [String: Double]?
     /// For the newer kinds of case: the helicopter asked for, when a tow was due, and the choice made alongside with the weather that was coming.
     var helo: Double?, towDue: Double?, chose: Double?, choseSeas: Double?, choseWind: Double?
     var suspended: Suspension?
@@ -183,18 +187,20 @@ public final class Game {
 
     // MARK: Starting and loading
 
-    public init(seed: UInt64, edition: Edition, isFirst: Bool = false, kind: CaseKind = .kayak) {
+    public init(seed: UInt64, edition: Edition, isFirst: Bool = false, kind: CaseKind = .kayak, weather given: Weather? = nil, coast: Coast.ID = .ludington) {
+        Coast.now = .byID(coast)
         var r = SeededRandom(seed: seed)
         if kind != .kayak {
-            let s = Story.generate(kind, &r)
+            let s = Story.generate(kind, &r, weather: given)
             state = GameState(seed: seed, edition: edition == .kayak ? .kayak : .radio, isFirst: false, weather: s.weather, clock: s.opened, opened: s.opened, truth: s.truth, random: r)
-            state.kind = kind; state.story = s.story; belief = Belief()
+            state.kind = kind; state.story = s.story; state.coast = coast == .ludington ? nil : coast; belief = Belief()
             rebuildBelief(); openStory(); return
         }
-        var weather = Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
-        while truth == nil { weather = Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
+        var weather = given ?? Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
+        while truth == nil { weather = given ?? Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
         let t = (truth!.kayakFound / 60).rounded() * 60
         state = GameState(seed: seed, edition: edition, isFirst: isFirst, weather: weather, clock: t, opened: t, truth: truth!, random: r)
+        state.coast = coast == .ludington ? nil : coast
         belief = Belief.build(kayak: truth!.kayakPosition, found: truth!.kayakFound, now: t, weather: weather, evidence: [], sweeps: [], seed: seed)
         state.boat.position = Place.dock
         let id = say("report", place(truth!.kayakPosition))
@@ -203,6 +209,7 @@ public final class Game {
         if edition != .kayak { scheduleRadioEvents() }
     }
     public init(state: GameState) {
+        Coast.now = .byID(state.coast ?? .ludington)
         self.state = state
         self.state.messages = state.messages.map { $0.refreshed() }
         self.state.clean = state.clean.mapValues { $0.refreshed() }
@@ -334,12 +341,12 @@ public final class Game {
     }
     /// Which word a crew uses for the fuel left: 1 is three quarters, 3 is a quarter. At 0 there is nothing to say yet.
     static func fuelStep(_ share: Double) -> Int { share > 0.87 ? 0 : share > 0.62 ? 1 : share > 0.37 ? 2 : 3 }
-    static func fuelWord(_ share: Double) -> [String: String] { ["fuel": Script.lists["fuel"]![max(fuelStep(share), 1) - 1]] }
+    static func fuelWord(_ share: Double) -> [String: String] { ["fuel": Script.list("fuel")[max(fuelStep(share), 1) - 1]] }
     /// How long the boat can search before it must turn for home. SOURCE: Joint Pub 3-50 (1991), chapter 1, 137.C asks search units for it.
     private func tellEndurance() {
         state.boat.speedKnots = Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock))
         state.boat.toldFuel = Self.fuelStep(fuelLeft)
-        say("endurance", ["endurance": Script.lists["endurance"]![min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
+        say("endurance", ["endurance": Script.list("endurance")[min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
     }
 
     /// The true story, only once the case is closed.
@@ -358,7 +365,7 @@ public final class Game {
 
     /// The newer cases: the path of whatever was adrift, until somebody reached it. The second line is the raft's.
     private func revealedStory(_ end: Double) -> (separation: Vec, separated: Double, track: [Vec], final: Vec, kayakTrack: [Vec])? {
-        let t = state.truth, s = story, chart = SeaChart.ludington
+        let t = state.truth, s = story, chart = SeaChart.now
         guard s.harbor == nil else { return nil }
         let begin = min(t.separated, end)
         /// Follows the drift, and stops where it reaches the shore.
@@ -386,6 +393,7 @@ public final class Game {
     @discardableResult
     public func advance(_ seconds: Double) -> Bool {
         guard !isClosed else { return false }
+        Coast.now = .byID(state.coast ?? .ludington)
         let calls = state.calls, end = state.clock + seconds
         while state.clock < end, !isClosed {
             // Whole ticks keep a case identical however fast it is played.
@@ -404,7 +412,7 @@ public final class Game {
         // The person
         if state.truth.fate == .inWater, state.truth.ashoreAt == nil, state.handover == nil, t > state.truth.separated, state.story?.isSecured != true, state.flight?.found == nil || state.flight?.target != .person {
             let n = state.truth.position + state.truth.person.displacement(state.weather, t - dt, t)
-            if SeaChart.ludington.crossesBreakwater(state.truth.position, n) { } else if SeaChart.ludington.isWater(n) { state.truth.position = n } else {
+            if SeaChart.now.crossesBreakwater(state.truth.position, n) { } else if SeaChart.now.isWater(n) { state.truth.position = n } else {
                 state.truth.ashoreAt = t
                 if state.story != nil { storyAshore() } else
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
@@ -413,12 +421,12 @@ public final class Game {
         moveFerry(); moveTraffic(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
         moveHandover(dt); if isClosed { return }
         moveStory(dt); if isClosed { return }
+        noteIdle(dt)
         note(0, state.boat.isOut, state.boat.position, state.boat.heading)
         for (i, p) in [state.patrol, state.harborOne].enumerated() { note(i + 1, p?.isOut == true, p?.position ?? .zero, p?.heading ?? 0) }
         if t.truncatingRemainder(dividingBy: 20) == 0 { leaveTrails() }
         if t.truncatingRemainder(dividingBy: 60) == 0 {
             belief.step(from: t - 60, to: t, weather: state.weather, sweeps: logs(last: 6).map { $0.filter { $0.time > t - 60 } })
-            if state.boat.phase == .standingBy && state.boat.route.isEmpty || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
             checkSurvivalWindow()
         }
         serveQueue()
@@ -555,7 +563,7 @@ public final class Game {
         if state.boat.phase == .transit, let p = state.plan, !state.boat.route.isEmpty {       // the start point drifts too
             let start = frame(p, state.clock) + p.path[0]
             state.boat.route[state.boat.route.count - 1] = start
-            if state.boat.route.count == 1, SeaChart.ludington.crossesBreakwater(state.boat.position, start) { state.boat.route = Router.route(from: state.boat.position, to: start) ?? [start] }
+            if state.boat.route.count == 1, SeaChart.now.crossesBreakwater(state.boat.position, start) { state.boat.route = Router.route(from: state.boat.position, to: start) ?? [start] }
         }
         state.boat.speedKnots = speed / Unit.knot
         while let next = state.boat.route.first {
@@ -589,7 +597,7 @@ public final class Game {
             let at = t - left / speed; note(0, true, frame(p, at) + goal, state.boat.heading, at: at)
         }
         // The pattern drifts. A leg that has drifted onto a breakwater is cut short, and the boat turns for the next one.
-        if SeaChart.ludington.crossesBreakwater(state.boat.position, f1 + rel) { state.boat.leg += 1 } else { state.boat.position = f1 + rel }
+        if SeaChart.now.crossesBreakwater(state.boat.position, f1 + rel) { state.boat.leg += 1 } else { state.boat.position = f1 + rel }
         look(run: distance - left, factor: 1)
         guard state.boat.phase == .searching else { return }
         if state.boat.leg >= path.count {
@@ -639,7 +647,7 @@ public final class Game {
         let way = state.random.uniform(0, 360)
         // Logs and gulls are noticed at the same distances as people, so the call gives nothing away. Kept off the case's own dice.
         var r = SeededRandom(seed: state.seed ^ UInt64(t)); let far = Spotting.sweepWidth(state.weather, t, lifeJacket: 1) * r.uniform(0.1, 1.2)
-        let spot = state.boat.position + Vec.polar(way, max(far, 60)); guard !SeaChart.ludington.crossesBreakwater(state.boat.position, spot) else { return }
+        let spot = state.boat.position + Vec.polar(way, max(far, 60)); guard !SeaChart.now.crossesBreakwater(state.boat.position, spot) else { return }
         state.falseSighting = true; startSighting(spot)
     }
     /// Lookouts on deck. The same spotting curve thins the player's map and decides the real sighting.
@@ -652,7 +660,7 @@ public final class Game {
             return
         }
         let p = state.truth
-        guard p.onSurface(t), !state.isRescued, !SeaChart.ludington.crossesBreakwater(state.boat.position, p.position) else { return }
+        guard p.onSurface(t), !state.isRescued, !SeaChart.now.crossesBreakwater(state.boat.position, p.position) else { return }
         let d = p.position - state.boat.position
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: p.lifeJacket ? 1 : 0) * factor)
         if h > 0, state.random.chance(1 - exp(-h)) { state.falseSighting = false; startSighting(p.position) }
@@ -677,14 +685,14 @@ public final class Game {
             state.contacts![contacts.count - 1].position = from + Vec.polar(bearing.rounded(), miles * Unit.nm)
             state.boat.until = state.clock + max(120, true_ / (Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot))
             say("sightingFar", ["bearing": three(bearing), "miles": String(Int(miles))])
-        } else { say("sighting", ["bearing": three(bearing), "range": Script.lists["range"]![far.index]]) }
+        } else { say("sighting", ["bearing": three(bearing), "range": Script.list("range")[far.index]]) }
     }
     /// The boat goes over to what it saw, and afterwards back to the place where it left the pattern.
     private func closeIn(_ dt: Double) {
         if !state.falseSighting { state.boat.spot = state.story == nil ? state.truth.position : place(of: state.boat.sighted ?? .person) }        // they have it in sight
         guard let goal = state.boat.spot ?? state.plan.flatMap({ p in state.boat.leftOff.map { frame(p, state.clock) + $0 } }) else { return }
         // Straight over, or around the end of a breakwater if one is in the way.
-        let here = state.boat.position, way = SeaChart.ludington.crossesBreakwater(here, goal) ? Router.route(from: here, to: goal) ?? [goal] : [goal]
+        let here = state.boat.position, way = SeaChart.now.crossesBreakwater(here, goal) ? Router.route(from: here, to: goal) ?? [goal] : [goal]
         let d = Router.length(from: here, way), left = max(state.boat.until - state.clock + dt, dt), step = d * min(dt / left, 1); guard d > 1 else { return }
         state.boat.heading = here.bearing(to: way[0]); state.boat.speedKnots = d / left / Unit.knot
         state.boat.position = here + (way[0] - here) * min(step / max(here.distance(to: way[0]), 1), 1)
@@ -696,7 +704,7 @@ public final class Game {
     private func resolveSighting() {
         if state.falseSighting {
             if state.boat.spot != nil {
-                let what = state.random.pick(Script.lists["junk"]!); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
+                let what = state.random.pick(Script.list("junk")); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
                 if let p = state.plan, let o = state.boat.leftOff {
                     let d = state.boat.position.distance(to: frame(p, state.clock) + o)
                     state.boat.until = state.clock + max(d / (Tuning.searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot), 1); return
@@ -726,10 +734,14 @@ public final class Game {
 
     // MARK: Orders
 
+    /// The towing company is on Lake Michigan. None was found at Marquette.
+    static let onlyLudington: Set<Order> = [.towboat]
     /// Orders that make sense now, with the reason when one is not available.
-    public func available(_ o: Order) -> (allowed: Bool, note: String) {
+    public func available(_ o: Order) -> (allowed: Bool, note: String) { let a = allows(o); return (a.allowed, Script.shown(a.note)) }
+    private func allows(_ o: Order) -> (allowed: Bool, note: String) {
         let b = state.boat
         if isClosed { return (false, "The case is closed.") }
+        if Self.onlyLudington.contains(o), Coast.now.id != .ludington { return (false, "Not at this harbor yet.") }
         if let a = storyAvailable(o) { return a }
         switch o {
         case .medic: return medicAvailable()
@@ -797,7 +809,7 @@ public final class Game {
     /// Why the crew would turn a plan down, or nil if they will take it.
     public func objection(to p: SearchPlan) -> String? { objectionLine(p).map { id, v in Script.pieces(id, v).1.map(\.text).joined() } }
     private func objectionLine(_ p: SearchPlan) -> (String, [String: String])? {
-        let pts = groundTrack(p).points, c = SeaChart.ludington
+        let pts = groundTrack(p).points, c = SeaChart.now
         for (a, b) in zip(pts, pts.dropFirst()) where !c.isClear(from: a, to: b) { return ("refuseShoal", [:]) }
         guard Router.route(from: origin, to: pts[0]) != nil else { return ("refuseShoal", [:]) }
         let e = timing(p)
@@ -828,7 +840,7 @@ public final class Game {
         if state.boat.phase != .preparing { headForSearch() }
         return true
     }
-    static func word(_ k: PatternKind) -> String { Script.lists["pattern"]![PatternKind.allCases.firstIndex(of: k)!] }
+    static func word(_ k: PatternKind) -> String { Script.list("pattern")[PatternKind.allCases.firstIndex(of: k)!] }
 
     public func reply(_ i: Int) {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
@@ -986,11 +998,11 @@ public final class Game {
         case .countyRoger: say("countyRoger")
         case .car:
             let slip = t.launchTime - 300
-            say("car", ["site": r["launch"]![t.launchSite], "time": Clock.text(slip)])
+            say("car", ["site": Script.list("launch")[t.launchSite], "time": Clock.text(slip)])
             offerRoger("rogerCounty", "Thank County")
             learn(.launched(at: Truth.sites[t.launchSite], time: slip)); schedule(.family, in: state.random.uniform(6, 14) * 60)
         case .family:
-            say("family", ["habit": r["habit"]![t.lifeJacket ? 0 : 1], "clothes": r["clothes"]![t.clothing == .wetsuit ? 0 : 1]])
+            say("family", ["habit": Script.list("habit")[t.lifeJacket ? 0 : 1], "clothes": Script.list("clothes")[t.clothing == .wetsuit ? 0 : 1]])
             offerRoger("rogerCounty", "Thank County"); learn(.wearsLifeJacket(t.lifeJacket))
         case .noCar: say("noCar"); offerRoger("rogerCounty", "Thank County"); schedule(.wasHome, in: state.random.uniform(20, 50) * 60)
         case .safe:
@@ -998,10 +1010,10 @@ public final class Game {
             say("safe"); close(state.story != nil && state.truth.exhaustion < state.clock ? .foundPoor : .safeAshore)
         case .wasHome: say("wasHome"); close(.neverLaunched)
         case .sighted:
-            let marks = [Place.harborEntrance, Place.bigSablePoint], i = marks[0].distance(to: t.seenPoint) < marks[1].distance(to: t.seenPoint) ? 0 : 1
+            let marks = [Place.harborEntrance, Place.farLight], i = marks[0].distance(to: t.seenPoint) < marks[1].distance(to: t.seenPoint) ? 0 : 1
             let miles = min(max((marks[i].distance(to: t.seenPoint) / Unit.nm).rounded(), 2), 20), d = Int((marks[i].bearing(to: t.seenPoint) / 45).rounded()) % 8
             let at = (t.seenTime / 600).rounded() * 600
-            say("sighted", ["time": Clock.text(at), "miles": String(Int(miles)), "direction": r["direction"]![d], "mark": r["mark"]![i]])
+            say("sighted", ["time": Clock.text(at), "miles": String(Int(miles)), "direction": Script.list("direction")[d], "mark": Script.list("mark")[i]])
             offerRoger("rogerKestrel", "Thank them")
             learn(.seen(at: marks[i] + Vec.polar(Double(d) * 45, miles * Unit.nm), time: at, error: 1200))
         case .mustering:
@@ -1044,8 +1056,8 @@ public final class Game {
             let id = say("counting"); takeBearings(q, long: true)
             ask(id, (canTalkMore ? [Reply(label: "Ask what they can see", line: "askSee", effect: .askView)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         case .see:
-            let light = t.position.distance(to: Place.bigSablePoint) < 7 * Unit.nm, shore = SeaChart.ludington.depth(t.position + Vec(2500, 0)) == 0
-            let id = say("see", ["view": Script.lists["view"]![shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
+            let light = t.position.distance(to: Place.farLight) < 7 * Unit.nm, shore = Coast.now.id == .ludington ? SeaChart.now.depth(t.position + Vec(2500, 0)) == 0 : SeaChart.now.toLand(t.position) < 2500
+            let id = say("see", ["view": Script.list("view")[shore ? 1 : light ? 0 : 2]]); takeBearings(q, long: false)
             ask(id, (canTalkMore ? [Reply(label: "Ask for a count to ten", line: "askCount", effect: .countToTen)] : []) + [Reply(label: "Tell them help is coming", line: "rogerPaddler", effect: .none)])
         default: break
         }
@@ -1059,7 +1071,7 @@ public final class Game {
             let quality = RadioPath.quality(from: state.truth.position, to: tower, height: 0.5, watts: 5, seed: state.seed &+ UInt64(i))
             guard quality > 0.12 else { continue }
             let b = normalizedDegrees(tower.bearing(to: state.truth.position) + state.random.gaussian(0, e)).rounded()
-            say("bearing", ["tower": Script.lists["tower"]![i], "bearing": three(b)])
+            say("bearing", ["tower": Script.list("tower")[i], "bearing": three(b)])
             found.append(.bearing(from: tower, degrees: b, time: state.clock, error: e))
         }
         if !found.isEmpty { state.evidence += found; rebuildBelief() }
@@ -1093,6 +1105,7 @@ public final class Game {
         return id
     }
     func close(_ o: Outcome) {
+        if o != .relieved { releaseAtTheEnd() }
         closeOut(o)
         state.outcome = o; state.closed = state.clock; state.prompt = nil; state.waiting = nil; state.queue = []; state.plan = nil
     }
@@ -1122,7 +1135,7 @@ public enum Clock {
             var parts = Int((v * 60 * Double(k)).rounded()); let d = parts / (60 * k); parts %= 60 * k
             return String(format: "%0\(width)d %02d.%0\(places)d", d, parts / k, parts % k)
         }
-        let c = SeaChart.ludington.coordinate(p)
-        return (f(c.latitude, 2), f(-c.longitude, 3))
+        let c = SeaChart.now.coordinate(p)
+        return (f(c.latitude, 2), f(-c.longitude, 2))
     }
 }

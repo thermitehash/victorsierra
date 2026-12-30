@@ -13,7 +13,8 @@
 | 9 | Tap a boat to see it in the sidebar while the chart follows it, and land vehicles on the chart | commit [`5e15693`](https://github.com/thermitehash/victorsierra/tree/5e15693e68495bd60f2fad28224da5b948dec76f) |
 | 10 | Five new kinds of case, tows and tugs to ask for, the ferry Wolverine's daily crossings, and radio knobs that answer a tap | the merge of pull request 14 |
 | 11 | Progress kept through updates, other audio, real radio terms, the Jayhawk, visible tows, launch alarms, traffic, real docks, harder scores, and calls that wait their turn | pull request 15 |
-| 11 | Progress kept through updates, music that pauses only for voices, and a reading-only setting | in progress |
+| 12 | Ranks, a world map of postings, a promotion board, and weekly events at Marquette with their own leaderboards | commit [`bc62717`](https://github.com/thermitehash/victorsierra/tree/bc62717) |
+| 13 | Fixes from playing build 12: a menu at sea, a full-screen world map, a board that weighs failed tries, four kinds of weekly event, the chart runs past Muskegon with the tow boat's whole route, a weather page, each case played until it is passed and never again, a review that counts the order of decisions and time left idle, a station that releases its helicopter, positions said with degrees and minutes, and a radio that finds its voice again after an interruption | commit [`83563d3`](https://github.com/thermitehash/victorsierra/tree/83563d3) |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
@@ -24,7 +25,9 @@ Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the wor
 - Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, builds 5 and 6 on the morning of December 29. Build 7 followed the same afternoon, and build 9, which also holds everything from build 8, at 4:08 PM. Build 9 is waiting for Heather's playtest.
 - Following a boat costs about 36% to 46% of one processor core on a simulator. The chart's drawing cost fell from about 130% to 40% of one processor core on a simulator. Heat on a real iPhone is not measured.
 - Small flaw in build 9: a boat checking a sighting covers part of its question mark.
-- The screen test `testPlayTheOpening` failed once on Heather's Mac, because a key was not tappable a second after the radio slid back in. It passed every later run. The cause is not known.
+- The screen test `testPlayTheOpening` failed once on Heather's Mac, because a key was not tappable a second after the radio slid back in, and twice more on December 30. It passed on the newest code. The cause is not known.
+- Muskegon is drawn plainly: its channel ends short of Muskegon Lake, so the tow boat waits at the harbor mouth. The shore north of Leland is plainer than the rest too.
+- Dragging the longer chart costs a little more: 4.9 to 6.1 ms of work per frame on a simulator, against 4.5 to 5.8 before.
 - Small flaw since build 7: with the radio showing, the lowest lane of a large plan can run off the screen until the chart is dragged.
 - Several realism numbers are guesses or need a second look at the source. `docs/SOURCES.md` marks each one.
 - `docs/DECISIONS.md` lists smaller choices that are easy to change.

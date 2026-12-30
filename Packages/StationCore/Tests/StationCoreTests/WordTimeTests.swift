@@ -60,7 +60,7 @@ final class WordTimeTests: XCTestCase {
         let c = m.pieces.map { Script.clips(m.speaker, $0).map { _ in 24_000 } }, g = RadioSound.gap, names = m.pieces.map { Script.clips(m.speaker, $0) }
         var t: [String: [Double]] = [names[0][0]: [0.1], names[1][0]: [0.2], names[1][1]: [0.3], names[2][0]: [0.05, 0.3, 0.6, 0.8], names[4][0]: [0.15]]
         for (i, n) in names[3].enumerated() { t[n] = [0.01 * Double(i + 1)] }
-        let w = m.words(clips: c, times: t), due = [0.1, 1.2 + g, 3.05 + 3 * g, 3.3 + 3 * g, 3.6 + 3 * g, 3.8 + 3 * g, 4.01 + 4 * g, 6.03 + 6 * g, 10.15 + 10 * g]
+        let w = m.words(clips: c, times: t), due = [0.1, 1.2 + g, 3.05 + 3 * g, 3.3 + 3 * g, 3.6 + 3 * g, 3.8 + 3 * g, 4.01 + 4 * g, 7.04 + 7 * g, 12.15 + 12 * g]        // "degrees" and "minutes" are said and not written
         XCTAssertEqual(w.map(\.text), ["At", "0905,", "the", "phone", "was", "at", "43", "58.2", "north."])
         for (x, d) in zip(w, due) { XCTAssertEqual(x.start, 0.22 + d, accuracy: 1e-6, x.text) }
     }

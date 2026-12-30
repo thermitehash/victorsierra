@@ -59,10 +59,10 @@ final class PhoneTests: XCTestCase {
     func testWhatTheySeeFitsWhereTheyAre() {
         let w = Weather(month: 7, day: 1, speedKnots: .init(repeating: 6, count: 49), fromDegrees: .init(repeating: 200, count: 49), waterC: 20, visibilityNM: 10), noon = 13 * 3600.0
         func odds(_ p: Vec, _ t: Double) -> [Double] { let o = Landmarks.odds(p, w, t); XCTAssertEqual(o.reduce(0, +), 1, accuracy: 1e-9); return o }
-        let by = odds(Place.bigSablePoint + Vec(-2500, 0), noon), out = odds(Place.bigSablePoint + Vec(-24000, 0), noon)
+        let by = odds(Place.farLight + Vec(-2500, 0), noon), out = odds(Place.farLight + Vec(-24000, 0), noon)
         XCTAssertGreaterThan(by[Landmarks.Sight.bigSableNear.rawValue], 0.4); XCTAssertGreaterThan(out[Landmarks.Sight.onlyWater.rawValue], 0.8)
         XCTAssertGreaterThan(odds(Place.harborEntrance + Vec(-4500, 0), noon)[Landmarks.Sight.breakwater.rawValue], 0.3)
-        XCTAssertGreaterThan(odds(Place.bigSablePoint + Vec(-5000, 0), 86400)[Landmarks.Sight.flash.rawValue], 0.8, "at night only the light shows")
+        XCTAssertGreaterThan(odds(Place.farLight + Vec(-5000, 0), 86400)[Landmarks.Sight.flash.rawValue], 0.8, "at night only the light shows")
         for k in ["sees", "seesLate", "seesRelay"] { XCTAssertEqual(Script.lists[k]!.count, Landmarks.Sight.allCases.count) }
     }
     func testTheLocationLinkNeedsANumberFirst() {
@@ -117,8 +117,8 @@ final class PhoneTests: XCTestCase {
 
     func testLessonsAreShortRecordedAndHaveASource() {
         let known = Set(Script.recordings.map(\.name))
-        XCTAssertEqual(Set(Lesson.all.map(\.id)).count, Lesson.all.count)
-        for l in Lesson.all {
+        let every = Lesson.all + Lesson.career; XCTAssertEqual(Set(every.map(\.id)).count, every.count)
+        for l in every {
             XCTAssertFalse(l.sources.isEmpty, l.id); XCTAssertTrue((1...4).contains(l.steps.count))
             for (i, s) in l.steps.enumerated() {
                 XCTAssertLessThan(s.split(separator: " ").count, 42, s)

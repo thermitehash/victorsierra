@@ -10,11 +10,15 @@ import Foundation
 /// across (airnav.com/airport/3MI4) and this aircraft's rotor is wider than that, so it isn't offered.
 public enum Airfield: Int, Codable, CaseIterable, Sendable {
     case mason, traverse
-    public var name: String { ["Mason County Airport", "Traverse City"][rawValue] }
-    var spoken: String { Script.lists["airfield"]![rawValue] }
-    public var position: Vec { [Place.c.position(latitude: 43.9625, longitude: -86.4079), Place.airStation][rawValue] }
+    public var name: String { Script.shown(["Mason County Airport", "Traverse City"][rawValue]) }
+    var spoken: String { Script.list("airfield")[rawValue] }
+    public var position: Vec { self == .traverse ? Place.airStation : Coast.now.id == .ludington ? Self.masonCounty : Self.sawyer }
+    private static let masonCounty = Place.c.position(latitude: 43.9625, longitude: -86.4079)
+    /// SOURCE: Sawyer International Airport, south of Marquette, one runway of 12,366 feet (airnav.com/airport/KSAW).
+    private static let sawyer = SeaChart.marquette.position(latitude: 46.3536, longitude: -87.3954)
     /// Five minutes to set off, as at the docks, and the drive. The airport is three quarters of a mile from the hospital. GUESSES.
-    var ambulanceMinutes: Double { [8, 11][rawValue] }
+    /// Marquette's hospital is about 20 miles from Sawyer. GUESS.
+    var ambulanceMinutes: Double { self == .mason && Coast.now.id != .ludington ? 27 : [8, 11][rawValue] }
 }
 
 extension Story {
@@ -75,8 +79,8 @@ extension Game {
     }
     func swimmerReply(_ tag: String) {
         guard let i = story.assets.lastIndex(where: { $0.kind == .helicopter && $0.phase == .working }), let t = story.assets[i].sighted, story.hold != nil else { return }
-        if tag == "swimIn" { say("heloDeploy"); later("swimRoger", in: 6); var a = story.assets[i]; hoist(&a, t); story.assets[i] = a; return }
-        say("heloHold"); later("holdRoger", in: 6)
+        if tag == "swimIn" { say("heloDeploy"); later("swimRoger", in: answerTime()); var a = story.assets[i]; hoist(&a, t); story.assets[i] = a; return }
+        say("heloHold"); later("holdRoger", in: answerTime())
         if state.boat.phase == .moored { perform(.launch) }
         story.hold!.isHolding = true; story.hold!.until = state.clock + Tuning.longestHold; story.air = story.air ?? .init(); story.air!.held = true
     }
@@ -113,14 +117,14 @@ extension Game {
     private func putLift(_ a: Asset) {
         guard let l = story.lift else { return }
         var r = [Reply(label: "\(Airfield.mason.name), \(Int(max(1, (flying(to: .mason, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift0")]
-        // The long way round is only for someone who needs the bigger hospital.
-        if l.worst > 0 { r.append(Reply(label: "Traverse City, bigger hospital. \(Int(max(1, (flying(to: .traverse, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift1")) }
+        // Marquette has the big hospital of its region itself. The long way round is only for someone who needs the bigger hospital.
+        if l.worst > 0, Coast.now.id == .ludington { r.append(Reply(label: "Traverse City, bigger hospital. \(Int(max(1, (flying(to: .traverse, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift1")) }
         if l.worst == 0, someoneMissing { r.append(Reply(label: "Keep them aboard and search on", line: "liftStay", effect: .story, tag: "liftStay")) }
         ask(liftCall, r); holdOpen(liftCall)
     }
     func liftReply(_ tag: String) {
         guard story.lift != nil, let i = story.assets.lastIndex(where: { $0.kind == .helicopter }) else { return }
-        if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: 6); return }
+        if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: answerTime()); return }
         if tag == "liftMedic" { if let g = story.lift!.goal { ambulance(to: g, story.assets[i]) }; return }
         let f: Airfield = tag == "lift1" ? .traverse : .mason
         say("liftTo", ["airfield": f.spoken]); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
@@ -146,7 +150,7 @@ extension Game {
         let a = story.assets.last { $0.kind == .helicopter }, f = l.goal ?? .mason, eta = Self.eta(a.map { flying(to: f, from: $0) } ?? 300)
         switch tag {
         case "liftRoger": say(tag, ["airfield": f.spoken])
-        case "liftCounty", "liftCounty2": say("liftCounty", ["which": Script.lists["which"]![tag == "liftCounty" ? 0 : 1], "eta": eta]); later("liftCountyYes", in: 12)
+        case "liftCounty", "liftCounty2": say("liftCounty", ["which": Script.list("which")[tag == "liftCounty" ? 0 : 1], "eta": eta]); later("liftCountyYes", in: 12)
         case "liftSector": say(tag, ["eta": eta]); later("liftSectorYes", in: 12)
         default: say(tag)
         }
@@ -172,6 +176,7 @@ extension Game {
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(o); return true }
             if someoneMissing, state.handover == nil, f == .mason, t < (a.since ?? t) + Tuning.heloHours * 3600 { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }
+            else if f == .mason { standBy(&a, down: true) }
             return true
         }
         // Searching on with them aboard, until that is over or the fuel is.
@@ -227,7 +232,7 @@ extension Game {
     func accounts() -> [Review.Account] {
         guard isClosed, let o = state.outcome else { return [] }
         var all: [Review.Account] = []
-        func add(_ who: String, _ what: String) { all.append(.init(who: who, what: what)) }
+        func add(_ who: String, _ what: String) { all.append(.init(who: Script.shown(who), what: Script.shown(what))) }
         if state.story == nil {
             add("THE KAYAK", "Found adrift by the Second Wind, which stayed with it.")
         }

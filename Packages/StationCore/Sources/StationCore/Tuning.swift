@@ -51,21 +51,31 @@ public enum Tuning {
     // MARK: The 29-foot boat
 
     /// SOURCE: data sheet "Nominal 29 Ft RB-S II Information": 6-foot seas, 25 knots of wind, 45 knots at most, 25 cruising.
-    static let boatSeaLimitFeet = 6.0
-    static let boatWindLimitKnots = 25.0
+    /// Marquette's is a 45-foot boat. SOURCE: its operator's manual, general description (wow.uscgaux.info, 070-13-08): 8-foot seas and 30 knots of wind for
+    /// operations, 30 knots cruising, 520 gallons of which 495 can be used, and 250 miles at 30 knots.
+    private static var isBig: Bool { Coast.now.id == .marquette }
+    static var boatSeaLimitFeet: Double { isBig ? 8 : 6 }
+    static var boatWindLimitKnots: Double { isBig ? 30 : 25 }
+    /// What the sheriff's boat goes out in, taken to be the same as for the 29-foot boat. GUESS.
+    static let patrolSeaLimitFeet = 6.0
+    /// The wind a storm brings, that ends an easy tow with any boat. GUESS.
+    static let stormKnots = 25.0
     /// SOURCE: Station Annapolis gives an average near 10 minutes from the call to launching (SpinSheet, node 120397). The limit
     /// is 30 minutes (Search and Rescue Manual Addendum, CI 16130.2G, PPO-7).
     static let launchMinutes = 10.0
     static let kayakCheckMinutes = 2.0      // GUESS: how long a boat takes to look over a kayak beside it
     /// Hours a crew may stay out in a day. SOURCE: BOAT Manual volume I, M16114.32A, page 2-50, boats under 30 feet.
-    static func crewHours(seasFeet s: Double) -> Double { s < 4 ? 8 : 6 }
+    /// Two hours more for the 45-foot boat. GUESS, to be looked up in the same table.
+    static func crewHours(seasFeet s: Double) -> Double { (s < 4 ? 8 : 6) + (isBig ? 2 : 0) }
     /// Gallons aboard. SOURCE: the same data sheet: 110-gallon tanks and 200 nautical miles at 25 knots. Tanks are kept near 95 percent
     /// (BOAT Manual volume II, M16114.33, engineer tasks for other boats).
-    static let fuelGallons = 105.0
+    static var fuelGallons: Double { isBig ? 495 : 105 }
     static let fuelReserve = 0.2            // GUESS: share of the tank kept back
     /// Gallons an hour by speed. The 25-knot figure follows from the range above. The others are GUESSES around it.
-    static func gallonsPerHour(_ knots: Double) -> Double {
-        let table: [(Double, Double)] = [(0, 1.5), (6, 3.5), (10, 7), (12, 8), (25, 13.1), (32, 20), (40, 32)]
+    static func gallonsPerHour(_ knots: Double) -> Double { gallons(knots, isBig ? [(0, 4), (8, 14), (12, 24), (30, 59.4), (40, 92)] : small) }
+    static func patrolGallonsPerHour(_ knots: Double) -> Double { gallons(knots, small) }
+    private static let small: [(Double, Double)] = [(0, 1.5), (6, 3.5), (10, 7), (12, 8), (25, 13.1), (32, 20), (40, 32)]
+    private static func gallons(_ knots: Double, _ table: [(Double, Double)]) -> Double {
         guard let i = table.indices.dropLast().first(where: { knots <= table[$0 + 1].0 }) else { return table.last!.1 }
         let (a, b) = (table[i], table[i + 1]); return a.1 + (b.1 - a.1) * (knots - a.0) / (b.0 - a.0)
     }
@@ -81,13 +91,15 @@ public enum Tuning {
     static let patrolGallons = 100.0        // GUESS
     /// SOURCE for Harbor One: city of Ludington, Marine Patrol page: a 26-foot fire and police boat with twin 225s that works in and
     /// around the harbor. Its limits, tank and hours aren't published, so it shares the numbers here. GUESS.
+    /// SOURCE for Marquette's jet ski: the fire department has reached people on Lake Superior with one (wnmufm.org, October 3, 2025). That it goes only by day is a GUESS.
     static let harborSeaLimitFeet = 4.0
     static let patrolLookout = 0.8          // GUESS: two people watch less water than four
 
     static let datumDriftLeadMinutes = 5.0
     /// The search that follows a Victor Sierra: lane width in sweep widths, and the largest expanding square.
     static let nextLanes = 1.0, squareLargestNM = 5.0   // GUESS
-    static func transitKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
+    static func transitKnots(seasFeet s: Double) -> Double { isBig ? (s < 3 ? 30 : s < 4 ? 26 : s < 5 ? 21 : s < 6 ? 17 : 13) : smallKnots(seasFeet: s) }   // GUESS beyond the cruising speed
+    static func smallKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS
 
     // MARK: Crew clothing, kept for when crews can be hurt. Nobody says what they wear.

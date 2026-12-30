@@ -181,3 +181,34 @@ Things to tell me:
 - Which radio words need explaining?
 - Does the phone get warm?
 
+
+## Ranks, the world map and weekly events (not in a build yet)
+
+1. Tap CAREER on the first page. The world map takes the chart's place, with colored symbols only. Can you tell them apart? Tap one and its name appears. Zoom in with a pinch: names come first, then ranks, then the work.
+2. Tap a few places. Is it clear which are open, locked, or coming later?
+3. Finish six cases. The board should write to you. Is the letter fair, and does it say what to do next?
+4. Open This week. It is at Marquette on Lake Superior. Play the week's case, leave the app halfway, and come back. You get one play. Does the chart look right, and does anyone on the radio still mention Ludington?
+5. Scroll down on the event page. **Replay last week's case** and **Test this week's case** can be played as often as you like. Neither should change your score, use up your one play or add a flag.
+6. Tap SCORES. Game Center should ask you to sign in only then.
+7. Does six cases to a service year feel right?
+8. Your insignia is beside your rank, and a promotion letter shows the new one. Are they clear at that size, by day and at night?
+9. Tap the graduation cap on the world map. The instructor explains promotion, insignia, postings and the event. BACK should return you to the same page.
+10. Tap **Your year**. Your ship should fly one flag for every weekly case you finished, whatever the score. Tap FLAGS to read what each one says at sea.
+11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region. A region outside the United Nations, such as Puerto Rico, leaves it empty.
+12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
+13. The purple pennant by Lake Superior is the November storm. It is only in test copies and says it is still being made.
+
+## Build 13, passing cases and the new menu
+
+1. Play a station case to the end. The review says whether it is passed, with two new parts: "First things first" for the order of your decisions, and "Nobody left waiting" for time left idle. A case that isn't passed comes in again in another place.
+2. Play the overdue sailboat: answer late, leave the app and come back during a call, and release the helicopter.
+3. Open the world map and zoom in and out as fast as you can.
+4. Pass six cases, or have failed tries count against you, and open the board's sealed letter.
+5. Tap the weather under the radio. Scroll up in the radio log while calls come in.
+6. Play this week's event at Marquette. Its new calls are text only for now.
+
+Things to tell me:
+
+- Does the world map still stutter? Does the phone get warm, or does dragging the chart feel slower than in build 12?
+- Is the board too strict or too easy?
+- Is it clear from the menu where everything is?

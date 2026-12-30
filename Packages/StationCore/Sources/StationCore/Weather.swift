@@ -48,9 +48,9 @@ public struct Weather: Codable, Equatable, Sendable {
         return (at(windRun, b) - at(windRun, a), at(breezeRun, b) - at(breezeRun, a))
     }
 
-    /// Open water upwind of Ludington, metres, by wind direction. Measured roughly on a map of Lake Michigan (GUESS).
+    /// Open water upwind, metres, by wind direction.
     static func fetch(from d: Double) -> Double {
-        let table: [Double] = [110, 40, 9, 8, 9, 60, 170, 200, 110, 100, 130, 150].map { $0 * 1000 }   // N, NNE, ENE, E...
+        let table = Coast.now.fetch.map { $0 * 1000 }   // N, NNE, ENE, E...
         let k = normalizedDegrees(d) / 30, i = Int(k), f = k - Double(i)
         return table[i % 12] * (1 - f) + table[(i + 1) % 12] * f
     }
@@ -68,10 +68,10 @@ public struct Weather: Codable, Equatable, Sendable {
         let g = 2 * Double.pi / 365 * (Double(days) - 0.5)
         let eq = 229.18 * (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) - 0.040849 * sin(2 * g))
         let dec = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) + 0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
-        let lat = 43.95 * Double.pi / 180
+        let lat = Coast.now.latitude * Double.pi / 180
         let ha = acos(cos(90.833 * .pi / 180) / (cos(lat) * cos(dec)) - tan(lat) * tan(dec)) * 180 / .pi
         // Minutes, UTC-4 in summer and UTC-5 from November to March, near enough to the days the clocks change.
-        let noon = 720 + 4 * 86.47 - eq - (month < 4 || month > 10 ? 300 : 240)
+        let noon = 720 - 4 * Coast.now.longitude - eq - (month < 4 || month > 10 ? 300 : 240)
         return ((noon - 4 * ha) * 60)...((noon + 4 * ha) * 60)
     }
     public func isDark(_ t: Double) -> Bool {
@@ -82,7 +82,7 @@ public struct Weather: Codable, Equatable, Sendable {
     /// Weather in kayak season. `calm` keeps the first case gentle.
     static func generate(_ r: inout SeededRandom, calm: Bool) -> Weather {
         let month = calm ? 9 : r.pick([5, 6, 6, 7, 7, 8, 8, 9, 9, 10])
-        let c = Tuning.climate[month - 1]
+        let c = Coast.now.climate[month - 1]
         let water = min(max(r.gaussian(c.mean, c.sd), c.low), c.high)
         var speed = calm ? 9 : min(max(r.gaussian(c.windKnots + 1, 4), 3), 21)
         var from = calm ? 205 : r.uniform(0, 360)

@@ -11,6 +11,8 @@ extension Story {
     struct Sail: Codable, Equatable {
         /// When the radio reached them, when the pilot asked what to do, what was chosen and when, and when it was let go.
         var radio: Double?, asked: Double?, choice: String?, chosen: Double?, freed: Double?, told = false
+        /// The station let it go once someone was alongside.
+        var cleared: Bool?
     }
 }
 
@@ -74,11 +76,12 @@ extension Game {
             finish(.takenOff); return
         }
         if s.choice == "release" { s.freed = t; go(); return }
-        if t > (a.since ?? t) + Tuning.heloHours * 3600 { s.freed = t; say("heloSailFuel"); go(); return }
+        if s.cleared != nil { if let f = story.release?.freed, t > f + 40 { released(); a = story.assets.last { $0.kind == .helicopter }! }; return }
+        if t > (a.since ?? t) + Tuning.heloHours * 3600 { s.freed = t; say(story.found == nil ? "heloSailFuel" : "heloBingo"); go(); return }
         if story.found != nil {
-            // Someone is alongside. It asks, and goes by itself if nobody says anything.
+            // Someone is alongside. It asks, and stays until the station lets it go.
             if s.freed == nil { s.freed = t; s.asked = t; askSail(say("heloSailDone"), done: true) }
-            else if t > s.freed! + 8 * 60 { say("heloLeavesNow"); go() }
+            else if !state.isAskedAnywhere("wrRelease"), let id = state.messages.last(where: { $0.speaker == .helo })?.id { askSail(id, done: true) }
             return
         }
         if s.asked == nil { s.asked = t; askSail(say("heloSailAsk", ["eta": Self.longEta((a.since ?? t) + Tuning.heloHours * 3600 - t)])) }

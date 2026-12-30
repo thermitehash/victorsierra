@@ -8,26 +8,58 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 10)
-        for l in ["sea", "water-mask"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
-        XCTAssertEqual(Art.load("chart-0-0-0", "jpg").size.width, 2749, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
+        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 25)
+        for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
+        XCTAssertEqual(Art.load("chart-whole", "jpg").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
     func testChartArtLinesUpWithTheRules() {
-        // The art and the rules grid cover the same ground.
-        let c = SeaChart.ludington
-        XCTAssertEqual(c.width * Viewport.base, Art.printed.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.printed.height, accuracy: 3)
+        // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
+        let c = SeaChart.ludington, k = Viewport.base; Coast.goHome()
+        XCTAssertTrue(Art.sheet.contains(CGRect(x: 0, y: 0, width: c.width * k, height: c.height * k)))
+        for p in [c.position(latitude: 43.2273, longitude: -86.3465), Place.airStation] + Place.ferryDocks + Place.lights { XCTAssertTrue(Art.sheet.insetBy(dx: 60, dy: 60).contains(CGPoint(x: (p.x - c.corner.x) * k, y: (c.corner.y - p.y) * k)), "\(p)") }
+        // Printed depths beyond the grid of the rules come in the same order as the rest, and none of them is on that grid twice.
+        let all = Sounding.all; XCTAssertTrue(zip(all, all.dropFirst()).allSatisfy { $0.zoom <= $1.zoom }); XCTAssertGreaterThan(all.filter { $0.y > c.height * k }.count, 1000)
         var v = Viewport(); let s = CGSize(width: 500, height: 393); v.settle(s)
         let p = v.position(CGPoint(x: 120, y: 60), s), q = v.point(p, s)
         XCTAssertEqual(q.x, 120, accuracy: 1e-6); XCTAssertEqual(q.y, 60, accuracy: 1e-6)
     }
     func testEveryChartTileIsInTheApp() {
-        for level in [1, 2] {
-            let a = Tile.across[level]!, tiles = Tile.needed({ var v = Viewport(); v.zoom = level == 1 ? 0.3 : 0.7; return v }(), CGSize(width: 500, height: 393), CGSize(width: 852, height: 393))
+        Coast.goHome(); var soft = 0
+        for level in [0, 1, 2] {
+            let a = Tile.across[level]!, tiles = Tile.needed({ var v = Viewport(); v.zoom = [0.16, 0.3, 0.7][level]; return v }(), CGSize(width: 500, height: 393), CGSize(width: 852, height: 393))
             XCTAssertFalse(tiles.isEmpty); XCTAssertLessThan(tiles.count, 20); XCTAssertTrue(tiles.allSatisfy { $0.level == level })
-            for x in 0..<Int((Art.printed.width / a).rounded(.up)) { for y in 0..<Int((Art.printed.height / a).rounded(.up)) {
-                let t = Tile(level: level, column: x, row: y); XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: "jpg"), t.name)
+            for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
+                let t = Tile(level: level, column: x, row: y); if level == 2, !t.isThere { soft += 1 } else { XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: "webp"), t.name) }
             } }
+        }
+        // The sharpest ones are left out only deep inland. There the next softer one takes their place, once.
+        XCTAssertLessThan(soft, 80); var v = Viewport(); v.zoom = 0.7; v.center = SeaChart.ludington.position(latitude: 44.2, longitude: -85.4)
+        let inland = Tile.needed(v, CGSize(width: 500, height: 393), CGSize(width: 852, height: 393)); XCTAssertFalse(inland.isEmpty); XCTAssertTrue(inland.allSatisfy(\.isThere)); XCTAssertEqual(Set(inland).count, inland.count); XCTAssertTrue(inland.contains { $0.level == 1 })
+    }
+    /// The close-up shapes reach as far as the printed chart, and a file cut short is refused, not half read.
+    func testCloseShapesReachTheTowBoatsHarbor() throws {
+        let u = try XCTUnwrap(Bundle.main.url(forResource: "close", withExtension: "bin")), d = try Data(contentsOf: u), c = try XCTUnwrap(CloseShapes.read(d)); Coast.goHome()
+        XCTAssertNil(CloseShapes.read(d.prefix(d.count / 2))); XCTAssertNil(CloseShapes.read(Data([1, 2, 3])))
+        for (la, lo) in [(43.2273, -86.3465), (43.9535, -86.4695), (44.63, -86.25)] {
+            var v = Viewport(); v.zoom = 6; v.center = SeaChart.ludington.position(latitude: la, longitude: lo); let s = CGSize(width: 852, height: 393), q = c.visible(v, s, s)
+            XCTAssertTrue(q.contains { !$0.shore.isEmpty }, "\(la)"); XCTAssertTrue(q.contains { !$0.land.isEmpty }, "\(la)")
+        }
+    }
+    /// Scrolled anywhere at any zoom, the sheet's edge either lies outside the window or is hidden under the wide chart.
+    func testNoEdgeShows() {
+        Coast.goHome(); let s = CGSize(width: 852, height: 393)
+        for z in [0.02, 0.12, 0.2, 1, 6] { for (la, lo) in [(43.2, -86.4), (42.7, -86.5), (45.08, -86.0), (44.0, -85.25), (43.8, -88.16), (41.9, -87.6)] {
+            var v = Viewport(); v.zoom = z; v.center = SeaChart.ludington.position(latitude: la, longitude: lo); v.settle(s)
+            let r = WideChart.sheet(v, s), w = CGRect(origin: .zero, size: s); XCTAssertEqual(WideChart.isCovered(v, s, s), r.insetBy(dx: 60, dy: 60).contains(w))
+        } }
+    }
+    /// The boat in tow keeps its place on the line: it cuts inside the turn, never swings past the tower's course, and doesn't jump in fast mode.
+    func testATowFollowsRoundTheTurn() {
+        for step in [0.2, 11.0, 60] {
+            var line = 270.0, most = 0.0, gone = 0.0
+            while gone < 1500 { let new = Towline.pulled(line, toward: 0, by: step, length: 60); XCTAssertGreaterThanOrEqual(angleDifference(new, line), -0.001); XCTAssertLessThanOrEqual(angleDifference(0, new), 90.01); most = max(most, angleDifference(new, line) / step); line = new; gone += step }
+            XCTAssertEqual(angleDifference(line, 0), 0, accuracy: 0.1); XCTAssertLessThan(most, 1)
         }
     }
     func testATappedBoatShowsInTheSidebar() {
@@ -113,8 +145,11 @@ final class AppTests: XCTestCase {
             }
             XCTAssertGreaterThan(count, 100)
         }
-        for s in Sounding.all.prefix(300) {
-            let c = SeaChart.ludington.corner, p = Vec(c.x + s.x / Viewport.base, c.y - s.y / Viewport.base), feet = SeaChart.ludington.depth(p) * 3.28084
+        // The printed chart runs farther than the depths the game knows, so only the numbers inside those can be compared.
+        let c = SeaChart.ludington.corner, known = Sounding.all.map { ($0, Vec(c.x + $0.x / Viewport.base, c.y - $0.y / Viewport.base)) }.filter { SeaChart.ludington.contains($0.1) }
+        XCTAssertGreaterThan(known.count, 5000)
+        for (s, p) in known.prefix(300) {
+            let feet = SeaChart.ludington.depth(p) * 3.28084
             XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
         }
     }
@@ -250,9 +285,9 @@ final class AppTests: XCTestCase {
     // MARK: Other apps' audio, and playing by reading
 
     /// A pretend speaker, with music playing on it.
-    private final class Music { var plays = true, log: [String] = []
-        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
-    private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
+    private final class Music { var plays = true, isBusy = 0, isTaken = false, log: [String] = []
+        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in if self.isTaken { throw CocoaError(.featureUnsupported) }; self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in if self.isBusy > 0 { self.isBusy -= 1; self.log.append("busy"); return false }; self.log.append(tell ? "back" : "close"); if tell { self.plays = true }; return true }) } }
+    private func calls(_ n: Int) -> [Message] { let g = Game(seed: 3, edition: .phone); if n > 1 { g.reply(0) }; return Array(g.state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
     private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
 
     func testMusicPausesForAVoiceAndComesBack() async throws {
@@ -269,6 +304,35 @@ final class AppTests: XCTestCase {
         radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
         radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
     }
+    /// "Sounds pauses but not always resumes." The phone says that something took the speaker, and never that it is free again.
+    private func interrupt() { NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]) }
+    func testACallGoesOnWhenNobodySaysTheInterruptionIsOver() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.1, load: tone(24_000)); music.plays = false; radio.say(calls(2))
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard); music.isTaken = true; interrupt(); XCTAssertTrue(radio.isPaused)
+        try await Task.sleep(for: .milliseconds(500)); XCTAssertTrue(radio.isPaused, "a telephone call still has the speaker"); XCTAssertEqual(radio.unheard.count, 2)
+        music.isTaken = false
+        for _ in 0..<100 where radio.isPaused { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(radio.isPaused, "it goes on by itself"); XCTAssertEqual(radio.unheard.count, 2, "from the same call"); radio.stop()
+    }
+    func testAnInterruptionBetweenCallsDoesNotSilenceTheNextOne() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.1, load: tone(24_000)); music.plays = false; interrupt(); radio.say(calls(1)); XCTAssertNil(radio.heard)
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard); radio.stop()
+    }
+    func testACallIsKeptWhenTheSpeakerIsBusy() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.2, load: tone(24_000)); music.plays = false; music.isTaken = true; radio.say(calls(1))
+        try await Task.sleep(for: .milliseconds(150)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.unheard.count, 1); music.isTaken = false
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard, "it was dropped in build 12"); radio.stop()
+    }
+    func testMusicComesBackEvenWhenTheSpeakerIsSlowToLetGo() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); music.isBusy = 2; radio.say(calls(1))
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<400 where !music.plays { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(music.plays); XCTAssertEqual(music.log.filter { $0 == "busy" }.count, 2)
+    }
+    func testCallsHeldByALessonAreHeardAfterTheMenu() { let m = GameModel(store: store(), arguments: []); m.newCase(); m.openLessons(); m.openMenu(); m.continueCase(); XCTAssertEqual(m.rate, .live) }
     func testTheStaticBetweenCallsLeavesMusicPlaying() async throws {
         let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); radio.squelch = 0; radio.isListening = true
         try await Task.sleep(for: .milliseconds(200)); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays); XCTAssertFalse(music.log.contains("alone")); radio.isListening = false
@@ -281,14 +345,21 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(Settings.load().readsOnly)
     }
 
-    func testCallsComeInByThemselvesAndGetHarder() {
+    func testCallsComeInByThemselvesAndGetHarder() throws {
         let s = store(), m = GameModel(store: s, arguments: [])
         m.nextCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)
         m.suspend(); m.putAwayReview()
         m.career.records = [CaseRecord.samples[0]]; m.nextCase()
-        XCTAssertEqual(m.game?.state.kind, .disabled, "the easiest kind not met yet"); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
+        XCTAssertEqual(m.game?.state.kind, .disabled, "the easiest kind not passed yet"); XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.rate, .live); XCTAssertNotNil(m.game?.state.prompt)
         // It is saved, comes back, and goes on the record as what it was.
         m.leave(); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .disabled)
+        // Doing nothing until it is over isn't passing, so the same kind comes in again. This kind can't be given up: a boat adrift has to be helped.
+        func neglect() throws { let g = try XCTUnwrap(m.game); for _ in 0..<20_000 where !g.isClosed { _ = g.advance(10) }; XCTAssertTrue(g.isClosed); m.suspend() }
+        try neglect(); XCTAssertTrue(try XCTUnwrap(m.review).verdict.hasPrefix("Not passed")); m.putAwayReview(); m.nextCase(); XCTAssertEqual(m.game?.state.kind, .disabled)
+        try neglect(); m.putAwayReview()
+        // Once every kind is passed there is nothing left to start.
+        func passed(_ k: CaseKind) -> CaseRecord { var g: Game; repeat { g = Game(seed: UInt64.random(in: 1...9999), edition: .phone, kind: k); _ = AutoPlay.run(g) } while g.review()!.score < 65; return CaseRecord(game: g, review: g.review()!) }
+        m.career.records = CaseKind.allCases.map(passed); XCTAssertTrue(m.stationIsDone); m.nextCase(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .record)
     }
     func testAFinishedCaseOpensFromTheRecord() throws {
         let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); let calls = m.game!.state.messages.count; m.suspend(); let items = m.review!.items; m.putAwayReview()

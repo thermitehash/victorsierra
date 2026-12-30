@@ -13,7 +13,7 @@ km2 = lambda g: g.area * 111 * 80
 lakes = [g for g in read('ne_10m_lakes') if km2(g) > 60]
 land = unary_union(read('ne_10m_land')).difference(unary_union(lakes)).simplify(.004)
 def at(lon, lat):
-    k = M['KX'] * math.cos(math.radians(lat)) / math.cos(math.radians(min(max(lat, 43.2), 44.9)))
+    k = M['KX'] * math.cos(math.radians(lat)) / math.cos(math.radians(min(max(lat, 42.6), 45.2)))
     return round(((MID - M['LON0']) * M['KX'] + (lon - MID) * k) * U, 1), round((M['LAT1'] - lat) * M['KY'] * U, 1)
 rings = []
 for p in land.geoms:

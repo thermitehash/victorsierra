@@ -5,8 +5,6 @@ import Foundation
 public enum Landmarks {
     public enum Sight: Int, Codable, CaseIterable, Sendable { case bigSableFar, bigSableNear, breakwater, bluffs, beach, unsureLight, flash, onlyWater }
 
-    /// SOURCE: heights above water from Coast Pilot 6, chapter 11, in feet. The bluffs run 150 to 250.
-    static let bigSable = 106.0, breakwater = 55.0, bluffs = 200.0
     static let eye = 1.0      // GUESS, a swimmer's eyes on the tops of the waves
 
     /// SOURCE: distance to the horizon in nautical miles is about 1.17 times the root of the height in feet.
@@ -18,9 +16,11 @@ public enum Landmarks {
         // Waves hide the horizon most of the time.
         let lift = min(1, max(0.55, 1.1 - seas * 0.1))
         func seen(_ d: Double, _ limit: Double, _ soft: Double = 0.4) -> Double { 1 / (1 + exp(min(max((d - limit * lift) / soft, -30), 30))) }
-        let sable = p.distance(to: Place.bigSablePoint) / Unit.nm, pier = p.distance(to: Place.harborEntrance) / Unit.nm
-        let shore = max(0, SeaChart.ludington.shoreX(p.y) - p.x) / Unit.nm
-        let south = Vec(SeaChart.ludington.shoreX(min(p.y, Place.bluffsNorth.y)), min(p.y, Place.bluffsNorth.y)), high = p.distance(to: south) / Unit.nm
+        let sable = p.distance(to: Place.farLight) / Unit.nm, pier = p.distance(to: Place.harborEntrance) / Unit.nm
+        let coast = Coast.now, chart = coast.chart, bigSable = coast.farLightFeet, breakwater = coast.breakwaterFeet, bluffs = coast.hillFeet, isStraight = coast.id == .ludington
+        let shore = (isStraight ? max(0, chart.shoreX(p.y) - p.x) : chart.toLand(p)) / Unit.nm
+        // The bluffs south of Ludington follow the shore. Elsewhere the high ground is one hill.
+        let south = isStraight ? Vec(chart.shoreX(min(p.y, coast.hill.y)), min(p.y, coast.hill.y)) : coast.hill, high = p.distance(to: south) / Unit.nm
         var o = [Double](repeating: 0, count: Sight.allCases.count)
         if dark {
             // Only the lights show, and one flash looks like another.

@@ -2,7 +2,11 @@ import Foundation
 
 /// How the player's decisions are graded. Luck is left out: nothing here looks at whether the person was found alive.
 public struct Review: Codable, Equatable, Sendable {
-    public struct Item: Codable, Equatable, Sendable { public let title: String, note: String, points: Int, outOf: Int }
+    public struct Item: Codable, Equatable, Sendable {
+        public let title: String, note: String, points: Int, outOf: Int
+        /// What a promotion board counts it as. It follows from the title, so reports saved by any build have one.
+        public var skill: Skill { Skill.measured[title] ?? .response }
+    }
     public struct Account: Codable, Equatable, Sendable { public let who: String, what: String }
     public let items: [Item]
     /// What became of every boat, raft and aircraft. Added in build 11.
@@ -11,13 +15,19 @@ public struct Review: Codable, Equatable, Sendable {
     /// The least that counts as mostly sound decisions.
     static let soundEnough = 65
     public var summary: String { Self.summary(score) }
+    /// For a station's own case: whether it is passed, and if not, what to work on first.
+    public var verdict: String {
+        if NextCase.isPassed(score) { return "Passed. A harder case comes next." }
+        let weak = items.filter { $0.outOf > 0 && $0.points < $0.outOf }.sorted { Double($0.outOf - $0.points) > Double($1.outOf - $1.points) }.prefix(2).map { $0.title.prefix(1).lowercased() + $0.title.dropFirst() }
+        return "Not passed yet. This kind of case will come in again, in another place." + (weak.isEmpty ? "" : " Work on: \(weak.joined(separator: "; ")).")
+    }
     public static func summary(_ score: Int) -> String { score >= 85 ? "Sound decisions" : score >= soundEnough ? "Mostly sound decisions" : score >= 40 ? "Some decisions to rethink" : "Decisions to rethink" }
 }
 
 extension Game {
     func gradedReview() -> Review? {
         if state.story != nil { return storyReview() }
-        guard isClosed, let end = state.closed, let outcome = state.outcome else { return nil }
+        guard isClosed, let end = state.closed, state.outcome != nil else { return nil }
         let l = state.log, start = state.opened; var g = Grading(state)
         func minutes(_ t: Double?) -> Double? { t.map { ($0 - start) / 60 } }
         let m = minutes(l.launched), length = (end - start) / 60
@@ -28,7 +38,7 @@ extension Game {
         let asks = ([("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)] + (state.edition == .kayak ? [] : [("a helicopter", l.helo)])).filter { $0.1 != nil || length > 25 }
         if !asks.isEmpty {
             let missed = asks.filter { $0.1 == nil }.map(\.0), late = asks.filter { (minutes($0.1) ?? 0) > 8 }
-            var note = missed.isEmpty ? "You used the finders, County, the broadcast and the aircraft to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area."
+            var note = missed.isEmpty ? "You used the finders, County\(asks.count > 3 ? ", the broadcast and the aircraft" : " and the broadcast") to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area."
             if let x = late.max(by: { $0.1! < $1.1! }) { note += " You asked for \(x.0) only after \(Int(minutes(x.1)!.rounded())) minutes. The area grows the whole time." }
             g.add("Finding out more", note, asks.reduce(0) { $0 + g.fade(minutes($1.1), 5, 45, 6) }, 6 * asks.count)
         }
@@ -37,8 +47,7 @@ extension Game {
         let plans = aloft == nil ? 36 : 28
         if l.plans.isEmpty { if l.launched != nil, length > 45 { g.add("Search plans", "You never sent a search plan.", 0, plans) } }
         else { g.plans(plans, " \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water.") }
-        if l.launched != nil { g.add("Keeping the search moving", l.idle < 300 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders. Have the next plan ready before it finishes.", g.fade(l.idle / 60, 3, 35, 10), 10) }
-        g.informed(8); g.watch(12)
+        g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12)
         if let s = l.suspended {
             let pastWindow = s.hoursInWater > s.windowHours, thorough = s.unseen < 0.25
             let pts = pastWindow && thorough ? 10 : pastWindow || thorough ? 6 : 0

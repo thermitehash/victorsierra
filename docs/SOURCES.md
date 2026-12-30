@@ -104,3 +104,73 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Station alarms on a launch | Station Belle Isle 2012 (military.com), Quillayute River 1997 (usni.org), Montauk (dvidshub.net 143920) |
 | Mason County Airport runways, 5,003 and 3,503 feet; the hospital's pad, 44 feet | airnav.com, KLDM and 3MI4 |
 | Rescue helicopters working from Pellston and Menominee | dvidshub.net 544074; nbc26.com |
+
+## Ranks, postings and weekly events
+
+| What | Value | Source | Checked |
+| --- | --- | --- | --- |
+| Time in rank before promotion | 12 months to lieutenant (junior grade), then 2, 3, 4 and 4 years | 14 U.S.C. [2121 and 2113](https://www.govinfo.gov/content/pkg/USCODE-2023-title14/html/USCODE-2023-title14-subtitleII-chap21.htm) | Yes |
+| Insignia of each rank | One gold bar, one silver bar, two silver bars, gold oak leaf, silver oak leaf, silver eagle | [Military OneSource](https://www.militaryonesource.mil/military-basics/new-to-the-military/military-insignia-101/) and [Navy Uniform Regulations 4103](https://www.mynavyhr.navy.mil/references/us-navy-uniforms/uniform-regulations/chapter-4/4103) in words; pictured in Uniform Regulations [COMDTINST M1020.6E](https://webarchive.library.unt.edu/web/20080916052738/http://www.uscg.mil/directives/cim/1000-1999/CIM_1020_6E.pdf), 3.D.1 | Yes. The oak leaves and the eagle are drawn after its pictures |
+| Cases in a service year, what a board accepts, a three-year tour | `Rank.swift` | | Guess |
+| Lieutenant commands Station Seattle and Station Miami Beach | `Posting.swift` | [Seattle](https://www.pacificarea.uscg.mil/Portals/8/District_13/lib/doc/factsheet/station_seattle.pdf), [Miami Beach](https://content.govdelivery.com/accounts/USDHSCG/bulletins/24e3523) | Yes |
+| Icebreaking tug: 140 feet, crew of 17, a lieutenant | `Posting.swift` | [Neah Bay](https://news.uscg.mil/Press-Releases/Article/3452954/coast-guard-cutter-neah-bay-wtgb-105-change-of-command-ceremony) | Yes |
+| Patrol cutter in Guam, a lieutenant | `Posting.swift` | [Oliver Henry](https://content.govdelivery.com/accounts/USDHSCG/bulletins/427a436) | Yes |
+| Station Cape Disappointment, a lieutenant commander until 2018 | `Posting.swift` | [Notice](https://content.govdelivery.com/accounts/USDHSCG/bulletins/1f856f0) | Yes, for before 2018 |
+| Buoy tender at Kodiak, a lieutenant commander. Crew of 48 is a sister ship's | `Posting.swift` | [Cypress](https://content.govdelivery.com/accounts/USDHSCG/bulletins/41e49fd), [Hickory](https://www.hstoday.us/subject-matter-areas/maritime-security/coast-guard-cutter-hickory-crew-holds-change-of-command-ceremony-in-homer-alaska/) | Yes |
+| Cutter Mackinaw: 240 feet, crew of 55, a commander | `Posting.swift` | [Mackinaw](https://www.dvidshub.net/news/424340/coast-guard-cutter-mackinaw-holding-change-command-ceremony) | Yes |
+| 270-foot cutter, a commander | `Posting.swift` | [Bear](https://www.news.uscg.mil/Press-Releases/Article/4533077/coast-guard-cutter-bear-returns-home-after-seizing-more-than-63-million-in-illi/) | Yes |
+| 418-foot cutter: crew up to 170, a captain | `Posting.swift` | [Waesche](https://www.news.uscg.mil/Press-Releases/Article/4540408/coast-guard-cutter-waesche-holds-change-of-command-ceremony/) | Yes |
+| Alabama Gulf Coast: a captain, six boat stations | `Posting.swift` | [Sector Mobile](https://www.atlanticarea.uscg.mil/Our-Organization/District-8/District-Units/Sector-Mobile/Units) | Yes |
+| Ranks for Chesapeake Bay, New England and Alaska | `Posting.swift` | No single unit chosen yet | Guess |
+| Event water temperature | The usual one for the time of year at Marquette | `Coast.swift`, see below | Not from the same week |
+| Marquette depths | 100 m grid | NOAA BlueTopo, 76 tiles at 4 m and 16 m, scheme of December 29, 2026 | Yes |
+| Marquette shoreline and hills | 50 m grid | Terrarium elevation tiles, zoom 12. Low specks under 2 m that the depth survey covers are treated as water, so some small rocks are not on the chart | Yes, by eye |
+| Lake Superior level for depths | 183.4 m NAVD88 | A typical summer level | Guess |
+| Marquette lights and points | Positions of the harbor, breakwater, Presque Isle, Big Bay Point and Grand Island lights | [United States Coast Pilot 6, chapter 13](https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C13_WEB.pdf) | Yes |
+| Granite Island | 46.721 N, 87.411 W | The island in the elevation tiles | Yes, by the grid |
+| Marquette breakwaters | They end at their lights. The shore ends and the bend are read off the grid | Coast Pilot 6 for the lights | Shape is a guess |
+| Marquette wind | Hourly, harbor gauge, 52 real weeks from May to October | NOAA Integrated Surface Database, station 997262 | Yes |
+| Marquette visibility | Middle value of the daytime hours at Sawyer airport, about 20 km inland and 190 m above the lake | Same database, station 726284 | Lake fog may differ |
+| Marquette launch sites, radio towers, nearby hill | McCarty's Cove, South Beach, Little Presque Isle, Sugarloaf Mountain | `Coast.swift`. Positions read off the grid, towers invented | Guess |
+| Water temperature off Marquette by month | 1.3 °C in March to 18.2 °C in August | [NOAA daily OISST v2.1](https://registry.opendata.aws/noaa-cdr-oceanic/), the cell at 46.625 N 87.375 W, four days a month from 2016 to 2025. A satellite average over 25 km, so water right at the shore can differ | Yes |
+| Open water by wind direction off Marquette | `Coast.swift` | Measured roughly on a map | Guess |
+| Marquette's roads and the parking places at its launch sites | `Roads.swift` | USGS National Transportation Dataset, Michigan, 12 February 2026. The drive starts by the hospital on West Baraga Avenue, and its minutes are the road length over a speed for each class of road | Roads yes, minutes a guess |
+| Who works with Station Marquette | Sector Northern Great Lakes, Marquette County Central Dispatch, the sheriff's marine crew | [Station Marquette](https://www.atlanticarea.uscg.mil/), [WNMU-FM on the dispatch center](https://www.wnmufm.org/), [Mining Journal, July 2021, on a kayaker search](https://www.miningjournal.net/) | Yes |
+| What Marquette's lights look like | Red square tower, and a white tower at the breakwater's end | Coast Pilot 6, chapter 13 | Yes |
+| The model of Marquette Harbor Light | Square red brick tower, 40 feet, white lantern, on a two-story house | [History office](https://www.history.uscg.mil/Browse-by-Topic/Assets/Land/All/Article/1962179/marquette-harbor-lighthouse/), [Wikipedia](https://en.wikipedia.org/wiki/Marquette_Harbor_Light) for the height and lantern | Yes. The gray roof and the side the tower stands on are guesses |
+
+### Dressing ship and the signal flags
+
+- Flag designs, names and meanings: [NGA Pub. 102, International Code of Signals](https://www.dco.uscg.mil/Portals/9/NMC/pdfs/examinations/Pub102_2020.pdf), pages 8, 17, 18 and 21. The meanings are shortened.
+- Flags at the masthead: [NTP 13(B), Flags, Pennants and Customs](https://www.ushistory.org/BETSY/images/ntp13b.pdf). Paragraph 602: a dressed ship flies the national ensign at the flagstaff and at each masthead. Paragraph 603: when a foreign nation is honored, its ensign takes the place of the US ensign at the main, or at the masthead of a ship with one mast. Paragraph 702: only ships that are not underway dress, so ours lies still.
+- The cutter's length, beam, draft, flight deck and layout: [Legend-class cutter](https://en.wikipedia.org/wiki/Legend-class_cutter). GUESS: heights, the shape of the deckhouse and all small fittings.
+
+## The longer chart, tows and forecasts
+
+| What | Source |
+|---|---|
+| Depths, land and shore beyond the first chart | The same as the first: NOAA BlueTopo, U.S. Geological Survey elevation, Natural Earth for the far outline |
+| Lights at Muskegon, Point Betsie and Frankfort | Coast Pilot 6, chapter 11 |
+| The other added lights | Wikipedia's lists of lighthouses in Michigan and Wisconsin, which take them from the Light List |
+| "Never make sharp turns when towing! Turns should be made in slow and small increments" | Boat Crew Seamanship Manual, M16114.5C |
+| Form, hours, periods and words of a nearshore forecast | National Weather Service Instruction 10-3012, https://www.weather.gov/media/directives/010_pdfs/pd01003012curr.pdf |
+| Zone names and everyday wording | Forecasts for Pentwater to Manistee (Grand Rapids office) and Marquette to Munising (Marquette office), https://www.ndbc.noaa.gov/data/Forecasts/FZUS53.KMQT.html |
+| Great Lakes small craft advisory (22 to 33 knots, or waves over 4 feet) and gale warning (34 to 47 knots) | https://www.weather.gov/marine/cwd |
+
+## The order of decisions, releasing the aircraft and positions
+
+| What | Source |
+|---|---|
+| The order on a first call: position, persons on board, nature of distress, description, life jackets, then sending help and the broadcast | Initial SAR Check Sheet, COMDTINST M16130.2F, appendix G, https://wow.uscgaux.info/Uploads_wowII/114-01/Comms/Initial_SAR_Check_Sheets_CIM_16130_2F.pdf |
+| The numbered steps for each kind of case (K-6 disabled, K-8 taking on water, K-9 overdue, K-11 person in the water) | First District check sheets, https://wow.uscgaux.info/Uploads_wowII/070-17-09/d1_20checksheets.pdf |
+| Ask for a tow before sending the station's own boat. The aircraft comes first for people on drifting ice. When a broadcast is an urgency | SAR Addendum, COMDTINST M16130.2D, 4.1.5.3, 4.9 and 2.6.1 |
+| Talk, reach, throw, and never go in | National Fire Chiefs Council, https://nfcc.org.uk/?p=18511. GUESS: that it comes before the questions |
+| A unit stays in touch until it is released, and calls before it leaves | Boat Crew Seamanship Manual, M16114.5C; SAR Addendum, C.2.2 |
+| "Degrees", "minutes" and "decimal" are always said | NENA-STA-048.1-2026, 4.3 |
+
+### Weekly events at Marquette
+
+- Weather of the event days: hourly records of the Stannard Rock light station (ISD 994200) from NOAA's public Integrated Surface Database, picked by `tools/events/make_days.py`. The wind is brought from 35 m down to 10 m with the usual power law, exponent 0.11.
+- The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
+- The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
+- Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.

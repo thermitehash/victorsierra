@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson }
+enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -11,7 +11,7 @@ enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen, contact
 
 @Observable @MainActor
 final class GameModel {
-    private(set) var game: Game?
+    private(set) var game: Game? { didSet { if game == nil { Coast.goHome() } } }
     /// Bumped whenever the case moves, so views redraw.
     private(set) var beat = 0
     /// Bumped on every screen refresh while the case moves. Only the boats read it, so they can glide without redrawing the rest as often.
@@ -34,6 +34,13 @@ final class GameModel {
     var draft: SearchPlan?
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
+    /// Which case is open: the station's own, or a daily one. See `CareerModel`.
+    private(set) var play = Play.career
+    /// Days on the events' calendar. It is read again whenever a page needs it, because the app can stay open past the change.
+    private(set) var today = WeeklyEvent.day(Date())
+    func refreshDay() { let d = WeeklyEvent.day(Date()); if d != today { today = d } }
+    let center = GameCenter()
+    var needsGameCenter = false
     var settings: Settings { didSet {
         settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch
         if settings.readsOnly, !oldValue.readsOnly { radio.stop(); held = [] }
@@ -53,7 +60,7 @@ final class GameModel {
     @ObservationIgnored private var metronome: Metronome?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
-    @ObservationIgnored private let store: Store
+    @ObservationIgnored let store: Store
     @ObservationIgnored private let radio = RadioVoice()
     /// How much of the log has been read aloud, or was there before the case was opened.
     @ObservationIgnored private var spoken = 0
@@ -68,20 +75,25 @@ final class GameModel {
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
+        if arguments.contains("-slowknob") { knobStays = 20 }                       // for tests on slow machines
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
+        openService()
+        center.openEvent = { [weak self] in self?.openThisWeek() }
+        if !arguments.contains("-fresh"), !arguments.contains("-scene"), NSClassFromString("XCTestCase") == nil { center.start { [weak self] in self?.sendScores() } }
         metronome = Metronome { [weak self] in self?.tick() }
     }
 
     private func openSavedCase() {
-        if let s = store.loadCase() { let g = Game(state: s); game = g; placed = g.kayak.time; read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
+        if let e = store.latestEvent() { game = Game(state: e.state); play = e.play } else if let s = store.loadCase() { game = Game(state: s) }
+        if let g = game { let s = g.state; placed = g.kayak.time; read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
         spoken = game?.state.messages.count ?? 0
     }
     /// The phone may start the app before it is first unlocked, when no file can be opened. So an empty start looks again.
     private func lookAgain() {
-        guard game == nil, review == nil, career.records.isEmpty, career.heard == nil else { return }
-        career = store.loadCareer(); if screen == .home { openSavedCase() }
+        guard game == nil, review == nil, career.records.isEmpty, career.heard == nil, career.service == nil, career.events == nil else { return }
+        career = store.loadCareer(); openService(); if screen == .home { openSavedCase() }
         let s = Settings.load(); if s != settings { settings = s }
         beat += 1
     }
@@ -98,11 +110,11 @@ final class GameModel {
         // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
         #endif
-        speak(); follow()
+        speak(); follow(); refreshDay()
         if onAir != nil || !waiting.isEmpty { quietUntil = max(quietUntil, now + 1.5) }
         let slow = now < quietUntil || game.map { $0.isAnswerComing || $0.pressing != nil && $0.pressing != letPass } == true
         if slow != isSlowed { isSlowed = slow }
-        let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
+        let runs = game.map { !$0.isClosed } == true && rate != .paused && !isAtMenu
         radio.isListening = !settings.readsOnly && (runs || knob == .squelch)
         metronome?.setPace(runs && pace.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
@@ -119,20 +131,35 @@ final class GameModel {
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
     #endif
-    /// A boat turns at most twelve degrees a second of case time, one in tow swings round after it at four, and always takes a moment on the screen. GUESS, for looks only.
+    /// A boat turns at most twelve degrees a second of case time, and always takes a moment on the screen. GUESS, for looks only. One in tow is pulled round by its line.
     private func swing(_ g: Game, _ dt: Double) {
         var now: [Int: Double] = [:]
         if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
         for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
         for a in g.shownAssets { now[Self.turner(a)] = a.heading }
-        if let t = g.tow { now[Self.towNumber] = t.heading }
         glide(g)
+        let line = follow(g, dt)
         facing = now.reduce(into: [:]) { all, e in
             guard let old = facing[e.key] else { all[e.key] = e.value; return }
-            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = (e.key == Self.towNumber ? 4 : 12) * Double(pace.rawValue) * dt
+            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(pace.rawValue) * dt
             all[e.key] = normalizedDegrees(old + min(max(off * (1 - exp(-dt / 0.15)), -most), most))
         }
+        facing[Self.towNumber] = line
     }
+    /// How far behind the towed boat is drawn, in metres. The chart sets it: far out the line is drawn longer than it is, or the two would touch.
+    @ObservationIgnored var towLength = 60.0
+    @ObservationIgnored private var tower: (ship: Ship, at: Vec)?
+    /// The way the towed boat points, after the boat ahead of it has moved. Never faster than a quarter turn a second on the screen.
+    private func follow(_ g: Game, _ dt: Double) -> Double? {
+        guard let t = g.tow else { tower = nil; return nil }
+        let here = asset(t.by).map(position) ?? t.position; defer { tower = (t.by, here) }
+        guard let old = facing[Self.towNumber], let last = tower, last.ship == t.by, last.at.distance(to: here) < 3000 else { return t.heading }
+        let gone = last.at.distance(to: here); guard gone > 0.01 else { return old }
+        let new = Towline.pulled(old, toward: last.at.bearing(to: here), by: gone, length: towLength), most = max(90 * dt, 1)
+        return normalizedDegrees(old + min(max(angleDifference(new, old), -most), most))
+    }
+    /// The countdowns on the chart, and where the crew each one counts for is. The chart fills it in as it draws them.
+    @ObservationIgnored var countdownSpots: [(box: CGRect, ship: Ship?, at: Vec)] = []
     /// Which boat an asset is, to `eased`. 0 to 2 are 29500 and the two local boats.
     static func turner(_ a: Asset) -> Int { turner(Ship(a.kind)) }
     static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }
@@ -185,7 +212,7 @@ final class GameModel {
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
-        guard game != nil, screen != .home else { return }
+        guard game != nil, !isAtMenu else { return }
         // Fast, pressed while a call is holding the case back, means go on without answering it.
         if r == .fast, rate.rawValue > 1, isSlowed, let p = game?.pressing, p != letPass { letPass = p; return }
         if r == .fast { letPass = game?.pressing; rate = rate == .fast ? .faster : .fast } else { rate = r }
@@ -194,40 +221,59 @@ final class GameModel {
     // MARK: Cases
 
     var hasCase: Bool { game != nil && review == nil }
-    /// NEW CASE. Whatever comes in: simple at first, then slowly harder.
-    func nextCase() { start(NextCase.game(past: career.records.map { ($0.kind ?? .kayak, $0.score) }, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max)))) }
+    /// NEW CASE. The easiest kind that isn't passed yet. Once all are, there is nothing to start, and the past cases open instead.
+    func nextCase() {
+        guard let g = NextCase.game(past: past(career), sentBack: service.sentBack, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max))) else { screen = .record; return }
+        play = .career; start(g)
+    }
+    private func past(_ c: Career) -> [(kind: CaseKind, score: Int)] { c.records.map { ($0.kind ?? .kayak, $0.score) } }
+    /// Every kind of case this station has is passed.
+    var stationIsDone: Bool { NextCase.kind(past: past(career), sentBack: service.sentBack) == nil }
+    /// Why a kind that was passed before comes in again. Nil when no board asked for it.
+    var boardAsks: String? { service.sentBack.first.map { "The board wants to see “\($0.title)” again, so it comes in next." } }
     /// A chosen kind, for testers and pictures.
     func newCase(_ kind: CaseKind = .kayak) {
         let first = career.records.isEmpty && kind == .kayak
+        play = .career
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first, kind: kind))
     }
     private func start(_ g: Game) {
         radio.stop(); held = []; spoken = 0; game = g; facing = [:]; steps = [:]; placed = g.kayak.time; followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false; lastContact = g.contacts.last; lastLanding = g.state.handover?.landing
     }
-    func continueCase() { screen = .log; rate = .live }
+    func begin(_ g: Game, as p: Play) { play = p; start(g) }
+    /// Takes up a saved case, in place of the one that is open.
+    func open(_ g: Game, as p: Play) {
+        radio.stop(); held = []; play = p; game = g; spoken = g.state.messages.count; review = nil; draft = nil; followed = nil; facing = [:]; steps = [:]; placed = g.kayak.time
+        read = (g.state.messages.count, g.state.evidence.count); lastContact = g.state.contacts?.last; lastLanding = g.state.handover?.landing; focus = .kayak; events += 1; beat += 1; continueCase()
+    }
+    /// Calls held back by a lesson are heard now, also when the lesson was left by way of the menu.
+    func continueCase() { screen = .log; rate = .live; release() }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; followed = nil; radioAway = false
-        let record = CaseRecord(game: game, review: r)
-        career.records.append(record); store.save(career); store.save(CaseReport(game: game, review: r), for: record.id); store.clearCase()
+        file(r, game)
     }
     /// A finished case opened from the record, and its details if they were saved.
     private(set) var past: (record: CaseRecord, report: CaseReport?)?
     @ObservationIgnored private var pastFrom = Screen.record
     func open(_ r: CaseRecord) { past = (r, store.loadReport(r.id)); pastFrom = screen; screen = .past }
     func closePast() { past = nil; screen = pastFrom }
-    func putAwayReview() { radio.stop(); held = []; game = nil; review = nil; screen = .home; beat += 1 }
-    func clearEverything() { radio.stop(); held = []; store.clearAll(); career = Career(); game = nil; review = nil; screen = .home; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0; steps = [:]; placed = game?.kayak.time ?? 0 } else { game = nil }; screen = next; beat += 1 }
+    /// The daily tries stay, because a cleared career must not buy a second one.
+    func clearEverything() {
+        radio.stop(); held = []; store.clearAll(keepsEvent: true); let events = career.events; career = Career(); if events != nil { career.events = events; store.save(career) }
+        play = .career; game = nil; review = nil; screen = .home; beat += 1
+    }
 
-    func save() { lastSave = Date(); if let game, !game.isClosed { store.save(game.state) } }
+    func save() { lastSave = Date(); guard let game, !game.isClosed else { return }; if isEvent { store.save(EventSave(play: play, state: game.state)) } else { store.save(game.state) } }
     /// Only another app stops the case. A banner, Notification Center or the app switcher makes the app inactive for a moment.
     func follow(_ phase: ScenePhase) {
         switch phase { case .background: leave(); case .active: resume(); default: break }
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
     func leave() { save(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
-    func resume() { lookAgain(); lastTick = Date(); if let r = wasRunning { wasRunning = nil; rate = r }; radio.resume() }
+    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
     @ObservationIgnored private var wasRunning: Rate?
 
     // MARK: Events on the chart
@@ -255,7 +301,7 @@ final class GameModel {
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.
     func show(_ s: Ship) {
-        guard hasCase, !isPlanning, [.log, .ship, .orders, .reply].contains(screen) else { return }
+        guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
         followed = s; isFollowing = true; radioAway = false; screen = .ship
     }
     func closeShip() { followed = nil; isFollowing = false; if screen == .ship { screen = .log } }
@@ -306,7 +352,7 @@ final class GameModel {
         guard let g = game else { return nil }
         let boat = g.state.boat, near = g.state.kind == .breakwater
         // An overdue boat's last known place is across the lake, off this chart. Until it is seen, look at where it could be.
-        let kayak = SeaChart.ludington.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
+        let kayak = SeaChart.now.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
         switch f {
         case .kayak:
             if !g.expectedRoute.isEmpty { return places(.search) }
@@ -339,8 +385,8 @@ final class GameModel {
 
     private var radioAway = false
     private var heardBefore = 0
-    /// The menus and the review need the radio's screen, so it is always there for those.
-    var canPutRadioAway: Bool { game != nil && review == nil && ![.home, .cases, .settings, .record, .past, .about, .confirmClear].contains(screen) }
+    /// The review needs the radio's screen, so it is always there for that. The menus have no radio.
+    var canPutRadioAway: Bool { game != nil && review == nil && !isAtMenu }
     var radioIsAway: Bool { radioAway && canPutRadioAway }
     func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
     /// Who has called while the radio was away, or is waiting for an answer.
@@ -357,13 +403,14 @@ final class GameModel {
     private(set) var knob: RadioKnob?
     @ObservationIgnored private var knobTouches = 0
     @ObservationIgnored private var holdsKnob = false
+    @ObservationIgnored private var knobStays = 4.0
     func setting(_ k: RadioKnob) -> Double { k == .volume ? settings.volume : settings.squelch }
     func touch(_ k: RadioKnob) {
         if knob != k { knob = k }
         guard !holdsKnob else { return }
         knobTouches += 1; let mine = knobTouches
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : 4))
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : knobStays))
             if let self, self.knobTouches == mine { self.knob = nil }
         }
     }
@@ -428,7 +475,7 @@ final class GameModel {
     /// Turns the plan so its first leg points this way.
     func turn(to heading: Double) { guard var p = draft else { return }; p.heading = normalizedDegrees(heading.rounded()); draft = p }
     /// Places a plan can be centered on, all known to the station.
-    var snapPoints: [Vec] { game.map { g in [SeaChart.ludington.contains(g.kayak.position) ? g.kayak.position : nil, g.datum, g.lastSeen?.position].compactMap { $0 } + g.contacts.map(\.position) } ?? [] }
+    var snapPoints: [Vec] { game.map { g in [SeaChart.now.contains(g.kayak.position) ? g.kayak.position : nil, g.datum, g.lastSeen?.position].compactMap { $0 } + g.contacts.map(\.position) } ?? [] }
     /// Moves the plan, catching on a known place within reach. True when it catches on one it was not on before.
     @discardableResult
     func movePlan(to p: Vec, reach: Double = 0) -> Bool {
@@ -449,8 +496,21 @@ final class GameModel {
     private(set) var step = 0
     @ObservationIgnored private var lessonFrom = Screen.log
     @ObservationIgnored private var lessonRate = Rate.live
+    @ObservationIgnored var eventFromMap = false
     var heard: Set<String> { Set(career.heard ?? []) }
-    var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
+    /// The career page on the screen, or the one the instructor was asked from. The world map stays up behind both.
+    var careerPage: CareerPage? {
+        if case .career(let p) = screen { return p }
+        if [.lesson, .lessons].contains(screen), case .career(let p) = lessonFrom { return p }
+        return nil
+    }
+    /// Pages that belong to no case, and the instructor's talks there.
+    var isAtMenu: Bool { screen.isMenu || careerPage != nil }
+    var lessonList: [Lesson] { careerPage != nil ? Lesson.career.filter { !heard.contains($0.id) } + Lesson.career.filter { heard.contains($0.id) } : game?.lessons(for: draft, heard: heard) ?? [] }
+    /// What a lesson says about the case or the career in front of the player.
+    func note(_ l: Lesson) -> String? { careerPage != nil ? l.note(service) : game?.note(l, for: draft) }
+    /// Opens a page about the career, putting away the instructor if they were talking.
+    func openCareer(_ p: CareerPage) { eventFromMap = p == .event; if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
@@ -486,7 +546,7 @@ final class GameModel {
         if isIntroducing { markHeard(coming.map(\.id)); coming = []; isIntroducing = false; radioAway = wasAway }
         radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release()
     }
-    private func teach() { radio.stop(); if hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
+    private func teach() { radio.stop(); if hasVoices, let l = lesson, !l.isUnvoiced { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
@@ -527,7 +587,9 @@ final class GameModel {
         // Pictures of the planner are not covered by the first-time talks, except the one that shows them.
         if name != "intro" { career.heard = [Lesson.markings, "markings-other"] + PatternKind.allCases.map(Lesson.id) }
         if name == "home" { return }
+        if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
+        if name == "settings" { screen = .settings; return }
         if name == "about" { screen = .about; return }
         if name == "cases" { screen = .cases; return }
         if name.hasPrefix("past") {        // "past" is a case with its details, "past-old" one from before they were saved
@@ -633,6 +695,11 @@ final class GameModel {
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
+        if stage == "weather" { screen = .weather; return }
+        if stage == "dock" {      // the tow boat getting ready, wherever that is
+            for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }
+            return
+        }
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if g.state.prompt != nil { g.reply(0) }
@@ -662,6 +729,10 @@ enum AppInfo {
     static let edition = Edition.phone
     /// The recordings live in a private repository and are added when a TestFlight build is made.
     static let hasVoices = RadioVoice.hasRecordings
+    /// The App Store name (Heather, December 30, 2026). Under the icon it stays "Victor Sierra", so it isn't cut off.
+    static let storeName = "Victor Sierra: Adrift"
+    /// THE ONE PLACE FOR THE GAME'S LINK, sent along with a shared picture. Leave it nil until the App Store page exists.
+    static let gameLink: URL? = nil
     /// A copy from TestFlight or Xcode, where a tester may pick the kind of case. Never true in the App Store version.
     static let isForTesting: Bool = {
         #if DEBUG

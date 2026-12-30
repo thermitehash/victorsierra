@@ -9,15 +9,25 @@ import Foundation
 /// SOURCE, speed: 8 miles an hour, 7 knots, entering or leaving Ludington Harbor (Coast Pilot 6, chapter 11). GUESS: a rescue boat on
 /// its way out to someone in trouble goes faster, 12 knots, and slows for no one but the Wolverine.
 enum Harbor {
+    private static var isLudington: Bool { Coast.now.id == .ludington }
     private static func at(_ lat: Double, _ lon: Double) -> Vec { Place.c.position(latitude: lat, longitude: lon) }
     /// From open water to the innermost slip. Every dock is a point on it.
-    static let way = [Place.harborEntrance, Place.basin, at(43.95245, -86.4632), stationDock, patrolDock, at(43.9524, -86.4568), at(43.9529, -86.45585), at(43.9537, -86.4558), marina]
+    static var way: [Vec] { isLudington ? ludington : marquette }
+    private static let ludington = [Coast.ludington.entrance, Place.basin, at(43.95245, -86.4632), stationDock, patrolDock, at(43.9524, -86.4568), at(43.9529, -86.45585), at(43.9537, -86.4558), marina]
     static let stationDock = at(43.95253, -86.4594), patrolDock = at(43.95251, -86.4587), marina = at(43.9540, -86.4550)
+    /// Marquette's lower harbor: round the end of its breakwater, then north behind it to the station.
+    /// SOURCE: the station stands on Lighthouse Point, at the shore end of the breakwater (Coast Pilot 6, chapter 13). GUESS: the exact spot of its dock,
+    /// put in 10 feet of water beside it.
+    private static let marquette: [Vec] = { let c = SeaChart.marquette; return [Coast.marquette.entrance, c.position(latitude: 46.5325, longitude: -87.3765), marquetteDock] }()
+    static let marquetteDock = SeaChart.marquette.position(latitude: 46.5428, longitude: -87.3800)
     static let slowKnots = 7.0, outKnots = 12.0
 
     /// Inside the breakwaters, where boats keep their speed down.
     static func contains(_ p: Vec) -> Bool {
-        let c = Place.c.coordinate(p); return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567
+        let c = SeaChart.now.coordinate(p)
+        // GUESS: boats keep to the same speed behind Marquette's breakwater.
+        guard isLudington else { return c.longitude < -87.3752 && c.longitude > -87.396 && c.latitude > 46.5322 && c.latitude < 46.5456 }
+        return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567
     }
     /// Home, for a boat on its way in. A case saved before build 11 ends its run at the entrance.
     static func isHome(_ p: Vec) -> Bool { contains(p) || p.distance(to: Place.harborEntrance) < 300 }
@@ -26,7 +36,7 @@ enum Harbor {
 
     /// Where along the way a place is: the piece of the line it is on, or nil when it is off it.
     private static func piece(_ p: Vec) -> Int? {
-        var best = 60.0, at: Int?
+        let way = way; var best = 60.0, at: Int?
         for i in 0..<(way.count - 1) {
             let a = way[i], ab = way[i + 1] - a, d = p - a, k = min(max((d.x * ab.x + d.y * ab.y) / (ab.length * ab.length), 0), 1), off = (a + ab * k).distance(to: p)
             if off < best { best = off; at = i }
@@ -35,16 +45,16 @@ enum Harbor {
     }
     /// Nil when neither end is in the channel.
     static func route(from a: Vec, to b: Vec) -> [Vec]? {
-        let i = piece(a), j = piece(b)
+        let way = way, i = piece(a), j = piece(b)
         // Between the entrance and the basin the open-water rules serve as well.
         guard max(i ?? 0, j ?? 0) > 0 else { return nil }
         var r: [Vec]
         if let i, let j { r = i == j ? [] : i < j ? Array(way[(i + 1)...j]) : way[(j + 1)...i].reversed() }
         else if let i {
-            let out = Array(way[1...i].reversed()), c = SeaChart.ludington      // to the basin, and on
+            let out = Array(way[1...i].reversed()), c = SeaChart.now      // to the basin, and on
             if c.isClear(from: way[1], to: b) { r = out } else { guard let rest = Router.route(from: way[0], to: b) else { return nil }; return tidy(a, out + [way[0]] + rest) }
         } else {
-            let j = j!, last = Array(way[1...j]), c = SeaChart.ludington
+            let j = j!, last = Array(way[1...j]), c = SeaChart.now
             if c.isClear(from: a, to: way[1]) { r = last } else { guard let first = Router.route(from: a, to: way[0]) else { return nil }; r = first + last }
         }
         return tidy(a, r + [b])

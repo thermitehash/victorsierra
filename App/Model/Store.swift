@@ -9,12 +9,14 @@ struct CaseRecord: Codable, Identifiable, Equatable {
     let outcome: Outcome, score: Int
     /// Which kind of case it was. Optional, because every case before build 10 was the empty kayak.
     var kind: CaseKind?
+    /// How many boats, aircraft and teams were sent. Optional, because it was not kept before build 13.
+    var sent: Int?
 }
 extension CaseRecord {
     init(game: Game, review: Review) {
         let s = game.state
         self.init(seed: s.seed, edition: s.edition, wasFirst: s.isFirst, month: s.weather.month, day: s.weather.day, opened: s.opened,
-                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind)
+                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind, sent: game.assetsSent)
     }
     static let samples = [
         CaseRecord(seed: 0, edition: .kayak, wasFirst: true, month: 9, day: 12, opened: 50000, minutes: 65, outcome: .foundWell, score: 94),
@@ -41,6 +43,8 @@ struct Career: Codable, Equatable {
     var records: [CaseRecord] = []
     /// Lessons heard to the end. Optional, so a record from an earlier build still opens.
     var heard: [String]?
+    /// Rank, boards and posting, then the daily cases, then the board's letter still to be read. All came with ranks.
+    var service: ServiceRecord?, events: EventLog?, unread: Int?
     /// Some of the file could not be read. What could be is here, and `Store` keeps a copy of the file. Never saved.
     private(set) var missed = false
     /// The kinds of case played so far.
@@ -48,18 +52,22 @@ struct Career: Codable, Equatable {
     func best(_ k: CaseKind) -> Int? { records.filter { ($0.kind ?? .kayak) == k }.map(\.score).max() }
 
     /// Anything new here is read with `part` below, so that one bad part never costs the player the rest.
-    private enum CodingKeys: String, CodingKey { case records, heard }
+    private enum CodingKeys: String, CodingKey { case records, heard, service, events, unread }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self); var bad = false
         let all = c.part([Maybe<CaseRecord>].self, .records, &bad) ?? []
         records = all.compactMap(\.value); heard = c.part([String].self, .heard, &bad)
+        service = c.part(ServiceRecord.self, .service, &bad); events = c.part(EventLog.self, .events, &bad); unread = c.part(Int.self, .unread, &bad)
         missed = bad || records.count < all.count
     }
     /// Puts back whatever another copy of the record has and this one does not.
     mutating func add(_ c: Career) {
         let mine = Set(records.map(\.id)); records = c.records.filter { !mine.contains($0.id) } + records
         let more = (c.heard ?? []).filter { heard?.contains($0) != true }; if !more.isEmpty { heard = (heard ?? []) + more }
+        // The service record that got further is the one that counts, with its letter.
+        if let s = c.service, service.map({ ($0.rank, $0.marks.count) < (s.rank, s.marks.count) }) ?? true { service = s; unread = c.unread }
+        if let e = c.events { events = events?.adding(e) ?? e }
     }
 }
 /// One item of a list, or nothing if it can't be read.
@@ -77,7 +85,7 @@ extension KeyedDecodingContainer {
 /// and each start tries those copies again, because a later build may be able to read them.
 struct Store {
     var folder = URL.applicationSupportDirectory.appending(path: "VictorSierra")
-    private var caseFile: URL { folder.appending(path: "case.json") }
+    var caseFile: URL { folder.appending(path: "case.json") }
     private var careerFile: URL { folder.appending(path: "career.json") }
 
     private func write<T: Encodable>(_ v: T, _ url: URL) -> Bool {
@@ -107,6 +115,26 @@ struct Store {
         for f in asides("case") { if let s = read(GameState.self, f) { if write(s, caseFile) { remove(f) }; return s } }
         return nil
     }
+    /// A daily case that is open. It is kept apart, so that the career's own case can wait beside it.
+    private var eventFile: URL { folder.appending(path: "event.json") }
+    func save(_ e: EventSave) {
+        if isThere(eventFile), read(EventSave.self, eventFile) == nil, !setAside(eventFile, "event") { return }
+        _ = write(e, eventFile)
+    }
+    func loadEvent() -> EventSave? {
+        if let e = read(EventSave.self, eventFile) { return e }
+        if isThere(eventFile) { guard setAside(eventFile, "event") else { return nil }; remove(eventFile) }
+        for f in asides("event") { if let e = read(EventSave.self, f) { if write(e, eventFile) { remove(f) }; return e } }
+        return nil
+    }
+    /// Once the event is finished, an older copy of it is of no use.
+    func clearEvent() { ([eventFile] + asides("event")).forEach(remove) }
+    /// The daily case, when it was played more recently than the career's.
+    func latestEvent() -> EventSave? {
+        func time(_ u: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date }
+        guard let e = time(eventFile) else { return nil }
+        return e >= time(caseFile) ?? .distantPast ? loadEvent() : nil
+    }
     /// Keeps every finished case that is already in the file, even if `c` came from a file that could not be read.
     func save(_ c: Career) {
         var all = c
@@ -134,7 +162,8 @@ struct Store {
 
     func clearCase() { remove(caseFile) }
     /// Only the player's own CLEAR ALL does this.
-    func clearAll() { clearCase(); remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
+    /// A daily case that is open stays, or clearing would give the player a second try at it.
+    func clearAll(keepsEvent: Bool = false) { clearCase(); if !keepsEvent { clearEvent() }; remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
 }
 
 struct Settings: Codable, Equatable {

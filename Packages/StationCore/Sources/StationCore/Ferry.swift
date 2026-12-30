@@ -86,7 +86,8 @@ extension Game {
     /// Always there: at its dock here or in Manitowoc, under way between them, and laid up here out of season.
     public var ferry: Ferry? { isClosed ? nil : ferry(at: state.clock - Tuning.tick) }
 
-    private var movements: [(time: Double, inbound: Bool)] { F.movements(month: state.weather.month, day: state.weather.day) }
+    /// The Wolverine sails only from Ludington.
+    private var movements: [(time: Double, inbound: Bool)] { Coast.now.id != .ludington ? [] : F.movements(month: state.weather.month, day: state.weather.day) }
     /// Metres from its dock along its way, and whether it has stopped to wait.
     private func along(_ m: (time: Double, inbound: Bool), _ t: Double) -> (Double, Bool) {
         var t = t, waits = false
@@ -94,6 +95,7 @@ extension Game {
         return (F.along(m.inbound ? m.time - t - F.lead : t - m.time), waits)
     }
     private func ferry(at t: Double) -> Ferry? {
+        guard Coast.now.id == .ludington else { return nil }
         for m in movements {
             // The turn on its anchor.
             let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, u = t - (m.time + max(wait, 0) - F.dockingTime) + 1e-3
