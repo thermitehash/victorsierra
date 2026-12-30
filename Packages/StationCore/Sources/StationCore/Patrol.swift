@@ -43,7 +43,7 @@ extension Game {
         switch p.phase {
         case .asked, .preparing: return (false, p.phase == .asked ? "Waiting for their answer." : "They leave the harbor at about \(Clock.text(p.until)).")
         case .transit, .searching: return (true, "Ask how their search is going.")
-        case .recovering: return (false, "They have the paddler.")
+        case .recovering: return (false, "They have the \((state.kind ?? .kayak).person).")
         case .returning, .home: return (false, "They have gone in for fuel.")
         case .noCrew: return (false, "They have no crew available.")
         case .tooRough: return isRough(o) ? (false, "Too rough for their boat.") : (true, "It has eased. You can ask again.")
@@ -69,7 +69,7 @@ extension Game {
         p.phase = .preparing; p.until = state.clock + Tuning.patrolMinutes * 60; p.gallons = Tuning.patrolGallons * r.uniform(0.5, 0.85)
         state[keyPath: o.place] = p
         if o == .city { say("harborYes"); return }
-        ask(say("patrolYes"), [Reply(label: "Close to the beach", line: "patrolBeach", effect: .beach), Reply(label: "Around the kayak", line: "patrolKayak", effect: .kayakArea)])
+        ask(say("patrolYes"), [Reply(label: "Close to the beach", line: "patrolBeach", effect: .beach), Reply(label: "Around the \(sceneName)", line: "patrolKayak", effect: .kayakArea)])
     }
 
     /// Where the patrol looks: two lanes along the beach, or a square around where the kayak was found. Harbor One
@@ -159,7 +159,7 @@ extension Game {
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(w, t, lifeJacket: v.lifeJacket ? 1 : 0) * factor)
         guard h > 0, state.random.chance(1 - exp(-h)) else { return }
         state[keyPath: place]!.phase = .recovering; state[keyPath: place]!.until = t + 5 * 60; state[keyPath: place]!.position = v.position; state[keyPath: place]!.speedKnots = 0
-        state.contacts = contacts + [Contact(boat: p.owner == .sheriff ? 1 : 2, time: t, position: v.position, what: "the paddler", isPaddler: true)]
+        state.contacts = contacts + [Contact(boat: p.owner == .sheriff ? 1 : 2, time: t, position: v.position, what: "the \((state.kind ?? .kayak).person)", isPaddler: true)]
         let how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
         let id = p.owner == .city ? say("harborFound", ["how": Script.lists["how"]![how]]) : say(["patrolWell", "patrolPoor", "patrolLost"][how])
         begin(p.owner == .sheriff ? 1 : 2, how, call: id)

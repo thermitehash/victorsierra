@@ -47,6 +47,20 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
+    /// Finish a case, pick another kind from the list, and answer its first call.
+    @MainActor func testPickAnotherKindOfCase() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
+        let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
+        XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
+        XCTAssertEqual(go.label, "NEW CASE"); go.tap()
+        XCTAssertTrue(app.buttons["case-kayak"].waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "PLAY NEXT")
+        app.buttons["back"].firstMatch.tap(); XCTAssertEqual(go.label, "NEW CASE"); go.tap()
+        app.buttons["case-disabled"].tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
+        XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
+        app.buttons["time0"].tap(); secondary.tap()
+        XCTAssertTrue(app.buttons["order-forecast"].waitForExistence(timeout: 5)); app.buttons["order-forecast"].tap(); XCTAssertEqual(app.state, .runningForeground)
+    }
     /// Heather, December 29: coming back from another app must not leave the case stopped.
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()

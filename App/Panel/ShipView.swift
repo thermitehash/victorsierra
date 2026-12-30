@@ -11,7 +11,7 @@ struct ShipView: View {
                 HStack { Text(c.name).foregroundStyle(tone.amber).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
                 rule
                 HStack(spacing: 8) {
-                    picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true)
+                    if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         // A call coming in needs the room below, so what kind of boat it is steps aside.
                         if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(1).minimumScaleFactor(0.75) }
@@ -44,7 +44,13 @@ struct ShipView: View {
             }
         }.accessibilityIdentifier("ship-call")
     }
+    private var isKayak: Bool { (model.game?.state.kind ?? .kayak) == .kayak }
+    /// There is art for boats and for the kayak. A helicopter, a crew on foot or an ice floe goes without rather than show the wrong thing.
+    private func hasPicture(_ s: Ship) -> Bool {
+        if [.helicopter, .iceTeam, .airboat, .tug].contains(s) { return false }
+        return s != .kayak || isKayak || [.disabled, .sinking].contains(model.game?.state.kind)
+    }
     @ViewBuilder private func picture(_ s: Ship) -> some View {
-        (s == .kayak ? Art.cardKayak : Art.cardBoat).resizable().scaledToFit().padding(4).saturation(s == .sheriff || s == .city || s == .finder ? 0 : 1)
+        (s == .kayak && isKayak ? Art.cardKayak : Art.cardBoat).resizable().scaledToFit().padding(4).saturation(s == .ours || s == .kayak && isKayak ? 1 : 0)
     }
 }
