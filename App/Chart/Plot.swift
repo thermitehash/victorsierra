@@ -263,12 +263,12 @@ struct Plot {
         if let t = g.tow { list.append(Label(at: towed(t, s).at, gap: 17, title: t.name, second: "In tow", color: Ink.red)) }
         else { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
         let b = g.shownBoat
-        if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
+        if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: Script.shown("29500"), second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
         for p in g.passing where view.zoom > 0.5 || p.note == "Coming to help" { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.name, second: p.speedKnots > 0 ? String(format: "%@  S %d", p.note, Int(p.speedKnots.rounded())) : p.note, color: Ink.black.opacity(0.75))) }
         for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: Ink.black)) }
-        if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
+        if let f = g.finder, g.revealed == nil { list.append(Label(at: beside(g, s), gap: 16, title: Script.shown("SECOND WIND") + (f.isHere ? "" : " \(Clock.text(f.heard))"), second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         // Once the case is closed, "At the end" marks the same place as where they were found.
         for k in g.contacts where !(k.isPaddler && g.revealed != nil) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
@@ -292,11 +292,12 @@ struct Plot {
         if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
         // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
-        var reaches: [CGFloat] = [0, 16, 34, 56]
+        // A place farther off only wins when nothing nearer is clear, because the reach itself counts against it.
+        var reaches: [CGFloat] = [0, 16, 34, 56, 80, 110, 140]
         if model.isPlanning, let d = model.draft {
             let q = g.groundTrack(g.flown(d)).points.map { view.point($0, s) }, x = q.map(\.x), y = q.map(\.y)
             if let l = x.min(), let r = x.max(), let t = y.min(), let b = y.max(), r - l < s.width * 0.45 {
-                taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [80, 110, 140, 170]
+                taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [170]
             }
         }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
@@ -331,7 +332,7 @@ struct Plot {
     private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, draws: Bool = true) -> [CGRect] {
         typealias Item = (name: String, left: Double, color: Color)
         var harbor: [Item] = [], away: [Item] = []
-        if let left = g.launchCountdown { harbor.append(("29500", left, Ink.orange)) }
+        if let left = g.launchCountdown { harbor.append((Script.shown("29500"), left, Ink.orange)) }
         for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray)) }
         for a in g.assetCountdowns {
             if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air), at: 0) }
@@ -410,7 +411,7 @@ struct Plot {
                         b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: at, size: SeaLook.boatFrame) }
                     })
                 }
-                if let f = g.finder {
+                if let f = g.finder, g.revealed == nil {
                     let rock = SeaLook.roll(w, clock: clock, heading: 250, at: time, phase: 4)
                     l.drawLayer { k in
                         k.opacity = f.strength
@@ -426,7 +427,7 @@ struct Plot {
             c.drawLayer { l in
                 l.opacity = sym
                 if g.tow == nil, SeaChart.now.contains(g.kayak.position) { l.eventMark(at: empty) }
-                if let f = g.finder { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
+                if let f = g.finder, g.revealed == nil { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
                 for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
                 if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
             }

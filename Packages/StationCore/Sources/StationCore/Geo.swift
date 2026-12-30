@@ -129,11 +129,12 @@ public final class SeaChart: @unchecked Sendable {
         for k in 0...n where depth(a + (b - a) * (Double(k) / Double(n))) < minDepth { return false }
         return !crossesBreakwater(a, b)
     }
-    /// True when a straight run would cross one of the Ludington breakwaters, which are far thinner than the squares of the depth grid.
+    /// True when a straight run would cross a breakwater. They are far thinner than the squares of the depth grid.
     public func crossesBreakwater(_ a: Vec, _ b: Vec) -> Bool {
-        guard self === SeaChart.ludington, min(a.x, b.x) < Place.wallEast, max(a.x, b.x) > Place.wallWest, min(a.y, b.y) < Place.wallNorth, max(a.y, b.y) > Place.wallSouth else { return false }
+        let k = self === SeaChart.ludington ? Place.ludingtonWalls : self === SeaChart.marquette ? Place.marquetteWalls : nil
+        guard let k, min(a.x, b.x) < k.east, max(a.x, b.x) > k.west, min(a.y, b.y) < k.north, max(a.y, b.y) > k.south else { return false }
         func side(_ p: Vec, _ q: Vec, _ r: Vec) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
-        return Place.breakwaters.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
+        return k.lines.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
     }
 }
 
@@ -145,8 +146,8 @@ public enum Place {
     public static let ferryDocks = [FerryTimes.dock, FerryTimes.manitowoc]
     /// Just outside the breakwaters, where a boat clears the harbor.
     public static var harborEntrance: Vec { Coast.now.entrance }
-    /// Where 29500 ties up. At Ludington that is on the north side of the channel (see `Harbor`), elsewhere the harbor entrance stands for it.
-    public static var dock: Vec { Coast.now.id == .ludington ? Harbor.stationDock : Coast.now.entrance }
+    /// Where 29500 ties up, inside the harbor (see `Harbor`).
+    public static var dock: Vec { Coast.now.id == .ludington ? Harbor.stationDock : Harbor.marquetteDock }
     public static var station: Vec { Coast.now.station }
     /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
     public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)
@@ -162,8 +163,17 @@ public enum Place {
         [(43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)],
         [(43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016)]
     ].map { $0.map { c.position(latitude: $0.0, longitude: $0.1) } }
-    static let wallWest = breakwaters.joined().map(\.x).min()!, wallEast = breakwaters.joined().map(\.x).max()!
-    static let wallSouth = breakwaters.joined().map(\.y).min()!, wallNorth = breakwaters.joined().map(\.y).max()!
+    struct Walls {
+        let lines: [[Vec]], west: Double, east: Double, south: Double, north: Double
+        init(_ l: [[Vec]]) { let x = l.joined().map(\.x), y = l.joined().map(\.y); lines = l; west = x.min()!; east = x.max()!; south = y.min()!; north = y.max()! }
+    }
+    static let ludingtonWalls = Walls(breakwaters)
+    /// Marquette's lower harbor breakwater and the one at Presque Isle, as the chart draws them (`tools/chart/make_chart.py`). The lights at their
+    /// ends are from Coast Pilot 6, chapter 13. The bend and the shore ends are roughly placed.
+    static let marquetteWalls = Walls([
+        [(46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)],
+        [(46.5800, -87.3835), (46.57444, -87.37444)]
+    ].map { $0.map { SeaChart.marquette.position(latitude: $0.0, longitude: $0.1) } })
     /// Sheltered water just inside Ludington's entrance, where a boat turns once it is past the lights.
     static let basin = c.position(latitude: 43.9528, longitude: -86.4667)
     /// The lights printed on the chart.

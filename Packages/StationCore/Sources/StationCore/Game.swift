@@ -40,7 +40,7 @@ public struct Reply: Codable, Equatable, Sendable {
     let line: String, effect: Effect
     /// Which question or choice this is, in the newer kinds of case.
     var tag: String?
-    init(label: String, line: String, effect: Effect, tag: String? = nil) { self.label = label; self.line = line; self.effect = effect; self.tag = tag }
+    init(label: String, line: String, effect: Effect, tag: String? = nil) { self.label = Script.shown(label); self.line = line; self.effect = effect; self.tag = tag }
 }
 /// A call waiting for an answer.
 public struct Prompt: Codable, Equatable, Sendable { public let messageID: Int, replies: [Reply]; var expires: Double }
@@ -90,7 +90,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho"][min(boat, 6)] }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho"][min(boat, 6)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -736,7 +736,8 @@ public final class Game {
     /// are not worked out yet, so the station can't ask for it in an event.
     static let onlyLudington: Set<Order> = [.harborOne, .helicopter, .updateHelo]
     /// Orders that make sense now, with the reason when one is not available.
-    public func available(_ o: Order) -> (allowed: Bool, note: String) {
+    public func available(_ o: Order) -> (allowed: Bool, note: String) { let a = allows(o); return (a.allowed, Script.shown(a.note)) }
+    private func allows(_ o: Order) -> (allowed: Bool, note: String) {
         let b = state.boat
         if isClosed { return (false, "The case is closed.") }
         if Self.onlyLudington.contains(o), Coast.now.id != .ludington { return (false, "Not at this harbor yet.") }

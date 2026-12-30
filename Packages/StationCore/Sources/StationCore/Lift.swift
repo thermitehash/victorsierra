@@ -10,7 +10,7 @@ import Foundation
 /// across (airnav.com/airport/3MI4) and this aircraft's rotor is wider than that, so it isn't offered.
 public enum Airfield: Int, Codable, CaseIterable, Sendable {
     case mason, traverse
-    public var name: String { ["Mason County Airport", "Traverse City"][rawValue] }
+    public var name: String { Script.shown(["Mason County Airport", "Traverse City"][rawValue]) }
     var spoken: String { Script.list("airfield")[rawValue] }
     public var position: Vec { [Place.c.position(latitude: 43.9625, longitude: -86.4079), Place.airStation][rawValue] }
     /// Five minutes to set off, as at the docks, and the drive. The airport is three quarters of a mile from the hospital. GUESSES.
@@ -227,7 +227,7 @@ extension Game {
     func accounts() -> [Review.Account] {
         guard isClosed, let o = state.outcome else { return [] }
         var all: [Review.Account] = []
-        func add(_ who: String, _ what: String) { all.append(.init(who: who, what: what)) }
+        func add(_ who: String, _ what: String) { all.append(.init(who: Script.shown(who), what: Script.shown(what))) }
         if state.story == nil {
             add("THE KAYAK", "Found adrift by the Second Wind, which stayed with it.")
         }

@@ -4,6 +4,20 @@ import Foundation
 // A name such as "launch@disabled" replaces the ordinary line in that kind of case.
 
 extension Script {
+    /// Heather, playing build 12: "Script at end of this case needs cleaned up depending on event order." Each of these says only what is new when
+    /// the boat, the ambulance and the orders come in another order than the plain one.
+    static let closingLines: [Line] = [
+        Line("boatToMedic", .station, "Two nine five zero zero, Station Ludington. Bring your survivor to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("dockNone", .rescue29, "Station, five zero zero. Moored at {landing:landing}. We need an ambulance here. Over."),
+        Line("patrolNone", .patrol, "Station Ludington, Marine Patrol. Moored at your dock. We need an ambulance here. Over."),
+        Line("harborNone", .harborOne, "Station Ludington, Harbor One. Moored at your dock. We need an ambulance here. Over."),
+        Line("handoverThen", .rescue29, "Station, five zero zero. The medics have the patient. Over."),
+        Line("patrolThen", .patrol, "Station Ludington, Marine Patrol. The medics have the patient. Over."),
+        Line("harborThen", .harborOne, "Station Ludington, Harbor One. The medics have the patient. Over."),
+        Line("handoverThen@sinking", .rescue29, "Station, five zero zero. The medics have everyone. Over."),
+        Line("skThen", .rescue29, "Station, five zero zero. The medics have the people we brought in. Over."),
+    ]
+
     /// Word lists only these lines use.
     static let storyLists: [String: [String]] = [
         "longEta": ["ten minutes", "twenty minutes", "thirty minutes", "forty-five minutes", "one hour", "ninety minutes", "two hours", "two and a half hours", "three hours"],

@@ -56,7 +56,7 @@ public struct Coast: @unchecked Sendable {
         let c = SeaChart.marquette
         func p(_ a: Double, _ b: Double) -> Vec { c.position(latitude: a, longitude: b) }
         let entrance = p(46.5318, -87.3700), breakwater = p(46.53389, -87.37472), harborLight = p(46.54667, -87.37611)
-        let ways = [entrance, p(46.5950, -87.3550), p(46.6250, -87.4000), p(46.7000, -87.4700), p(46.8600, -87.6500)]      // Presque Isle, Partridge Island, Granite Point, Big Bay Point
+        let ways = [entrance, p(46.5950, -87.3550), p(46.6250, -87.4000), p(46.7000, -87.4700), p(46.8600, -87.6500), p(46.5325, -87.3765)]      // Presque Isle, Partridge Island, Granite Point, Big Bay Point, and inside the breakwater
         return Coast(id: .marquette, chart: c, entrance: entrance, station: p(46.5450, -87.3785), farLight: harborLight, breakwaterLight: breakwater,
                      lights: [harborLight, breakwater, p(46.57444, -87.37444), p(46.84333, -87.68333), p(46.72083, -87.41139), p(46.55972, -86.68)],
                      towers: [p(46.5300, -87.4300), p(46.7300, -87.6100)],
