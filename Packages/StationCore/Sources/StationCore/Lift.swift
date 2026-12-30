@@ -79,8 +79,8 @@ extension Game {
     }
     func swimmerReply(_ tag: String) {
         guard let i = story.assets.lastIndex(where: { $0.kind == .helicopter && $0.phase == .working }), let t = story.assets[i].sighted, story.hold != nil else { return }
-        if tag == "swimIn" { say("heloDeploy"); later("swimRoger", in: 6); var a = story.assets[i]; hoist(&a, t); story.assets[i] = a; return }
-        say("heloHold"); later("holdRoger", in: 6)
+        if tag == "swimIn" { say("heloDeploy"); later("swimRoger", in: answerTime()); var a = story.assets[i]; hoist(&a, t); story.assets[i] = a; return }
+        say("heloHold"); later("holdRoger", in: answerTime())
         if state.boat.phase == .moored { perform(.launch) }
         story.hold!.isHolding = true; story.hold!.until = state.clock + Tuning.longestHold; story.air = story.air ?? .init(); story.air!.held = true
     }
@@ -124,7 +124,7 @@ extension Game {
     }
     func liftReply(_ tag: String) {
         guard story.lift != nil, let i = story.assets.lastIndex(where: { $0.kind == .helicopter }) else { return }
-        if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: 6); return }
+        if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: answerTime()); return }
         if tag == "liftMedic" { if let g = story.lift!.goal { ambulance(to: g, story.assets[i]) }; return }
         let f: Airfield = tag == "lift1" ? .traverse : .mason
         say("liftTo", ["airfield": f.spoken]); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
@@ -176,6 +176,7 @@ extension Game {
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(o); return true }
             if someoneMissing, state.handover == nil, f == .mason, t < (a.since ?? t) + Tuning.heloHours * 3600 { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }
+            else if f == .mason { standBy(&a, down: true) }
             return true
         }
         // Searching on with them aboard, until that is over or the fuel is.

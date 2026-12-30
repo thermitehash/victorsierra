@@ -38,7 +38,8 @@ struct MoreBelow: ViewModifier {
 private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 extension ServiceRecord {
     var nextBoard: String {
-        if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets in \(count(n, "case"))." }
+        if !sentBack.isEmpty { return "The \(rank.next!.name.lowercased()) board meets again when you have passed \(sentBack.map { "“\($0.title)”" }.joined(separator: " and "))." }
+        if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
         return rank.next == nil ? "You hold the highest rank in the game." : "The \(rank.next!.name.lowercased()) board comes in a later version. Your time in rank already counts."
     }
 }

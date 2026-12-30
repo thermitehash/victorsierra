@@ -304,11 +304,18 @@ public enum Script {
         for b in words.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
         return "\(voice(speaker, coast))-" + String(repeating: "0", count: max(0, 16 - String(h, radix: 16).count)) + String(h, radix: 16)
     }
+    /// A position is said with its units: "four three degrees, five eight decimal two minutes". SOURCE: "The words 'degrees,' 'minutes,' and
+    /// 'decimal' MUST be verbalized" (NENA-STA-048.1-2026, 4.3). A heading or a bearing is only its digits.
+    static func isPosition(_ s: String) -> Bool { s.contains(" ") && s.contains(".") }
+    static func figures(_ s: String) -> [String] {
+        let unit = isPosition(s)
+        return s.compactMap { digits.contains(String($0)) ? "digit " + String($0) : unit && $0 == " " ? "degrees" : nil } + (unit ? ["minutes"] : [])
+    }
     /// The recordings needed to play a line, in order.
     public static func clips(_ speaker: Speaker, _ piece: Piece) -> [String] {
         switch piece.kind {
         case .words: return parts(speaker, spoken(piece.text)).map { clipName(speaker, $0) }
-        case .digits: return piece.text.filter { digits.contains(String($0)) }.map { clipName(speaker, "digit " + String($0)) }
+        case .digits: return figures(piece.text).map { clipName(speaker, $0) }
         case .time: return timeWords(speaker, piece.text).map { clipName(speaker, $0) }
         }
     }
@@ -353,7 +360,7 @@ public enum Script {
                 switch p {
                 case .fixed(let s): for w in Script.parts(l.speaker, spoken(local(s, coast))) { add(l.speaker, w) }
                 case .list(_, let list): for w in Script.list(list, coast) { add(l.speaker, spoken(w)) }
-                case .digits: for d in digits { add(l.speaker, "digit " + d) }
+                case .digits(let slot): for d in digits { add(l.speaker, "digit " + d) }; if ["lat", "lon"].contains(slot) { add(l.speaker, "degrees"); add(l.speaker, "minutes") }
                 case .time:
                     for d in digits { add(l.speaker, "digit " + d) }
                     for m in 0..<1440 { for w in timeWords(l.speaker, String(format: "%02d%02d", m / 60, m % 60)) { add(l.speaker, w) } }
@@ -397,7 +404,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
                     letters.append((c, t))
                 } else if p.kind == .digits {
                     letters.append((c, digit < spans.count ? (digit < known.count ? known[digit] : nil) ?? spans[digit].0 : end))
-                    if Script.digits.contains(String(c)) { digit += 1 }
+                    if Script.digits.contains(String(c)) || c == " " && Script.isPosition(p.text) { digit += 1 }
                 } else if turn > 0 {
                     let s = k <= turn ? spans[0] : spans[1], share = k <= turn ? Double(k) / Double(turn + 1) : Double(k - turn - 1) / Double(max(text.count - turn - 1, 1))
                     letters.append((c, s.0 + (s.1 - s.0) * share))

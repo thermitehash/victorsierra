@@ -33,7 +33,12 @@ extension GameModel {
 
     /// Ranks came after the first cases were played, so those cases are read in once.
     func openService() {
-        guard career.service == nil, !career.records.isEmpty else { return }
+        if var s = career.service {
+            // Someone an earlier version's board turned down may have passed enough cases by now.
+            if let l = s.meet() { career.service = s; career.unread = l.atCase; store.save(career) }
+            return
+        }
+        guard !career.records.isEmpty else { return }
         let s = ServiceRecord(earlier: career.records.map(\.score)); career.service = s; career.unread = s.letters.last?.atCase
         store.save(career)
     }
@@ -41,7 +46,7 @@ extension GameModel {
     func file(_ r: Review, _ g: Game) {
         switch play {
         case .career:
-            var s = service; let letter = s.add(Marks(r, at: s.posting)); career.service = s
+            var s = service; let letter = s.add(Marks(r, at: s.posting, kind: g.state.kind)); career.service = s
             if let letter { career.unread = letter.atCase }
             let record = CaseRecord(game: g, review: r)
             career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase(); sendScores()
@@ -98,8 +103,9 @@ extension GameModel {
     /// Where the player stands on the boards for the whole game. Only what has a value yet.
     var standings: [String: Int] {
         let r = career.records; var all: [String: Int] = [:]
-        all[GameCenter.career] = Standings.career(rank: service.rank, scores: r.map(\.score)); all[GameCenter.bestYear] = Standings.bestYear(r.map(\.score))
-        all[GameCenter.madeItCount] = Standings.bestYear(r.map { c in c.sent.map { Standings.lean(score: c.score, sent: $0) } })
+        let scores = Standings.passes(r.map { ($0.kind, $0.score, $0.score) }), lean = Standings.passes(r.map { c in (c.kind, c.score, c.sent.map { Standings.lean(score: c.score, sent: $0) }) })
+        all[GameCenter.career] = Standings.career(rank: service.rank, scores: scores.compactMap { $0 }); all[GameCenter.bestYear] = Standings.bestYear(scores)
+        all[GameCenter.madeItCount] = Standings.bestYear(lean)
         // Last year's too, in case its last score could not be sent before New Year.
         for y in [thisYear - 1, thisYear] { if let id = GameCenter.season(y) { all[id] = eventLog.season(y) } }
         return all
@@ -120,14 +126,18 @@ extension GameModel {
 extension GameModel {
     /// Career pages for the automatic pictures. True when the name was one of them.
     func showCareerScene(_ name: String) -> Bool {
-        func year(_ good: Double, planning: Double) -> Marks {
-            Marks(.sample([(.planning, 36, planning), (.planning, 20, good), (.response, 20, good), (.asking, 24, good)].map { (s: Skill, of: Int, share: Double) in (s, Int(Double(of) * share), of) }))
+        func year(_ good: Double, planning: Double, _ k: CaseKind? = nil) -> Marks {
+            Marks(.sample([(.planning, 36, planning), (.planning, 20, good), (.response, 20, good), (.asking, 24, good)].map { (s: Skill, of: Int, share: Double) in (s, Int(Double(of) * share), of) }), kind: k)
         }
         var s = ServiceRecord()
         switch name {
         case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
-        case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
+        case "letter":
+            for k in CaseKind.allCases {
+                for _ in 0..<(k == .breakwater ? 3 : k == .sinking ? 1 : 0) { s.add(year(0.6, planning: 0.3, k)) }
+                s.add(year(0.9, planning: 0.8, k))
+            }
         case "promoted", "sealed": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
@@ -144,7 +154,7 @@ extension GameModel {
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(6) : .map)
+        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }

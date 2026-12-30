@@ -8,8 +8,10 @@ public enum NextCase {
     public static func isPassed(_ score: Int) -> Bool { score >= ServiceRecord.passScore }
 
     /// The easiest kind that isn't passed yet, or nil when all of them are. A kind passed in any earlier build stays passed.
-    public static func kind(past: [(kind: CaseKind, score: Int)]) -> CaseKind? {
-        CaseKind.allCases.first { k in !past.contains { $0.kind == k && isPassed($0.score) } }
+    /// A promotion board that said no names the kinds it wants to see again, and those come first (Heather: "Board should take into
+    /// account failed cases").
+    public static func kind(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = []) -> CaseKind? {
+        sentBack.first ?? CaseKind.allCases.first { k in !past.contains { $0.kind == k && isPassed($0.score) } }
     }
 
     /// How rough the first hours are: wind, waves, the dark and how far a lookout sees. GUESS for the weights.
@@ -20,9 +22,9 @@ public enum NextCase {
 
     /// The next call, or nil when every kind is passed. A kind that comes in again has another place, time and weather, so an answer
     /// can't be learned by heart. `past` holds the kind and score of every finished case, oldest first.
-    public static func game(past: [(kind: CaseKind, score: Int)], edition: Edition, seed: UInt64) -> Game? {
+    public static func game(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = [], edition: Edition, seed: UInt64) -> Game? {
         if past.isEmpty { return Game(seed: 0, edition: edition, isFirst: true) }
-        guard let k = kind(past: past) else { return nil }
+        guard let k = kind(past: past, sentBack: sentBack) else { return nil }
         var r = SeededRandom(seed: seed); return draw(k, passed: Set(past.filter { isPassed($0.score) }.map(\.kind)).count, edition: edition, &r)
     }
     /// Three are drawn. The first kinds get the gentlest weather of them and the last ones the roughest.

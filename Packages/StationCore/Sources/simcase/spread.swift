@@ -27,7 +27,7 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
         if h.acts {
             if let p = g.state.prompt {
                 if asked != p.messageID { asked = p.messageID; answerAt = g.clock + r.uniform(h.wait.lowerBound, h.wait.upperBound) }
-                if g.clock >= answerAt! { let c = p.replies.indices.filter { p.replies[$0].label != "Say again" }; g.reply(c.count > 1 && r.chance(h.wrong) ? r.pick(Array(c.dropFirst())) : c[0]); asked = nil }
+                if g.clock >= answerAt! { let c = p.replies.indices.filter { p.replies[$0].label != "Say again" }; let good = g.soundReply; g.reply(c.count > 1 && r.chance(h.wrong) ? r.pick(c.filter { $0 != good }) : good); asked = nil }
             } else {
                 for o in useful where g.clock >= due[o]! && g.state.prompt == nil && g.available(o).allowed {
                     // Nobody sends boats or aircraft for a sailboat that may never have left, except the careless.

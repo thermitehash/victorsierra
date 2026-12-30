@@ -36,7 +36,7 @@ extension Game {
     }
     /// Orders this case can use. Older saved cases have no phones.
     public var orders: [Order] {
-        if let h = state.handover { return h.boat == 0 ? [.medic, .recall] : [.medic] }
+        if let h = state.handover { return (h.boat == 0 ? [.medic, .recall] : [.medic]) + (canRelease ? [.updateHelo] : []) }
         return state.story != nil ? storyOrders : (state.wing?.lift != nil ? [.medic] : []) + [.launch, .search, .broadcast, .helicopter, .updateHelo, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter {
             ($0 != .locate || state.edition == .phone) && (state.edition != .kayak || ![.helicopter, .updateHelo].contains($0)) && (Coast.now.id == .ludington || !Self.onlyLudington.contains($0))
         }

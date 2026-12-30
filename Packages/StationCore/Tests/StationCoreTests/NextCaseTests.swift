@@ -12,6 +12,12 @@ final class NextCaseTests: XCTestCase {
             XCTAssertEqual(met, CaseKind.allCases.flatMap { Array(repeating: $0, count: fails + 1) }, "easiest first")
         }
     }
+    /// "Board should take into account failed cases." A board that says no picks what comes in next.
+    func testWhatTheBoardWantsToSeeComesFirst() {
+        let all = CaseKind.allCases.map { (kind: $0, score: 80) }
+        XCTAssertEqual(NextCase.kind(past: all, sentBack: [.breakwater, .ice]), .breakwater); XCTAssertEqual(NextCase.kind(past: [(.kayak, 80)], sentBack: [.kayak]), .kayak)
+        let g = NextCase.game(past: all, sentBack: [.ice], edition: .phone, seed: 5); XCTAssertEqual(g?.state.kind, .ice); XCTAssertNil(NextCase.game(past: all, edition: .phone, seed: 5))
+    }
     func testAReplayIsAnotherCase() {
         for k in CaseKind.allCases {
             var past = CaseKind.allCases.prefix { $0 != k }.map { (kind: $0, score: 80) }; past.append((k, 20))

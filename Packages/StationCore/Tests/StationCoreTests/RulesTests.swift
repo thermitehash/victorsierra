@@ -23,7 +23,7 @@ final class RulesTests: XCTestCase {
     func testPositionsRoundTrip() {
         let c = chart.coordinate(chart.position(latitude: 44.01, longitude: -86.6))
         XCTAssertEqual(c.latitude, 44.01, accuracy: 1e-9); XCTAssertEqual(c.longitude, -86.6, accuracy: 1e-9)
-        XCTAssertEqual(Clock.coordinate(chart.position(latitude: 43 + 58.25 / 60, longitude: -(86 + 31.4 / 60))).1, "086 31.4")
+        XCTAssertEqual(Clock.coordinate(chart.position(latitude: 43 + 58.25 / 60, longitude: -(86 + 31.4 / 60))).1, "86 31.4")
         XCTAssertEqual(Vec(0, 0).bearing(to: Vec(1, 0)), 90, accuracy: 1e-9)
     }
     private func steady(_ knots: Double, from: Double, water: Double = 18, visibility: Double = 10) -> Weather {

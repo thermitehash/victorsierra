@@ -73,7 +73,7 @@ extension Game {
                 let late = kind == .overdue || x.hoursInWater > x.windowHours, done = x.unseen < 0.25
                 add("Knowing when to stop", "You stopped with \(Int(((1 - x.unseen) * 100).rounded()))% of the likely water searched." + (late && done ? "" : " There was still reason to keep looking."), late && done ? outOf : late || done ? outOf / 2 : 0, outOf)
             } else if state.outcome == .relieved { add("Seeing it through", "Sector had to take the case over.", 0, outOf) }
-            g.informed(8); g.watch(12)
+            g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12)
         }
         let two = [s.used.contains("airboat"), s.used.contains("iceTeam")]
         switch kind {
@@ -103,9 +103,9 @@ extension Game {
             add("Help close by", (foot != nil && afloat != nil ? "You sent deputies on foot and asked another boat." : foot ?? afloat != nil ? "You asked for some of the help nearby. Deputies on foot and the other boats can be there as soon as your own." : "You didn't ask for the help nearby.") + (max(foot ?? 0, afloat ?? 0) > 5 ? " It took \(Int(max(foot ?? 0, afloat ?? 0).rounded())) minutes to ask." : ""), fade(foot, 2.5, 14, 10) + fade(afloat, 2.5, 14, 10), 20)
             if let aloft { add(aloft.title, aloft.note, aloft.points, aloft.outOf) }; plans(18, needed: minutes > 40 && launch != nil); ending(10)
         case .sinking:
-            // The radio only lasts for a few answers, so the order matters.
-            let first = s.used.first { ["skPosition", "skPeople", "skRaft"].contains($0) }, got = ["skPosition", "skPeople", "skRaft"].filter { s.used.contains($0) }.count
-            add("Using the last of the radio", first == nil ? "You didn't ask anything while the radio still worked." : (first == "skPosition" ? "You got the position first, while the radio was at its best." : "You asked for the position \(s.used.contains("skPosition") ? "later" : "too late, or not at all"). It matters most, because the radio could go at any moment.") + " You got \(got) answer\(got == 1 ? "" : "s").", (first == "skPosition" ? 14 : s.used.contains("skPosition") ? 9 : 0) + min(got, 3) * 4, 26)
+            // The radio only lasts for a few answers. Which came first is judged with the order of the rest.
+            let got = ["skPosition", "skPeople", "skRaft"].filter { s.used.contains($0) }.count
+            add("Using the last of the radio", got == 0 ? "You didn't ask anything while the radio still worked." : (s.used.contains("skPosition") ? "You got their position while the radio still worked." : "You never got their position. It matters most.") + " You got \(got) answer\(got == 1 ? "" : "s").", (s.used.contains("skPosition") ? 14 : 0) + min(got, 3) * 4, 26)
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 1.5, 12, 20), 20)
             add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. People in the water is reason enough."), fade(helo, 2.5, 25, 16 - lift), 16 - lift); if let aloft { add(aloft.title, aloft.note, aloft.points, aloft.outOf) }
             add("Asking everyone nearby", s.used.contains("broadcast") ? "You sent a mayday relay to every boat in the area\((when("broadcast") ?? 0) > 5 ? " after \(Int(when("broadcast")!.rounded())) minutes" : "")." : "You didn't send a mayday relay.", fade(when("broadcast"), 4, 25, 8), 8)
@@ -127,7 +127,7 @@ extension Game {
             asked([("icePeople", "ask how they were"), ("icePhone", "get a fresh position")], "Finding out more", "You kept track of how they were and where the ice had gone.", 14, by: 8, 35)
             add("Ready for them ashore", s.staged != nil ? "Ambulances were waiting at the beach." + ((g.after("order ambulances", true) ?? 0) > 15 ? " Ask as soon as the aircraft is on its way." : "") : "Nobody asked for ambulances to be waiting.", s.staged == nil ? 0 : fade(g.after("order ambulances", true), 12, 60, 14), 14)
         }
-        if kind == .ice { g.informed(8); g.watch(12) }
+        if kind == .ice { g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12) }
         return g.review()
     }
 }

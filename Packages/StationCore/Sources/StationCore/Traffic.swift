@@ -130,7 +130,7 @@ extension Game {
 
     /// After a broadcast. The two with a voice answer if they are near enough to matter. The rest hear it and say nothing.
     func trafficHears() {
-        guard state.kind != .ice, Coast.now.id == .ludington else { return }
+        guard state.kind != .ice, state.kind != .disabled, Coast.now.id == .ludington else { return }
         state.traffic = state.traffic ?? TrafficLog()
         later("shipAnswer", in: r("shipWait").uniform(50, 110)); later("charterAnswer", in: r("charterWait").uniform(130, 220))
     }
