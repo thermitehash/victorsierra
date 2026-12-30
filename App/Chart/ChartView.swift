@@ -227,7 +227,7 @@ struct ChartView: View {
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
-        move { $0.show(p, least: model.game?.state.kind == .breakwater ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
+        move { $0.show(p, least: model.game?.state.kind?.isClose == true ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {

@@ -11,7 +11,7 @@ final class StandingsTests: XCTestCase {
     func testOnlyTheBestPassOfEachKindCounts() {
         let all: [(CaseKind?, Int, Int?)] = [(nil, 40, 40), (nil, 70, 70), (.disabled, 64, 64), (.kayak, 90, 90), (.disabled, 65, nil), (.breakwater, 20, 20)]
         XCTAssertEqual(Standings.passes(all.map { (kind: $0.0, score: $0.1, value: $0.2) }), [90, nil]); XCTAssertEqual(Standings.passes([]), [])
-        let six = CaseKind.allCases.map { (kind: Optional($0), score: 80, value: Optional(80)) }; XCTAssertEqual(Standings.bestYear(Standings.passes(six + six)), 480)
+        let six = CaseKind.allCases.prefix(6).map { (kind: Optional($0), score: 80, value: Optional(80)) }; XCTAssertEqual(Standings.bestYear(Standings.passes(six + six)), 480)
     }
     func testASeasonCountsTheOnePlayInTime() {
         let w = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_799_100_000))); XCTAssertEqual(EventLog.year(ofWeek: w), 2027); XCTAssertEqual(EventLog.year(ofWeek: w - 1), 2026)

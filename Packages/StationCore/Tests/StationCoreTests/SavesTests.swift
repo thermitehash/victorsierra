@@ -7,7 +7,7 @@ final class SavesTests: XCTestCase {
     func testEverySavedCaseFromEveryBuildOpensAndPlaysOn() throws {
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "Saves", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
-        for b in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12] { XCTAssertTrue(files.contains { $0.lastPathComponent.hasPrefix("build-\(b)-") }, "no save from build \(b)") }
+        for b in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13] { XCTAssertTrue(files.contains { $0.lastPathComponent.hasPrefix("build-\(b)-") }, "no save from build \(b)") }
         for f in files {
             let name = f.lastPathComponent, s: GameState
             do { s = try JSONDecoder().decode(GameState.self, from: Data(contentsOf: f)) } catch { XCTFail("\(name): \(error)"); continue }

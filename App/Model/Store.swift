@@ -34,7 +34,7 @@ struct CaseReport: Codable, Equatable {
     let calls: [Call]
     init(game g: Game, review: Review) {
         let s = g.state
-        items = review.items; accounts = review.accounts; story = g.revealed != nil || s.kind == .overdue ? g.endStory : nil
+        items = review.items; accounts = review.accounts; story = g.revealed != nil || [.overdue, .hoax].contains(s.kind) ? g.endStory : nil
         windKnots = s.weather.windKnots(s.opened); seasFeet = s.weather.seasFeet(s.opened); waterC = s.weather.waterC
         calls = s.messages.map { Call(time: $0.time, name: $0.speaker.name, text: $0.text, isOurs: $0.speaker == .station) }
     }

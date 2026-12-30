@@ -323,7 +323,7 @@ extension Game {
             if Self.step(&a, Tuning.cutterKnots, dt), !story.isLocated { a.position = goal + Vec.polar(t / 6, 900); a.speedKnots = 10 }
             guard let hit = spot(from: a.position, run: Tuning.cutterKnots * Unit.knot * dt, factor: 0.9, air: false) else { return }
             a.position = hit.position; a.speedKnots = 0; a.phase = .working; a.until = t + 9 * 60; story.found = t; story.raftFound = t; state.truth.position = hit.position
-            state.contacts = contacts + [Contact(boat: 7, time: t, position: hit.position, what: "the raft", isPaddler: true)]; say("lcfCutterSees")
+            state.contacts = contacts + [Contact(boat: 8, time: t, position: hit.position, what: "the raft", isPaddler: true)]; say("lcfCutterSees")
         case .working:
             guard t >= a.until, !bay.onCutter else { return }
             bay.onCutter = true; seen(a.position, 40); story.isLocated = true

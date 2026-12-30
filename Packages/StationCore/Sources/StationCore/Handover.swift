@@ -177,7 +177,7 @@ extension Game {
         guard h.given == nil, let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
         // A boat that has said it is moored doesn't say so again.
         if h.waited == true { say(["handoverThen", "patrolThen", "harborThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:]) }
-        let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind == .sinking ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
+        let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind?.hasTwoSearches == true || state.kind == .fire || state.kind == .hoax ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
         state.handover!.given = t; finish(o)
     }
     /// One step toward the landing. True once it is there.

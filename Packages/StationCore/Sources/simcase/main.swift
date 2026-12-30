@@ -4,6 +4,7 @@ import StationCore
 // Plays many cases by following the station's own advice, to check balance.
 // Usage: simcase [cases] [kayak|radio|phone] [seed to print], or simcase [cases] kind:sinking@littlecreek [seed]
 if CommandLine.arguments.contains("recordings") { printRecordings(); exit(0) }
+if let i = CommandLine.arguments.firstIndex(of: "script") { printScript(Coast.ID(rawValue: CommandLine.arguments[i + 1])!, folder: CommandLine.arguments[i + 2]); exit(0) }      // simcase script littlecreek folder
 if CommandLine.arguments.contains("making") {     // how long each new case takes to make: simcase 20 kind:truck@littlecreek making
     let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"); var all: [Double] = []
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 20) { let a = Date(); _ = Game(seed: UInt64(i), edition: .phone, isFirst: false, kind: CaseKind(rawValue: String(w[0]))!, coast: Coast.ID(rawValue: String(w[1]))!); all.append(Date().timeIntervalSince(a) * 1000) }
@@ -12,9 +13,14 @@ if CommandLine.arguments.contains("making") {     // how long each new case take
 if CommandLine.arguments.contains("lines") {     // every line said in many games played well and badly: simcase 40 kind:truck@littlecreek lines
     let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"), skip: [[Order]] = [[], [.launch], [.request1], [.helicopter, .request2], [.broadcast]]; var said = Set<String>()
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { let g = Game(seed: UInt64(i), edition: .phone, isFirst: false, kind: CaseKind(rawValue: String(w[0]))!, coast: Coast.ID(rawValue: String(w[1]))!); _ = AutoPlay.run(g, without: skip[i % 5]); said.formUnion(g.state.messages.map(\.line)) }
+    for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { said.formUnion(playWildly(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, UInt64(i))) }
     for l in said.sorted() { print(l) }; exit(0)
 }
-if CommandLine.arguments.contains("spread") { spread(CommandLine.arguments.last.flatMap(Int.init) ?? 20); exit(0) }
+if CommandLine.arguments.contains("spread") {
+    let words = CommandLine.arguments.dropFirst(), named = words.filter { $0.hasPrefix("kind:") }, kinds = named.compactMap { CaseKind(rawValue: String($0.dropFirst(5))) }
+    guard kinds.count == named.count else { print("No such kind:", named.joined(separator: " ")); exit(1) }
+    spread(words.compactMap(Int.init).first ?? 20, kinds.isEmpty ? CaseKind.allCases : kinds); exit(0)
+}
 let n = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 20 : 20
 let word = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "kayak", named = word.dropFirst(5).split(separator: "@"), kind = word.hasPrefix("kind:") ? CaseKind(rawValue: String(named[0]))! : .kayak
 let coast = named.count > 1 ? Coast.ID(rawValue: String(named[1]))! : .ludington

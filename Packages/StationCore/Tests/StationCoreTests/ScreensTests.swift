@@ -22,15 +22,15 @@ final class ScreensTests: XCTestCase {
             }
             XCTAssertTrue(g.isClosed)
             if let r = g.revealed {
-                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .sinking || g.state.story?.lostTouch == nil, k.rawValue)
+                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .pier && (k != .sinking || g.state.story?.lostTouch == nil), k.rawValue)
                 for (a, b) in zip(r.track, r.track.dropFirst()) { XCTAssertLessThan(a.distance(to: b), 3000, "\(k) jumps") }
                 // The helicopter sees an ice floe some time before the last person is off it, and it goes on drifting.
-                if let c = g.contacts.last(where: \.isPaddler), k != .sinking, k != .ice { XCTAssertLessThan(c.position.distance(to: r.final), 250, "\(k) seed \(seed) \(g.state.outcome!)") }
-            } else { XCTAssertEqual(k, .overdue); XCTAssertEqual(g.state.outcome, .safeAshore) }
+                if let c = g.contacts.last(where: \.isPaddler), ![.sinking, .ice, .pier, .tug].contains(k) { XCTAssertLessThan(c.position.distance(to: r.final), 250, "\(k) seed \(seed) \(g.state.outcome!)") }
+            } else if k == .hoax { XCTAssertTrue([.neverLaunched, .suspended].contains(g.state.outcome), "\(g.state.outcome!)") } else { XCTAssertEqual(k, .overdue); XCTAssertEqual(g.state.outcome, .safeAshore) }
         } }
     }
     func testEachKindHasItsOwnLessonFirst() {
-        let first: [CaseKind: String] = [.disabled: "tow", .breakwater: "throw", .sinking: "sinking", .overdue: "overdue", .ice: "ice"]
+        let first: [CaseKind: String] = [.disabled: "tow", .breakwater: "throw", .sinking: "sinking", .overdue: "overdue", .ice: "ice", .tug: "tug", .pier: "pier", .floatie: "floatie", .fire: "fire", .hoax: "hoax", .overboard: "overboard"]
         for (k, id) in first { XCTAssertEqual(Game(seed: 3, edition: .phone, kind: k).lessons().first?.id, id) }
         XCTAssertFalse(Game(seed: 3, edition: .phone, kind: .ice).lessons().contains { $0.id == "pattern" }, "no search to plan")
         XCTAssertNotNil(Lesson.byID(Lesson.markings(for: .sinking))); XCTAssertEqual(Lesson.markings(for: nil), Lesson.markings)
@@ -39,16 +39,16 @@ final class ScreensTests: XCTestCase {
     func testThePicturesCanBeTaken() {
         for k in Self.kinds {
             for stage in ["out", "with", "plan"] {
-                let g = Game(seed: k == .disabled ? 3 : k == .breakwater ? 2 : 1, edition: .phone, kind: k)
+                let g = Game(seed: k == .disabled ? 3 : [.breakwater, .fire].contains(k) ? 2 : k == .hoax ? 4 : 1, edition: .phone, kind: k)
                 func done() -> Bool { stage == "out" ? !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 : stage == "with" ? g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } : g.available(.search).allowed && g.state.prompt == nil }
                 for _ in 0..<6000 where !g.isClosed && !done() {
                     if g.state.prompt != nil { g.reply(0) }
-                    for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed { if o != .helicopter || k != .overdue || g.clock > g.state.opened + 1500 { g.perform(o) } }
+                    for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed { if o != .helicopter || k != .overdue || g.clock > g.state.opened + 1500 { g.perform(o) } }
                     if stage != "plan", g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
                     g.advance(10)
                 }
-                // Off the breakwater nobody else comes out, a tow needs no plan, and nobody goes alongside a floe.
-                let never = ["breakwater-out", "disabled-plan", "ice-with", "ice-plan"].contains("\(k.rawValue)-\(stage)")
+                // Off the breakwater nobody else comes out, a tow needs no plan, and nobody goes alongside a floe. The aircraft takes the sailor off the tug.
+                let never = ["breakwater-out", "disabled-plan", "ice-with", "ice-plan", "tug-plan", "fire-plan", "tug-with", "pier-out"].contains("\(k.rawValue)-\(stage)")
                 if !never { XCTAssertTrue(done() && !g.isClosed, "\(k) \(stage)") }
             }
         }

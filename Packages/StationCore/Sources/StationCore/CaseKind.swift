@@ -3,10 +3,12 @@ import Foundation
 /// The kinds of case the station gets, easiest first. A saved case with none is the empty kayak, the only kind before build 10.
 public enum CaseKind: String, Codable, CaseIterable, Sendable {
     case kayak, disabled, breakwater, sinking, overdue, ice
+    // Added in build 14, easiest first
+    case tug, pier, floatie, fire, hoax, overboard
     /// Little Creek's own, see LittleCreek.swift.
     case crossing, squall, rocks, cruise, truck, lynnhaven, offshore, swimmers, collier
     /// Ludington's list. Each other coast has its own, see `all(at:)`.
-    public static var allCases: [CaseKind] { [.kayak, .disabled, .breakwater, .sinking, .overdue, .ice] }
+    public static var allCases: [CaseKind] { [.kayak, .disabled, .breakwater, .sinking, .overdue, .ice, .tug, .pier, .floatie, .fire, .hoax, .overboard] }
     public var title: String {
         switch self {
         case .kayak: "Empty kayak adrift"
@@ -24,6 +26,12 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .offshore: "Sinking far offshore"
         case .swimmers: "Swimmers at night"
         case .collier: "Coal ship aground"
+        case .tug: "Sick sailor on a tug"
+        case .pier: "Boat hits the pier in fog"
+        case .floatie: "Children blown out on a raft"
+        case .fire: "Boat on fire"
+        case .hoax: "A mayday with nobody there"
+        case .overboard: "Overboard from a ship at night"
         }
     }
     /// What makes it hard, for the list of cases that testers can pick from.
@@ -44,15 +52,21 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .offshore: "A raft past the edge of your boat's reach."
         case .swimmers: "It's dark, and there are only minutes."
         case .collier: "Nobody is hurt. Wait for the tide, or push?"
+        case .tug: "Lift him off, or bring the tug in? The weather is closing."
+        case .pier: "Minutes from your dock, and nobody can see. Is the count right?"
+        case .floatie: "A light raft and a wind off the land."
+        case .fire: "Stay aboard or jump? And who is closest?"
+        case .hoax: "One call for help. Then nothing."
+        case .overboard: "Nobody knows when it happened."
         }
     }
 }
 
 /// What a search is looking for. Each drifts and shows up differently.
 enum Target: String, Codable, Sendable {
-    case person, raft, sailboat, powerboat, floe
-    /// A ship that says where it is, and people standing on rocks. Little Creek only.
-    case ship, rocks
+    case person, raft, sailboat, powerboat, floe, ship, toy
+    /// People standing on rocks. Little Creek only.
+    case rocks
     var leeway: Leeway {
         switch self {
         case .person: .person
@@ -60,7 +74,9 @@ enum Target: String, Codable, Sendable {
         case .sailboat: .sailboat
         case .powerboat: .powerboat
         case .floe: .floe
-        case .ship, .rocks: .sailboat      // neither drifts
+        case .ship: .powerboat          // under way, so never used to drift
+        case .toy: .toy
+        case .rocks: .sailboat      // they stay where they are
         }
     }
     /// Sweep width in nautical miles at 1, 3, 5 and 10 miles of visibility, from a small boat and from a helicopter at 300 feet.
@@ -73,8 +89,10 @@ enum Target: String, Codable, Sendable {
         case .sailboat: air ? [0.8, 2.7, 4.2, 6.8] : [0.9, 2.1, 3.2, 5.3]
         case .powerboat: air ? [0.7, 2.2, 3.2, 4.8] : [0.8, 1.6, 2.4, 3.7]
         case .floe: air ? [0.6, 1.5, 2.1, 3.0] : [0.8, 2.0, 2.8, 4.0]
-        // GUESS: a lit ship shows for miles, people on an island only from close by.
-        case .ship: air ? [1.2, 5, 8, 12] : [1.2, 4, 6, 9]
+        case .ship: [2, 5, 8, 12]
+        // A bright beach raft with two children on it. Half of a life raft for one. GUESS.
+        case .toy: air ? [0.3, 0.7, 0.9, 1.2] : [0.4, 0.8, 1.0, 1.4]
+        // GUESS: people on an island show only from close by.
         case .rocks: air ? [0.5, 0.8, 1.0, 1.2] : [0.5, 0.8, 1.0, 1.2]
         }
     }
@@ -96,7 +114,7 @@ extension Leeway {
 extension Spotting {
     /// The strip one searcher effectively covers for this target.
     static func sweepWidth(_ w: Weather, _ t: Double, _ target: Target, lifeJacket: Double, air: Bool = false) -> Double {
-        if target == .person, !air { return sweepWidth(w, t, lifeJacket: lifeJacket) }
+        if target == .person, !air { let s = sweepWidth(w, t, lifeJacket: lifeJacket); return w.visibilityNM < 0.5 ? max(s, Tuning.fogHearing) : s }
         let v = target.table(air: air), at = [1.0, 3, 5, 10], see = min(max(w.visibilityNM, 1), 10)
         let i = at.dropLast().lastIndex { $0 <= see }!, k = (see - at[i]) / (at[i + 1] - at[i])
         var s = (v[i] + (v[i + 1] - v[i]) * k) * Unit.nm
@@ -109,6 +127,7 @@ extension Spotting {
         s *= isSmall ? 1 - (1 - Tuning.sweepModerate) * m - (Tuning.sweepModerate - Tuning.sweepRough) * rough : 1 - 0.1 * m
         // GUESS: at night a helicopter has night glasses and a heat camera, a boat its searchlight.
         if w.isDark(t) { s *= air ? 0.5 : target == .sailboat ? 0.2 : Tuning.sweepNight }
-        return s
+        // In thick fog nobody sees farther than the fog lets them, but a group can be heard.
+        return w.visibilityNM < 1 ? max(min(s, 1.4 * w.visibilityNM * Unit.nm), Tuning.fogHearing) : s
     }
 }

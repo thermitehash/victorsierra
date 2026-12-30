@@ -35,7 +35,7 @@ extension Game {
         let up = t - day < sun.lowerBound ? "Sunrise \(Clock.text(sun.lowerBound))" : t - day < sun.upperBound ? "Sunset \(Clock.text(sun.upperBound))" : "Sunrise \(Clock.text(sun.lowerBound)) tomorrow"
         return Conditions(wind: "\(Self.points[Self.point(w.windFrom(t))]) \(Int(w.windKnots(t).rounded())) kt", windTrend: trend(w.windKnots(before), w.windKnots(t), 2, "rising", "easing"),
                           waves: "\(max(1, Int(w.seasFeet(t).rounded()))) ft", wavesTrend: trend(w.seasFeet(before), w.seasFeet(t), 0.5, "building", "subsiding"),
-                          water: "\(Int(w.waterF.rounded()))°F", visibility: "\(Int(w.visibilityNM.rounded())) nm", light: up)
+                          water: "\(Int(w.waterF.rounded()))°F", visibility: w.visibilityNM < 1 ? "\(Int((w.visibilityNM * Unit.nm / 0.9144 / 50).rounded()) * 50) yd" : "\(Int(w.visibilityNM.rounded())) nm", light: up)
     }
 
     /// When Sector said the storm would come, once it has been asked. "1630"

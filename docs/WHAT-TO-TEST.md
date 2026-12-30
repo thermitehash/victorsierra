@@ -212,3 +212,21 @@ Things to tell me:
 - Does the world map still stutter? Does the phone get warm, or does dragging the chart feel slower than in build 12?
 - Is the board too strict or too easy?
 - Is it clear from the menu where everything is?
+
+## Six more Ludington cases
+
+They come up once the first six are passed, easiest first.
+
+1. The sick sailor: ask about the patient, get the flight surgeon's advice, and check which airport is open before you send the aircraft there.
+2. The pier in fog: find out how many people were on the boat, and make sure of it before anyone goes home.
+3. The raft: keep eyes on it from the beach, and watch what happens to your plan if the raft turns up empty.
+4. The fire: decide whether they stay aboard or leave.
+5. The strange mayday: decide when you have checked enough to stop.
+6. The crewman overboard: search a line, not a circle.
+
+Things to tell me:
+
+- Did you know what to do next at every point?
+- Did any call feel wrong for what was happening?
+- Was the order of difficulty right?
+- Is the smoke on the chart clear, or in the way?

@@ -44,7 +44,7 @@ struct ReviewView: View {
                     if !model.isEvent { Text(NextCase.isPassed(r.score) ? model.boardAsks.map { "Passed. " + $0 } ?? (model.stationIsDone ? "Passed. That was the last case at this station." : r.verdict) : r.verdict).font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("verdict") }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)
-                    if g.revealed != nil || g.state.kind == .overdue { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
+                    if g.revealed != nil || [.overdue, .hoax].contains(g.state.kind) { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
                 }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.accessibilityIdentifier("review")

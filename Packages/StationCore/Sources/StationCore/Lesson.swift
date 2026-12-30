@@ -34,7 +34,7 @@ public struct Lesson: Identifiable, Sendable {
     /// The talk about the chart's markings. The kayak's names the kayak; every other case has one of its own.
     public static func markings(for k: CaseKind?) -> String { (k ?? .kayak) == .kayak ? markings : "markings-other" }
     /// Cases with a search to plan. The other two are about who to send.
-    static let searches: Set<CaseKind> = [.kayak, .breakwater, .sinking, .overdue]
+    static let searches: Set<CaseKind> = [.kayak, .breakwater, .sinking, .overdue, .pier, .floatie, .hoax, .overboard]
     private static let others = searches.subtracting([.kayak])
     private static func about(_ k: PatternKind, _ steps: [String]) -> Lesson {
         Lesson(id: id(for: k), title: k.name, steps: steps, sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 30 : p!.kind == k ? 52 : 20 }, here: { _, _ in k.use })
@@ -126,6 +126,50 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["Search and Rescue Manual Addendum 4.9 and cold water notes"], kinds: [.ice], priority: { _, _ in 92 }, here: { g, _ in
             g.state.story.map { $0.remaining == 1 ? "One person is still on the ice." : "\($0.remaining) people are still on the ice." }
         }),
+        Lesson(id: "tug", title: "A doctor on the radio", steps: [
+            "Ask about the patient first. Age, what hurts, when it started, and whether they are awake. A flight surgeon needs all of it to decide.",
+            "A hoist is dangerous for a sick person. If the doctor says no, bring them in by water.",
+            "For a hoist, the tug slows down with the wind on the port bow. That holds the deck steady and gives the pilot a clear view.",
+            "Check the airport before you pick one. Low cloud can close it while they are in the air.",
+        ], sources: ["First District check sheet K-7", "Helicopter evacuation checklist, National Ag Safety Database"], kinds: [.tug], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.advice.map { $0 ? "The flight surgeon recommends a medevac." : "The flight surgeon doesn't want a hoist." } ?? "The flight surgeon hasn't been asked yet, or hasn't answered."
+        }, isUnvoiced: true),
+        Lesson(id: "pier", title: "Counting by name", steps: [
+            "People in the water count wrong. They are cold, it's dark, and they forget the crew. A number is only a guess until someone checks it.",
+            "Have them say every name out loud. Then ask the owner how many went out.",
+            "In thick fog, ears beat eyes. The crew stops the engines and listens. People on the breakwater can listen too.",
+        ], sources: ["First District check sheet K-14"], kinds: [.pier], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.countKnown ? "You know how many were aboard." : "Nobody has checked the count yet."
+        }, isUnvoiced: true),
+        Lesson(id: "floatie", title: "Rafts and offshore wind", steps: [
+            "A beach raft has nothing under the water to hold it. An offshore wind takes it straight out, faster than anyone can swim.",
+            "Near the beach the water looks flat, because the land blocks the wind. Farther out, the waves are bigger.",
+            "If they come off it, the raft leaves them behind. Then they are back along the way it came, upwind.",
+        ], sources: ["Leeway table"], kinds: [.floatie], priority: { _, _ in 92 }, here: { g, _ in
+            "The wind is \(g.conditions.wind). It blows from the land."
+        }, isUnvoiced: true),
+        Lesson(id: "fire", title: "Fire on a boat", steps: [
+            "Life jackets come first. They may have only a moment before they have to jump.",
+            "Ask where the fire is. If it is shut in below, the bow is safer than the water. If it is spreading, they should leave together, on the upwind side.",
+            "Another boat is often the closest help. Send the mayday relay early.",
+            "Smoke hurts people hours later. Everyone gets checked, even the ones who feel fine.",
+        ], sources: ["First District check sheet K-8", "Boating Magazine, boat fires"], kinds: [.fire], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.inWater == nil ? "They are still aboard, as far as you know." : "They are in the water."
+        }, isUnvoiced: true),
+        Lesson(id: "hoax", title: "When a mayday goes quiet", steps: [
+            "One call, no name and no position. It could be a false call. It could also be all the radio had left. Treat it as real.",
+            "One bearing gives you a direction, not a distance. A radio on shore looks the same as a boat far out behind it.",
+            "So check both ends. Send a boat, play the call back, and ask County what is on shore along the line.",
+        ], sources: ["First District check sheet K-5", "Rescue 21 published accuracy"], kinds: [.hoax], priority: { _, _ in 92 }, here: { g, _ in
+            "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s"), all from one tower."
+        }, isUnvoiced: true),
+        Lesson(id: "overboard", title: "Searching a line", steps: [
+            "Nobody saw them fall. They could be anywhere the ship has been since they were last seen. That makes a line, not a circle.",
+            "Ask when they were last seen, and for the ship's track. The two together give you both ends of the line.",
+            "The ship is already there. Turn it back along its own track, with lookouts and lights. Then send what covers the most water.",
+        ], sources: ["First District check sheet K-11", "Search and Rescue Manual Addendum, trackline patterns"], kinds: [.overboard], priority: { _, _ in 92 }, here: { g, _ in
+            g.likelySize.map { "The likely area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }, isUnvoiced: true),
         Lesson(id: "datum", title: "What is a datum?", steps: [
             "Datum means the most likely place they are right now, after correcting for drift. On your chart, it is the small square.",
             "We start at the last place we trust, then add the drift since then. Wind and current keep moving them. So the datum keeps moving too.",

@@ -48,6 +48,30 @@ extension Game {
             // K-9 question 1, "confirm departure and non-arrival", and B4 before C1.
             Before(first: at("odOffice"), then: soonest(at("odPhone"), order(.launch), order(.helicopter)), why: "Confirm that they left, and when, before anything else. Every other answer depends on it."),
             Before(first: at("odHarbors"), then: soonest(order(.launch), order(.helicopter)), why: "Have the harbors checked before you send anyone out. Most overdue boats are tied up somewhere safe.")]
+        case .tug: return [
+            // K-7, medical evacuation: the patient's condition is the first thing on the sheet.
+            Before(first: at("tgPatient"), then: soonest(at("tgDeck"), at("tgAid")), why: "Ask how the patient is before anything else. Every other choice depends on it."),
+            // K-7 B4 "Brief flight surgeon" before C5 "Direct vessel toward rendezvous point".
+            Before(first: at("surgeon"), then: at("tgWind"), why: "Ask for the flight surgeon before you stop the tug for a hoist. The doctor may not want one.")]
+        case .pier: return [
+            // K-14, collision: who is missing is asked first, and B4 "Dispatch" comes before B5 "local authorities".
+            Before(first: at("prCount"), then: at("prSee"), why: "Ask how many were aboard first. The phone could go at any moment, and that number tells you when you are done."),
+            Before(first: launch, then: soonest(order(.deputies), at("prManifest")), why: "Send your own boat before you call anyone else. It is minutes away.")]
+        case .floatie: return [
+            // GUESS for the order of the questions. Keeping a pointer on the person is step one of every man overboard drill (Boat Crew Seamanship Manual M16114.5C).
+            Before(first: at("flPoint"), then: at("flLook"), why: "Have someone keep pointing at them before you ask what they look like. Once they are out of sight, nobody can point."),
+            Before(first: launch, then: soonest(at("lookout"), l.helo), why: "Send your own boat before you call for a lookout or an aircraft. It is the quickest help there is.")]
+        case .fire: return [
+            // K-8, fire: B1 "Have persons don PFDs" comes before everything else done, B3 the broadcast included.
+            Before(first: at("frVests"), then: soonest(at("frWhere"), at("frOff"), at("frStay"), at("broadcast")), why: "Get life jackets on first. They may have to jump at any moment."),
+            Before(first: at("broadcast"), then: at("fireBoat"), why: "Send the mayday relay before you call one boat by name. Someone you don't know about may be much closer.")]
+        case .hoax: return [
+            // K-5, uncorrelated mayday: B2 "Immediately review recordings", B7 the broadcast, B9 "Alert local authorities".
+            Before(first: at("hxReplay"), then: soonest(at("hxCounty"), at("hxLight")), why: "Have the call played back before you send County anywhere. It takes a minute, and it may hold a name or a sound you missed.")]
+        case .overboard: return [
+            // K-11: "Require reporting source to remain on scene", and the questions before the plan.
+            Before(first: at("retrace"), then: at("broadcast"), why: "Turn the ship back before you call other vessels. It is already there, and it knows its own track."),
+            Before(first: at("obLast"), then: plan, why: "Ask when they were last seen before you plan a search. Without it, the line to search is far too long.")]
         case .ice: return [
             // SAR Addendum M16130.2D, 4.9: the aircraft is the primary resource for people on drifting ice.
             Before(first: l.helo, then: soonest(at("airboat"), at("iceTeam"), order(.ambulances)), why: "Ask for the helicopter before the crews on the beach. It is the only one that can reach them wherever the ice goes."),
@@ -65,7 +89,7 @@ extension Game {
     }
     /// What a sound watchstander would answer: the most pressing question that is still open, or the first reply.
     public var soundReply: Int {
-        let best = ["bwRing", "dzPeople", "dzAnchor", "dzCalls", "skPosition", "skPeople", "skRaft", "iceAdvice"] + Self.bayBest
+        let best = ["bwRing", "dzPeople", "dzAnchor", "dzCalls", "skPosition", "skPeople", "skRaft", "iceAdvice", "tgPatient", "prCount", "prHold", "flPoint", "frVests", "frWhere", isNewer && state.messages.contains { $0.line == "frWhereOk" } ? "frStay" : "frOff", "obLast", "obTrack", "prNames", "frAskSmoke", isNewer && more.advice == false ? "tgIn" : "tgWind"] + Self.bayBest
         guard let r = state.prompt?.replies else { return 0 }
         return best.lazy.compactMap { t in r.firstIndex { $0.tag == t } }.first ?? 0
     }

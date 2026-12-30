@@ -104,6 +104,7 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Active searching stops and the case closes.")
                 Text(g.state.track.isEmpty ? "The boat hasn't searched any water yet." : "The blue lines on the chart show where the boat has searched.").foregroundStyle(tone.amber)
+                if g.state.kind == .hoax { Text("You may never learn if anyone was there. What counts is what you have checked, and how much of the likely water has been searched.") }
                 if g.state.kind == .overdue { Text("They should still be aboard the boat, so what counts most is how much of the likely water has been searched.") }
                 else { Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).") }
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)

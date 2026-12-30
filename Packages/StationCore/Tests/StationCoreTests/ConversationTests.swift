@@ -63,7 +63,7 @@ final class ConversationTests: XCTestCase {
     }
     /// Whoever is asked says something right away, even when finding out takes half an hour (County, overdue sailboat, build 10).
     func testEveryRequestIsAcknowledged() {
-        let from: [Order: Set<Speaker>] = [.county: [.county], .phoneCompany: [.county], .harborOffice: [.harborOffice], .helicopter: [.sector], .deputies: [.county], .airboat: [.county], .iceTeam: [.iceTeam], .ambulances: [.county], .patrol: [.patrol], .harborOne: [.harborOne], .launch: [.rescue29], .towboat: [.towboat], .sheriffTow: [.patrol, .county], .updateHelo: [.helo], .locate: [.sector]]
+        let from: [Order: Set<Speaker>] = [.county: [.county], .phoneCompany: [.county], .harborOffice: [.harborOffice], .helicopter: [.sector], .deputies: [.county], .airboat: [.county], .iceTeam: [.iceTeam], .ambulances: [.county], .patrol: [.patrol], .harborOne: [.harborOne], .launch: [.rescue29], .towboat: [.towboat], .sheriffTow: [.patrol, .county], .updateHelo: [.helo], .locate: [.sector], .surgeon: [.sector], .manifest: [.county], .lookout: [.county], .fireBoat: [.harborOne], .replay: [.sector], .retrace: [.mate], .meet: [.tugMaster]]
         for k in CaseKind.allCases { for seed in 0..<4 as Range<UInt64> { for order in [1, -1] {
             let g = Game(seed: seed, edition: .phone, kind: k)
             for _ in 0..<60 where !g.isClosed {
@@ -71,7 +71,8 @@ final class ConversationTests: XCTestCase {
                     let n = g.state.messages.count; g.perform(o); guard g.state.messages.count > n else { continue }
                     let t = g.clock; var heard = false
                     for _ in 0..<200 where !g.isClosed && !heard { heard = g.state.messages[n...].contains { who.contains($0.speaker) }; if !heard { g.advance(1) } }
-                    XCTAssertTrue(heard || g.isClosed, "\(k) \(o) silent after \(Int(g.clock - t)) s, seed \(seed) \(g.state.messages.suffix(5).map(\.line)) \(g.state.prompt != nil) \(g.state.handover != nil)")
+                    // A rescue ends the question: everyone is told to stand down.
+                    XCTAssertTrue(heard || g.isClosed || g.state.handover.map { $0.found >= t } == true, "\(k) \(o) silent after \(Int(g.clock - t)) s, seed \(seed) \(g.state.messages.suffix(5).map(\.line)) \(g.state.prompt != nil) \(g.state.handover != nil)")
                 } }
                 g.advance(60); if g.state.prompt != nil { g.reply(0) }
             }
