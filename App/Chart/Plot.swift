@@ -269,6 +269,8 @@ struct Plot {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
+        for a in g.shownAssets where a.kind == .helicopter { block(model.position(of: a), 42, 42) }
+        if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
         // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
         var reaches: [CGFloat] = [0, 16, 34, 56]
