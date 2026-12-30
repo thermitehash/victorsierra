@@ -41,7 +41,7 @@ extension Tuning {
     static let transferMinutes = 9.0, roughAlongside = 4.0
     /// SOURCE: a coal ship grounded off Virginia Beach on January 10, 2019 "refloated on the rising tide" (content.govdelivery.com/accounts/USDHSCG/bulletins/2275f5e).
     static let tugMinutes = 70.0
-    static let beachCrewMinutes = 7.0...11.0, beachCrewReach = 700.0, droneReach = 1500.0
+    static let beachCrewMinutes = 7.0...11.0, beachCrewReach = 380.0, droneReach = 1500.0
     static let cutterKnots = 24.0
 }
 
@@ -127,7 +127,7 @@ extension Story {
             guard w.waterC > 22, c.depth(p) > 2, c.toLand(p) > 700 else { return nil }
             let jacket = r.chance(0.8)
             var t = truth(.person, at: p, &r, opened: t0, since: gone, reported: inlet, jacket: jacket); t.launchTime = left
-            bay.course = way; bay.flag = r.chance(0.12)
+            bay.course = way; bay.flag = r.chance(0.027)      // about one case in eight, since most of the others drift out of reach and are drawn again
             let kayak = Drifter(.emptyKayak, current: t.person.current, &r); t.kayak = kayak
             // Afloat the whole way, and still where a search can go.
             func isAfloat(_ i: Int) -> Bool {
@@ -157,7 +157,7 @@ extension Story {
             // SOURCE for the event: three swimmers in trouble off Virginia Beach at about 8:30 p.m. on September 21, 2024; one was found on the beach (news.uscg.mil 3913570).
             let w = steady([6, 7, 7, 8, 8, 9, 9], 7...14), t0 = open(20, 21.5), y = at(r.uniform(36.830, 36.885), -76).y
             guard w.seasFeet(t0) < 4, w.waterC > 19 else { return nil }
-            var p = Vec(at(36.85, -75.95).x, y); while c.isWater(p) { p.x -= 25 }; p.x += r.uniform(160, 320)
+            var p = Vec(at(36.85, -75.95).x, y); while c.isWater(p) { p.x -= 25 }; p.x += r.uniform(180, 420)
             guard c.isWater(p) else { return nil }
             let since = t0 - r.uniform(4, 8) * 60
             var t = truth(.person, at: p, &r, opened: t0, since: since, reported: p, jacket: false)

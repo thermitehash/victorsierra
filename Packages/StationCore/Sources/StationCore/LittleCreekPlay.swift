@@ -97,6 +97,7 @@ extension Game {
         case .launch where phase == .moored: return (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.")
         case .broadcast: return once("broadcast", kind == .crossing || kind == .collier ? "Tells everyone near the channel what is in the way." : "Asks every boat nearby to help and keep watch.")
         case .search where [.assisting, .towing].contains(phase): return (false, "The boat is with them.")
+        case .search where s.found != nil && !(kind == .rocks && isEveryoneOff && state.handover == nil && s.worst == nil): return (false, kind == .rocks ? "The others are still on the rocks." : "Nobody is left to look for.")
         case .search where s.isLocated && s.found == nil: return (false, kind == .rocks ? "Everyone you know of is on the rocks." : "You know where they are.")
         case .helicopter where state.handover != nil || story.found != nil: return (false, "It isn't needed any more.")
         case .helicopter where kind == .collier && s.assets.contains { $0.kind == .helicopter && $0.phase == .gone }: return (false, "It has already looked the ship over.")
@@ -306,6 +307,7 @@ extension Game {
         guard bay.onCutter, state.handover == nil else { return }
         let t = state.clock
         if let busy = bay.busy, t >= busy, story.used.contains("lcfKeep") { say("lcfCutterHome"); finishOut(); return }
+        if story.used.contains("lcfPass"), let c = story.assets.first(where: { $0.kind == .cutter }), [.standingBy, .transit, .searching].contains(state.boat.phase), state.boat.position.distance(to: c.position) < 300 { state.boat.route = []; state.boat.speedKnots = 0; bayReached(.raft); return }
         if story.used.contains("lcfPass") || story.used.contains("lcfKeep") { return }
         if t > story.found! + 25 * 60 { takeBack(from: .cutter); story.used.append("lcfKeep"); say("lcfCutterGoes"); bay.busy = t + 60 }
     }
@@ -373,7 +375,7 @@ extension Game {
         default:
             let how = !state.truth.alive(t) ? 2 : state.truth.exhaustion > t ? 0 : 1
             if kind == .rocks, !isEveryoneOff {
-                checked(Self.word(.person), isPaddler: true); story.found = t; story.worst = how; story.aboard = 1; story.isLocated = true
+                checked(Self.word(.person), isPaddler: true); story.found = t; story.worst = how; story.aboard = 1; story.isLocated = true; seen(state.truth.separation, 60)
                 state.plan = nil; state.boat.phase = .standingBy; say(["foundWell", "foundPoor", "foundLost"][how]); headForKayak(); return
             }
             checked(Self.word(.person), isPaddler: true)
@@ -417,6 +419,8 @@ extension Game {
     }
     /// What a lookout on a boat or in the aircraft could see.
     var bayLookedFor: [Target] {
+        // The one in the water was picked up first, so the others are still on the rocks.
+        if kind == .rocks, story.found != nil, state.handover == nil, !isEveryoneOff { return [.rocks] }
         guard story.found == nil, !state.isRescued, state.handover == nil else { return [] }
         switch kind {
         case .crossing: return story.used.contains("letgo") ? [] : [.sailboat]

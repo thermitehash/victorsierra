@@ -775,6 +775,7 @@ extension Game {
 
     /// 29500 has reached the place it was sent. True when there is someone there to talk to.
     func storyArrived() -> Bool {
+        if state.kind == .rocks, bayLookedFor.first == .rocks, story.isLocated { state.boat.sighted = .rocks; state.falseSighting = false; startSighting(place(of: .rocks)); return true }
         if isBay ? story.isLocated : state.kind == .disabled || state.kind == .overdue && story.isLocated {
             guard story.found == nil else { return true }
             // A raft is where the wind has taken it since, so from there the crew has to see it.
