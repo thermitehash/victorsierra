@@ -5,7 +5,7 @@ import StationCore
 @MainActor
 enum Art {
     /// Unpacked once and kept that way. Otherwise the phone unpacks the file again for every frame it is drawn in, which runs it hot.
-    static func load(_ name: String, _ ext: String) -> UIImage {
+    nonisolated static func load(_ name: String, _ ext: String) -> UIImage {
         guard let p = Bundle.main.path(forResource: name, ofType: ext), let i = UIImage(contentsOfFile: p) else { assertionFailure("Missing art \(name)"); return UIImage() }
         return i.preparingForDisplay() ?? i
     }
