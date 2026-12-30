@@ -408,9 +408,9 @@ final class GameModel {
     func touch(_ k: RadioKnob) {
         if knob != k { knob = k }
         guard !holdsKnob else { return }
-        knobTouches += 1; let mine = knobTouches
+        knobTouches += 1; let mine = knobTouches, stays = UIAccessibility.isVoiceOverRunning ? 15 : knobStays
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : knobStays))
+            try? await Task.sleep(for: .seconds(stays))
             if let self, self.knobTouches == mine { self.knob = nil }
         }
     }
