@@ -31,6 +31,24 @@ jobs:
       - name: Build
         run: |
           set -o pipefail; xcodebuild build-for-testing -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O 2>&1 | grep -E "error:|warning: |BUILD|\*\*" | sort -u | head -80
+      - name: Test
+        run: |
+          set -o pipefail; xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build 2>&1 | grep -E "error:|Test Case|TEST|Executed|RADIO" | tail -60
+  # On its own machine, so that the tests don't wait for the pictures.
+  pictures:
+    # Intel Macs have a shorter line than the Apple silicon ones.
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose a simulator
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for r in json.load(sys.stdin)['devices'].items() if 'iOS' in r[0] for x in r[1] if x['name'].startswith('iPhone')]; p=[x for x in d if x['name'] in ('iPhone 16','iPhone 16 Pro','iPhone 17')]; print((p or d)[-1]['udid'])")
+          echo "SIM=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"
+      - name: Build
+        run: |
+          set -o pipefail; xcodebuild build-for-testing -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O 2>&1 | grep -E "error:|warning: |BUILD|\*\*" | sort -u | head -80
       - name: Screenshots
         run: |
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
@@ -41,7 +59,7 @@ jobs:
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
           done
           # The chart close in and far out, in calm and rough water, by day and night.
-          for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25" "search 0.17" "search 0.35" "rough 1.9" "rough 3" "rough 0.8" "bearings 0 -radioaway" "phone 0 -radioaway" "roughnight 1 -radioaway"; do set -- $s
+          for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25" "search 0.17" "search 0.35" "rough 1.9" "rough 3" "rough 0.8" "bearings 0 -radioaway" "phone 0 -radioaway" "roughnight 1 -radioaway" "case-disabled-tow 1.25" "case-disabled-tow 4" "case-sinking-out 1.25" "case-sinking-out 0.12 -radioaway" "case-sinking-out 5" "case-overdue-out 0.12 -radioaway" "case-overdue-out 0.05 -rings" "case-breakwater-with 5" "case-ice-out 1.25" "outbound 5" "homebound 5" "clocks 1.25" "aboard 5" "shipcall 1.25"; do set -- $s
             xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $1 -zoom $2 $3; sleep 14
             xcrun simctl io "$SIM" screenshot "shots/$1-$2$3.png"
           done
@@ -52,9 +70,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: shots }
-      - name: Test
-        run: |
-          set -o pipefail; xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build 2>&1 | grep -E "error:|Test Case|TEST|Executed|RADIO" | tail -60
   phone:
     runs-on: macos-15-intel
     timeout-minutes: 30

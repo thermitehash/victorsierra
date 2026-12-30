@@ -9,11 +9,12 @@ final class CaseUITests: XCTestCase {
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a person'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.exists)
         // Run fast until the boat is outside and asks for a plan.
         let order = app.buttons["order-search"]; var ready = false
-        for _ in 0..<40 where !ready {
-            app.buttons["time2"].tap(); app.buttons["time2"].tap(); sleep(1)
+        for _ in 0..<30 where !ready {
+            // The case runs at real time while a call is read out, whatever the speed, so give the calls time to finish.
+            app.buttons["time2"].tap(); app.buttons["time2"].tap(); sleep(8)
             // Pause first: a radio call closes the orders page, and at speed one can land between looking and tapping.
             app.buttons["time0"].tap()
             secondary.tap(); ready = order.waitForExistence(timeout: 2) && order.isEnabled
