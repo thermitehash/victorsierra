@@ -86,7 +86,7 @@ struct MainMenu: View {
     private var entries: [Entry] {
         let s = model.service, e = model.event, place = Posting.byID(s.posting).name, eventIsOpen = model.isEvent && model.hasCase
         let open = model.hasCase ? model.game.map { "\($0.headline). It's \(Clock.text($0.clock))." } : nil
-        let stationNote = model.careerCaseWaits ? (eventIsOpen ? nil : open) ?? "\(place). Your case is still open." : model.career.records.isEmpty ? "\(place). Your first watch." : model.stationIsDone ? "\(place). All passed. More cases are on the way." : "\(place). Your crew is ready."
+        let stationNote = model.careerCaseWaits ? (eventIsOpen ? nil : open) ?? "\(place). Your case is still open." : model.career.records.isEmpty ? "\(place). Your first watch." : model.boardAsks ?? (model.stationIsDone ? "\(place). All passed. More cases are on the way." : "\(place). Your crew is ready.")
         let station = Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : model.stationIsDone ? "PAST CASES" : "NEW CASE", note: stationNote) { model.playCareer() }
         let event = eventIsOpen
             ? Entry(id: "go", title: "CONTINUE", note: open.map { "This week's event. \($0)" } ?? "This week's event") { model.continueCase() }

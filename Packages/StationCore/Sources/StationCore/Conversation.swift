@@ -62,6 +62,14 @@ extension Game {
     /// Who else is calling, for the screen.
     public var waitingCalls: [String] { (state.waiting ?? []).map { state.messages[$0.messageID].speaker.name } }
 
+    /// Who has said they will call back, and about when, so a long wait never looks like a lost answer (Heather: "Overdue sailboat has a
+    /// few delayed responses").
+    public var callingBack: [String] {
+        guard !isClosed else { return [] }
+        let who = ["odOffice": "The harbor office", "odHarbors": "County, about the harbors", "odPhone": "County, about the phone", "tug": "Any boat that can tow", "panTug": "Any boat that can help"]
+        return state.queue.sorted { $0.time < $1.time }.compactMap { q in q.tag.flatMap { who[$0] }.map { let m = Int(((q.time - state.clock) / 60).rounded(.up)); return "\($0): \(m <= 1 ? "within a minute" : "in about \(m <= 5 ? m : (m + 4) / 5 * 5) minutes")" } }
+    }
+
     // MARK: The pace of talk
 
     /// The call that can't wait: someone in danger on the line, or a crew that needs a decision before it can go on. The case stays in

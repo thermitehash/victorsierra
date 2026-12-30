@@ -156,3 +156,10 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Form, hours, periods and words of a nearshore forecast | National Weather Service Instruction 10-3012, https://www.weather.gov/media/directives/010_pdfs/pd01003012curr.pdf |
 | Zone names and everyday wording | Forecasts for Pentwater to Manistee (Grand Rapids office) and Marquette to Munising (Marquette office), https://www.ndbc.noaa.gov/data/Forecasts/FZUS53.KMQT.html |
 | Great Lakes small craft advisory (22 to 33 knots, or waves over 4 feet) and gale warning (34 to 47 knots) | https://www.weather.gov/marine/cwd |
+
+### Weekly events at Marquette
+
+- Weather of the event days: hourly records of the Stannard Rock light station (ISD 994200) from NOAA's public Integrated Surface Database, picked by `tools/events/make_days.py`. The wind is brought from 35 m down to 10 m with the usual power law, exponent 0.11.
+- The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
+- The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
+- Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.

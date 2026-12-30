@@ -5,7 +5,14 @@ import Foundation
 /// Rule 14: these read scores, which grade decisions. Nothing here looks at who lived. Practice and test plays are never on the record.
 /// A single best score isn't one of them, because it would fill up with ties at 100.
 public enum Standings {
-    /// Rank comes first, then every case score added up. 201,386 is the second rank and 1,386 points.
+    /// The best passing try of each kind of case, in the order the kinds were first passed. Failing often must not add up to anything.
+    /// `value` is what a board counts of a case, and nil when an older version didn't keep it.
+    public static func passes(_ cases: [(kind: CaseKind?, score: Int, value: Int?)]) -> [Int?] {
+        var order: [CaseKind] = [], best: [CaseKind: Int] = [:]
+        for c in cases where c.score >= ServiceRecord.passScore { let k = c.kind ?? .kayak; if !order.contains(k) { order.append(k) }; if let v = c.value { best[k] = max(best[k] ?? 0, v) } }
+        return order.map { best[$0] }
+    }
+    /// Rank comes first, then the scores added up. 200,512 is the second rank and 512 points.
     public static func career(rank: Rank, scores: [Int]) -> Int? { scores.isEmpty ? nil : (rank.rawValue + 1) * 100_000 + min(scores.reduce(0, +), 99_999) }
     /// The best six cases one after another, a year of service. A case with no value breaks the row.
     public static func bestYear(_ values: [Int?]) -> Int? {

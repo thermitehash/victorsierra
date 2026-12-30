@@ -92,7 +92,11 @@ struct Display: View {
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }
-        } else { paragraph("Nobody is waiting for an answer.") ; Spacer() }
+        } else {
+            paragraph("Nobody is waiting for an answer.")
+            if let back = model.game?.callingBack, !back.isEmpty { paragraph("CALLING BACK\n" + back.joined(separator: "\n")).accessibilityIdentifier("callingBack") }
+            Spacer()
+        }
     }
     @ViewBuilder private var suspendText: some View {
         if let g = model.game {
