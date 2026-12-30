@@ -1,7 +1,7 @@
 """Draws the world map behind the postings, in the style of the chart.
 
 Source: Natural Earth, 1:50m land and lakes, public domain (naturalearthdata.com).
-Run: python3 make_world.py [folder for downloads]. Needs Playwright for Python or node, see `render`.
+Run: python3 make_world.py [folder for downloads] [world] [world-paper]. Needs Playwright for Python or node, see `render`.
 The window here must match `WorldMap` in App/Career/WorldMap.swift.
 """
 import json, math, os, subprocess, sys, urllib.request
@@ -41,7 +41,11 @@ html = f'''<style>@font-face{{font-family:F;src:url(file://{os.path.abspath(font
 <path d="{land}" fill="#f4eddd" stroke="#f4eddd" stroke-width="1.5"/><path d="{coast}" fill="none" stroke="#3b3a33" stroke-width="3.4"/><path d="{lakes}" fill="#c9d6d0" stroke="#3b3a33" stroke-width="2"/>
 <rect width="{W}" height="{H}" filter="url(#t)" opacity=".35"/>
 <text x="760" y="1390" style="font:italic 104px F;letter-spacing:12px" fill="#4b4636" opacity=".85">Pacific Ocean</text></svg>'''
-open(f'{cache}/world.html', 'w').write(html)
-out = os.path.abspath(os.path.join(here, '../../App/Resources/Art/world.jpg'))
-subprocess.run(['node', '-e', f"const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch(),p=await b.newPage({{viewport:{{width:{W},height:{H}}}}});await p.goto('file://{cache}/world.html');await p.waitForTimeout(500);await p.screenshot({{path:{json.dumps(out)},type:'jpeg',quality:82}});await b.close()}})()"], check=True)
-print(out, os.path.getsize(out) // 1024, 'KB')
+# The same paper with nothing on it lies behind the coastline that the app draws when the map is zoomed in (`make_coast.py`).
+paper = html[:html.index('<g stroke="#a99b78"')] + f'<rect width="{W}" height="{H}" filter="url(#t)" opacity=".35"/></svg>'
+art = os.path.abspath(os.path.join(here, '../../App/Resources/Art'))
+for name, page, scale, quality in (('world', html, 1, 82), ('world-paper', paper, .25, 80)):
+    if name in sys.argv[2:] or len(sys.argv) < 3:
+        open(f'{cache}/{name}.html', 'w').write(page.replace('<style>', f'<style>svg{{zoom:{scale}}}'))
+        subprocess.run(['node', '-e', f"const{{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch(),p=await b.newPage({{viewport:{{width:{round(W * scale)},height:{round(H * scale)}}}}});await p.goto('file://{cache}/{name}.html');await p.waitForTimeout(500);await p.screenshot({{path:{json.dumps(f'{art}/{name}.jpg')},type:'jpeg',quality:{quality}}});await b.close()}})()"], check=True)
+        print(name, os.path.getsize(f'{art}/{name}.jpg') // 1024, 'KB')

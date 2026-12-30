@@ -8,7 +8,7 @@ struct CareerPages: View {
     var body: some View {
         switch page {
         case .map: head("CAREER", "Tap a place on the map"); Hub(tone: tone)
-        case .posting(let id): head("POSTING", Posting.byID(id).rank.short); PostingPage(posting: .byID(id), tone: tone)
+        case .posting(let id): head("POSTING", nil); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
@@ -88,7 +88,8 @@ private struct PostingPage: View {
                     Text("\(posting.place). \(posting.isFinal ? "A final posting" : posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
                 }
                 Rectangle().fill(tone.line).frame(height: 1)
-                line("Has", posting.assets); line("Work", posting.work); line("Needs", posting.rank.name)
+                line("Has", posting.assets); line("Work", posting.work); 
+                HStack(spacing: 6) { Text("Needs").foregroundStyle(tone.dim); Spacer(minLength: 8); Insignia(rank: posting.rank, height: 20); Text(posting.rank.name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
                 Rectangle().fill(tone.line).frame(height: 1)
                 Text(says(status, s)).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("posting-says")
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)

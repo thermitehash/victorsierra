@@ -123,7 +123,7 @@ extension GameModel {
         }
         var s = ServiceRecord()
         switch name {
-        case "map", "mapnight", "mapclose", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
+        case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
         case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }

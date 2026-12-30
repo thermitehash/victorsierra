@@ -13,7 +13,7 @@ final class CareerAppTests: XCTestCase {
         for s in [CGSize(width: 384, height: 375), CGSize(width: 555, height: 393), CGSize(width: 900, height: 1000)] {
             var v = WorldView(); v.settle(s)
             // The picture always covers the window, at any zoom and after any drag.
-            for z in [1.0, 2, 9] { for x in [-9000.0, 0, 9000] { v.zoom = z; v.middle.x += x; v.settle(s)
+            for z in [1.0, 2, 9, 40, 90] { for x in [-9000.0, 0, 9000] { v.zoom = z; v.middle.x += x; v.settle(s)
                 let a = v.point(.zero, s), b = v.point(CGPoint(x: WorldView.art.width, y: WorldView.art.height), s)
                 XCTAssertLessThanOrEqual(a.x, 0.01); XCTAssertLessThanOrEqual(a.y, 0.01); XCTAssertGreaterThanOrEqual(b.x, s.width - 0.01); XCTAssertGreaterThanOrEqual(b.y, s.height - 0.01)
             } }
@@ -21,13 +21,32 @@ final class CareerAppTests: XCTestCase {
         for p in Posting.all { let q = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); XCTAssertTrue(CGRect(origin: .zero, size: WorldView.art).contains(q), p.name) }
     }
     func testTheWidestMapHasOnlySymbols() {
-        var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertEqual(v.detail, .none)
+        var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertFalse(v.hasNames)
         // No symbol touches another, so each can be seen and tapped.
         let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(week: 0).latitude, longitude: WeeklyEvent.on(week: 0).longitude), s), zoom: v.zoom)]
             + SpecialEvent.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
         for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
-        // Spreading two fingers adds a line at a time.
-        for d in [WorldView.Detail.name, .rank, .work] { v.zoom(by: 1.7, about: CGPoint(x: 261, y: 184), s); XCTAssertEqual(v.detail, d) }
+        v.zoom(by: 1.7, about: CGPoint(x: 261, y: 184), s); XCTAssertTrue(v.hasNames)
+        // All the way in, two neighbors at their true places still don't touch.
+        v.zoom = WorldView.closest
+        let near = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) }
+        for i in near.indices { for j in near.indices where j > i { XCTAssertGreaterThan(hypot(near[i].x - near[j].x, near[i].y - near[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
+    }
+    func testTheSharpCoastIsWhole() throws {
+        let c = WorldCoast.shared, s = CGSize(width: 522, height: 368); XCTAssertTrue(c.isLoaded)
+        // Lake Michigan is water and the land east of Ludington is land, at both levels of detail.
+        for z in [2.0, 40] {
+            var v = WorldView(); v.zoom = z; v.middle = WorldView.pixel(latitude: 43.95, longitude: -86.47); v.settle(s)
+            let k = v.scale(s), part = v.part(s, full: s, more: 0.2), i = try XCTUnwrap(c.draw(part, k: k, zoom: z, pixels: 1))
+            XCTAssertEqual(CGFloat(i.width), part.width * k, accuracy: 1.5)
+            func blue(_ lat: Double, _ lon: Double) -> Int {
+                let p = WorldView.pixel(latitude: lat, longitude: lon); var b = [UInt8](repeating: 0, count: 4)
+                let x = CGContext(data: &b, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                x.draw(i, in: CGRect(x: -(p.x - part.minX) * k, y: -(CGFloat(i.height) - 1 - (p.y - part.minY) * k), width: CGFloat(i.width), height: CGFloat(i.height)))
+                return Int(b[1]) - Int(b[0])
+            }
+            XCTAssertGreaterThan(blue(43.9, -87.0), 0, "the lake at \(z)"); XCTAssertLessThan(blue(43.9, -85.9), 0, "the land at \(z)")
+        }
     }
     func testAPinchHoldsThePlaceUnderTheFingers() {
         let s = CGSize(width: 522, height: 368), start = { var v = WorldView(); v.zoom = 2; v.settle(s); return v }(), fingers = CGPoint(x: 300, y: 150), k = start.scale(s)
