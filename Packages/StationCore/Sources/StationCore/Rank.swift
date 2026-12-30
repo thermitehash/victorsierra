@@ -82,7 +82,7 @@ public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
 
     public var opening: String {
         isPromoted ? "The board has found you fully qualified. You are promoted to \(rank.name)."
-                   : "The board has not selected you for \(rank.name) this year. It will look at your record again in a year."
+                   : "You were not selected for \(rank.name) this year. The board will look again in a year."
     }
     /// SOURCE: 14 U.S.C. 2121 says "fully qualified" for this grade. The rest of the wording is ours.
     public static let closing = "The board read your decisions. It did not count luck, losses or how a case ended."
@@ -156,7 +156,7 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         // A letter that turns someone down always says why, even when no single skill stands out.
         var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
         if !isPromoted, weak.isEmpty, let low = skills.min(by: { $0.share < $1.share }) { weak = [low] }
-        func line(_ s: (skill: Skill, share: Double)) -> String { "\(s.skill.name): \(Int((s.share * 100).rounded()))% of the points this year." }
+        func line(_ s: (skill: Skill, share: Double)) -> String { "\(s.skill.name): \(Int((s.share * 100).rounded()))% of the points." }
         var held = weak.map(line)
         if avg < Self.passScore { held.insert("Your year averaged \(avg) of 100. The board looks for \(Self.passScore).", at: 0) }
         return BoardLetter(rank: next, isPromoted: isPromoted, atCase: marks.count, average: avg,

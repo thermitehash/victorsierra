@@ -7,7 +7,7 @@ struct CareerPages: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .map: head("CAREER", model.service.rank.short); Hub(tone: tone)
+        case .map: head("CAREER", nil); Hub(tone: tone)
         case .posting(let id): head("POSTING", Posting.byID(id).rank.short); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .letter(let n): head("FROM THE BOARD", nil); LetterPage(letter: model.service.letters.first { $0.atCase == n }, tone: tone).onAppear { model.readLetter(n) }
@@ -19,6 +19,14 @@ struct CareerPages: View {
             HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let side { Text(side).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true)).lineLimit(1)
             Rectangle().fill(tone.line).frame(height: 1)
         }.padding(.horizontal, 9).padding(.top, 8)
+    }
+}
+
+/// Fades the last lines and flashes the scroll bar, so it shows when there is more to read below.
+private struct MoreBelow: ViewModifier {
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, 14, for: .scrollContent).scrollIndicatorsFlash(onAppear: true)
+            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) })
     }
 }
 
@@ -42,9 +50,9 @@ private struct Hub: View {
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
                 Row(title: "This week: \(model.event.posting.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
                 Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
-                Text("Tap a place on the map to see its boats, its work and the rank it needs.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                Text("Tap a place on the map to learn about it.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }
+        }.modifier(MoreBelow())
     }
     private func note(_ s: EventLog.Status) -> String {
         switch s { case .ready: "Today's case is ready. One scored try."; case .playing: "Today's case is waiting for you."; case .done(let n): "Today: \(n) of 100. A new case comes tomorrow."; default: "" }
@@ -60,15 +68,14 @@ private struct PostingPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: -1) {
                     Text(posting.name).font(.radio(18, bold: true)).fixedSize(horizontal: false, vertical: true)
-                    Text("\(posting.place). \(posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
+                    Text("\(posting.place). \(posting.isFinal ? "A final posting" : posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
                 }
                 Rectangle().fill(tone.line).frame(height: 1)
                 line("Has", posting.assets); line("Work", posting.work); line("Needs", posting.rank.name)
                 Rectangle().fill(tone.line).frame(height: 1)
                 Text(says(status, s)).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("posting-says")
-                if posting.isFinal { Text("A final posting. You can finish a career here.").font(.radio(12.5)).foregroundStyle(tone.dim) }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }
+        }.modifier(MoreBelow())
     }
     private func line(_ a: String, _ b: String) -> some View {
         HStack(alignment: .firstTextBaseline) { Text(a).foregroundStyle(tone.dim); Spacer(minLength: 8); Text(b).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
@@ -104,7 +111,7 @@ private struct ServicePage: View {
                 Row(title: "Past cases", note: count(model.career.records.count, "case"), tone: tone, id: "cases") { model.screen = .record }
                 ForEach(s.letters.reversed()) { l in Row(title: l.isPromoted ? "Promoted to \(l.rank.name)" : "Not selected for \(l.rank.name)", note: "Board letter, after \(count(l.atCase, "case"))", tone: tone, id: "letter-\(l.atCase)") { model.screen = .career(.letter(l.atCase)) } }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }
+        }.modifier(MoreBelow())
     }
     private func served(_ months: Int) -> String {
         let y = months / 12, m = months % 12
@@ -119,11 +126,14 @@ private struct LetterPage: View {
             if let l = letter {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(l.opening).font(.radio(15.5)).fixedSize(horizontal: false, vertical: true)
-                    part("WHAT HELPED", l.helped); part("WHAT HELD YOU BACK", l.heldBack); part("WHAT WOULD HELP", l.advice)
+                    // The reason comes first when the answer is no.
+                    if l.isPromoted { part("WHAT HELPED", l.helped) }
+                    part("WHAT HELD YOU BACK", l.heldBack); part("WHAT WOULD HELP", l.advice)
+                    if !l.isPromoted { part("WHAT HELPED", l.helped) }
                     Text(BoardLetter.closing).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 }.padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.accessibilityIdentifier("letter")
+        }.modifier(MoreBelow()).accessibilityIdentifier("letter")
     }
     @ViewBuilder private func part(_ title: String, _ lines: [String]) -> some View {
         if !lines.isEmpty { VStack(alignment: .leading, spacing: 1) { Text(title).font(.radio(12, bold: true)).foregroundStyle(tone.amber); ForEach(lines, id: \.self) { Text($0).font(.radio(14)).fixedSize(horizontal: false, vertical: true) } } }
@@ -144,7 +154,7 @@ private struct EventPage: View {
                 HStack { Text("Your week").foregroundStyle(tone.dim); Spacer(); Text("\(model.eventLog.total(week: e.week))").font(.radio(15, bold: true)) }.font(.radio(13.5))
                 Text("Everyone gets the same case each day. A new one starts at \(WeeklyEvent.closes(today).formatted(date: .omitted, time: .shortened)). Past days can be replayed for practice. Events don't count for promotion.").font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }
+        }.modifier(MoreBelow())
     }
     private func cell(_ d: Int, _ today: Int, _ e: WeeklyEvent) -> some View {
         let name = WeeklyEvent.weekdays[d - e.days.lowerBound], score = model.eventLog[d]?.score, isToday = d == today
