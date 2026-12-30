@@ -35,7 +35,7 @@ enum RadioPath {
         case .sinking: 0.7
         case .skipper: max(quality(from: s.truth.position, height: 3, watts: 25, seed: s.seed), 0.66)
         case .iceTeam: 0.95
-        case .helo: 0.9
+        case .helo, .ferry: 0.9
         case .towboat, .tug: 0.85
         case .freighter: 0.8
         case .caller: cell(from: s.truth.position, seed: s.seed)

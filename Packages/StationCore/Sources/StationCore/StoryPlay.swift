@@ -504,6 +504,7 @@ extension Game {
             case .working: if t >= a.until { a.phase = .leaving; a.route = Router.route(from: a.position, to: Place.harborEntrance) ?? [Place.harborEntrance]; a.since = t }
             case .leaving:
                 let towing = a.since != nil
+                if ferryStops(a.position, goingIn: true) { a.speedKnots = 0; if towing { state.truth.position = a.position }; return }
                 if towing { state.truth.position = a.position }
                 if Self.step(&a, towing ? Tuning.towKnots(seasFeet: w.seasFeet(t)) : h.knots, dt) { a.phase = .gone; if towing { state.truth.position = a.position; say(a.kind.rawValue + "Home"); close(.towedIn) } }
             default: break
@@ -716,7 +717,7 @@ extension Game {
         switch state.kind ?? .kayak {
         case .kayak: return ("KAYAK \(at)", "Found here, empty")
         case .disabled: return ("LAZY DAZE \(at)", story.holds ? "At anchor" : "Last position")
-        case .breakwater: return story.known.isEmpty ? ("BREAKWATER \(at)", "Swept off near here") : ("SEEN \(at)", "By the deputies")
+        case .breakwater: return story.known.isEmpty ? ("BREAKWATER \(at)", "Swept off near here") : ("SEEN \(at)", state.ferry?.saw == kayak.time ? "By the Badger" : "By the deputies")
         case .sinking: return ("SILVER LINING \(at)", story.known.count > 1 ? "Position from their GPS" : "Rough position")
         case .overdue: return story.isLocated ? ("WINDROSE \(at)", "Seen from the air") : ("LEFT MANITOWOC", story.knowsDeparture ? "At \(Clock.text(story.departed)), for Ludington" : "Time not confirmed")
         case .ice: return ("ICE FLOE \(at)", "\(story.remaining) people")
