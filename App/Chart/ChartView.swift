@@ -35,7 +35,7 @@ enum Art {
         } }
     }()
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
-    static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
+    static let cardAircraft = Image(uiImage: load("card-aircraft", "png")), cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     /// The ground of the harbor, as a soft shadow, and where it lies in chart points. `make_harbor.py` prints the numbers.
     static let harbor = Image(uiImage: load("harbor-ground", "webp")), harborAt = CGRect(x: 2746.048, y: 1678.771, width: 104.379, height: 104.797)
     static let grain = Image(uiImage: load("grain", "png"))
@@ -44,6 +44,11 @@ enum Art {
     static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
     static let kayak = [false: frames("kayak-sea-day", 10, 4), true: frames("kayak-sea-night", 10, 4)]
     static let wake = frames("wake", 16, 1)
+    /// The two boats that can be towed in, cut like the rescue boat's sheet.
+    static let lazyDaze = [false: frames("lazydaze-sea-day", 20, 6), true: frames("lazydaze-sea-night", 20, 6)], windrose = [false: frames("windrose-sea-day", 20, 6), true: frames("windrose-sea-night", 20, 6)]
+    /// The rescue helicopter seen from above, nose up, in three pictures that share one square with the rotor's mast at its middle.
+    static let jayhawk = [false: Image(uiImage: load("jayhawk-body-day", "png")), true: Image(uiImage: load("jayhawk-body-night", "png"))]
+    static let rotor = [false: Image(uiImage: load("jayhawk-rotor-day", "png")), true: Image(uiImage: load("jayhawk-rotor-night", "png"))], jayhawkShadow = Image(uiImage: load("jayhawk-shadow", "png"))
     /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
     struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
     private struct Names: Decodable {

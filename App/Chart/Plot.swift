@@ -39,7 +39,7 @@ struct Plot {
             if i == g.state.track.count - 1, g.state.boat.phase == .searching { pts.append(g.shownBoat.position); line = shortened(pts.map { view.point($0, s) }, by: 26 * (1 - SeaLook.symbols(view.zoom))) }
             c.stroke(line, with: .color(Ink.blue), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
-        if !model.isPlanning { course(&c, s, g); planned(&c, s, g); kayakMark(&c, view.point(g.kayak.position, s)) }
+        if !model.isPlanning { course(&c, s, g); planned(&c, s, g); if g.tow == nil { kayakMark(&c, view.point(g.kayak.position, s)) } }
         if model.isPlanning, let d = model.draft { draft(&c, s, g, d) }
         if let r = g.revealed { trueStory(&c, s, r) }
         if !g.isClosed, let d = g.datum, model.isPlanning, model.draft?.center != d { datumMark(&c, view.point(d, s)) }
@@ -243,7 +243,8 @@ struct Plot {
             list.append(Label(at: view.point(d, s), gap: 14, title: "DATUM \(Clock.text(g.clock))", second: "Best estimate", color: Ink.black))
         }
         let scene = g.sceneLabel
-        list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red))
+        if let t = g.tow { list.append(Label(at: towed(t, s).at, gap: 17, title: t.name, second: "In tow", color: Ink.red)) }
+        else { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
@@ -365,6 +366,7 @@ struct Plot {
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
         if let f = g.ferry { ferry(&c, s, f, sym) }
+        if let t = g.tow { tow(&c, s, t, sym, g, time) }        // under the boat that tows it
         if sym < 1 {
             c.drawLayer { l in
                 l.opacity = 1 - sym
@@ -393,7 +395,7 @@ struct Plot {
         if sym > 0 {
             c.drawLayer { l in
                 l.opacity = sym
-                if SeaChart.ludington.contains(g.kayak.position) { l.eventMark(at: empty) }
+                if g.tow == nil, SeaChart.ludington.contains(g.kayak.position) { l.eventMark(at: empty) }
                 if let f = g.finder { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
                 for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
                 if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
@@ -433,16 +435,31 @@ struct Plot {
         }
         c.stroke(ring, with: .color(Ink.black.opacity(0.75)), lineWidth: 4.2); c.stroke(ring, with: .color(Ink.chosen), lineWidth: 2.2)
     }
-    /// A helicopter from above, nose to its heading. Drawn, not photographed, and the same at every zoom. Its rotor stops when motion is off.
+    /// The rescue helicopter from above, nose to its heading. The same size at every zoom, with its rotor still when motion is off.
     private func helicopter(_ c: inout GraphicsContext, at q: CGPoint, heading: Double, time: Double?) {
+        let side: CGFloat = 1.45 * 40, square = CGRect(x: -side / 2, y: -side / 2, width: side, height: side)       // 40 points from nose to tail
         c.drawLayer { l in
-            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading))
-            l.fill(Path(ellipseIn: CGRect(x: -13, y: -15, width: 26, height: 26)), with: .color(Ink.paper.opacity(0.45)))
-            let body = Path { p in p.addEllipse(in: CGRect(x: -4, y: -9.5, width: 8, height: 14)); p.addRect(CGRect(x: -1.1, y: 3, width: 2.2, height: 11)); p.addRect(CGRect(x: -3.6, y: 12.5, width: 7.2, height: 1.9)) }
-            l.stroke(body, with: .color(Ink.paper), lineWidth: 2.4); l.fill(body, with: .color(Ink.black))
-            l.translateBy(x: 0, y: -2); l.rotate(by: .degrees((time ?? 0) * 200 + 20))
-            for a in [0.0, 90] { let r = a * .pi / 180; l.stroke(Path { $0.move(to: CGPoint(x: -13 * cos(r), y: -13 * sin(r))); $0.addLine(to: CGPoint(x: 13 * cos(r), y: 13 * sin(r))) }, with: .color(Ink.black.opacity(0.75)), lineWidth: 1.3) }
+            l.translateBy(x: q.x, y: q.y)
+            l.drawLayer { d in d.translateBy(x: side * 0.045, y: side * 0.045); d.rotate(by: .degrees(heading)); d.draw(Art.jayhawkShadow, in: square) }
+            l.drawLayer { d in d.rotate(by: .degrees(heading)); d.draw(Art.jayhawk[night]!, in: square) }
+            l.rotate(by: .degrees(heading - (time ?? 0) * 200)); l.draw(Art.rotor[night]!, in: square)        // it turns to the left, seen from above
         }
+    }
+    /// Where a towed boat is drawn: on its line behind the tower, swinging round after it. Both are drawn larger than life, so the
+    /// line keeps the two apart until the chart is close enough for its own length. GUESS for that length, 60 meters.
+    private func towed(_ t: Tow, _ s: CGSize) -> (tower: CGPoint, at: CGPoint, stern: CGPoint, bow: CGPoint, faces: Double) {
+        let from = model.asset(t.by).map(model.position) ?? t.position
+        let a = view.point(from, s), faces = model.eased(GameModel.towNumber, t.heading), lead = model.eased(GameModel.turner(t.by), t.heading)
+        let long = max(48, 60 * view.scale), f = faces * .pi / 180, h = lead * .pi / 180, q = CGPoint(x: a.x - long * sin(f), y: a.y + long * cos(f)), nose = SeaLook.boatFrame * (t.isSail ? 0.43 : 0.29)
+        return (a, q, CGPoint(x: a.x - 11 * sin(h), y: a.y + 11 * cos(h)), CGPoint(x: q.x + nose * sin(f), y: q.y - nose * cos(f)), faces)
+    }
+    /// The boat in tow and its line, at every zoom. Far out it becomes the plotter's symbol like the rest.
+    private func tow(_ c: inout GraphicsContext, _ s: CGSize, _ t: Tow, _ sym: Double, _ g: Game, _ time: Double?) {
+        let p = towed(t, s), rock = SeaLook.roll(g.state.weather, clock: g.clock, heading: p.faces, at: time, phase: 1.5, gain: 1.2)
+        let line = Path { $0.move(to: p.stern); $0.addLine(to: p.bow) }
+        c.stroke(line, with: .color(Ink.black.opacity(0.55)), lineWidth: 2); c.stroke(line, with: .color(Color(red: 0.96, green: 0.9, blue: 0.7)), lineWidth: 1)
+        if sym < 1 { c.drawLayer { l in l.opacity = 1 - sym; float(&l, at: p.at, piece: { $0.floating((t.isSail ? Art.windrose : Art.lazyDaze)[night]!, headings: 24, across: 4, heading: p.faces, roll: rock, at: $1, size: SeaLook.boatFrame) }) } }
+        if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: p.at, heading: p.faces, vector: 0) } }
     }
     /// A crew on foot: a plain letter in a box, like the vehicles.
     private func onFoot(_ c: inout GraphicsContext, at q: CGPoint) {

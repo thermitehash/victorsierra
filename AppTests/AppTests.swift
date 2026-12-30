@@ -43,7 +43,7 @@ final class AppTests: XCTestCase {
     }
     func testTheScreenOffersTheNextSearch() {
         let m = GameModel(store: store(), arguments: ["-scene", "next"])
-        XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Expanding square", "Parallel tracks"])
+        XCTAssertEqual(m.game?.state.prompt?.replies.prefix(2).map(\.label), ["Sierra Sierra, expanding square", "Parallel tracks"])
         XCTAssertEqual(m.game?.state.plan?.passes, 2)
     }
     func testTheScreenOffersBothBoatsToAsk() {
@@ -312,6 +312,26 @@ final class AppTests: XCTestCase {
             for o in g.orders { XCTAssertFalse(g.title(of: o).isEmpty) }
             m.reply(0); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
         }
+    }
+    /// Heather, December 29: real time during a call, then back to the speed that was set, except while something urgent waits.
+    func testTheSpeedDropsForACallAndComesBack() async throws {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0); m.setRate(.fast)
+        XCTAssertEqual(m.rate, .fast)
+        for _ in 0..<60 where !m.isSlowed { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(m.isSlowed); XCTAssertEqual(m.pace, .live); XCTAssertEqual(m.rate, .fast, "the player's speed is kept")
+        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0) } }
+        XCTAssertFalse(m.isSlowed); XCTAssertEqual(m.pace, m.rate); XCTAssertEqual(m.rate, .fast)
+    }
+    func testABoatInTowIsShown() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-disabled-tow"]), t = try XCTUnwrap(m.game?.tow)
+        XCTAssertEqual(t.name, "LAZY DAZE"); XCTAssertEqual(m.game?.card(.kayak)?.state, "In tow")
+        for night in [false, true] { XCTAssertEqual(Art.lazyDaze[night]!.count, 120); XCTAssertEqual(Art.windrose[night]!.count, 120) }
+    }
+    func testTheAlarmsSoundAsACrewIsSent() {
+        let g = Game(seed: 4, edition: .phone); g.perform(.launch)
+        let order = g.state.messages.first { $0.line == "launch" }!
+        XCTAssertGreaterThan(RadioVoice.alarm(for: order).count, 24_000)
+        XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])

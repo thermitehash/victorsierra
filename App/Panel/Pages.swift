@@ -109,6 +109,7 @@ struct PastView: View {
                         Text("Wind \(Int(report.windKnots.rounded())) knots, waves \(Int(report.seasFeet.rounded())) feet, water \(Int((report.waterC * 9 / 5 + 32).rounded()))°F at the first call.").font(.radio(13)).fixedSize(horizontal: false, vertical: true)
                         Grades(items: report.items, tone: tone)
                         if let story = report.story, let end = story.range(of: " The red line") { Text(story[..<end.lowerBound]).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
+                        Accounts(all: report.accounts ?? [], tone: tone)
                         Row(title: showsCalls ? "Hide the radio log" : "Show the radio log", note: "\(report.calls.count) entries", tone: tone, id: "pastCalls") { showsCalls.toggle() }
                         if showsCalls {
                             ForEach(Array(report.calls.enumerated()), id: \.offset) { _, c in

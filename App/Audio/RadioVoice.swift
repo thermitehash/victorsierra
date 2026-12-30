@@ -123,7 +123,7 @@ final class RadioVoice {
         Task.detached(priority: .userInitiated) {
             try? await Task.sleep(for: .milliseconds(80))        // a turning knob asks many times a second
             guard await MainActor.run(body: { [weak self] in self?.fit == mine }) else { return }
-            let samples = Self.sound(for: m, clips: clips, squelch: level)
+            let samples = Self.alarm(for: m) + Self.sound(for: m, clips: clips, squelch: level)
             await MainActor.run { [weak self] in
                 guard let self, self.fit == mine, self.playing?.id == m.id, self.whole != nil, let b = Self.buffer(samples, self.format) else { return }
                 self.whole = b
@@ -208,8 +208,9 @@ final class RadioVoice {
             let clips = Self.clips(for: m, load: load)
             // A call with no recording yet holds the radio for as long as it would take to say, and its words come up in silence.
             let isSilent = clips == nil && Script.recordings.first.flatMap { load($0.name) } != nil
-            let samples = clips.map { Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
-            let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times)
+            let alarm = clips == nil ? [] : Self.alarm(for: m), wait = Double(alarm.count) / RadioSound.sampleRate
+            let samples = clips.map { alarm + Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
+            let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times).map { (text: $0.text, start: $0.start + wait) }
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
                 guard let samples, self.start(voice: true), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
@@ -276,6 +277,15 @@ final class RadioVoice {
     }
     nonisolated static func sound(for m: Message, clips: [[[Float]]], squelch: Double) -> [Float] {
         RadioSound.render(.init(pieces: clips, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(bitPattern: Int64(m.id)) &* 977 &+ 5))
+    }
+    /// The alarm that sounds in the building as a crew is sent out: the station's own before the order to launch, and the air station's
+    /// as Sector says the aircraft is launching. The sounds are made by `tools/sound/alarms.py`. Hearing the second one over the
+    /// telephone line is for the game: nobody at the station would.
+    nonisolated static func alarm(for m: Message) -> [Float] {
+        let isBoat = m.speaker == .station && m.line.split(separator: "@").first == "launch", isAir = m.speaker == .sector && m.line.split(separator: "@").first == "heloYes"
+        guard isBoat || isAir, let s = Bundle.main.url(forResource: isBoat ? "alarm-boat" : "alarm-air", withExtension: "m4a").flatMap({ samples($0) }) else { return [] }
+        let level: Float = isBoat ? 0.4 : 0.75        // the boat's is the louder recording. By ear against a voice, so a GUESS.
+        return s.map { $0 * level } + [Float](repeating: 0, count: Int(0.3 * RadioSound.sampleRate))
     }
     /// Where a recording lies in its speaker's sheet, in samples. Recordings are packed one sheet per speaker, so the app stays small.
     struct Spot: Decodable {

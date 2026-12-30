@@ -23,7 +23,18 @@ public struct BoatCard: Equatable, Sendable {
     public let source: String
 }
 
+/// A boat being towed in, and by whom. The chart draws it on its line behind the tower.
+public struct Tow: Equatable, Sendable { public let by: Ship, position: Vec, heading: Double, name: String, isSail: Bool }
+
 extension Game {
+    /// The boat in tow, if any: behind 29500, a tug, the tow boat or the sheriff's boat.
+    public var tow: Tow? {
+        guard !isClosed, let s = state.story, [.disabled, .overdue, .sinking].contains(state.kind) else { return nil }
+        let name = state.kind == .overdue ? "WINDROSE" : state.kind == .sinking ? "SILVER LINING" : "LAZY DAZE"
+        if state.boat.phase == .towing, s.choice?.isTow == true { return Tow(by: .ours, position: shownBoat.position, heading: shownBoat.heading, name: name, isSail: state.kind == .overdue) }
+        return s.assets.first { [.tug, .towboat, .sheriff].contains($0.kind) && $0.phase == .leaving && $0.since != nil }
+            .map { Tow(by: Ship($0.kind), position: $0.position, heading: $0.heading, name: name, isSail: state.kind == .overdue) }
+    }
     public func card(_ s: Ship) -> BoatCard? {
         switch s {
         case .ours:
@@ -89,6 +100,7 @@ extension Game {
             case .kayak: "Yellow kayak"
             }
             let l = sceneLabel
+            if let w = tow { return BoatCard(ship: s, name: w.name, kind: what, state: "In tow", position: w.position, speedKnots: nil, heading: w.heading, fuel: nil, crewHours: nil, source: "Position from the boat towing it.") }
             return BoatCard(ship: s, name: l.title, kind: what, state: l.second, position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "The latest place you were given. It has drifted since then, unless it is at anchor.")
         case .kayak:
             return BoatCard(ship: s, name: "KAYAK", kind: "Yellow kayak, found empty", state: "Reported at \(Clock.text(kayak.time))", position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "Where Second Wind reported it.")

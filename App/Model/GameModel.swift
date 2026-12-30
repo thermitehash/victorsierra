@@ -118,21 +118,26 @@ final class GameModel {
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
     #endif
-    /// A boat turns at most twelve degrees a second of case time, and always takes a moment on the screen. GUESS, for looks only.
+    /// A boat turns at most twelve degrees a second of case time, one in tow swings round after it at four, and always takes a moment on the screen. GUESS, for looks only.
     private func swing(_ g: Game, _ dt: Double) {
         var now: [Int: Double] = [:]
         if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
         for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
         for a in g.shownAssets { now[Self.turner(a)] = a.heading }
+        if let t = g.tow { now[Self.towNumber] = t.heading }
         glide(g)
         facing = now.reduce(into: [:]) { all, e in
             guard let old = facing[e.key] else { all[e.key] = e.value; return }
-            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(pace.rawValue) * dt
+            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = (e.key == Self.towNumber ? 4 : 12) * Double(pace.rawValue) * dt
             all[e.key] = normalizedDegrees(old + min(max(off * (1 - exp(-dt / 0.15)), -most), most))
         }
     }
     /// Which boat an asset is, to `eased`. 0 to 2 are 29500 and the two local boats.
-    static func turner(_ a: Asset) -> Int { 3 + Ship(a.kind).number }
+    static func turner(_ a: Asset) -> Int { turner(Ship(a.kind)) }
+    static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }
+    /// The boat in tow, whichever boat is towing it.
+    static let towNumber = -1
+    func asset(_ s: Ship) -> Asset? { game?.shownAssets.last { Ship($0.kind) == s } }
     /// The rules move helpers once every ten seconds of case time, so the chart draws each a step behind and slides it along.
     @ObservationIgnored private var steps: [Ship: (from: Vec, to: Vec, at: Double)] = [:]
     private func glide(_ g: Game) {
@@ -174,7 +179,8 @@ final class GameModel {
     private func callArrived() {
         lastCall = Date()
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
-        if screen == .orders || screen == .reply { screen = base }
+        // An answer being picked stays on the screen while the question is still the same one.
+        if screen == .orders || screen == .reply && game?.state.prompt?.messageID != answering { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
@@ -374,7 +380,10 @@ final class GameModel {
     // MARK: The big keys
 
     /// REPLY shows who is waiting for an answer, and a second press goes back. A plan being drawn is kept.
-    func pressReply() { screen = screen == .reply ? base : .reply }
+    func pressReply() { if screen == .reply { screen = base } else { showQuestion() } }
+    /// The call whose answers are on the screen.
+    @ObservationIgnored private var answering: Int?
+    private func showQuestion() { answering = game?.state.prompt?.messageID; screen = .reply }
     /// ORDERS opens the list, and a second press goes back.
     func pressOrders() { if screen == .orders { screen = base } else { draft = nil; screen = .orders } }
 
@@ -385,7 +394,11 @@ final class GameModel {
         switch o {
         case .search: openPlanner()
         case .suspend: screen = .confirmSuspend
-        case .medic: game.perform(o); screen = .reply; beat += 1
+        case .medic, .recall:
+            // Either may ask where to go first. If so, the places to choose from come up at once.
+            let before = game.state.prompt
+            game.perform(o); wake(); noticeEvents(); beat += 1; save()
+            if let p = game.state.prompt, p != before { showQuestion() } else { screen = base }
         default: game.perform(o); wake(); noticeEvents(); screen = base; beat += 1; save()
         }
     }
@@ -614,7 +627,7 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String]) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : 1, edition: AppInfo.edition, kind: kind)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : kind == .breakwater ? 2 : 1, edition: AppInfo.edition, kind: kind)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
@@ -632,6 +645,7 @@ final class GameModel {
         switch stage {
         case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 }; screen = .log
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
+        case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10); swing(g, 10) }; screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }

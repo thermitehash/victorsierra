@@ -631,7 +631,7 @@ public final class Game {
     }
     private func askNext() {
         state.boat.asked = true
-        ask(say("askNext"), [Reply(label: "Sierra Sierra (expanding square)", line: "nextSquare", effect: .square), Reply(label: "Parallel tracks", line: "nextTracks", effect: .tracks)])
+        ask(say("askNext"), [Reply(label: "Sierra Sierra, expanding square", line: "nextSquare", effect: .square), Reply(label: "Parallel tracks", line: "nextTracks", effect: .tracks)])
     }
     private func falseAlarm(_ t: Double) {
         guard t >= state.nextFalseSighting else { return }
