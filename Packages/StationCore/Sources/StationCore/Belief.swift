@@ -87,21 +87,30 @@ struct Belief {
                 b.guesses.append(Guess(position: chart.isWater(p) ? p : kayak, drifter: Drifter(.person, current: .zero, &r), weight: 1, ashore: false, separated: late))
             }
         }
+        b.replay(from: early, to: now, weather: weather, evidence: evidence, logs: [sweeps] + others, &r)
+        return b
+    }
+    /// A picture that starts from guesses made some other way.
+    static func build(starts: [Guess], from early: Double, now: Double, weather: Weather, evidence: [Evidence], logs: [[Sweep]], seed: UInt64) -> Belief {
+        var r = SeededRandom(seed: seed), b = Belief()
+        b.guesses = starts; b.replay(from: early, to: now, weather: weather, evidence: evidence, logs: logs, &r)
+        return b
+    }
+    private mutating func replay(from early: Double, to now: Double, weather: Weather, evidence: [Evidence], logs all: [[Sweep]], _ r: inout SeededRandom) {
         // Replay drift, bearings and searching up to now, a minute at a time.
         let heard = evidence.compactMap { e in e.moment.map { ($0, e) } }.sorted { $0.0 < $1.0 }
-        var logs = ([sweeps] + others).map { $0[...] }
+        var logs = all.map { $0[...] }
         var t = (early / 60).rounded(.down) * 60
         while t < now {
             let next = min(t + 60, now)
             var chunks = [[Sweep]](repeating: [], count: logs.count)
             for k in logs.indices { while let s = logs[k].first, s.time <= next { chunks[k].append(s); logs[k].removeFirst() } }
-            b.step(from: t, to: next, weather: weather, sweeps: chunks)
-            for (at, e) in heard where at > t && at <= next { b.apply(e, weather, &r) }
+            step(from: t, to: next, weather: weather, sweeps: chunks)
+            for (at, e) in heard where at > t && at <= next { apply(e, weather, &r) }
             t = next
         }
-        b.time = now
-        b.unseen = b.searchFactor
-        return b
+        time = now
+        unseen = searchFactor
     }
     private var searchFactor = 1.0
 
@@ -189,7 +198,12 @@ struct Belief {
 }
 
 /// Ten seconds of searching by one boat.
-public struct Sweep: Codable, Equatable, Sendable { let time: Double, position: Vec, run: Double, width: Double }
+public struct Sweep: Codable, Equatable, Sendable {
+    let time: Double, position: Vec, run: Double
+    var width: Double
+    /// What the width is for. Missing means a person.
+    var target: Target?
+}
 
 /// The probability map drawn on the chart: smoothed cells with the levels that hold half and nine tenths of the chance.
 public struct ProbabilityMap: Sendable {

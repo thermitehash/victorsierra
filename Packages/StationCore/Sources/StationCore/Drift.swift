@@ -6,12 +6,15 @@ struct Drifter: Codable, Equatable, Sendable {
     var downError: Double, crossSign: Double, crossError: Double
     /// Leftover current, shared by everything in the same water.
     var current: Vec
+    /// Behind the breakwater, or holding on to it, so nothing moves it. Optional so older saves still open.
+    var isStill: Bool?
 
     init(_ l: Leeway, current: Vec, _ r: inout SeededRandom) {
         leeway = l; self.current = current
         downError = r.gaussian(0, l.downSpread); crossSign = r.chance(0.5) ? 1 : -1; crossError = r.gaussian(0, l.crossSpread)
     }
     func displacement(_ w: Weather, _ a: Double, _ b: Double) -> Vec {
+        if isStill == true { return .zero }
         let (wind, breeze) = w.run(a, b)
         let down = wind * leeway.downSlope + breeze * (leeway.downOffset + downError)
         let cross = (wind * leeway.crossSlope + breeze * crossError).rotated(clockwise: 90) * crossSign
@@ -19,9 +22,10 @@ struct Drifter: Codable, Equatable, Sendable {
     }
     static func windCurrent(_ wind: Vec) -> Vec { wind.rotated(clockwise: Tuning.currentDegreesRight) * Tuning.currentShareOfWind }
     /// Average drift of a person: what a planner, or a datum marker buoy, would assume.
-    static func expectedPersonDrift(_ w: Weather, _ a: Double, _ b: Double) -> Vec {
-        let wind = w.run(a, b).wind
-        return wind * Leeway.person.downSlope + windCurrent(wind)
+    static func expectedPersonDrift(_ w: Weather, _ a: Double, _ b: Double) -> Vec { expectedDrift(.person, w, a, b) }
+    static func expectedDrift(_ target: Target, _ w: Weather, _ a: Double, _ b: Double) -> Vec {
+        let (wind, breeze) = w.run(a, b), l = target.leeway
+        return wind * l.downSlope + breeze * l.downOffset + windCurrent(wind)
     }
 }
 

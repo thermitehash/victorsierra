@@ -2,6 +2,8 @@ import Foundation
 
 public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
+    // The newer kinds of case
+    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -16,10 +18,22 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .console: "CONSOLE"
         case .patrol: "MARINE PATROL"
         case .harborOne: "HARBOR ONE"
+        case .skipper: "LAZY DAZE"
+        case .sinking: "SILVER LINING"
+        case .family: "FAMILY"
+        case .witness0: "CALLER AT THE LIGHT"
+        case .witness1: "CALLER ON THE BEACH"
+        case .iceCaller: "CALLER ON THE ICE"
+        case .iceTeam: "ICE TEAM"
+        case .helo: "HELICOPTER 6033"
+        case .towboat: "MUSKEGON TOW"
+        case .tug: "TUG LAKE RUNNER"
+        case .freighter: "LAKE VOYAGER"
+        case .harborOffice: "MANITOWOC HARBOR"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
-    public var isPhone: Bool { self == .county || self == .caller }
+    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice].contains(self) }
     public var isSilent: Bool { self == .console }
 }
 
@@ -38,7 +52,8 @@ public struct Piece: Codable, Equatable, Hashable, Sendable {
 
 public enum Script {
     // Word lists. Every entry is recorded for every speaker that uses the list.
-    public static let lists: [String: [String]] = [
+    public static let lists = baseLists.merging(storyLists) { a, _ in a }
+    private static let baseLists: [String: [String]] = [
         "count": (1...20).map(String.init),
         "seas": ["under 2 feet"] + (2...12).map { "\($0) feet" },
         "launch": ["Ludington State Park", "Stearns Park", "Buttersville Park"],
@@ -219,7 +234,10 @@ public enum Script {
         Line("thankSector", .station, "Sector, Station Ludington, roger, thank you. Out."),
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
-    static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
+    static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+    static let all = lines + storyLines
+    /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
+    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 
     enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String), time(slot: String) }
     static func parts(_ template: String) -> [Part] {
@@ -287,7 +305,7 @@ public enum Script {
             let n = clipName(s, words)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for l in lines where !l.speaker.isSilent {
+        for l in all where !l.speaker.isSilent {
             for p in parts(l.template) {
                 switch p {
                 case .fixed(let s): add(l.speaker, spoken(s))
