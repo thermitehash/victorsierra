@@ -10,11 +10,14 @@ alarm-air: MATCHED to a recording of an air rescue station alarm, which was
   The recording holds a single whoop, so how often the real alarm repeats, and
   the gap between repeats, are NOT known; AIR_REPEATS and AIR_GAP are free.
 
-alarm-boat: NOT MATCHED YET. The reference could not be measured and no
-  published description of the sound was found. It is a generic high-low
-  alarm using the pitches and speed an industrial tone module's manual lists
-  (561/760 Hz, 50 cycles a minute). Whether the real alarm is like that is
-  unknown: replace every BOAT_ value below with measurements.
+alarm-boat: MATCHED to the high-low setting of a boat's electronic siren in a
+  15 second video, https://youtu.be/3odob4Vj4c8, used for measuring only.
+  Measured: both pitches, how long each is held, and the level of harmonics
+  1-8. The video is titled as a boat's sirens, so this is the siren on a boat.
+  It is NOT known that a station's own boat alarm sounds like this.
+  The same video also holds, not used here: a wail (450 up to 1096 Hz and back
+  down to 511 Hz in about 7.7 s) and a yelp (400 to 1100 Hz, every 0.35 s).
+  Guesses: how many times it repeats, the slide between tones, and the room.
 
 Usage:  python3 alarms.py [output folder]
 Writes alarm-air and alarm-boat as mono 24 kHz .wav, and .m4a through ffmpeg.
@@ -90,11 +93,11 @@ AIR_RT60 = 0.8           # s, room decay
 AIR_WET_DB = -18.0       # room level against the direct sound
 AIR_TAIL = 0.45          # s kept after the whoop, faded to silence
 
-# ---- alarm-boat: GUESSES, NOT MATCHED -------------------------------------
-BOAT_TONES = [(760.0, 0.6), (561.0, 0.6)]  # (Hz, s), played in turn
-BOAT_CYCLES = 3
-BOAT_GLIDE = 0.012       # s to slide from one tone to the next
-BOAT_HARMONICS_DB = [0, -8, -10, -18, -20, -28]
+# ---- alarm-boat: tones, times and harmonics measured, the rest guessed -----
+BOAT_TONES = [(577.0, 0.57), (413.0, 0.57)]  # (Hz, s), played in turn
+BOAT_CYCLES = 3          # a guess: about the length of the old sound
+BOAT_GLIDE = 0.012       # s to slide from one tone to the next; a guess
+BOAT_HARMONICS_DB = [0, -23, -11, -22, -34, -36, -45, -40]  # mean of both tones
 BOAT_ATTACK = 0.012
 BOAT_RELEASE = 0.015
 BOAT_BAND = 5500.0
