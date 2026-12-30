@@ -120,7 +120,7 @@ final class CareerAppTests: XCTestCase {
     func testEveryFlagHasItsPicture() {
         XCTAssertEqual(YearArt.flags.count, SignalFlag.all.count); XCTAssertEqual(YearArt.flat.count, SignalFlag.all.count)
         let window = CGRect(origin: .zero, size: YearArt.size); for f in YearArt.flags { XCTAssertTrue(window.contains(f.at)) }
-        XCTAssertEqual(YearArt.nations.count, 192); XCTAssertNotNil(YearArt.nations["us"]); for r in [nil, "US", "CA", "AF", "PR", "001"] as [String?] { XCTAssertNotNil(YearArt.masthead(r)) }
+        XCTAssertEqual(YearArt.nations.count, 192); for r in ["US", "CA", "JP"] { XCTAssertNotNil(YearArt.masthead(r), r) }; for r in [nil, "AF", "PR", "TW", "001"] as [String?] { XCTAssertNil(YearArt.masthead(r), "the masthead stays empty") }
         // The goals match where the picture's line of flags reaches: the seventeenth is the last one forward of the mast.
         let mast = YearArt.flags[16].at.midY; XCTAssertEqual(YearArt.flags.map(\.at.midY).min()!, mast, accuracy: 25)
         let ship = Art.load("year-ship", "jpg").size; XCTAssertEqual(ship.width / ship.height, YearArt.size.width / YearArt.size.height, accuracy: 0.01)

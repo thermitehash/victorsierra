@@ -22,8 +22,8 @@ struct YearArt {
     static let mastTop = CGPoint(x: 566.3, y: 211), nationSize = CGSize(width: 40, height: 38), staff = 37.3
     /// Heather: "Consider changing country flag based on player localization." The ship is American, so its own ensign stays at the stern.
     /// SOURCE: NTP 13(B), 602 and 603: a dressed ship flies the US ensign at the masthead, and a nation being honored has its ensign there instead.
-    /// The region comes from the phone's settings, never from where the player is. Without a flag for it, the US ensign flies.
-    static func masthead(_ region: String?) -> Image? { nations[region?.lowercased() ?? "us"] ?? nations["us"] }
+    /// The region comes from the phone's settings, never from where the player is. Heather: "No flag at top if not part of un".
+    static func masthead(_ region: String?) -> Image? { region.flatMap { nations[$0.lowercased()] } }
     /// The same flags lying flat, in a row, for the list.
     static let flat = Dictionary(uniqueKeysWithValues: zip(SignalFlag.all.map(\.id), Art.frames("signal-flags", 10, 4)))
 }

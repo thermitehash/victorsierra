@@ -194,6 +194,6 @@ Things to tell me:
 8. Your insignia is beside your rank, and a promotion letter shows the new one. Are they clear at that size, by day and at night?
 9. Tap the graduation cap on the world map. The instructor explains promotion, insignia, postings and the event. BACK should return you to the same page.
 10. Tap **Your year**. Your ship should fly one flag for every weekly case you finished, whatever the score. Tap FLAGS to read what each one says at sea.
-11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region.
+11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region. A region outside the United Nations, such as Puerto Rico, leaves it empty.
 12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
 13. The purple pennant by Lake Superior is the November storm. It is only in test copies and says it is still being made.

@@ -2,7 +2,7 @@
 
 Flag pictures: flag-icons 7.10.0 (MIT license, npm). `node render_nations.js FLAG_ICONS_4x3 PNGS` turns them into PNGs first.
 Which flags: the member states of the United Nations. Afghanistan is left out, because which flag stands for it is disputed. A region that isn't
-here, or no region at all, gets the ship's own US ensign, which is what flies there when no other nation is honored (NTP 13(B), 602 and 603)."""
+here, or no region at all, leaves the masthead empty (Heather: "No flag at top if not part of un")."""
 import json, math, sys
 import numpy as np
 from PIL import Image
