@@ -196,4 +196,4 @@ Things to tell me:
 10. Tap **Your year**. Your ship should fly one flag for every weekly case you finished, whatever the score. Tap FLAGS to read what each one says at sea.
 11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region.
 12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
-13. The purple pennant on Lake Superior is the November storm. It is only in test copies and says it is still being made.
+13. The purple pennant by Lake Superior is the November storm. It is only in test copies and says it is still being made.

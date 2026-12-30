@@ -20,8 +20,8 @@ public struct SpecialEvent: Identifiable, Equatable, Sendable {
     public let isBuilt: Bool
 
     public static let all: [SpecialEvent] = [
-        // The place is only for the marker until the event is planned.
-        .init(id: .novemberStorm, name: "November storm", place: "Lake Superior", latitude: 47.0, longitude: -85.1, opens: .yearly(month: 11, day: 10), isBuilt: false),
+        // The marker is at Sault Ste. Marie, where the player's desk will be. The game never marks the real wreck.
+        .init(id: .novemberStorm, name: "November storm", place: "Sault Ste. Marie, Michigan", latitude: 46.50, longitude: -84.35, opens: .yearly(month: 11, day: 10), isBuilt: false),
     ]
     public static func byID(_ id: ID) -> SpecialEvent { all.first { $0.id == id }! }
     /// The ones the world map shows.
