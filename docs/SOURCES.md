@@ -204,3 +204,33 @@ What the watch asks, and in what order, follows the First District's search and 
 | A ship asked to turn back along its track, with lookouts | K-11 and the 2015 case | Yes |
 | How far off voices are heard in fog, how soon another boat turns up, how fast a fire spreads | None | Guesses, marked in `Ludington.swift` |
 | Tugs send out AIS | 33 CFR 164.46: commercial towing vessels of 26 feet or more and over 600 horsepower | Yes |
+
+## Little Creek, Chesapeake Bay
+
+Each case starts from a real rescue near there. The people, boats and ships in the game are invented, and so is how each case ends.
+
+| Case | What happened | Where it was reported |
+|---|---|---|
+| Sailboat in front of a ship | About 2 a.m.: a 48-foot sailboat blocked Thimble Shoal Channel two miles east of the bridge-tunnel and answered nobody. Four people, 48 hours at sea, a failed autopilot. Towed to Little Creek | wavy.com |
+| Six adrift in a squall | About 9 p.m., off Ocean View: six people taken off an 18-foot boat, which ended up aground | yahoo.com |
+| Capsized at Second Island | July 3, 2026: a 17-foot boat, four people on the rocks, two with minor injuries | aol.com |
+| Chest pains on a cruise ship | Called in at 1:54 a.m., four miles east of Cape Henry. The boat arrived at 2:30, and the man, his wife and a nurse were ashore at 3:28 | military.com |
+| Truck through the rail | December 29, 2020: 178 square miles searched, then suspended | content.govdelivery.com/accounts/USDHSCG/bulletins/2b35f92 |
+| Kayaker overdue | Left Crab Creek at 11:30 p.m., due at 3 a.m., reported at 10 a.m. 1,873 square miles searched over two days, then suspended | chesapeakebaymagazine.com |
+| Sport fisher sinks offshore | June 12, 2025: a 57-foot boat 34 miles southeast. A raft, an emergency beacon, a cutter, then a transfer to a 45-foot boat | news.uscg.mil, article 4215577 |
+| Swimmer missing at night | September 21, 2024: three in trouble off Virginia Beach at 8:30 p.m., one found on the beach. 102 square miles searched, then suspended | news.uscg.mil, article 3913570 |
+| Coal ship aground | January 10, 2019: 958 feet, 26 crew, 2.5 miles east of Virginia Beach. It came off on the rising tide and was escorted to an anchorage. No pollution | content.govdelivery.com/accounts/USDHSCG/bulletins/2275f5e, professionalmariner.com |
+| Boat taking on water at the bridge | The same kind of case as at Ludington, with the tide carrying it | None: written for the game |
+
+| Number or practice | Source | Certain? |
+|---|---|---|
+| Lights, Little Creek, Lynnhaven Inlet, the bridge-tunnel and its islands | Coast Pilot 3, chapter 9 | Yes |
+| Tides, tidal currents and water temperature | NOAA's Chesapeake Bay forecast model (CBOFS), July 2026, fitted by `tools/tide/fit_tide.py` | Yes, for the fit. Simplified |
+| Jetties and docks at Little Creek | The depth survey, by eye | Guess, to about 100 yards |
+| Five short blasts for danger | Inland Rule 34(d), 33 CFR 83.34 | Yes |
+| When to say securite, pan-pan and mayday | Radiotelephone Handbook, CGTTP 6-01.1A | Yes |
+| A ship makes a lee for the boat | Boat Crew Seamanship Manual, M16114.5C | Yes |
+| What the pilot, bridge police and lifeguards say | None | Guess |
+| When a ship comes free, how long a tug takes, how long people last holding on | None | Guesses, marked in `LittleCreek.swift` and `LittleCreekPlay.swift` |
+
+The voices follow the area's people. Virginia Beach, July 2025 estimates: white, not Hispanic 59.1%, Black 20.4%, Hispanic 9.4%, Asian 8.1% (census.gov/quickfacts/virginiabeachcitycountyvirginia). The Filipino community there is one of the region's largest: 17,930 people in 2010 (Old Dominion University's fact sheet).

@@ -20,6 +20,7 @@ Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the wor
 
 ## Not done yet
 
+- Station Little Creek and its ten cases are built, but not in any build. Most of its calls are text until its voices are recorded.
 - Build 10 has 13 new voices, and new ones for Marine Patrol and Harbor One, that Heather hasn't judged yet.
 - These builds were checked on a simulator only, not on a real iPhone.
 - Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, builds 5 and 6 on the morning of December 29. Build 7 followed the same afternoon, and build 9, which also holds everything from build 8, at 4:08 PM. Build 9 is waiting for Heather's playtest.

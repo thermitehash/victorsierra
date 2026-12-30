@@ -269,3 +269,15 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The crewman overboard fell, and nobody saw it. Nothing suggests anything else | Rule 13 | `LudingtonScript.swift` |
 | The tug and the ship are drawn on the chart. Smoke shows downwind of the burning boat. The raft and the mayday have only a ring | What was reported there may be gone by now | `Plot.swift` |
 | New callers use voices the game already has | 29 of 30 voice slots are used | recordings repository |
+
+## Little Creek
+
+| Choice | Why | Where |
+|---|---|---|
+| The real Station Little Creek, at the mouth of the bay | Heather's pick | `Coast.swift` |
+| Ten cases, each from a real rescue | Heather: "Yeah do 10" | `LittleCreek.swift` |
+| The posting stays closed on the world map. The cases are only under "Pick a case", as trials that never count | The rule for moving on from Ludington isn't settled, and most calls aren't recorded yet | `Posting.swift`, `CareerModel.swift` |
+| The current differs from place to place and turns with the tide | It is the thing this station teaches | `Tide.swift` |
+| Tired sailors told to sail on end up in the channel again | A poor decision should have a cause and an effect, not a penalty out of nowhere | `LittleCreekPlay.swift` |
+| Local voices match the area's people, and no group is kept to one kind of role. The cruise ship is Norwegian and the coal ship Filipino | Rule 23 | `cast-littlecreek.json` in the recordings repository |
+| The station and the helicopter keep their voices | The station is the player, and it is the same aircraft | `CoastWords.swift` |

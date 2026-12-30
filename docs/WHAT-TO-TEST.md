@@ -230,3 +230,18 @@ Things to tell me:
 - Did any call feel wrong for what was happening?
 - Was the order of difficulty right?
 - Is the smoke on the chart clear, or in the way?
+
+## Little Creek, ten cases (not in a build yet)
+
+Open PICK A CASE and look under STATION LITTLE CREEK. These are trials, so nothing counts toward your record.
+
+1. Watch the arrows on the water. The current turns with the tide, and it runs differently by the islands than by the beach.
+2. In the sailboat case, try letting them sail on.
+3. On the coal ship, ask when high water is before you let it try its engine.
+4. On the cruise ship, ask for a lee before your boat gets there.
+
+Things to tell me:
+
+- Could you tell which way the tide would carry someone?
+- Which case was the most fun, and which was too easy or too long?
+- Is anything on the chart in the wrong place or hard to read?
