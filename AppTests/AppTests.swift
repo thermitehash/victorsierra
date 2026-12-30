@@ -251,7 +251,7 @@ final class AppTests: XCTestCase {
 
     /// A pretend speaker, with music playing on it.
     private final class Music { var plays = true, log: [String] = []
-        var speaker: Speaker { Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
+        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
     private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
     private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
 
