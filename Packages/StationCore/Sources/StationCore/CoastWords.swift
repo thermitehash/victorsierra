@@ -11,14 +11,19 @@ extension Script {
     /// published there, so 45790 is invented, and past the end of the numbers that were built. GUESS. SOURCE for the city's jet ski: the fire
     /// department found two sailors with one (wnmufm.org, October 3, 2025). Fish tugs are the enclosed fishing boats of the upper lakes. All names of private boats are invented.
     private static let marquetteNames = [
-        ("Station Ludington", "Station Marquette"), ("Sector Lake Michigan", "Sector Northern Great Lakes"), ("Mason-Oceana 911", "Marquette County Central Dispatch"), ("off Ludington", "off Marquette"),
+        ("Ludington", "Marquette"), ("Sector Lake Michigan", "Sector Northern Great Lakes"), ("Mason-Oceana 911", "Marquette County Central Dispatch"),
         ("Two nine five zero zero", "Four five seven nine zero"), ("Five zero zero", "Seven nine zero"), ("five zero zero", "seven nine zero"), ("29500", "45790"), ("29-foot rescue boat", "45-foot response boat"),
         ("the fishing vessel Second Wind", "the charter boat Morning Star"), ("Second Wind", "Morning Star"), ("SECOND WIND", "MORNING STAR"), ("Fishing boat that", "Charter boat that"),
         ("Kestrel", "Halcyon"), ("KESTREL", "HALCYON"), ("Lazy Daze", "Reel Patience"), ("LAZY DAZE", "REEL PATIENCE"), ("Silver Lining", "Copper Penny"), ("SILVER LINING", "COPPER PENNY"),
-        ("this is the tug Lake Runner", "this is the fish tug Nordic Rose"), ("We're in port at Ludington with no barge on", "We're in port at Marquette with our nets landed"), ("Lake Runner", "Nordic Rose"), ("TUG LAKE RUNNER", "NORDIC ROSE"),
-        ("the Ludington north breakwater", "the Marquette lower harbor breakwater"), ("the north breakwater", "the lower harbor breakwater"), ("the breakwaters", "the breakwater"),
+        ("this is the tug Lake Runner", "this is the fish tug Nordic Rose"), ("We're in port at Marquette with no barge on", "We're in port at Marquette with our nets landed"), ("Lake Runner", "Nordic Rose"), ("TUG LAKE RUNNER", "NORDIC ROSE"),
+        ("the Marquette north breakwater", "the Marquette lower harbor breakwater"), ("the north breakwater", "the lower harbor breakwater"), ("the breakwaters", "the breakwater"),
         ("Mason County Airport", "Sawyer International Airport"),
-        ("Harbor One", "Fire Department Jet Ski"), ("HARBOR ONE", "FIRE JET SKI"),
+        ("Call Harbor One", "Call the fire department"), ("Harbor One", "Marquette Fire"), ("HARBOR ONE", "FIRE JET SKI"), ("The city's boat. It stays near the harbor.", "Two firefighters on a jet ski. Near shore and by day only."), ("26-foot fire and police boat", "Fire department jet ski, 2 aboard"),
+        ("Harbor tug, here with a barge", "Fishing boat that works from the harbor"),
+        // The waves run along this breakwater and out past its end. The front may come from any side.
+        ("The lake side, the north side. They're getting pushed toward the beach.", "The lake side, the east side. They're getting carried out past the light."), ("They're coming this way a little.", "They're getting carried away from the shore."),
+        ("A line of thunderstorms is crossing", "A strong front is crossing"), ("with west winds above thirty knots and seas building past six feet", "with winds above twenty-five knots and seas building"),
+        ("The storm is on you now. West winds above thirty knots for the next several hours.", "The front has reached you. Expect strong winds and rough seas."),
     ]
     /// Speakers with another voice at Marquette, because they are other people there. The station is the player's own voice everywhere, and the aircraft is the same crew.
     static let marquetteCast: Set<Speaker> = [.rescue29, .fishingBoat, .sailboat, .county, .sector, .patrol, .harborOne, .skipper, .sinking, .witness0, .witness1, .caller, .paddler, .tug]
@@ -27,11 +32,12 @@ extension Script {
     /// Words for the screen, with the names of the coast being played.
     public static func shown(_ words: String) -> String { local(words, Coast.now.id) }
     /// Whether words use a name that Marquette got after its first recordings.
-    static func isNewAtMarquette(_ words: String) -> Bool { marquetteNames.dropFirst(4).contains { words.contains($0.1) } }
+    static func isNewAtMarquette(_ words: String) -> Bool { marquetteNames.dropFirst(3).contains { words.contains($0.1) } }
     /// Lists with other entries there, in the same order as Ludington's.
     private static let marquetteLists: [String: [String]] = [
         "launch": ["McCarty's Cove", "South Beach", "Little Presque Isle"],
-        "mark": ["the harbor", "Marquette Harbor Light"],
+        "mark": ["the harbor", "Marquette Harbor Light", "Granite Island"],
+        "airfield": ["Sawyer International Airport", "Air Station Traverse City"],
         "landing": ["the Station Marquette dock", "Presque Isle Harbor", "Big Bay harbor"],
         "view": ["the lighthouse, it's pretty far off", "the shore, but I can't get any closer", "just water, I can't see the shore"],
         // SOURCE for the lights' looks: Coast Pilot 6, chapter 13: a red square tower on a dwelling, and a white tower at the end of the breakwater.
@@ -45,8 +51,14 @@ extension Script {
         coast == .ludington ? words : marquetteNames.reduce(words) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
     static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : nil) ?? lists[name]! }
-    /// Lines that are never heard away from Ludington: the other kinds of case, the ferry and the city's boat.
+    /// Lines that are never heard away from Ludington: the overdue sailboat and the ice, the ferry, passing ships and the towing company.
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
-        coast == .ludington || (lines + closingLines).contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor")
+        if coast == .ludington { return true }
+        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam].contains(l.speaker) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
+        return !awayFrom.contains { l.id.hasPrefix($0) }
     }
+    private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
+                                   "heloSail", "heloHoldRoger", "heloHoistRoger", "heloFreed", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "tellHold", "tellHoist", "tellRelease", "divert", "liftSector"]
+    /// The lines that were recorded for Marquette before it had more than the kayak.
+    static func wasHeard(_ l: Line) -> Bool { lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor") }
 }

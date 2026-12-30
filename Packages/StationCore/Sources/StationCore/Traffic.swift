@@ -123,7 +123,7 @@ extension Game {
             return Passing(id: v.id, kind: v.kind, name: v.name, position: p.position, heading: p.heading, speedKnots: p.knots, note: p.note)
         }
     }
-    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
+    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, Tuning.smallKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
     private var helpGoal: Vec { datum ?? kayak.position }
 
     // MARK: Asking them

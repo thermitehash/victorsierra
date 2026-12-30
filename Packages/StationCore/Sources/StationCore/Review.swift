@@ -35,7 +35,7 @@ extension Game {
             g.add("Getting the boat out", m.map { ($0 < 1 ? "You launched right away." : "You launched after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s").") + ($0 > 2.5 ? " An empty kayak is reason enough to send the boat first and ask questions while the crew gets ready." : "") } ?? "You never launched the boat.", g.fade(m, 2, 20, 20), 20)
         }
         // Something there was no time for is left out.
-        let asks = ([("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)] + (state.edition == .kayak || Coast.now.id != .ludington ? [] : [("a helicopter", l.helo)])).filter { $0.1 != nil || length > 25 }
+        let asks = ([("the kayak check", l.kayakChecked), ("County", l.county), ("the broadcast", l.broadcast)] + (state.edition == .kayak ? [] : [("a helicopter", l.helo)])).filter { $0.1 != nil || length > 25 }
         if !asks.isEmpty {
             let missed = asks.filter { $0.1 == nil }.map(\.0), late = asks.filter { (minutes($0.1) ?? 0) > 8 }
             var note = missed.isEmpty ? "You used the finders, County\(asks.count > 3 ? ", the broadcast and the aircraft" : " and the broadcast") to narrow it down." : "You didn't use \(missed.joined(separator: " or ")). Each one can shrink the search area."

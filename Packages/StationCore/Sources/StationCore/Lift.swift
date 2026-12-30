@@ -12,9 +12,13 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
     case mason, traverse
     public var name: String { Script.shown(["Mason County Airport", "Traverse City"][rawValue]) }
     var spoken: String { Script.list("airfield")[rawValue] }
-    public var position: Vec { [Place.c.position(latitude: 43.9625, longitude: -86.4079), Place.airStation][rawValue] }
+    public var position: Vec { self == .traverse ? Place.airStation : Coast.now.id == .ludington ? Self.masonCounty : Self.sawyer }
+    private static let masonCounty = Place.c.position(latitude: 43.9625, longitude: -86.4079)
+    /// SOURCE: Sawyer International Airport, south of Marquette, one runway of 12,366 feet (airnav.com/airport/KSAW).
+    private static let sawyer = SeaChart.marquette.position(latitude: 46.3536, longitude: -87.3954)
     /// Five minutes to set off, as at the docks, and the drive. The airport is three quarters of a mile from the hospital. GUESSES.
-    var ambulanceMinutes: Double { [8, 11][rawValue] }
+    /// Marquette's hospital is about 20 miles from Sawyer. GUESS.
+    var ambulanceMinutes: Double { self == .mason && Coast.now.id != .ludington ? 27 : [8, 11][rawValue] }
 }
 
 extension Story {
@@ -113,8 +117,8 @@ extension Game {
     private func putLift(_ a: Asset) {
         guard let l = story.lift else { return }
         var r = [Reply(label: "\(Airfield.mason.name), \(Int(max(1, (flying(to: .mason, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift0")]
-        // The long way round is only for someone who needs the bigger hospital.
-        if l.worst > 0 { r.append(Reply(label: "Traverse City, bigger hospital. \(Int(max(1, (flying(to: .traverse, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift1")) }
+        // Marquette has the big hospital of its region itself. The long way round is only for someone who needs the bigger hospital.
+        if l.worst > 0, Coast.now.id == .ludington { r.append(Reply(label: "Traverse City, bigger hospital. \(Int(max(1, (flying(to: .traverse, from: a) / 60).rounded()))) min", line: "liftTo", effect: .story, tag: "lift1")) }
         if l.worst == 0, someoneMissing { r.append(Reply(label: "Keep them aboard and search on", line: "liftStay", effect: .story, tag: "liftStay")) }
         ask(liftCall, r); holdOpen(liftCall)
     }

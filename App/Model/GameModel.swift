@@ -690,6 +690,11 @@ final class GameModel {
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
+        if stage == "weather" { screen = .weather; return }
+        if stage == "dock" {      // the tow boat getting ready, wherever that is
+            for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }
+            return
+        }
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if g.state.prompt != nil { g.reply(0) }

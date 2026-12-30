@@ -36,7 +36,7 @@ extension Game {
         [state.patrol, state.harborOne].compactMap { $0 }.filter { $0.phase == .preparing }.map { ($0.owner, max(0, $0.until - state.clock)) }
     }
     private func isRough(_ o: Patrol.Owner) -> Bool {
-        state.weather.seasFeet(state.clock) > (o == .city ? Tuning.harborSeaLimitFeet : Tuning.boatSeaLimitFeet) || state.weather.windKnots(state.clock) > Tuning.boatWindLimitKnots
+        state.weather.seasFeet(state.clock) > (o == .city ? Tuning.harborSeaLimitFeet : Tuning.patrolSeaLimitFeet) || state.weather.windKnots(state.clock) > Tuning.stormKnots
     }
 
     func patrolAvailable(_ o: Patrol.Owner) -> (allowed: Bool, note: String) {
@@ -62,7 +62,7 @@ extension Game {
         }
         // Its own dice, so asking never changes what else happens in the case. The first case always has a crew, to meet them.
         var r = SeededRandom(seed: (state.seed ^ 0x5041_5452_4f4c) &+ UInt64(value) &* 104_729)
-        let free = r.chance(Tuning.patrolFree(month: state.weather.month, dark: state.weather.isDark(state.clock))) || state.isFirst
+        let free = r.chance(Tuning.patrolFree(month: state.weather.month, dark: state.weather.isDark(state.clock))) && !(o == .city && Coast.now.id == .marquette && state.weather.isDark(state.clock)) || state.isFirst
         if !free { state[keyPath: o.place]!.phase = .noCrew; say(o.line + "No"); return }
         if isRough(o) { state[keyPath: o.place]!.phase = .tooRough; say(o.line + "Rough"); return }
         p.phase = .preparing; p.until = state.clock + Tuning.patrolMinutes * 60; p.gallons = Tuning.patrolGallons * r.uniform(0.5, 0.85)
@@ -111,7 +111,7 @@ extension Game {
         let place = o.place
         guard var p = state[keyPath: place] else { return }
         let t = state.clock, seas = state.weather.seasFeet(t)
-        let fast = Tuning.transitKnots(seasFeet: seas), slow = Tuning.searchKnots(seasFeet: seas)
+        let fast = Tuning.smallKnots(seasFeet: seas), slow = Tuning.searchKnots(seasFeet: seas)
         switch p.phase {
         case .asked, .home, .noCrew, .tooRough: return
         case .preparing:
@@ -130,7 +130,7 @@ extension Game {
         case .transit, .searching, .returning: break
         }
         p.speedKnots = p.phase == .searching ? slow : fast
-        p.gallons -= dt / 3600 * Tuning.gallonsPerHour(p.speedKnots)
+        p.gallons -= dt / 3600 * Tuning.patrolGallonsPerHour(p.speedKnots)
         if Harbor.contains(p.position) { p.speedKnots = Harbor.speed(p.speedKnots * Unit.knot, at: p.position, goingIn: p.phase == .returning) / Unit.knot }
         var left = p.speedKnots * Unit.knot * dt; let run = left
         while left > 0 {
@@ -153,11 +153,11 @@ extension Game {
         lookFromPatrol(run, place)
         guard state[keyPath: place]!.phase != .recovering else { return }
         let way = Router.route(from: p.position, to: o.dock) ?? [o.dock]
-        let need = Router.time(from: p.position, way, speed: fast * Unit.knot) / 3600 * Tuning.gallonsPerHour(fast)
+        let need = Router.time(from: p.position, way, speed: fast * Unit.knot) / 3600 * Tuning.patrolGallonsPerHour(fast)
         let spare = p.gallons - need - Tuning.patrolGallons * Tuning.fuelReserve
         if isRough(o) || spare < 0 {
             state[keyPath: place]!.phase = .returning; state[keyPath: place]!.route = way; say(o.line + (isRough(o) ? "Rough" : "Home"))
-        } else if p.phase == .searching, p.saidLow != true, spare / Tuning.gallonsPerHour(slow) * 60 < Tuning.lowWarningMinutes {
+        } else if p.phase == .searching, p.saidLow != true, spare / Tuning.patrolGallonsPerHour(slow) * 60 < Tuning.lowWarningMinutes {
             state[keyPath: place]!.saidLow = true; say(o.line + "Low")       // at once, if they came out with less than that
         }
     }

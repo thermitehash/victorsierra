@@ -105,12 +105,13 @@ final class WeeklyEventTests: XCTestCase {
     func testEveryWeekHasAFairCase() {
         XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(week: 0).name) }, "events are not at a base you can play")
         let start = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)))
-        XCTAssertEqual(Set((start..<start + 364).map { "\(((($0 % 52) + 52) % 52)) \(WeeklyEvent.on(week: $0).pick)" }).count, 364)
+        let all = (start..<start + 364).map { WeeklyEvent.on(week: $0) }; XCTAssertEqual(Set(all.prefix(4).map(\.kind)).count, 4)
+        for k in WeeklyEvent.kinds { XCTAssertGreaterThan(Set(all.filter { $0.kind == k }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }).count, 80, "\(k)") }
         DispatchQueue.concurrentPerform(iterations: 364) { i in
-            let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.date, g = e.game()
+            let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.record, g = e.game()
             let real = DateComponents(calendar: Calendar(identifier: .gregorian), year: d.year, month: d.month, day: d.day); XCTAssertTrue(real.isValidDate, "\(d)")
             XCTAssertTrue((5...10).contains(x.month)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...24).contains(x.waterC))
-            XCTAssertEqual(g.state.weather, x); XCTAssertEqual(g.state.coast, .marquette); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
+            XCTAssertEqual(g.state.weather, x); XCTAssertEqual(g.state.coast, .marquette); XCTAssertEqual(g.state.kind ?? .kayak, e.kind); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
             XCTAssertLessThan(x.windKnots(g.clock), Tuning.boatWindLimitKnots, "the boat can go, week \(e.week)")
         }
     }

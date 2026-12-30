@@ -68,9 +68,9 @@ jobs:
             xcrun simctl io "$SIM" screenshot "shots/year-$r.png"
           done
           # The chart close in and far out, in calm and rough water, by day and night.
-          for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25" "search 0.17" "search 0.35" "rough 1.9" "rough 3" "rough 0.8" "bearings 0 -radioaway" "phone 0 -radioaway" "roughnight 1 -radioaway" "case-disabled-tow 1.25" "case-disabled-tow 4" "case-sinking-out 1.25" "case-sinking-out 0.12 -radioaway" "case-sinking-out 5" "case-overdue-out 0.12 -radioaway" "case-overdue-out 0.05 -rings" "case-overdue-air 1.25" "case-sinking-air 4" "case-breakwater-with 5" "case-ice-out 1.25" "outbound 5" "homebound 5" "clocks 1.25" "aboard 5" "shipcall 1.25"; do set -- $s
-            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $1 -zoom $2 $3; sleep 14
-            xcrun simctl io "$SIM" screenshot "shots/$1-$2$3.png"
+          for s in "search 1.25" "search 0.7" "search 0.52" "night 1.25" "rough 1.25" "roughnight 1.25" "search 0.17" "search 0.35" "rough 1.9" "rough 3" "rough 0.8" "bearings 0 -radioaway" "phone 0 -radioaway" "roughnight 1 -radioaway" "case-disabled-tow 1.25" "case-disabled-tow 4" "case-sinking-out 1.25" "case-sinking-out 0.12 -radioaway" "case-sinking-out 5" "case-overdue-out 0.12 -radioaway" "case-overdue-out 0.05 -rings" "case-overdue-air 1.25" "case-sinking-air 4" "case-breakwater-with 5" "case-ice-out 1.25" "outbound 5" "homebound 5" "clocks 1.25" "aboard 5" "shipcall 1.25" "case-disabled-weather 1.25" "case-ice-weather 1.25" "case-disabled-dock 1.25 -place 43.2273,-86.3465" "case-disabled-dock 0.3 -place 43.5,-86.6" "case-disabled-out 0.12 -radioaway" "open 0.2 -place 44.95,-85.9" "open 0.2 -place 43.6,-87.8" "open 0.1 -place 42.75,-86.6"; do set -- $s
+            xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $1 -zoom $2 $3 $4; sleep 14
+            xcrun simctl io "$SIM" screenshot "shots/$1-$2$3$4.png"
           done
       # Small copies go in the log too, so the screens can be checked from machines that can't download artifacts.
       - name: Small copies of the screenshots
