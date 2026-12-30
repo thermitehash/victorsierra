@@ -173,3 +173,10 @@ Heather, December 28, 2026, after asking what the red shape at the harbor was: t
 
 - Losing a crew member, the inquiry, named crew and fatigue. They belong to phase 3.
 - Helicopters and more kinds of calls. Also phase 3.
+
+## Morse and older radio, for events set in the past
+
+- Heather: "Be able to programmatically generate Morse code. For distress calls." `Morse.swift` turns any text into Morse in the app, so a new message needs no recording. `OldRadio.swift` makes the sound, for Morse and for voices on AM.
+- Nothing in the game uses either yet. An event chooses them.
+- On the Great Lakes, Morse fits events from about 1910 to 1939. After that ships used voice. For November 1975 use the game's present FM sound on channel 16, or AM on 2182 kHz.
+- To hear any text: `simcase morse "<SOS> DE WXYZ" out.wav tone 750 15 0.8`. Letters inside < > run together as one sign.
