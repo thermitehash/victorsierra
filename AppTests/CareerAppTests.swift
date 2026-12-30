@@ -183,4 +183,13 @@ final class CareerAppTests: XCTestCase {
         // While the event itself is being played.
         m.playEvent(m.thisWeek); _ = m.center.follow(link: GameCenter.activity); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.status(of: m.thisWeek), .playing)
     }
+    func testTheBoardsComeFromTheRecord() {
+        let s = store(), m = GameModel(store: s, arguments: []); XCTAssertTrue(m.standings.isEmpty)
+        for i in 1...6 { m.newCase(); if i % 2 == 0 { m.perform(.launch) }; finish(m); XCTAssertEqual(m.career.records.last?.sent, i % 2 == 0 ? 1 : 0) }
+        let again = GameModel(store: s, arguments: []), total = m.career.records.map(\.score).reduce(0, +)
+        XCTAssertEqual(again.standings, m.standings); XCTAssertEqual(m.standings[GameCenter.bestYear], total); XCTAssertEqual(m.standings[GameCenter.career], (m.service.rank.rawValue + 1) * 100_000 + total)
+        XCTAssertLessThanOrEqual(m.standings[GameCenter.madeItCount]!, total)
+        // A test play of the event is not on any board.
+        let before = m.standings; m.playEvent(m.thisWeek, isTest: true); finish(m); XCTAssertEqual(m.standings, before)
+    }
 }

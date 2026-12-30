@@ -7,6 +7,10 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     /// Must be made in App Store Connect with the same name, as a board that starts over every Monday at 08:00 UTC.
     /// Leave the score range empty there. A wrong range drops scores without a word.
     static let board = "com.thermitehash.victorsierra.weekly"
+    /// The boards for the whole game, which never start over. `Standings` says what each counts. Made in App Store Connect with the same names.
+    static let career = "com.thermitehash.victorsierra.career", bestYear = "com.thermitehash.victorsierra.bestyear", madeItCount = "com.thermitehash.victorsierra.efficiency"
+    /// Each year of events needs a board of its own, made before the year starts. A year without one is not sent.
+    static let seasons = [2027: "com.thermitehash.victorsierra.events2027"]
     /// The link to this week's event, and friends playing it against each other. Both need iOS 26, and older iPhones do without.
     /// Must be made in App Store Connect with the same names. Tied to the weekly board, and the challenge not repeatable, so it is one try there too.
     /// SOURCE: Apple, "Creating activities for your game" and "Choosing a leaderboard for your challenges".
@@ -20,7 +24,7 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     @ObservationIgnored private var signIn: UIViewController?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var isSending = false
-    @ObservationIgnored private var isWanted = false
+    @ObservationIgnored private var isWanted = false, wantsAll = false
     /// The LinkListener, kept here for as long as the game runs. A plain NSObject because iOS 17 doesn't know its type.
     @ObservationIgnored private var links: NSObject?
 
@@ -30,7 +34,7 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
             Task { @MainActor in
                 guard let self else { return }
                 self.signIn = page; self.isSignedIn = GKLocalPlayer.local.isAuthenticated
-                if self.isSignedIn { GKAccessPoint.shared.isActive = false; self.listen(); whenReady(); if self.isWanted { self.isWanted = false; self.show() } }
+                if self.isSignedIn { GKAccessPoint.shared.isActive = false; self.listen(); whenReady(); if self.isWanted { self.isWanted = false; self.show(all: self.wantsAll) } }
             }
         }
     }
@@ -51,11 +55,12 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
         guard id == Self.activity else { return false }
         openEvent(); return true
     }
-    /// Opens the board, or the sign-in page first. False when Game Center is turned off for this app or phone.
+    /// Opens the weekly board or the list of all of them, or the sign-in page first. False when Game Center is turned off for this app or phone.
     @discardableResult
-    func show() -> Bool {
+    func show(all: Bool = false) -> Bool {
         guard let top = Self.top else { return false }
-        if isSignedIn { let v = GKGameCenterViewController(leaderboardID: Self.board, playerScope: .global, timeScope: .allTime); v.gameCenterDelegate = self; top.present(v, animated: true); return true }
+        wantsAll = all
+        if isSignedIn { let v = all ? GKGameCenterViewController(state: .leaderboards) : GKGameCenterViewController(leaderboardID: Self.board, playerScope: .global, timeScope: .allTime); v.gameCenterDelegate = self; top.present(v, animated: true); return true }
         guard let signIn else { return false }
         isWanted = true; top.present(signIn, animated: true); return true
     }
@@ -65,6 +70,17 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
         Task { @MainActor in
             defer { isSending = false }
             do { try await GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [Self.board]); sent() } catch { print("Could not send the weekly score: \(error.localizedDescription)") }
+        }
+    }
+    /// What each board was last sent since the game was opened. Game Center keeps the best, so sending one again does no harm.
+    @ObservationIgnored private var standings: [String: Int] = [:]
+    func send(standings new: [String: Int]) {
+        guard isSignedIn else { return }
+        for (id, n) in new where standings[id] != n {
+            standings[id] = n
+            Task { @MainActor in
+                do { try await GKLeaderboard.submitScore(n, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [id]) } catch { standings[id] = nil; print("Could not send to \(id): \(error.localizedDescription)") }
+            }
         }
     }
     nonisolated func gameCenterViewControllerDidFinish(_ v: GKGameCenterViewController) { Task { @MainActor in v.dismiss(animated: true) } }

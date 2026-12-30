@@ -44,7 +44,7 @@ extension GameModel {
             var s = service; let letter = s.add(Marks(r, at: s.posting)); career.service = s
             if let letter { career.unread = letter.atCase }
             let record = CaseRecord(game: g, review: r)
-            career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase()
+            career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase(); sendScores()
         case .event(let week, let isScored):
             if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
@@ -93,8 +93,17 @@ extension GameModel {
     func move(to p: Posting) { var s = service; s.move(to: p); career.service = s; store.save(career); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
 
+    /// Where the player stands on the boards for the whole game. Only what has a value yet.
+    var standings: [String: Int] {
+        let r = career.records; var all: [String: Int] = [:]
+        all[GameCenter.career] = Standings.career(rank: service.rank, scores: r.map(\.score)); all[GameCenter.bestYear] = Standings.bestYear(r.map(\.score))
+        all[GameCenter.madeItCount] = Standings.bestYear(r.map { c in c.sent.map { Standings.lean(score: c.score, sent: $0) } })
+        for (y, id) in GameCenter.seasons { all[id] = eventLog.season(y) }
+        return all
+    }
     /// Sends the week's score, if the leaderboard doesn't have it yet.
     func sendScores() {
+        center.send(standings: standings)
         let now = WeeklyEvent.week(day: WeeklyEvent.day(Date()))
         guard let score = eventLog.unsent(now: now) else { return }
         center.send(score) { [weak self] in

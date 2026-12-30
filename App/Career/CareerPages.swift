@@ -211,7 +211,7 @@ extension GameModel {
         func back(_ to: Screen) -> CareerKey { CareerKey(id: "back", title: "BACK") { self.screen = to } }
         switch p {
         case .map: return [back(.home)]
-        case .service: return [back(.career(.map))]
+        case .service: return [back(.career(.map)), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
         case .letter: return [CareerKey(id: "go", title: "DONE", main: true) { self.screen = .career(.map) }]
         case .posting(let id):
             let x = Posting.byID(id)
@@ -231,5 +231,5 @@ extension GameModel {
                 + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.playEvent(self.thisWeek) }] : [])
         }
     }
-    func showScores() { if !center.show() { needsGameCenter = true } }
+    func showScores(all: Bool = false) { if !center.show(all: all) { needsGameCenter = true } }
 }

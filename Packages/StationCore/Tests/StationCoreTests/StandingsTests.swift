@@ -1,0 +1,27 @@
+import XCTest
+@testable import StationCore
+
+final class StandingsTests: XCTestCase {
+    func testWhatTheBoardsCount() {
+        XCTAssertNil(Standings.career(rank: .ensign, scores: [])); XCTAssertEqual(Standings.career(rank: .juniorLieutenant, scores: [90, 80]), 200_170)
+        XCTAssertGreaterThan(Standings.career(rank: .juniorLieutenant, scores: [1])!, Standings.career(rank: .ensign, scores: Array(repeating: 100, count: 5000))!, "rank comes first")
+        XCTAssertNil(Standings.bestYear([90, 90, 90, 90, 90])); XCTAssertEqual(Standings.bestYear([10, 90, 90, 90, 90, 90, 90, 20]), 540)
+        XCTAssertNil(Standings.bestYear([90, 90, 90, nil, 90, 90, 90]), "an older case with no count breaks the row"); XCTAssertEqual(Standings.lean(score: 97, sent: 4), 89); XCTAssertEqual(Standings.lean(score: 3, sent: 4), 0)
+    }
+    func testASeasonCountsTheOnePlayInTime() {
+        let w = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_799_100_000))); XCTAssertEqual(EventLog.year(ofWeek: w), 2027); XCTAssertEqual(EventLog.year(ofWeek: w - 1), 2026)
+        var e = EventLog(); XCTAssertNil(e.season(2027))
+        for (k, now) in [(w - 1, w - 1), (w, w), (w + 1, w + 1), (w + 2, w + 3)] { _ = e.start(k, now: k); e.finish(k, score: 80, now: now) }
+        XCTAssertEqual(e.season(2027), 160); XCTAssertEqual(e.season(2026), 80); XCTAssertNil(e.season(2028))
+    }
+    /// Rule 14: holding back help must never pay. Sound play, which keeps the aircraft informed, then the same case without one thing the review looks for.
+    func testHoldingBackHelpNeverPays() {
+        let needed: [(CaseKind, [Order])] = [(.kayak, [.launch]), (.kayak, [.helicopter]), (.breakwater, [.launch]), (.breakwater, [.patrol, .harborOne]), (.breakwater, [.deputies]), (.sinking, [.launch]), (.sinking, [.helicopter]), (.ice, [.helicopter]), (.ice, [.airboat]), (.ice, [.iceTeam])]
+        func play(_ k: CaseKind, without: [Order]) -> Double {
+            let all = (1...12).map { i in let g = Game(seed: UInt64(i), edition: .phone, kind: k); let r = AutoPlay.run(g, without: without) { $0.perform(.updateHelo) }; return Standings.lean(score: r.score, sent: g.assetsSent) }
+            return Double(all.reduce(0, +)) / Double(all.count)
+        }
+        var sound: [CaseKind: Double] = [:]
+        for (k, o) in needed { let s = sound[k] ?? play(k, without: []); sound[k] = s; XCTAssertGreaterThan(s, play(k, without: o), "\(k) without \(o)") }
+    }
+}
