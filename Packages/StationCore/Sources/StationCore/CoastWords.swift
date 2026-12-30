@@ -54,7 +54,7 @@ extension Script {
     /// Lines that are never heard away from Ludington: the overdue sailboat and the ice, the ferry, passing ships and the towing company.
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
         if coast == .ludington { return true }
-        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam].contains(l.speaker) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
+        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }
     private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",

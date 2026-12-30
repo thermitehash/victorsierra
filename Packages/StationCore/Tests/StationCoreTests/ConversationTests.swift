@@ -63,7 +63,7 @@ final class ConversationTests: XCTestCase {
     }
     /// Whoever is asked says something right away, even when finding out takes half an hour (County, overdue sailboat, build 10).
     func testEveryRequestIsAcknowledged() {
-        let from: [Order: Set<Speaker>] = [.county: [.county], .phoneCompany: [.county], .harborOffice: [.harborOffice], .helicopter: [.sector], .deputies: [.county], .airboat: [.county], .iceTeam: [.iceTeam], .ambulances: [.county], .patrol: [.patrol], .harborOne: [.harborOne], .launch: [.rescue29], .towboat: [.towboat], .sheriffTow: [.patrol, .county], .updateHelo: [.helo], .locate: [.sector]]
+        let from: [Order: Set<Speaker>] = [.county: [.county], .phoneCompany: [.county], .harborOffice: [.harborOffice], .helicopter: [.sector], .deputies: [.county], .airboat: [.county], .iceTeam: [.iceTeam], .ambulances: [.county], .patrol: [.patrol], .harborOne: [.harborOne], .launch: [.rescue29], .towboat: [.towboat], .sheriffTow: [.patrol, .county], .updateHelo: [.helo], .locate: [.sector], .surgeon: [.sector], .manifest: [.county], .lookout: [.county], .fireBoat: [.harborOne], .replay: [.sector], .retrace: [.mate], .meet: [.tugMaster]]
         for k in CaseKind.allCases { for seed in 0..<4 as Range<UInt64> { for order in [1, -1] {
             let g = Game(seed: seed, edition: .phone, kind: k)
             for _ in 0..<60 where !g.isClosed {

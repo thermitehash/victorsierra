@@ -393,13 +393,16 @@ struct Plot {
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
-        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat], isKayak = (g.state.kind ?? .kayak) == .kayak
+        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
         for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
         if let f = g.ferry { ferry(&c, s, f, sym) }
+        for a in assets where a.kind == .searchShip { passing(&c, s, Passing(id: -2, kind: .freighter, name: a.name, position: model.position(of: a), heading: a.heading, speedKnots: a.speedKnots, note: ""), sym) }
+        if let t = g.tugOnChart { passing(&c, s, t, sym) }
+        if let w = g.smoke { smoke(&c, at: empty, toward: w, time: time) }
         if let t = g.tow { tow(&c, s, t, sym, g, time) }        // under the boat that tows it
         if sym < 1 {
             c.drawLayer { l in
@@ -497,6 +500,15 @@ struct Plot {
         if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: p.at, heading: p.faces, vector: 0) } }
     }
     /// A crew on foot: a plain letter in a box, like the vehicles.
+    /// Smoke from a burning boat, blowing downwind. It is seen for miles, so it shows at every zoom.
+    private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
+        let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3
+        for i in 0..<7 {
+            let k = Double(i) + drift, r = 3 + 2.4 * k, d = 7 * k, side = 2 * sin(k * 1.7)
+            let p = CGPoint(x: q.x + d * sin(a) + side * cos(a), y: q.y - d * cos(a) + side * sin(a))
+            c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(Color(white: 0.25).opacity(0.42 * (1 - k / 7))))
+        }
+    }
     private func onFoot(_ c: inout GraphicsContext, at q: CGPoint) {
         let b = Path(roundedRect: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16), cornerRadius: 3)
         c.fill(b, with: .color(Ink.blue)); c.stroke(b, with: .color(Ink.paper), lineWidth: 1.2); c.draw(Text("T").font(.plot(12, bold: true)).foregroundColor(Ink.paper), at: q)

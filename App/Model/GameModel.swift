@@ -349,7 +349,7 @@ final class GameModel {
     /// The places to fit on the screen, and the least distance to show across it.
     func places(_ f: Focus) -> (points: [Vec], least: Double)? {
         guard let g = game else { return nil }
-        let boat = g.state.boat, near = g.state.kind == .breakwater
+        let boat = g.state.boat, near = g.state.kind?.isClose == true
         // An overdue boat's last known place is across the lake, off this chart. Until it is seen, look at where it could be.
         let kayak = SeaChart.now.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
         switch f {
@@ -465,8 +465,8 @@ final class GameModel {
     var reach: Reach {
         let nm = Unit.nm
         switch game?.state.kind ?? .kayak {
-        case .breakwater: return Reach(radius: 0.2 * nm, step: 0.05 * nm, lane: 0.05 * nm, laneStep: 0.01 * nm, leastLane: 0.02 * nm, least: 0.1 * nm, long: 2 * nm, wide: nm)
-        case .overdue: return Reach(radius: 2 * nm, step: 0.5 * nm, lane: 2 * nm, laneStep: 0.25 * nm, leastLane: 0.25 * nm, least: 0.5 * nm, long: 25 * nm, wide: 15 * nm)
+        case .breakwater, .pier: return Reach(radius: 0.2 * nm, step: 0.05 * nm, lane: 0.05 * nm, laneStep: 0.01 * nm, leastLane: 0.02 * nm, least: 0.1 * nm, long: 2 * nm, wide: nm)
+        case .overdue, .overboard, .hoax: return Reach(radius: 2 * nm, step: 0.5 * nm, lane: 2 * nm, laneStep: 0.25 * nm, leastLane: 0.25 * nm, least: 0.5 * nm, long: 25 * nm, wide: 15 * nm)
         default: return Reach(radius: nm, step: 0.25 * nm, lane: 0.3 * nm, laneStep: 0.05 * nm, leastLane: 0.1 * nm, least: 0.25 * nm, long: 8 * nm, wide: 6 * nm)
         }
     }
@@ -701,7 +701,7 @@ final class GameModel {
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if g.state.prompt != nil { g.reply(0) }
-                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
+                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
                     if o != .helicopter || kind != .disabled && (kind != .overdue || g.clock > g.state.opened + 1500) { g.perform(o) }
                 }
                 if stage != "plan", g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }

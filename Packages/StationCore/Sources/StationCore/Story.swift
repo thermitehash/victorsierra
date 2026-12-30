@@ -52,12 +52,15 @@ struct Story: Codable, Equatable {
     // Ice fishermen
     var breaks = 0.0, off = 0, isTogether = false, inWater: Double?, lost = 0, staged: Double?
 
+    /// The six newest kinds. Added in build 14, so optional.
+    var more: More?
+
     var remaining: Int { people - off - lost }
 }
 
 /// A helper the station asks for but does not steer: a helicopter, a tow, the county's airboat, an ice team.
 public struct Asset: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam }
+    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip }
     public enum Phase: String, Codable, Sendable { case getting, coming, searching, working, leaving, waiting, gone }
     public let kind: Kind
     public internal(set) var phase = Phase.getting, position: Vec, heading = 270.0, speedKnots = 0.0
@@ -66,7 +69,7 @@ public struct Asset: Codable, Equatable, Sendable {
     /// Something to draw on the chart.
     public var isOut: Bool { ![.getting, .gone].contains(phase) }
     public var name: String {
-        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM" }
+        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN" }
     }
 }
 
@@ -103,10 +106,10 @@ extension Tuning {
 }
 
 extension Story {
-    private static var c: SeaChart { SeaChart.now }
-    private static var isHome: Bool { Coast.now.id == .ludington }
+    static var c: SeaChart { SeaChart.now }
+    static var isHome: Bool { Coast.now.id == .ludington }
     /// Metres to the shore from a place on the lake.
-    private static func toShore(_ p: Vec) -> Double { isHome ? c.shoreX(p.y) - p.x : c.toLand(p) }
+    static func toShore(_ p: Vec) -> Double { isHome ? c.shoreX(p.y) - p.x : c.toLand(p) }
     static let manitowoc = Place.c.position(latitude: 44.0915, longitude: -87.6350)
 
     /// Draws cases until a believable one appears. With a weekly event's recorded weather only the hour, the place and the people are drawn.
@@ -119,24 +122,25 @@ extension Story {
             case .sinking: made = sinking(&r, weather)
             case .overdue: made = overdue(&r)
             case .ice: made = ice(&r)
+            case .tug, .pier, .floatie, .fire, .hoax, .overboard: made = newer(kind, &r)
             case .kayak: preconditionFailure("The kayak has its own start")
             }
             if let m = made { return m }
         }
     }
     /// Two days of wind that follows `speed` and `from`, given by the hour.
-    private static func weather(_ r: inout SeededRandom, month: Int, visibility: Double, _ speed: (Double) -> Double, from: (Double) -> Double) -> Weather {
+    static func weather(_ r: inout SeededRandom, month: Int, visibility: Double, _ speed: (Double) -> Double, from: (Double) -> Double) -> Weather {
         let c = Tuning.climate[month - 1]; var s: [Double] = [], f: [Double] = []
         for h in 0...48 { s.append(max(speed(Double(h)) + r.gaussian(0, 0.6), 1)); f.append(normalizedDegrees(from(Double(h)) + r.gaussian(0, 4))) }
         return Weather(month: month, day: Int(r.uniform(1, 28.99)), speedKnots: s, fromDegrees: f, waterC: min(max(r.gaussian(c.mean, c.sd), c.low), c.high), visibilityNM: visibility)
     }
-    private static func truth(_ target: Target, at p: Vec, _ r: inout SeededRandom, opened: Double, since: Double, reported: Vec, jacket: Bool = true, current: Double = 1) -> Truth {
+    static func truth(_ target: Target, at p: Vec, _ r: inout SeededRandom, opened: Double, since: Double, reported: Vec, jacket: Bool = true, current: Double = 1) -> Truth {
         let v = Vec(r.gaussian(0, Tuning.currentResidual), r.gaussian(0, Tuning.currentResidual)) * current
         let d = Drifter(target == .person && jacket ? .personInJacket : target.leeway, current: v, &r), raft = Drifter(.raft, current: v, &r)
         return Truth(fate: .inWater, launchSite: 0, launchTime: opened, separated: since, separation: p, kayakFound: opened, kayakPosition: reported, seenPoint: p, seenTime: opened,
                      person: d, lifeJacket: jacket, clothing: .street, hasRadio: false, exhaustion: 1e9, death: 1e9, position: p, ashoreAt: nil, kayak: raft, phoneUntil: nil)
     }
-    private static func minute(_ t: Double) -> Double { (t / 60).rounded() * 60 }
+    static func minute(_ t: Double) -> Double { (t / 60).rounded() * 60 }
 
     private static func disabled(_ r: inout SeededRandom, _ given: Weather?) -> (Weather, Truth, Story, Double)? {
         let open = minute(r.uniform(12, 16) * 3600), storm = open / 3600 + r.uniform(1.4, 4.6), base = r.uniform(7, 12), peak = r.uniform(31, 36)
@@ -251,6 +255,7 @@ extension Belief {
         func add(_ p: Vec, _ d: Drifter, _ t: Double, _ weight: Double = 1) { if chart.isWater(p) { starts.append(Guess(position: p, drifter: d, weight: weight, ashore: false, separated: t)) } }
         let jacket = s.evidence.compactMap { if case .wearsLifeJacket(let j) = $0 { j } else { nil } }.last
         switch s.kind ?? .kayak {
+        case .tug, .pier, .floatie, .fire, .hoax, .overboard: starts = newer(s, story, &r)
         case .disabled, .ice, .kayak:
             let k = story.known.last!
             for _ in 0..<n { var d = Drifter(sought.leeway, current: current(s.kind == .ice ? 0.4 : 1), &r); if story.holds { d.isStill = true }; add(around(k), d, k.time) }

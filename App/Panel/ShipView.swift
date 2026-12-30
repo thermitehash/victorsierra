@@ -47,9 +47,9 @@ struct ShipView: View {
     private var isKayak: Bool { (model.game?.state.kind ?? .kayak) == .kayak }
     /// There is art for boats and for the kayak. A helicopter, a crew on foot or an ice floe goes without rather than show the wrong thing.
     private func hasPicture(_ s: Ship) -> Bool {
-        if [.iceTeam, .airboat, .tug, .ferry].contains(s) { return false }
+        if [.iceTeam, .airboat, .tug, .ferry, .searchShip].contains(s) { return false }
         if case .passing(let i) = s { return model.game?.passing.first { $0.id == i }?.kind == .charter }
-        return s != .kayak || isKayak || [.disabled, .sinking].contains(model.game?.state.kind)
+        return s != .kayak || isKayak || [.disabled, .sinking, .fire].contains(model.game?.state.kind)
     }
     @ViewBuilder private func picture(_ s: Ship) -> some View {
         (s == .helicopter ? Art.cardAircraft : s == .kayak && isKayak ? Art.cardKayak : Art.cardBoat).resizable().scaledToFit().padding(4).saturation(s == .ours || s == .helicopter || s == .kayak && isKayak ? 1 : 0)

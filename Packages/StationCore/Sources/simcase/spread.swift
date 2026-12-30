@@ -17,6 +17,12 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
     case .breakwater: [.launch, .deputies, .callBack, .harborOne, .patrol, .broadcast]
     case .sinking: [.launch, .helicopter, .broadcast]
     case .overdue: [.harborOffice, .county, .phoneCompany, .broadcast, .helicopter, .launch, .callBack]
+    case .tug: [.callBack, .surgeon, .helicopter, .forecast, .meet, .ambulances]
+    case .pier: [.launch, .callBack, .broadcast, .deputies, .manifest]
+    case .floatie: [.launch, .callBack, .helicopter, .lookout, .patrol, .harborOne, .broadcast]
+    case .fire: [.callBack, .broadcast, .launch, .fireBoat, .ambulances]
+    case .hoax: [.launch, .replay, .broadcast, .county, .deputies, .helicopter]
+    case .overboard: [.callBack, .retrace, .launch, .helicopter, .broadcast]
     default: [.helicopter, .callBack, .iceTeam, .airboat, .ambulances]
     }
     let useful = first + [.updateHelo]

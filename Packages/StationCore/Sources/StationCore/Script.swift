@@ -4,6 +4,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
     case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
+    // Added in build 14
+    case tugMaster, passenger, parent, burning, goodBoat, unknown, mate
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -35,10 +37,17 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .ferry: "WOLVERINE"
         case .charter: "LUCKY COHO"
         case .windrose: "WINDROSE"
+        case .tugMaster: "DOROTHY KANE"
+        case .passenger: "911 CALLER"
+        case .parent: "CALLER ON THE BEACH"
+        case .burning: "STARDUST"
+        case .goodBoat: "BLUE HERON"
+        case .unknown: "UNKNOWN CALLER"
+        case .mate: "THOMAS HARLAN"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
-    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice].contains(self) }
+    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice, .passenger, .parent].contains(self) }
     public var isSilent: Bool { self == .console }
 }
 
@@ -57,7 +66,7 @@ public struct Piece: Codable, Equatable, Hashable, Sendable {
 
 public enum Script {
     // Word lists. Every entry is recorded for every speaker that uses the list.
-    public static let lists = baseLists.merging(storyLists) { a, _ in a }
+    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }
     private static let baseLists: [String: [String]] = [
         "count": (1...20).map(String.init),
         "seas": ["under 2 feet"] + (2...12).map { "\($0) feet" },
@@ -249,7 +258,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 
@@ -339,7 +348,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = []
+    static let unrecorded: [Line] = newerLines
     static let marquetteIsRecorded = false
     public static let awaitingVoice: Set<String> = {
         let new = Set(unrecorded.map(\.id)), done = all.filter { !new.contains($0.id) }
