@@ -117,6 +117,7 @@ def soundings(gap=36, z0=.15, z1=3.3, kept=()):
         for q in done: box.setdefault((int(q[0] / d), int(q[1] / d)), []).append(q)
         for q in left:
             a, b = int(q[0] / d), int(q[1] / d)
+            if any(math.hypot(q[0] - k[0], q[1] - k[1]) < gap / k[4] for k in wait if abs(q[1] - k[1]) < d and abs(q[0] - k[0]) < d): continue        # an older depth that comes out later has this place
             if q[4] > z or any(math.hypot(q[0] - n[0], q[1] - n[1]) < d for k in range(a - 1, a + 2) for l in range(b - 1, b + 2) for n in box.get((k, l), ())): rest.append(q); continue
             n = q[:4] + (z,); done.append(n); box.setdefault((a, b), []).append(n)
         left = rest; z *= 1.05
