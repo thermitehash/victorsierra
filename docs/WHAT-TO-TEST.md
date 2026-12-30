@@ -163,3 +163,21 @@ Things to tell me:
 
 - Does your music or podcast app go on by itself after every call? Which app is it?
 - Is the pause before it comes back too short or too long?
+
+## Build 11
+
+1. Play music, then start a case. The music should pause for a voice and come back by itself. Only a real phone can show this.
+2. Press FAST. Calls should slow the case to real time, then your speed comes back.
+3. Launch 29500 and listen for the station alarm before the order. Does it sound like the real one?
+4. Watch 29500 leave from its own dock and come back to it, and the Wolverine turn on its anchor.
+5. Tow a boat and zoom in on it.
+6. When the helicopter finds someone, choose between its swimmer and waiting for your boat, then where it lands.
+7. Read the end of a review. Is every boat accounted for, and is the score fair?
+
+Things to tell me:
+
+- Do the words now light up as they are said?
+- Is the station's voice right on the telephone, and right on the radio?
+- Which radio words need explaining?
+- Does the phone get warm?
+

@@ -147,6 +147,19 @@ Heather, December 29, 2026: "All five suit ludington. Build all and sort by diff
 - Heather: "Support background audio. Pause it for voices and then auto resume it. Have a way to play reading only." Music or a podcast plays on during the game. It pauses when a voice starts and goes on about a second and a half after the last call, so that calls close together don't switch it on and off. The static between calls never pauses it. Whether the other app really goes on is up to that app.
 - SETTINGS has Voices. Off means no radio sound at all, and other audio is never touched.
 
+## Build 11: the rest
+
+- **Radio wording.** Every call was checked against published manuals. 29500 is "five zero zero" once in contact, the aircraft is "Rescue six zero three three", an expanding square is "Sierra Sierra", "stand by" became "wait, out", and calls end without chat. On the telephone nobody says "over". Life jackets are recommended in the words of the Search and Rescue Mission Coordination manual.
+- **Not confirmed in any manual, kept for now:** "unable", "broken and weak", the spoken name for a parallel track, whether a crew's bearing is true or relative, and the words of the station's loudspeaker.
+- **Docks.** Boats start and end at their own docks, at 7 knots going in. 12 knots going out on a case is a guess.
+- **The ferry** is on the chart all year, at its Ludington dock or in Manitowoc, and drops its starboard anchor to turn before it backs in.
+- **Tow.** The towed boat is drawn on its line behind the tower at every zoom. The line is longer than life so the two don't overlap. Its real length of 60 meters and the towing speeds are guesses.
+- **Alarms.** The station's alarm sounds before the order to launch, and the air station's as Sector says the aircraft is launching. Hearing the second one is for the game. Both sounds are made from scratch by `tools/sound/alarms.py`. See the notes there for which is measured.
+- **Speed.** Calls play in real time, then the player's own speed comes back. It stays at real time while a question that matters is open, unless the player presses FAST again.
+- **Scores.** Points follow how soon and how well each decision was made. Parts of a case that never came up don't count, and what is left scales to 100. Sending the suggested plan unchanged earns 85% of that item. The cut-offs are guesses, set by measuring five levels of play with `simcase spread`.
+- **A call never ends another call.** It waits its turn and is named under WAITING.
+- **Moved to build 12:** tapping a radio term to learn it, and Ludington's second boat.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."
