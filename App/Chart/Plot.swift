@@ -99,18 +99,35 @@ struct Plot {
         c.fill(Path(b), with: .color(Ink.paper.opacity(0.85))); c.stroke(Path(b), with: .color(Ink.black), lineWidth: 1.2)
         c.fill(Path(ellipseIn: CGRect(x: q.x - 1.4, y: q.y - 1.4, width: 2.8, height: 2.8)), with: .color(Ink.black))
     }
-    private func likelyArea(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ m: ProbabilityMap) {
-        var outer = Path(), inner = Path()
-        for l in m.area90 { outer.addPath(path(l, s, closed: true)) }
-        for l in m.area50 { inner.addPath(path(l, s, closed: true)) }
-        let even = FillStyle(eoFill: true)
-        // Nobody adrift is on land, so the shading stops at the shore.
+    /// The lake beside Ludington, where the shore runs north and south.
+    private func west(_ s: CGSize) -> Path {
         var lake = Path(), y: CGFloat = 0; lake.move(to: CGPoint(x: -10, y: -10))
         while y <= s.height + 6 {
             let north: Double = view.position(CGPoint(x: 0, y: y), s).y, edge: Double = SeaChart.now.shore(beside: north)
             lake.addLine(to: CGPoint(x: view.point(Vec(edge, north), s).x, y: y)); y += 3
         }
         lake.addLine(to: CGPoint(x: -10, y: s.height + 10)); lake.closeSubpath()
+        return lake
+    }
+    /// The water in the window, in strips, for a shore that bends.
+    private func water(_ s: CGSize) -> Path {
+        var p = Path(); let step: CGFloat = 3, c = SeaChart.now
+        for y in stride(from: CGFloat(0), to: s.height + step, by: step) {
+            var from: CGFloat?
+            for x in stride(from: CGFloat(0), through: s.width + step, by: step) {
+                let wet = x <= s.width && c.isWater(view.position(CGPoint(x: x, y: y + step / 2), s))
+                if wet { from = from ?? x } else if let f = from { p.addRect(CGRect(x: f, y: y, width: x - f, height: step)); from = nil }
+            }
+        }
+        return p
+    }
+    private func likelyArea(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ m: ProbabilityMap) {
+        var outer = Path(), inner = Path()
+        for l in m.area90 { outer.addPath(path(l, s, closed: true)) }
+        for l in m.area50 { inner.addPath(path(l, s, closed: true)) }
+        let even = FillStyle(eoFill: true)
+        // Nobody adrift is on land, so the shading stops at the shore.
+        let lake = Coast.now.id == .ludington ? west(s) : water(s)
         c.drawLayer { w in
         w.clip(to: lake)
         w.drawLayer { h in
@@ -330,7 +347,7 @@ struct Plot {
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
-    private var stationSpot: Vec { Place.station + Vec(1100, 60) }
+    private var stationSpot: Vec { Place.station + (Coast.now.id == .ludington ? Vec(1100, 60) : Vec(-900, 500)) }       // inland, clear of the town's name
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
         // Far out there is no room for the models, so only the printed marks stay.

@@ -74,19 +74,19 @@ final class WeeklyEventTests: XCTestCase {
     }
     func testDatesOfTheWeather() {
         for w in 0..<52 { let e = WeeklyEvent.on(day: w * 7)
-            for d in e.days { let x = e.weather(d); XCTAssertTrue((5...10).contains(x.month)); XCTAssertTrue((1...31).contains(x.day)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((4...24).contains(x.waterC)) }
+            for d in e.days { let x = e.weather(d); XCTAssertTrue((5...10).contains(x.month)); XCTAssertTrue((1...31).contains(x.day)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...24).contains(x.waterC)) }
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "EEEE, MMMM d, yyyy"
             for d in e.days { XCTAssertNotNil(f.date(from: e.date(d))); XCTAssertEqual(f.string(from: f.date(from: e.date(d))!), e.date(d)) }
         }
     }
     /// Two years of days, so every recorded day is used with two different cases.
     func testEveryDayHasAFairCase() {
-        XCTAssertEqual(WeeklyEvent.weeks.count, 52)
+        XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(day: 0).name) }, "events are not at a base you can play")
         let start = WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)) / 7 * 7
         DispatchQueue.concurrentPerform(iterations: 104) { w in
             let e = WeeklyEvent.on(day: start + w * 7)
             for d in e.days {
-                let g = e.game(d); XCTAssertEqual(g.state.weather, e.weather(d)); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
+                let g = e.game(d); XCTAssertEqual(g.state.weather, e.weather(d)); XCTAssertEqual(g.state.coast, .marquette); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
                 XCTAssertLessThan(g.state.weather.windKnots(g.clock), Tuning.boatWindLimitKnots, "the boat can go, day \(d)")
             }
         }

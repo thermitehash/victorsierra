@@ -105,9 +105,7 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | 418-foot cutter: crew up to 170, a captain | `Posting.swift` | [Waesche](https://www.news.uscg.mil/Press-Releases/Article/4540408/coast-guard-cutter-waesche-holds-change-of-command-ceremony/) | Yes |
 | Alabama Gulf Coast: a captain, six boat stations | `Posting.swift` | [Sector Mobile](https://www.atlanticarea.uscg.mil/Our-Organization/District-8/District-Units/Sector-Mobile/Units) | Yes |
 | Ranks for Chesapeake Bay, New England and Alaska | `Posting.swift` | No single unit chosen yet | Guess |
-| Event wind | Hourly, Ludington harbor gauge, 2008 to 2024 | [NOAA Integrated Surface Database](https://registry.opendata.aws/noaa-isd/), station 997261. Gaps up to three hours are filled in a line | Yes |
-| Event visibility | Middle value of the daytime hours, Manistee airport | Same database, station 726385 | Yes |
-| Event water temperature | The usual one for the time of year | `Tuning.swift` | Guess |
+| Event water temperature | The usual one for the time of year at Marquette | `Coast.swift`, see below | Not from the same week |
 | Marquette depths | 100 m grid | NOAA BlueTopo, 76 tiles at 4 m and 16 m, scheme of December 29, 2026 | Yes |
 | Marquette shoreline and hills | 50 m grid | Terrarium elevation tiles, zoom 12. Low specks under 2 m that the depth survey covers are treated as water, so some small rocks are not on the chart | Yes, by eye |
 | Lake Superior level for depths | 183.4 m NAVD88 | A typical summer level | Guess |
@@ -116,5 +114,9 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Marquette breakwaters | They end at their lights. The shore ends and the bend are read off the grid | Coast Pilot 6 for the lights | Shape is a guess |
 | Marquette wind | Hourly, harbor gauge, 52 real weeks from May to October | NOAA Integrated Surface Database, station 997262 | Yes |
 | Marquette visibility | Middle value of the daytime hours at Sawyer airport, about 20 km inland and 190 m above the lake | Same database, station 726284 | Lake fog may differ |
-| Marquette launch sites, radio towers, nearby hill | McCarty's Cove, the beach by Presque Isle Park, Little Presque Isle, Sugarloaf Mountain | `Coast.swift`. Positions read off the grid, towers invented | Guess |
-| Lake Superior water temperature by month, and open water by wind direction | 2 to 15.5 °C | `Coast.swift`. To be replaced with NOAA CoastWatch figures | Guess |
+| Marquette launch sites, radio towers, nearby hill | McCarty's Cove, South Beach, Little Presque Isle, Sugarloaf Mountain | `Coast.swift`. Positions read off the grid, towers invented | Guess |
+| Water temperature off Marquette by month | 1.3 °C in March to 18.2 °C in August | [NOAA daily OISST v2.1](https://registry.opendata.aws/noaa-cdr-oceanic/), the cell at 46.625 N 87.375 W, four days a month from 2016 to 2025. A satellite average over 25 km, so water right at the shore can differ | Yes |
+| Open water by wind direction off Marquette | `Coast.swift` | Measured roughly on a map | Guess |
+| Marquette's roads and the parking places at its launch sites | `Roads.swift` | USGS National Transportation Dataset, Michigan, 12 February 2026. The drive starts by the hospital on West Baraga Avenue, and its minutes are the road length over a speed for each class of road | Roads yes, minutes a guess |
+| Who works with Station Marquette | Sector Northern Great Lakes, Marquette County Central Dispatch, the sheriff's marine crew | [Station Marquette](https://www.atlanticarea.uscg.mil/), [WNMU-FM on the dispatch center](https://www.wnmufm.org/), [Mining Journal, July 2021, on a kayaker search](https://www.miningjournal.net/) | Yes |
+| What Marquette's lights look like | Red square tower, and a white tower at the breakwater's end | Coast Pilot 6, chapter 13 | Yes |

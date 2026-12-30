@@ -41,7 +41,7 @@ struct Paper: View {
         let need = Tile.needed(view, size, full), level = need.first?.level ?? 0
         let o = view.point(SeaChart.now.corner, size), z = view.zoom, window = CGRect(origin: .zero, size: full)
         func place(_ r: CGRect) -> CGRect { CGRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z) }
-        let shown = tiles.ready.filter { $0.key.level <= level && place($0.key.rect).intersects(window) }.sorted { $0.key.level < $1.key.level }
+        let shown = tiles.ready.filter { $0.key.coast == Coast.now.id && $0.key.level <= level && place($0.key.rect).intersects(window) }.sorted { $0.key.level < $1.key.level }
         // Pictures that only move, not a canvas: following a boat slides the chart many times a second, and a canvas repaints it all.
         return ZStack(alignment: .topLeading) {
             lay(Art.chart, place(CGRect(origin: .zero, size: Art.printed)))
@@ -57,11 +57,12 @@ struct Paper: View {
 
 /// One square of the printed chart. `tools/chart/make_chart.py` cuts them.
 struct Tile: Hashable, Sendable {
+    var coast = Coast.now.id
     let level: Int, column: Int, row: Int
     /// Points across, at zoom 1. Every tile is 1,152 pixels, and 2 more all round so no seam shows.
     /// Level 3 is for looking closely. Level 2 lies under it while it loads.
     static let across = [1: 768.0, 2: 384.0, 3: 192.0]
-    var name: String { "chart-\(level)-\(column)-\(row)" }
+    var name: String { "\(Ground.prefix(coast))chart-\(level)-\(column)-\(row)" }
     var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2; return CGRect(x: Double(column) * a - m, y: Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
 
     @MainActor static func needed(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {

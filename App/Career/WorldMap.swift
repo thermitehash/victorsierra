@@ -49,7 +49,7 @@ struct Spot {
         case .largeCutter: Spot(-12, 9, left: true)
         }
     }
-    static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -18, height: 0), stays: true)       // beside the posting it shares a place with
+    static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
     func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? 1 : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
 
@@ -134,7 +134,7 @@ struct WorldMap: View {
     private func step(_ by: Double) {
         withAnimation(.easeInOut(duration: 0.3)) {
             // Closes in on the marker being looked at, or on home.
-            if by > 1 { view.middle = pixel(chosen ?? model.service.posting) }
+            if by > 1 { view.middle = onEvent ? eventPixel : pixel(chosen ?? model.service.posting) }
             view.zoom *= by; view.settle(size)
         }
     }
@@ -145,7 +145,8 @@ struct WorldMap: View {
     private var onEvent: Bool { model.screen == .career(.event) }
     private func pixel(_ id: Posting.ID) -> CGPoint { let p = Posting.byID(id); return WorldView.pixel(latitude: p.latitude, longitude: p.longitude) }
     private func marker(_ id: Posting.ID) -> CGPoint { Spot.of(id).place(view.point(pixel(id), size), zoom: view.zoom) }
-    private var eventMarker: CGPoint { Spot.event.place(view.point(pixel(model.event.posting.id), size), zoom: view.zoom) }
+    private var eventPixel: CGPoint { WorldView.pixel(latitude: model.event.latitude, longitude: model.event.longitude) }
+    private var eventMarker: CGPoint { Spot.event.place(view.point(eventPixel, size), zoom: view.zoom) }
 
     private func posting(_ p: Posting) -> some View {
         let s = model.service.status(of: p), note = switch s { case .here: "You are here"; case .open: "Open to you"; case .later: "Coming later"; case .locked: p.rank.short }
@@ -153,7 +154,7 @@ struct WorldMap: View {
                     id: "posting-\(p.id.rawValue)", spoken: "\(p.name), \(p.place). \(s == .locked ? "Locked, needs \(p.rank.name)" : note)") { model.screen = .career(.posting(p.id)) }
     }
     private var event: some View {
-        mark(.event, isChosen: onEvent, lines: ["This week", "Day \(model.today - model.event.days.lowerBound + 1) of 7"], .event, eventMarker, id: "event", spoken: "This week's event") { model.screen = .career(.event) }
+        mark(.event, isChosen: onEvent, lines: [model.event.name, "This week's event", "Day \(model.today - model.event.days.lowerBound + 1) of 7"], .event, eventMarker, id: "event", spoken: "This week's event, \(model.event.name), \(model.event.place)") { model.screen = .career(.event) }
     }
     /// One marker, with as many of its lines as the zoom allows. The chosen one always says its name and rank.
     private func mark(_ m: WorldMark, isHere: Bool = false, isPale: Bool = false, isChosen: Bool, lines: [String], _ s: Spot, _ at: CGPoint, id: String, spoken: String, _ act: @escaping () -> Void) -> some View {

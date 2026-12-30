@@ -112,6 +112,7 @@ extension GameModel {
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
         case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
+        case "eventcase": playEvent(today); perform(.launch); game?.advance(1500); return true
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples

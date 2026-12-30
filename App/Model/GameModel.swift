@@ -11,7 +11,7 @@ enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen, contact
 
 @Observable @MainActor
 final class GameModel {
-    private(set) var game: Game?
+    private(set) var game: Game? { didSet { if game == nil { Coast.goHome() } } }
     /// Bumped whenever the case moves, so views redraw.
     private(set) var beat = 0
     /// Bumped on every screen refresh while the case moves. Only the boats read it, so they can glide without redrawing the rest as often.

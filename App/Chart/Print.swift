@@ -53,19 +53,20 @@ struct Print: View {
     }
     private struct Mark { let at: Vec, text: String, minute: Int }
     private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
-    private static let latitudes: [Mark] = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.now.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
+    /// Every five minutes across the chart.
+    private static var latitudes: [Mark] {
+        let c = SeaChart.now, top = c.coordinate(c.corner), low = c.coordinate(c.corner + Vec(0, -c.height)).latitude
+        return five(low, top.latitude).map { Mark(at: c.position(latitude: Double($0) / 60, longitude: top.longitude), text: name($0), minute: $0) }
     }
-    private static let longitudes: [Mark] = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.now.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
+    private static var longitudes: [Mark] {
+        let c = SeaChart.now, west = c.coordinate(c.corner), east = c.coordinate(c.corner + Vec(c.width, 0)).longitude
+        return five(-east, -west.longitude).map { Mark(at: c.position(latitude: west.latitude, longitude: -Double($0) / 60), text: name($0), minute: $0) }
     }
+    private static func five(_ from: Double, _ to: Double) -> [Int] { Array(stride(from: Int((from * 12).rounded(.up)) * 5, through: Int((to * 12).rounded(.down)) * 5, by: 5)) }
 }
 
 /// One printed depth, in chart points, and the zoom from which there is room for it.
 struct Sounding {
     let x: Double, y: Double, fathoms: Int, feet: Int, zoom: Double
-    static let all: [Sounding] = {
-        guard let u = Bundle.main.url(forResource: "soundings", withExtension: "json"), let d = try? Data(contentsOf: u), let rows = try? JSONDecoder().decode([[Double]].self, from: d) else { assertionFailure("Missing soundings"); return [] }
-        return rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
-    }()
+    static var all: [Sounding] { Art.ground.soundings }
 }

@@ -10,7 +10,7 @@ let package = Package(
         .executable(name: "simcase", targets: ["simcase"]),
     ],
     targets: [
-        .target(name: "StationCore", resources: [.copy("Resources/ludington-depth.bin"), .copy("Resources/ludington-depth.json"), .copy("Resources/event-weeks.json"),
+        .target(name: "StationCore", resources: [.copy("Resources/ludington-depth.bin"), .copy("Resources/ludington-depth.json"),
             .copy("Resources/marquette-depth.bin"), .copy("Resources/marquette-depth.json"), .copy("Resources/marquette-weeks.json")]),
         .executableTarget(name: "simcase", dependencies: ["StationCore"]),
         .testTarget(name: "StationCoreTests", dependencies: ["StationCore"]),

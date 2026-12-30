@@ -2,7 +2,7 @@ import Foundation
 
 /// A week of shared cases at one place, a new one each day, the same for every player. All of it is in the app, so it works offline.
 ///
-/// The weather is a real week recorded at Ludington. The people and the case are invented.
+/// It is played at Marquette on Lake Superior, which is not a posting. The weather is a real week recorded there. The people and the case are invented.
 public struct WeeklyEvent: Equatable, Sendable {
     /// Weeks since Monday, January 5, 1970.
     public let week: Int
@@ -11,7 +11,7 @@ public struct WeeklyEvent: Equatable, Sendable {
     struct Week: Codable, Equatable, Sendable { let year: Int, month: Int, day: Int, speed: [Int], angle: [Int], sight: [Int] }
     /// SOURCE: NOAA Integrated Surface Database. `tools/events/make_events.py` picks the weeks.
     static let weeks: [Week] = {
-        guard let u = Bundle.module.url(forResource: "event-weeks", withExtension: "json"), let d = try? Data(contentsOf: u), let w = try? JSONDecoder().decode([Week].self, from: d) else { return [] }
+        guard let u = Bundle.module.url(forResource: "marquette-weeks", withExtension: "json"), let d = try? Data(contentsOf: u), let w = try? JSONDecoder().decode([Week].self, from: d) else { return [] }
         return w
     }()
 
@@ -22,8 +22,12 @@ public struct WeeklyEvent: Equatable, Sendable {
     public static func closes(_ day: Int) -> Date { firstDay.addingTimeInterval(Double(day + 1) * 86400) }
     public static func on(day: Int) -> WeeklyEvent { let w = Int((Double(day) / 7).rounded(.down)), n = weeks.count; return WeeklyEvent(week: w, record: weeks[((w % n) + n) % n]) }
 
-    /// The place whose waters it uses. Ludington until another coast is built.
-    public var posting: Posting { .byID(.ludington) }
+    /// Heather: "Weekly events should typically not be at bases you can play."
+    public let coast = Coast.ID.marquette
+    public var name: String { "Marquette" }
+    public var place: String { "Lake Superior, Michigan" }
+    public var latitude: Double { Coast.byID(coast).latitude }
+    public var longitude: Double { Coast.byID(coast).longitude }
     public var days: Range<Int> { week * 7 ..< (week + 1) * 7 }
     /// "July 2021", when the weather was recorded.
     public var recorded: String { "\(Self.months[record.month - 1]) \(record.year)" }
@@ -41,7 +45,7 @@ public struct WeeklyEvent: Equatable, Sendable {
     func weather(_ day: Int) -> Weather {
         let d = day - days.lowerBound, hours = d * 24 ... d * 24 + 48, date = real(day)
         // GUESS: no water temperature was recorded there, so it is the usual one for the middle or the edge of that month.
-        let here = Tuning.climate[date.month - 1].mean, beside = Tuning.climate[date.day < 16 ? date.month - 2 : date.month].mean
+        let climate = Coast.byID(coast).climate, here = climate[date.month - 1].mean, beside = climate[date.day < 16 ? date.month - 2 : date.month].mean
         let water = here + (beside - here) * abs(Double(date.day) - 15.5) / 31
         return Weather(month: date.month, day: date.day, speedKnots: hours.map { Double(record.speed[$0]) / 10 / Unit.knot }, fromDegrees: hours.map { Double(record.angle[$0]) },
                        waterC: (water * 10).rounded() / 10, visibilityNM: Double(record.sight[d]))
@@ -50,7 +54,7 @@ public struct WeeklyEvent: Equatable, Sendable {
     /// different versions of the app would no longer compare: start new leaderboards when that happens.
     public func game(_ day: Int) -> Game {
         var r = SeededRandom(seed: 0x5653_0000 &+ UInt64(bitPattern: Int64(day)))
-        return Game(seed: r.next() >> 32, edition: .phone, weather: weather(day))
+        return Game(seed: r.next() >> 32, edition: .phone, weather: weather(day), coast: coast)
     }
 }
 

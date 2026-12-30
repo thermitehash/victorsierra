@@ -151,7 +151,7 @@ names = {
     'manitowoc': town(44.0886, -87.6576, 'Manitowoc', -1), 'two-rivers': town(44.1539, -87.5692, 'Two Rivers', -1), 'kewaunee': town(44.4583, -87.5031, 'Kewaunee', -1), 'sheboygan': town(43.7508, -87.7145, 'Sheboygan', -1)}
 def cape(p, text, z=.3): return (*xy(*p), 2, 20, 16 + round(7 * len(text)), 10, T(12, -4, text, 14, 'FellI'), z)
 if PLACE == 'marquette':
-    names = {'marquette': town(46.5436, -87.3954, 'Marquette', -1), 'munising': town(46.4111, -86.6479, 'Munising', 1), 'big-bay': town(46.8180, -87.7300, 'Big Bay', -1),
+    names = {'marquette': town(46.5330, -87.4000, 'Marquette', -1), 'munising': town(46.4111, -86.6479, 'Munising', 1), 'big-bay': town(46.8180, -87.7300, 'Big Bay', -1),
              'granite-island': cape((46.72083, -87.41139), 'Granite I.'), 'big-bay-point': cape((46.84333, -87.68333), 'Big Bay Pt.'),
              'presque-isle': cape((46.59333, -87.38), 'Presque Isle Pt.', .4), 'grand-island': cape((46.55972, -86.68), 'Grand I.')}
 KEEP = [n[:6] for n in names.values()] + [(*l, 22, 12, 8, 12) for l in LIGHTS]

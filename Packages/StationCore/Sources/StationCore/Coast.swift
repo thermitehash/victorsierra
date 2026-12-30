@@ -22,6 +22,10 @@ public struct Coast: @unchecked Sendable {
     let fetch: [Double]
     let climate: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)]
     let latitude: Double, longitude: Double
+    /// 1 where the lake lies to the east of the harbor, -1 where it lies to the west.
+    public var seaward: Double { id == .ludington ? -1 : 1 }
+    /// Back to the player's own coast, for when no case is open.
+    public static func goHome() { now = ludington }
     /// Which waypoints see each other. The first two are always joined, as they were before there were more.
     let joined: [[Bool]]
 

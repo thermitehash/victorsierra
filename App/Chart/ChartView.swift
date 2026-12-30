@@ -21,19 +21,15 @@ enum Art {
             return cut.image { _ in UIImage(cgImage: piece).draw(at: .zero) }.cgImage.map { Image(decorative: $0, scale: 3) }
         }
     }
-    static let chart = Image(uiImage: load("chart-0-0-0", "jpg")), sea = Image(uiImage: load("sea", "png"))
-    /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
-    /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
-    static let water: [(at: CGRect, image: Image)] = {
-        guard let whole = load("water-mask", "png").cgImage else { return [] }
-        let side = 256, lap = 2, k = printed.width / CGFloat(whole.width), all = CGRect(x: 0, y: 0, width: whole.width, height: whole.height)
-        return stride(from: 0, to: whole.height, by: side).flatMap { y in stride(from: 0, to: whole.width, by: side).compactMap { x in
-            let r = CGRect(x: x - lap, y: y - lap, width: side + 2 * lap, height: side + 2 * lap).intersection(all)
-            guard let piece = whole.cropping(to: r), let c = CGContext(data: nil, width: Int(r.width), height: Int(r.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-            c.draw(piece, in: CGRect(origin: .zero, size: r.size))
-            return c.makeImage().map { (CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), Image(decorative: $0, scale: 1)) }
-        } }
-    }()
+    static let sea = Image(uiImage: load("sea", "png"))
+    /// The printed chart of the coast being played.
+    static var ground: Ground { Coast.now.id == .ludington ? ludington : marquette }
+    private static let ludington = Ground(.ludington), marquette = Ground(.marquette)
+    static var chart: Image { ground.chart }
+    static var water: [(at: CGRect, image: Image)] { ground.water }
+    static var names: [Name] { ground.names }
+    /// The size of the printed chart, in chart points.
+    static var printed: CGSize { ground.printed }
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
     static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
@@ -43,17 +39,44 @@ enum Art {
     static let wake = frames("wake", 16, 1)
     /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
     struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
+    static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
+    static let light = [false: Image(uiImage: load("light-day", "png")), true: Image(uiImage: load("light-night", "png"))]
+    static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
+}
+
+/// One coast's printed chart. `tools/chart/make_chart.py` draws the files. Ludington's have plain names, and every other coast's start with its own.
+struct Ground {
+    let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], printed: CGSize, soundings: [Sounding]
+
+    static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
+    init(_ c: Coast.ID) {
+        let p = Self.prefix(c), list: Names? = Self.read(p + "names")
+        printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
+        chart = Image(uiImage: Art.load(p + "chart-0-0-0", "jpg")); water = Self.squares(p + "water-mask", printed)
+        names = (list?.names ?? []).map { Art.Name(image: Image(uiImage: Art.load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }
+        let rows: [[Double]] = Self.read(p + "soundings") ?? []
+        soundings = rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
+    }
     private struct Names: Decodable {
         struct Entry: Decodable { let file: String, x: Double, y: Double, width: Double, height: Double, anchorX: Double, anchorY: Double, zoom: Double }
         let width: Double, height: Double, names: [Entry]
     }
-    private static let list: Names? = Bundle.main.url(forResource: "names", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Names.self, from: $0) }
-    static let names = (list?.names ?? []).map { Name(image: Image(uiImage: load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }
-    /// The size of the printed chart, in chart points.
-    static let printed = CGSize(width: list?.width ?? 1, height: list?.height ?? 1)
-    static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
-    static let light = [false: Image(uiImage: load("light-day", "png")), true: Image(uiImage: load("light-night", "png"))]
-    static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
+    private static func read<T: Decodable>(_ name: String) -> T? {
+        guard let u = Bundle.main.url(forResource: name, withExtension: "json"), let d = try? Data(contentsOf: u), let v = try? JSONDecoder().decode(T.self, from: d) else { assertionFailure("Missing \(name)"); return nil }
+        return v
+    }
+    /// The open water, white on black, in squares placed in chart points. The phone converts a picture this big again for every
+    /// frame of the waves, so only the squares on the screen are drawn. Each overlaps the next a little, so no seam shows.
+    private static func squares(_ file: String, _ printed: CGSize) -> [(at: CGRect, image: Image)] {
+        guard let whole = Art.load(file, "png").cgImage else { return [] }
+        let side = 256, lap = 2, k = printed.width / CGFloat(whole.width), all = CGRect(x: 0, y: 0, width: whole.width, height: whole.height)
+        return stride(from: 0, to: whole.height, by: side).flatMap { y in stride(from: 0, to: whole.width, by: side).compactMap { x in
+            let r = CGRect(x: x - lap, y: y - lap, width: side + 2 * lap, height: side + 2 * lap).intersection(all)
+            guard let piece = whole.cropping(to: r), let c = CGContext(data: nil, width: Int(r.width), height: Int(r.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            c.draw(piece, in: CGRect(origin: .zero, size: r.size))
+            return c.makeImage().map { (CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k), Image(decorative: $0, scale: 1)) }
+        } }
+    }
 }
 
 /// Where the chart sits under the glass.
@@ -62,7 +85,7 @@ struct Viewport: Equatable {
     static let base = 48.5 / Unit.nm
     /// As near as the chart goes. The shoreline is measured every 50 metres, so nearer than this it would only show corners.
     static let closest = 5.0
-    var center = Place.harborEntrance + Vec(-7000, 5200)
+    var center = Place.harborEntrance + Vec(7000 * Coast.now.seaward, 5200)
     var zoom = 1.0
     var scale: Double { Self.base * zoom }
     func point(_ p: Vec, _ s: CGSize) -> CGPoint { CGPoint(x: s.width / 2 + (p.x - center.x) * scale, y: s.height / 2 - (p.y - center.y) * scale) }
@@ -136,7 +159,7 @@ struct ChartView: View {
         .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
         .onChange(of: model.isFollowing) { keepInSight() }
         .accessibilityElement()
-        .accessibilityLabel("Chart of Lake Michigan off Ludington")
+        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : "Chart of Lake Superior off Marquette")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
     }

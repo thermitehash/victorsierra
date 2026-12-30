@@ -109,11 +109,11 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("Station Ludington, its waters and its type of boat are real. The vessels, the people and the cases are fictional. The car ferry Wolverine is invented too, but keeps a real ferry's timetable. The real station has had no crew since 2022. A new ensign would rarely be given a station, and this one lets you rise faster than real life. This game is not affiliated with or endorsed by any government agency or ferry company.")
+                Text("Station Ludington, its waters and its type of boat are real. The vessels, the people and the cases are fictional. The car ferry Wolverine is invented too, but keeps a real ferry's timetable. The weekly events are played on the real waters off Station Marquette, on Lake Superior. The real station has had no crew since 2022. A new ensign would rarely be given a station, and this one lets you rise faster than real life. This game is not affiliated with or endorsed by any government agency or ferry company.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Weather of the weekly events: NOAA Integrated Surface Database.")
+                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model, and NOAA daily sea surface temperature for Lake Superior. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Weather of the weekly events: NOAA Integrated Surface Database.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

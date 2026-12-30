@@ -23,7 +23,7 @@ final class CareerAppTests: XCTestCase {
     func testTheWidestMapHasOnlySymbols() {
         var v = WorldView(); let s = CGSize(width: 522, height: 368); v.settle(s); XCTAssertEqual(v.detail, .none)
         // No symbol touches another, so each can be seen and tapped.
-        let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: Posting.byID(.ludington).latitude, longitude: Posting.byID(.ludington).longitude), s), zoom: v.zoom)]
+        let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(day: 0).latitude, longitude: WeeklyEvent.on(day: 0).longitude), s), zoom: v.zoom)]
         for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
         // Each press of the closer key adds a line.
         for d in [WorldView.Detail.name, .rank, .work] { v.zoom *= 1.7; v.settle(s); XCTAssertEqual(v.detail, d) }
@@ -44,6 +44,24 @@ final class CareerAppTests: XCTestCase {
         var j = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c)) as! [String: Any]; for k in ["service", "events", "unread"] { j[k] = nil }
         try JSONSerialization.data(withJSONObject: j).write(to: s.folder.appending(path: "career.json"))
         let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, 6); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 6)
+    }
+    /// The day's case brings its own chart, and the station's chart comes back afterward.
+    func testTheEventHasItsOwnChart() {
+        let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.printed.height, 3200, accuracy: 2); let depths = Sounding.all.count
+        m.playEvent(m.today); XCTAssertEqual(Coast.now.id, .marquette); XCTAssertEqual(m.game!.state.coast, .marquette)
+        let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.printed.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.printed.height, accuracy: 3)
+        XCTAssertEqual(Art.names.count, 7); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
+        for s in Sounding.all.prefix(300) {
+            let p = Vec(c.corner.x + s.x / Viewport.base, c.corner.y - s.y / Viewport.base), feet = c.depth(p) * 3.28084
+            XCTAssertEqual(Double(s.fathoms * 6 + s.feet), feet, accuracy: max(8, feet * 0.12))
+        }
+        for (level, type) in [(1, "jpg"), (2, "jpg"), (3, "webp")] {
+            let a = Tile.across[level]!
+            for x in 0..<Int((Art.printed.width / a).rounded(.up)) { for y in 0..<Int((Art.printed.height / a).rounded(.up)) {
+                let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: type), t.name)
+            } }
+        }
+        finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
     }
     func testTheDailyCaseIsKeptApart() {
         let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.perform(.launch); let mine = m.game!.state.messages, d = m.today

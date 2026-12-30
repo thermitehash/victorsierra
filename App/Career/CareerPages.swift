@@ -48,7 +48,7 @@ private struct Hub: View {
                 Text(s.rank.name).font(.radio(18, bold: true))
                 Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
-                Row(title: "This week: \(model.event.posting.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
+                Row(title: "This week: \(model.event.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
                 Row(title: "Service record", note: s.average.map { "\(count(s.marks.count, "case")). This year's average is \($0)." } ?? "No cases yet", tone: tone, id: "hub-service") { model.screen = .career(.service) }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
@@ -147,7 +147,7 @@ private struct EventPage: View {
         let e = model.event, today = model.today
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: -1) { Text(e.posting.name).font(.radio(18, bold: true)); Text("Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
+                VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
                 HStack(spacing: 3) { ForEach(Array(e.days), id: \.self) { d in cell(d, today, e) } }
                 Text(says(today)).font(.radio(13.5)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
                 HStack { Text("Your week").foregroundStyle(tone.dim); Spacer(); Text("\(model.eventLog.total(week: e.week))").font(.radio(15, bold: true)) }.font(.radio(13.5))
