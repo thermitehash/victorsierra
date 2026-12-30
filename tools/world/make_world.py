@@ -33,7 +33,7 @@ def shape(n):
 (land, coast), (lakes, _) = shape('ne_50m_land'), shape('ne_50m_lakes')
 grid = ''.join(f'<line x1="{(a - WEST) * k}" x2="{(a - WEST) * k}" y1="0" y2="{H}"/>' for a in range(140, 320, 20)) + ''.join(f'<line y1="{y(a)}" y2="{y(a)}" x1="0" x2="{W}"/>' for a in range(-40, 80, 20))
 font = os.path.join(here, '../../App/Resources/Fonts/IMFellEnglish-Roman.ttf')
-html = f'''<style>@font-face{{font-family:F;src:url(file://{os.path.abspath(font)})}}body{{margin:0}}path{{stroke-linejoin:round}}</style>
+html = f'''<style>@font-face{{font-family:F;src:url(file://{os.path.abspath(font)})}}body{{margin:0}}path{{stroke-linejoin:round;stroke-linecap:round}}</style>
 <svg width="{W}" height="{H}"><defs><radialGradient id="v" cx=".5" cy=".45" r=".8"><stop offset=".5" stop-color="#e9dfc6"/><stop offset="1" stop-color="#d6c9a9"/></radialGradient>
 <filter id="t"><feTurbulence baseFrequency=".006" numOctaves="5" seed="4"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .2  0 0 0 .55 -.2"/></filter></defs>
 <rect width="{W}" height="{H}" fill="url(#v)"/><g stroke="#a99b78" stroke-width="2" opacity=".7">{grid}</g>
