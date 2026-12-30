@@ -1,24 +1,6 @@
 import SwiftUI
 import StationCore
 
-extension Outcome {
-    var ending: String {
-        switch self {
-        case .foundWell: "The paddler is with the medics, conscious and being treated for hypothermia."
-        case .foundPoor: "The paddler is with the medics, alive and on the way to the hospital."
-        case .foundDeceased: "The paddler was recovered and did not survive."
-        case .safeAshore: "The paddler made it ashore and is safe."
-        case .neverLaunched: "Nobody was ever in the water. The kayak blew off a beach."
-        case .suspended: "The search was suspended. The paddler was not found."
-        }
-    }
-    var short: String {
-        switch self {
-        case .foundWell: "Found, conscious"; case .foundPoor: "Found alive"; case .foundDeceased: "Recovered"; case .safeAshore: "Safe ashore"; case .neverLaunched: "Nobody aboard"; case .suspended: "Suspended"
-        }
-    }
-}
-
 struct Home: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
@@ -28,7 +10,7 @@ struct Home: View {
             Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
             Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
             if model.hasCase, let g = model.game {
-                Text("CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("Empty kayak adrift. It's \(Clock.text(g.clock)) and the search is still open.").font(.radio(15))
+                Text("CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
             } else if model.career.records.isEmpty {
                 Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
             } else {
@@ -47,7 +29,7 @@ struct ReviewView: View {
         ScrollView {
             if let r = model.review, let g = model.game, let o = g.state.outcome {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(o.ending).font(.radio(15))
+                    Text(o.ending(g.state.kind)).font(.radio(15))
                     HStack(alignment: .firstTextBaseline) { Text("\(r.score)").font(.radio(30, bold: true)).foregroundStyle(tone.amber); Text("of 100. \(r.summary).").font(.radio(14, bold: true)) }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     ForEach(r.items, id: \.title) { i in
@@ -56,10 +38,31 @@ struct ReviewView: View {
                             Text(i.note).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if let t = g.revealed { Text("What happened: they went into the water at \(Clock.text(t.separated)). The red line is their drift. The gold line is the kayak's.").font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
+                    if g.revealed != nil || g.state.kind == .overdue { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
                 }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.accessibilityIdentifier("review")
+    }
+}
+
+/// The kinds of case, easiest first, with the next one marked.
+struct CasesView: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                ForEach(CaseKind.allCases, id: \.self) { k in
+                    let isNext = k == model.suggested
+                    Row(title: k.title, note: k.about + (model.career.best(k).map { " Best so far: \($0)." } ?? ""), tone: tone, id: "case-\(k.rawValue)") { model.newCase(k) }
+                        .overlay(alignment: .topTrailing) { if isNext { Text("NEXT").font(.radio(11, bold: true)).foregroundStyle(tone.back).padding(.horizontal, 5).padding(.vertical, 1).background(tone.amber, in: RoundedRectangle(cornerRadius: 3)).padding(4).allowsHitTesting(false).accessibilityHidden(true) } }
+                        .overlay { if isNext { RoundedRectangle(cornerRadius: 3).strokeBorder(tone.amber, lineWidth: 1.2).allowsHitTesting(false) } }
+                        .accessibilityHint(isNext ? "Suggested next" : "")
+                }
+                Row(title: "Surprise me", note: "Any kind. You find out when the call comes in.", tone: tone, id: "case-surprise") { model.newCase(CaseKind.allCases.randomElement()!) }
+                Text("Easiest first.").font(.radio(11.5)).foregroundStyle(tone.dim).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.horizontal, 9).padding(.vertical, 5)
+        }
     }
 }
 
@@ -73,7 +76,7 @@ struct RecordView: View {
                 if model.career.records.isEmpty { Text("No cases yet.").font(.radio(15)).padding(.top, 10) }
                 ForEach(model.career.records.reversed()) { r in
                     HStack {
-                        VStack(alignment: .leading, spacing: 0) { Text("\(months[r.month - 1]) \(r.day), \(Clock.text(r.opened))").font(.radio(12)).foregroundStyle(tone.dim); Text(r.outcome.short).font(.radio(15, bold: true)) }
+                        VStack(alignment: .leading, spacing: 0) { Text("\(months[r.month - 1]) \(r.day), \(Clock.text(r.opened))").font(.radio(12)).foregroundStyle(tone.dim); Text((r.kind ?? .kayak).title).font(.radio(15, bold: true)); Text(r.outcome.short(r.kind)).font(.radio(12.5)) }
                         Spacer(); Text("\(r.score)").font(.radio(20, bold: true)).foregroundStyle(tone.amber).accessibilityLabel("Decision score \(r.score)")
                     }.padding(.vertical, 5)
                     Rectangle().fill(tone.line).frame(height: 1)
@@ -106,7 +109,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("Station Ludington, its waters and its type of boat are real. The people, vessels and cases are fictional. The real station has had no crew since 2022. This game is not affiliated with or endorsed by any government agency.")
+                Text("Station Ludington, its waters and its type of boat are real. The car ferry Badger and its timetable are real too, but what it does in a case is made up. All other vessels, the people and the cases are fictional. The real station has had no crew since 2022. This game is not affiliated with or endorsed by any government agency or by the Badger's owners.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

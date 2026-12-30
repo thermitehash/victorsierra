@@ -32,7 +32,10 @@ extension Game {
         }
     }
     /// Orders this case can use. Older saved cases have no phones.
-    public var orders: [Order] { state.handover != nil ? [.medic] : Order.allCases.filter { $0 != .medic && ($0 != .locate || state.edition == .phone) } }
+    public var orders: [Order] {
+        if state.handover != nil { return [.medic] }
+        return state.story != nil ? storyOrders : [.launch, .search, .broadcast, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter { $0 != .locate || state.edition == .phone }
+    }
     var phoneInUse: Bool { [.offered, .direct].contains(state.phone?.mode) }
     /// Sector needs the caller's number, which comes with the first call.
     func linkAvailable() -> (allowed: Bool, note: String) {

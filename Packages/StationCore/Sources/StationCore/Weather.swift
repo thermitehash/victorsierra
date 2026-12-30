@@ -62,7 +62,7 @@ public struct Weather: Codable, Equatable, Sendable {
     }
     public var waterF: Double { waterC * 9 / 5 + 32 }
 
-    /// Sunrise and sunset in seconds after midnight, Eastern Daylight Time. SOURCE: NOAA solar equations.
+    /// Sunrise and sunset in seconds after midnight, local time. SOURCE: NOAA solar equations.
     public var daylight: ClosedRange<Double> {
         let days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][month - 1] + day
         let g = 2 * Double.pi / 365 * (Double(days) - 0.5)
@@ -70,7 +70,8 @@ public struct Weather: Codable, Equatable, Sendable {
         let dec = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) + 0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
         let lat = 43.95 * Double.pi / 180
         let ha = acos(cos(90.833 * .pi / 180) / (cos(lat) * cos(dec)) - tan(lat) * tan(dec)) * 180 / .pi
-        let noon = 720 + 4 * 86.47 - eq - 240      // minutes, UTC-4
+        // Minutes, UTC-4 in summer and UTC-5 from November to March, near enough to the days the clocks change.
+        let noon = 720 + 4 * 86.47 - eq - (month < 4 || month > 10 ? 300 : 240)
         return ((noon - 4 * ha) * 60)...((noon + 4 * ha) * 60)
     }
     public func isDark(_ t: Double) -> Bool {

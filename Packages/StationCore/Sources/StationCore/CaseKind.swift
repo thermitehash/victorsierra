@@ -1,0 +1,88 @@
+import Foundation
+
+/// The kinds of case the station gets, easiest first. A saved case with none is the empty kayak, the only kind before build 10.
+public enum CaseKind: String, Codable, CaseIterable, Sendable {
+    case kayak, disabled, breakwater, sinking, overdue, ice
+    public var title: String {
+        switch self {
+        case .kayak: "Empty kayak adrift"
+        case .disabled: "Engine dead, storm coming"
+        case .breakwater: "Swept off the breakwater"
+        case .sinking: "Boat taking on water"
+        case .overdue: "Overdue sailboat"
+        case .ice: "Ice fishermen adrift"
+        }
+    }
+    /// What makes it hard, for the list of cases.
+    public var about: String {
+        switch self {
+        case .kayak: "Work out where the paddler went in, then search."
+        case .disabled: "Nobody is hurt yet. Tow them, or take them off?"
+        case .breakwater: "Only minutes, and the callers don't agree."
+        case .sinking: "A failing radio, a raft, and someone in the water."
+        case .overdue: "No distress call. Find out where to look first."
+        case .ice: "Your boat can't reach them."
+        }
+    }
+    /// Which kind to offer next: the easiest one not yet played, then any of them.
+    public static func next(played: Set<CaseKind>) -> CaseKind { allCases.first { !played.contains($0) } ?? allCases.randomElement()! }
+}
+
+/// What a search is looking for. Each drifts and shows up differently.
+enum Target: String, Codable, Sendable {
+    case person, raft, sailboat, powerboat, floe
+    var leeway: Leeway {
+        switch self {
+        case .person: .person
+        case .raft: .raft
+        case .sailboat: .sailboat
+        case .powerboat: .powerboat
+        case .floe: .floe
+        }
+    }
+    /// Sweep width in nautical miles at 1, 3, 5 and 10 miles of visibility, from a small boat and from a helicopter at 300 feet.
+    /// SOURCE: SAR Addendum M16130.2D, tables H-19 and H-15: person, raft for 4, sailboat of 30 feet, power boat of 20 to 33 feet.
+    /// The floe with people on it uses the raft for 10. GUESS.
+    func table(air: Bool) -> [Double] {
+        switch self {
+        case .person: air ? [0.1, 0.1, 0.1, 0.1] : [0.2, 0.2, 0.3, 0.3]
+        case .raft: air ? [0.5, 1.2, 1.6, 2.2] : [0.7, 1.7, 2.2, 3.1]
+        case .sailboat: air ? [0.8, 2.7, 4.2, 6.8] : [0.9, 2.1, 3.2, 5.3]
+        case .powerboat: air ? [0.7, 2.2, 3.2, 4.8] : [0.8, 1.6, 2.4, 3.7]
+        case .floe: air ? [0.6, 1.5, 2.1, 3.0] : [0.8, 2.0, 2.8, 4.0]
+        }
+    }
+}
+
+extension Leeway {
+    // SOURCE: SAR Addendum M16130.2D, table H-3. Knots are turned into m/s, the divergence angle into a cross slope, and the
+    // standard error into a spread. A cross slope is the down slope times the sine of the published angle, about halved. GUESS for that step.
+    /// Life raft with a shallow ballast system and a canopy, no drogue: 3.2 percent less 0.02 knots, 22 degrees.
+    static let raft = Leeway(downSlope: 0.032, downOffset: -0.01, downSpread: 0.05, crossSlope: 0.006, crossSpread: 0.05)
+    /// Mono-hull sailboat with a fin keel, 4 percent, 48 degrees.
+    static let sailboat = Leeway(downSlope: 0.040, downOffset: 0, downSpread: 0.12, crossSlope: 0.012, crossSpread: 0.08)
+    /// Center console sport boat: 6 percent less 0.09 knots, 22 degrees.
+    static let powerboat = Leeway(downSlope: 0.060, downOffset: -0.046, downSpread: 0.05, crossSlope: 0.008, crossSpread: 0.05)
+    /// Drifting ice goes at about 2 percent of the wind. The current already counts for more than half of that. SOURCE: Nansen's rule.
+    static let floe = Leeway(downSlope: 0.008, downOffset: 0, downSpread: 0.04, crossSlope: 0.002, crossSpread: 0.03)
+}
+
+extension Spotting {
+    /// The strip one searcher effectively covers for this target.
+    static func sweepWidth(_ w: Weather, _ t: Double, _ target: Target, lifeJacket: Double, air: Bool = false) -> Double {
+        if target == .person, !air { return sweepWidth(w, t, lifeJacket: lifeJacket) }
+        let v = target.table(air: air), at = [1.0, 3, 5, 10], see = min(max(w.visibilityNM, 1), 10)
+        let i = at.dropLast().lastIndex { $0 <= see }!, k = (see - at[i]) / (at[i + 1] - at[i])
+        var s = (v[i] + (v[i + 1] - v[i]) * k) * Unit.nm
+        // The note under table H-15: four times wider for a person known to wear a life jacket, seen from the air.
+        if target == .person { s *= 1 + 3 * lifeJacket }
+        func fade(_ x: Double, _ a: Double, _ b: Double) -> Double { min(max((x - a) / (b - a), 0), 1) }
+        let wind = w.windKnots(t), seas = w.seasFeet(t), isSmall = target != .sailboat
+        let m = max(fade(wind, 12, 17), fade(seas, 2, 3.5)), rough = max(fade(wind, 22, 27), fade(seas, 4.5, 5.5))
+        // SOURCE: table H-10: half and a quarter for people, rafts and boats under 30 feet, nine tenths for anything larger.
+        s *= isSmall ? 1 - (1 - Tuning.sweepModerate) * m - (Tuning.sweepModerate - Tuning.sweepRough) * rough : 1 - 0.1 * m
+        // GUESS: at night a helicopter has night glasses and a heat camera, a boat its searchlight.
+        if w.isDark(t) { s *= air ? 0.5 : target == .sailboat ? 0.2 : Tuning.sweepNight }
+        return s
+    }
+}

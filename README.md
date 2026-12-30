@@ -2,7 +2,7 @@
 
 An iPhone game where you run a small rescue station on Lake Michigan. You work the radio and the chart, plan searches and send crews. You never steer the boats.
 
-**This is a game. Never use it for navigation or in a real emergency.** Its radio is simulated and it never transmits. Station Ludington is a real place, but the people, vessels and cases are fictional. It is not affiliated with or endorsed by any government agency.
+**This is a game. Never use it for navigation or in a real emergency.** Its radio is simulated and it never transmits. Station Ludington and the car ferry Badger are real, but the people, the other vessels and the cases are fictional. It is not affiliated with or endorsed by any government agency or the Badger's owners.
 
 "Victor Sierra" is a working title, after the sector search pattern.
 

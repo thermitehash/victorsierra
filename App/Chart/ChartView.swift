@@ -72,7 +72,7 @@ struct Viewport: Equatable {
     mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 4.5 : 1.9)
         center.y += Double(top - bottom) / (2 * scale)
         settle(s)
     }
@@ -166,7 +166,7 @@ struct ChartView: View {
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
-        move { $0.show(p, least: away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
+        move { $0.show(p, least: model.game?.state.kind == .breakwater ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {
@@ -228,15 +228,17 @@ struct ChartView: View {
     }
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }
-        let k = Clock.coordinate(g.kayak.position)
-        var s = "Kayak found at \(k.0) north, \(k.1) west. "
-        if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate of the paddler, \(c.0) north, \(c.1) west. " }
+        let k = Clock.coordinate(g.kayak.position), isKayak = (g.state.kind ?? .kayak) == .kayak, l = g.sceneLabel
+        var s = isKayak ? "Kayak found at \(k.0) north, \(k.1) west. " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.ludington.contains(g.kayak.position) ? ", \(k.0) north, \(k.1) west. " : ". ")
+        if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) north, \(c.1) west. " }
         s += "Boat 29500 is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
         if let f = g.finder { s += f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard))." }
         if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) found \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
         if let a = g.ambulance { s += a.isThere ? " The ambulance is waiting at \(a.landing.name)." : " An ambulance is due at \(a.landing.name) at \(Clock.text(a.due))." }
         if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
+        for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
+        for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }
