@@ -36,7 +36,7 @@ struct BoardStage: View {
             RadialGradient(colors: [MenuStage.Sea.deep.opacity(0.5), MenuStage.Sea.deep.opacity(0.92)], center: .center, startRadius: 0, endRadius: size.width * 0.5)
             laid(VStack(spacing: 22) {
                 Text("THE PROMOTION BOARD HAS MET").font(.radio(15, bold: true)).kerning(4).foregroundStyle(Tone.menu.amber)
-                Button(action: open) { Envelope(address: "To the officer in command, \(Posting.byID(model.service.posting).name)") }.buttonStyle(MenuPress()).accessibilityHidden(true)
+                Button(action: open) { Envelope(station: Posting.byID(model.service.posting).name) }.buttonStyle(MenuPress()).accessibilityHidden(true)
                 key("BREAK THE SEAL", main: true, id: "go", open)
             })
         }
@@ -78,9 +78,9 @@ struct BoardStage: View {
     private func reasons(head: Color, text: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if letter.isPromoted {
-                part("WHY THE BOARD CHOSE YOU", letter.helped, head, text); part("KEEP WORKING ON", letter.heldBack + letter.advice, head, text); part("YOUR RANK IS NOW ENOUGH FOR", opened, head, text)
+                part("WHY THE BOARD CHOSE YOU", letter.strengths, head, text); part("KEEP WORKING ON", letter.faults + letter.advice, head, text); part("YOUR RANK IS NOW ENOUGH FOR", opened, head, text)
             } else {
-                part("WHAT HELD YOU BACK", letter.heldBack, head, text); part("WHAT WOULD HELP", letter.advice, head, text); part("WHAT HELPED", letter.helped, head, text)
+                part("WHAT HELD YOU BACK", letter.faults, head, text); part("WHAT WOULD HELP", letter.advice, head, text); part("WHAT YOU DID WELL", letter.strengths, head, text)
             }
             Text(BoardLetter.closing).font(.radio(12.5)).foregroundStyle(text.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -103,7 +103,7 @@ private struct LetterPaper: View {
 }
 
 private struct Envelope: View {
-    let address: String
+    let station: String
     private let size = CGSize(width: 380, height: 214)
     var body: some View {
         let edge = Color(red: 0.62, green: 0.54, blue: 0.38), w = size.width, h = size.height
@@ -113,7 +113,9 @@ private struct Envelope: View {
             Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: w / 2, y: h * 0.58)); p.addLine(to: CGPoint(x: w, y: 0)); p.closeSubpath() }.fill(Color(red: 0.94, green: 0.895, blue: 0.79)).shadow(color: .black.opacity(0.3), radius: 2, y: 2)
             Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: w / 2, y: h * 0.58)); p.addLine(to: CGPoint(x: w, y: 0)) }.stroke(edge, lineWidth: 1.1)
             Seal().position(x: w / 2, y: h * 0.55)
-            Text(address).font(.printed(17)).italic().foregroundStyle(LetterPaper.ink.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 30).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 13)
+            // Two short lines, so that the words stand between the folds and never cross them.
+            VStack(spacing: 0) { Text("To the officer in command"); Text(station) }.font(.printed(14.5)).italic().foregroundStyle(LetterPaper.ink.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 200)
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 9)
         }.frame(width: w, height: h)
     }
 }

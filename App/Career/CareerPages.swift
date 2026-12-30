@@ -109,7 +109,7 @@ private struct ServicePage: View {
                     Text("THIS YEAR").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
                     ForEach(s.standing, id: \.skill) { x in
                         VStack(spacing: 2) {
-                            HStack { Text(x.skill.name); Spacer(); Text("\(Int((x.share * 100).rounded()))%").font(.radio(13.5, bold: true)) }.font(.radio(13.5))
+                            HStack { Text(x.skill.name); Spacer(); Text(Verdict(x.share).rawValue).font(.radio(13.5, bold: true)) }.font(.radio(13.5))
                             GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * x.share) } }.frame(height: 4)
                         }.accessibilityElement(children: .combine)
                     }

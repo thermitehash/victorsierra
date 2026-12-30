@@ -36,13 +36,14 @@ final class CareerTests: XCTestCase {
     func testAHighScoreDoesNotHidePoorSearchPlans() {
         var s = ServiceRecord(); var l: BoardLetter?
         for _ in 0..<6 { l = s.add(marks(0.95, planning: 0.5)) }
-        XCTAssertGreaterThan(l!.average, ServiceRecord.passScore); XCTAssertEqual(l?.isPromoted, false); XCTAssertTrue(l!.heldBack.contains { $0.contains("Search planning") })
+        XCTAssertGreaterThan(l!.average, ServiceRecord.passScore); XCTAssertEqual(l?.isPromoted, false); XCTAssertTrue(l!.heldBack.contains { $0.contains(Skill.planning.fault) })
     }
     func testEveryRefusalGivesAReason() {
         for a in stride(from: 0.0, through: 1, by: 0.05) { for b in stride(from: 0.0, through: 1, by: 0.05) {
             var s = ServiceRecord(); var l: BoardLetter?
             for _ in 0..<6 { l = s.add(marks(a, planning: b)) }
             if !l!.isPromoted { XCTAssertFalse(l!.heldBack.isEmpty); XCTAssertFalse(l!.advice.isEmpty) } else { XCTAssertFalse(l!.helped.isEmpty) }
+            for w in l!.strengths + l!.faults + l!.advice { XCTAssertFalse(w.contains("point") || w.contains("%"), w) }
         } }
     }
     func testEarlierCasesCount() {
@@ -66,7 +67,7 @@ final class CareerTests: XCTestCase {
     private func open<T: Decodable>(_ t: T.Type, _ s: String) throws -> T { try JSONDecoder().decode(t, from: Data(s.utf8)) }
     func testAnUpdateKeepsRankAndEvents() throws {
         let s = try open(ServiceRecord.self, Self.record); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 8); XCTAssertEqual(s.promotedAt, 6)
-        XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove)
+        XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.letters[0].strengths, ["You got the right help moving without delay."]); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove)
         let l = try open(EventLog.self, Self.tries); XCTAssertEqual(l[2974]?.score, 80); XCTAssertEqual(l[2974]?.isSent, true); XCTAssertEqual(l.status(of: 2975, now: 2975), .playing)
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys; XCTAssertEqual(String(decoding: try e.encode(l), as: UTF8.self), Self.tries)
     }

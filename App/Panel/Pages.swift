@@ -1,13 +1,15 @@
 import SwiftUI
 import StationCore
 
-/// The parts of a review, with their points.
+/// The parts of a review, each with a word for how well it went and a bar for how much of it was earned.
 struct Grades: View {
     let items: [Review.Item], tone: Tone
     var body: some View {
         ForEach(items, id: \.title) { i in
+            let share = Double(i.points) / Double(max(i.outOf, 1))
             VStack(alignment: .leading, spacing: 0) {
-                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text("\(i.points)/\(i.outOf)").font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text(Verdict(share).rawValue).font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * share) } }.frame(height: 3).padding(.vertical, 2).accessibilityHidden(true)
                 Text(i.note).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
