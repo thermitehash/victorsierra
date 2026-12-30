@@ -30,7 +30,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .tug: "TUG LAKE RUNNER"
         case .freighter: "LAKE VOYAGER"
         case .harborOffice: "MANITOWOC HARBOR"
-        case .ferry: "BADGER"
+        case .ferry: "WOLVERINE"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -302,10 +302,10 @@ public enum Script {
     /// Openings said once and reused by every call that starts with them, like an audio sprite sheet (Heather). Longest first.
     static let openers: [Speaker: [String]] = [
         .station: ["Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break", "Two nine five zero zero, Station Ludington", "Sector Lake Michigan, Station Ludington", "Marine Patrol, this is Station Ludington",
-                   "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Badger, this is Station Ludington", "Lazy Daze, Station Ludington",
+                   "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
                    "County, Station Ludington", "Two nine, Station Ludington"],
         .rescue29: ["Station, two nine, roger", "Station, two nine"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
-        .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Badger, roger", "Station Ludington, Badger"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
+        .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
     ]
     /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
     private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking"]

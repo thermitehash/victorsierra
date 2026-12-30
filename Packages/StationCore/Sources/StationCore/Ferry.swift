@@ -1,6 +1,6 @@
 import Foundation
 
-// The car ferry Badger, which comes and goes at Ludington twice a day in season, whatever else is going on.
+// The car ferry Wolverine, which comes and goes at Ludington twice a day in season, whatever else is going on.
 //
 // SOURCE, timetable: ssbadger.com/schedule, 2027 season, read December 29, 2026. May 14 to October 10. Leaves Ludington at 9:00 AM and
 // is back at 7:00 PM Eastern. From June 18 to August 20 it also leaves at 8:45 PM and is back at 6:30 AM. A crossing takes about four
@@ -9,7 +9,7 @@ import Foundation
 // one that can only navigate safely inside the channel. 29500 is under nine metres.
 // GUESSES: where it ties up, to within a few hundred metres, its speeds, the calls it makes and how long a crew stands clear.
 
-/// What has been said to the Badger, and what it is doing about it. Optional in the save, so older saves still open.
+/// What has been said to the Wolverine, and what it is doing about it. Optional in the save, so older saves still open.
 struct FerryLog: Codable, Equatable {
     /// The movement last announced, by the time in the timetable.
     var called: Double, inbound: Bool, message: Int
@@ -63,7 +63,7 @@ public enum FerryTimes {
     }
 }
 
-/// The Badger as the chart draws it. It sends its position on AIS, so this is where it really is.
+/// The Wolverine as the chart draws it. It sends its position on AIS, so this is where it really is.
 public struct Ferry: Equatable, Sendable {
     public let position: Vec, heading: Double, speedKnots: Double, isInbound: Bool, note: String
 }
@@ -149,7 +149,7 @@ extension Game {
         let k = min(max((d.x * ab.x + d.y * ab.y) / (ab.length * ab.length), 0), 1); return (a + ab * k).distance(to: p) < 900
     }
     private var personNear: Bool { [.kayak, .breakwater].contains(state.kind ?? .kayak) && state.handover == nil && !state.isRescued && (someoneNear(datum) || someoneNear(kayak.position)) }
-    /// Whether 29500 will want the channel at the same time, or is working where the Badger has to pass.
+    /// Whether 29500 will want the channel at the same time, or is working where the Wolverine has to pass.
     private func boatInTheWay(_ c: ClosedRange<Double>) -> Bool {
         let b = state.boat, near = (c.lowerBound - 180)...(c.upperBound + 60)
         switch b.phase {
@@ -169,7 +169,7 @@ extension Game {
         let person = personNear, boat = boatInTheWay(c)
         guard person || boat else { return }
         state.ferry!.asked = true
-        var r = [Reply(label: inbound ? "Ask the Badger to wait outside" : "Ask the Badger to wait at its dock", line: person ? "ferryAskPerson" : "ferryAskBoat", effect: .story, tag: "ferryWait")]
+        var r = [Reply(label: inbound ? "Ask the Wolverine to wait outside" : "Ask the Wolverine to wait at its dock", line: person ? "ferryAskPerson" : "ferryAskBoat", effect: .story, tag: "ferryWait")]
         if boat { r.append(Reply(label: "Tell 29500 to keep clear of it", line: "ferryTell", effect: .story, tag: "ferryTell")) }
         if person { r.append(Reply(label: "Let it come, and ask it to look", line: "ferryAskLook", effect: .story, tag: "ferryLook")) }
         r.append(Reply(label: "Thank them", line: "ferryThanks", effect: .none))
@@ -219,32 +219,32 @@ extension Game {
     var ferryTimesForTesting: [Double] { movements.map(\.time) }
     #endif
 
-    /// The grade, with a word about the Badger where it mattered. It never changes the points.
+    /// The grade, with a word about the Wolverine where it mattered. It never changes the points.
     public func review() -> Review? {
         guard let r = gradedReview(), let f = state.ferry, let last = r.items.last else { return gradedReview() }
         let minutes = Int((f.waited / 60).rounded())
-        let word = f.agreed ? " The Badger waited so your crew could work." : minutes >= 1 ? " 29500 stood clear of the Badger for \(minutes) minute\(minutes == 1 ? "" : "s"), as a small boat must in a narrow channel." + (f.toldCrew ? "" : " It can be asked to wait.") : ""
+        let word = f.agreed ? " The Wolverine waited so your crew could work." : minutes >= 1 ? " 29500 stood clear of the Wolverine for \(minutes) minute\(minutes == 1 ? "" : "s"), as a small boat must in a narrow channel." + (f.toldCrew ? "" : " It can be asked to wait.") : ""
         return Review(items: r.items.dropLast() + [.init(skill: last.skill, title: last.title, note: last.note + word, points: last.points, outOf: last.outOf)])
     }
 }
 
 extension Script {
-    /// Calls to and from the Badger. None is recorded, so they show as text.
+    /// Calls to and from the Wolverine. 
     static let ferryLines: [Line] = [
-        Line("ferryIn", .ferry, "Security call, security call, security call. This is the car ferry Badger, inbound for Ludington. We'll be in the channel in about {minutes:count} minutes. Concerned traffic, please keep clear. Badger, out."),
-        Line("ferryOut", .ferry, "Security call, security call, security call. This is the car ferry Badger, leaving our dock at Ludington in about {minutes:count} minutes, outbound for Manitowoc. Concerned traffic, please keep clear. Badger, out."),
-        Line("ferryAskBoat", .station, "Badger, this is Station Ludington. Our boat needs the channel on a rescue. Request you wait until it's through. Over."),
-        Line("ferryAskPerson", .station, "Badger, this is Station Ludington. There may be a person in the water close to the entrance. Request you wait until we've looked. Over."),
-        Line("ferryAskLook", .station, "Badger, this is Station Ludington. There may be a person in the water close to the entrance. Pass at slow speed, keep a sharp lookout, and report any sightings. Over."),
-        Line("ferryThanks", .station, "Badger, Station Ludington, roger, thank you. Out."),
-        Line("ferryTell", .station, "Two nine, Station Ludington. The Badger is using the channel. Keep clear until it's past. Over."),
-        Line("ferryWaits", .ferry, "Station Ludington, Badger, roger. We'll wait outside for twenty minutes. Over."),
-        Line("ferryStays", .ferry, "Station Ludington, Badger, roger. We'll stay at the dock another twenty minutes. Over."),
-        Line("ferryNoRoom", .ferry, "Station Ludington, Badger. We're too far along to stop. Please keep your boats clear of the channel. Over."),
-        Line("ferryNoWind", .ferry, "Station Ludington, Badger. We can't wait off the breakwaters in this wind. We have to come in now. Please keep your boats clear of the channel. Over."),
-        Line("ferryLooking", .ferry, "Station Ludington, Badger, roger. Extra lookouts are going up now. Over."),
-        Line("ferrySees", .ferry, "Station Ludington, Badger. Our lookout sees a person in the water. Position {lat:#} north, {lon:#} west. We're keeping clear of them. Over."),
-        Line("ferryClear", .rescue29, "Station, two nine. Standing clear while the Badger goes by. Over."),
-        Line("ferryInside", .rescue29, "Station, two nine. The Badger has the channel. We're waiting at the dock until it's past. Over."),
+        Line("ferryIn", .ferry, "Security call, security call, security call. This is the car ferry Wolverine, inbound for Ludington. We'll be in the channel in about {minutes:count} minutes. Concerned traffic, please keep clear. Wolverine, out."),
+        Line("ferryOut", .ferry, "Security call, security call, security call. This is the car ferry Wolverine, leaving our dock at Ludington in about {minutes:count} minutes, outbound for Manitowoc. Concerned traffic, please keep clear. Wolverine, out."),
+        Line("ferryAskBoat", .station, "Wolverine, this is Station Ludington. Our boat needs the channel on a rescue. Request you wait until it's through. Over."),
+        Line("ferryAskPerson", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Request you wait until we've looked. Over."),
+        Line("ferryAskLook", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Pass at slow speed, keep a sharp lookout, and report any sightings. Over."),
+        Line("ferryThanks", .station, "Wolverine, Station Ludington, roger, thank you. Out."),
+        Line("ferryTell", .station, "Two nine, Station Ludington. The Wolverine is using the channel. Keep clear until it's past. Over."),
+        Line("ferryWaits", .ferry, "Station Ludington, Wolverine, roger. We'll wait outside for twenty minutes. Over."),
+        Line("ferryStays", .ferry, "Station Ludington, Wolverine, roger. We'll stay at the dock another twenty minutes. Over."),
+        Line("ferryNoRoom", .ferry, "Station Ludington, Wolverine. We're too far along to stop. Please keep your boats clear of the channel. Over."),
+        Line("ferryNoWind", .ferry, "Station Ludington, Wolverine. We can't wait off the breakwaters in this wind. We have to come in now. Please keep your boats clear of the channel. Over."),
+        Line("ferryLooking", .ferry, "Station Ludington, Wolverine, roger. Extra lookouts are going up now. Over."),
+        Line("ferrySees", .ferry, "Station Ludington, Wolverine. Our lookout sees a person in the water. Position {lat:#} north, {lon:#} west. We're keeping clear of them. Over."),
+        Line("ferryClear", .rescue29, "Station, two nine. Standing clear while the Wolverine goes by. Over."),
+        Line("ferryInside", .rescue29, "Station, two nine. The Wolverine has the channel. We're waiting at the dock until it's past. Over."),
     ]
 }

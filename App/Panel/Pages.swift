@@ -109,7 +109,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("Station Ludington, its waters and its type of boat are real. The car ferry Badger and its timetable are real too, but what it does in a case is made up. All other vessels, the people and the cases are fictional. The real station has had no crew since 2022. A new ensign would rarely be given a station, and this one lets you rise faster than real life. This game is not affiliated with or endorsed by any government agency or by the Badger's owners.")
+                Text("Station Ludington, its waters and its type of boat are real. The vessels, the people and the cases are fictional. The car ferry Wolverine is invented too, but keeps a real ferry's timetable. The real station has had no crew since 2022. A new ensign would rarely be given a station, and this one lets you rise faster than real life. This game is not affiliated with or endorsed by any government agency or ferry company.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

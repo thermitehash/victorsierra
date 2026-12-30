@@ -142,7 +142,7 @@ Every new call has a voice. Marine Patrol and Harbor One have new voices too.
 4. Boat taking on water: the radio may last for only a few answers. Then switch between the raft and the person.
 5. Overdue sailboat: make the calls before you send anyone.
 6. Adrift on the ice: 29500 can't go. See who can.
-7. From May 14 to October 10, watch for the Badger around 0900 and 1900. If it is in the way, ask it to wait.
+7. From May 14 to October 10, watch for the Wolverine around 0900 and 1900. If it is in the way, ask it to wait.
 8. Tap the VOL and SQL knobs. Set SQL to 0 and listen between calls. Set it to 9 during a weak call.
 
 Things to tell me:
@@ -151,7 +151,7 @@ Things to tell me:
 - Did you always know who you could still ask for help?
 - Do the frightened callers sound real? Can you hear a join after an opening such as "Station Ludington, County"?
 - Did any case drag, or end before you could do anything?
-- Is the Badger a good complication, or just in the way?
+- Is the Wolverine a good complication, or just in the way?
 
 ## Ranks, the world map and weekly events (not in a build yet)
 
