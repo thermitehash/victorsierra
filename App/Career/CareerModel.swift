@@ -59,6 +59,14 @@ extension GameModel {
     /// The year of flags on the screen, if a yearly page is open.
     var yearShown: EventYear? { switch careerPage { case .year(let y), .flags(let y): eventLog.year(y, now: thisWeek); default: nil } }
 
+    /// A link was tapped. The event page comes up from anywhere, and whatever was open is saved first. It never starts the case: that is the
+    /// player's one play.
+    func openThisWeek() {
+        refreshDay()
+        if review != nil { putAwayReview() }
+        if screen == .lesson || screen == .lessons { closeLessons() }
+        openMenu(); screen = .career(.event)
+    }
     func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
     /// Only one event case is kept at a time, so practice waits until this week's one play is finished.
     var canPractice: Bool { status(of: thisWeek) != .playing }

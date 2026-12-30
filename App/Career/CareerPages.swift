@@ -186,6 +186,7 @@ private struct EventPage: View {
                     if case .done(let n) = model.status(of: e.week) { Spacer(minLength: 8); Text("\(n)").font(.radio(28, bold: true)).accessibilityLabel("\(n) of 100") }
                 }
                 Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Finishing it adds a flag to your year. Events don't count for promotion. Last week's case is below, for practice.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                if model.center.hasChallenge { Row(title: "Challenge friends", note: "They get the same case, and one try each", tone: tone, id: "event-challenge") { model.center.inviteFriends() } }
                 Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) }
                 if AppInfo.isForTesting {
                     Row(title: "Test this week's case", note: model.canPractice ? "Test copies only. Not scored, and your one play stays." : "Finish this week's case first", tone: tone, id: "event-test", enabled: model.canPractice) { model.playEvent(e.week, isTest: true) }

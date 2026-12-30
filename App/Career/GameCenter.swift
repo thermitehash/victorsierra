@@ -7,7 +7,15 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     /// Must be made in App Store Connect with the same name, as a board that starts over every Monday at 08:00 UTC.
     /// Leave the score range empty there. A wrong range drops scores without a word.
     static let board = "com.thermitehash.victorsierra.weekly"
+    /// The link to this week's event, and friends playing it against each other. Both need iOS 26, and older iPhones do without.
+    /// Must be made in App Store Connect with the same names. Tied to the weekly board, and the challenge not repeatable, so it is one try there too.
+    /// SOURCE: Apple, "Creating activities for your game" and "Choosing a leaderboard for your challenges".
+    static let activity = "com.thermitehash.victorsierra.event", challenge = "com.thermitehash.victorsierra.event.challenge"
     private(set) var isSignedIn = false
+    /// Whether Game Center has the challenge to offer. It hides the button until then.
+    private(set) var hasChallenge = false
+    /// Opens the event page. Set before signing in, because a link can start the game.
+    @ObservationIgnored var openEvent: () -> Void = {}
     /// Apple's sign-in page, kept until the player asks for the leaderboard. It never appears by itself.
     @ObservationIgnored private var signIn: UIViewController?
     @ObservationIgnored private var hasStarted = false
@@ -20,9 +28,25 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
             Task { @MainActor in
                 guard let self else { return }
                 self.signIn = page; self.isSignedIn = GKLocalPlayer.local.isAuthenticated
-                if self.isSignedIn { GKAccessPoint.shared.isActive = false; whenReady(); if self.isWanted { self.isWanted = false; self.show() } }
+                if self.isSignedIn { GKAccessPoint.shared.isActive = false; self.listen(); whenReady(); if self.isWanted { self.isWanted = false; self.show() } }
             }
         }
+    }
+    /// Hears from links, and asks whether there is a challenge to offer.
+    private func listen() {
+        guard #available(iOS 26, *) else { return }
+        GKLocalPlayer.local.unregisterListener(self); GKLocalPlayer.local.register(self)
+        Task { @MainActor in hasChallenge = ((try? await GKChallengeDefinition.all) ?? []).contains { $0.identifier == Self.challenge } }
+    }
+    /// Apple's own page for inviting friends to play this week's event.
+    func inviteFriends() {
+        guard #available(iOS 26, *), hasChallenge else { return }
+        Task { @MainActor in await GKAccessPoint.shared.trigger(challengeDefinitionID: Self.challenge) }
+    }
+    /// What a link opens. False for one this version doesn't know.
+    func follow(link id: String) -> Bool {
+        guard id == Self.activity else { return false }
+        openEvent(); return true
     }
     /// Opens the board, or the sign-in page first. False when Game Center is turned off for this app or phone.
     @discardableResult
@@ -45,5 +69,14 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
         var v = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
         while let p = v?.presentedViewController { v = p }
         return v
+    }
+}
+
+extension GameCenter: GKLocalPlayerListener {
+    /// The player tapped Play in the Games app, in a challenge or in an invitation.
+    @available(iOS 26, *)
+    nonisolated func player(_ player: GKPlayer, wantsToPlay activity: GKGameActivity) async -> Bool {
+        let id = activity.activityDefinition.identifier
+        return await MainActor.run { follow(link: id) }
     }
 }

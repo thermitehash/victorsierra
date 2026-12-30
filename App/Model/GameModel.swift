@@ -79,6 +79,7 @@ final class GameModel {
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         openService()
+        center.openEvent = { [weak self] in self?.openThisWeek() }
         if !arguments.contains("-fresh"), !arguments.contains("-scene"), NSClassFromString("XCTestCase") == nil { center.start { [weak self] in self?.sendScores() } }
         metronome = Metronome { [weak self] in self?.tick() }
     }
@@ -247,7 +248,7 @@ final class GameModel {
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
     func leave() { save(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
-    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); if let r = wasRunning { wasRunning = nil; rate = r }; radio.resume() }
+    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
     @ObservationIgnored private var wasRunning: Rate?
 
     // MARK: Events on the chart

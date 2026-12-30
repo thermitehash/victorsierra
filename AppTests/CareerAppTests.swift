@@ -166,4 +166,21 @@ final class CareerAppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.map)
         m.setRate(.live); XCTAssertEqual(m.rate, .paused); XCTAssertFalse(m.canPutRadioAway)
     }
+    /// A link from Game Center opens the event page from anywhere, keeps the open case and never uses up the week's play.
+    func testALinkOpensTheEvent() {
+        let s = store(), m = GameModel(store: s, arguments: []); XCTAssertFalse(m.center.follow(link: "something else")); XCTAssertEqual(m.screen, .home)
+        m.newCase(); m.perform(.launch); let calls = m.game!.state.messages
+        for from in [Screen.log, .orders, .settings, .lessons] {
+            if from == .lessons { m.continueCase(); m.openLessons() } else { m.screen = from }
+            XCTAssertTrue(m.center.follow(link: GameCenter.activity)); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.rate, .paused); XCTAssertNil(m.lesson)
+        }
+        XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertEqual(m.game?.state.messages, calls); XCTAssertEqual(s.loadCase()?.messages, calls)
+        // A link often arrives while the game is coming back from behind another app.
+        m.continueCase(); m.leave(); _ = m.center.follow(link: GameCenter.activity); m.resume(); XCTAssertEqual(m.rate, .paused); XCTAssertEqual(m.screen, .career(.event))
+        // From a finished case, whose review is put away and stays on the record.
+        m.continueCase(); m.suspend(); XCTAssertNotNil(m.review); _ = m.center.follow(link: GameCenter.activity)
+        XCTAssertNil(m.review); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.career.records.count, 1)
+        // While the event itself is being played.
+        m.playEvent(m.thisWeek); _ = m.center.follow(link: GameCenter.activity); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.status(of: m.thisWeek), .playing)
+    }
 }
