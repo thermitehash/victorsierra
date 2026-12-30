@@ -3,7 +3,7 @@ import Foundation
 public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
-    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice
+    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -30,6 +30,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .tug: "TUG LAKE RUNNER"
         case .freighter: "LAKE VOYAGER"
         case .harborOffice: "MANITOWOC HARBOR"
+        case .ferry: "BADGER"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -235,7 +236,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + storyLines
+    static let all = lines + storyLines + ferryLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 

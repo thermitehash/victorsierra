@@ -9,7 +9,7 @@ public struct Review: Codable, Equatable, Sendable {
 }
 
 extension Game {
-    public func review() -> Review? {
+    func gradedReview() -> Review? {
         if state.story != nil { return storyReview() }
         guard isClosed, let end = state.closed, let outcome = state.outcome else { return nil }
         let l = state.log, start = state.opened

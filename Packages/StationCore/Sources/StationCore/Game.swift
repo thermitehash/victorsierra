@@ -81,7 +81,7 @@ public enum Order: String, CaseIterable, Sendable {
 /// Something a crew has called in from the water, where they said it was. Nothing here comes from the truth: the bearing and
 /// the distance are the crew's own, and until they have looked, it says only that there is something there.
 public struct Contact: Codable, Equatable, Sendable {
-    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One.
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the helicopter, 4 the Badger.
     public let boat: Int
     public internal(set) var time: Double, position: Vec
     /// What it turned out to be, in the crew's words. Nil until they have looked.
@@ -89,7 +89,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { ["29500", "Marine Patrol", "Harbor One"][boat] }
+    public var by: String { ["29500", "Marine Patrol", "Harbor One", "Helicopter 6033", "the Badger"][min(boat, 4)] }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -127,6 +127,8 @@ public struct GameState: Codable, Equatable {
     /// Which kind of case this is. None means the empty kayak, the only kind before build 10.
     public internal(set) var kind: CaseKind?
     var story: Story?
+    /// The car ferry's calls. Optional so older saves still open.
+    var ferry: FerryLog?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
     /// One of the boats has the paddler.
@@ -290,7 +292,7 @@ public final class Game {
     }
     public var contacts: [Contact] { state.contacts ?? [] }
     public var lastSeen: (position: Vec, time: Double)? {
-        for case .seen(let p, let t, _) in state.evidence { return (p, t) }
+        for case .seen(let p, let t, _) in state.evidence where t <= kayak.time || state.story != nil { return (p, t) }
         return nil
     }
     /// The published survival range for what is known, in hours since they could have gone in.
@@ -366,7 +368,7 @@ public final class Game {
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
             }
         }
-        moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
+        moveFerry(); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
         moveHandover(dt); if isClosed { return }
         moveStory(dt); if isClosed { return }
         note(0, state.boat.isOut, state.boat.position, state.boat.heading)
@@ -447,6 +449,7 @@ public final class Game {
         case .moored: return
         case .preparing:
             if t >= state.boat.until {
+                if let wait = ferryKeepsIn() { state.boat.until = t + wait; return }
                 state.boat.position = Place.harborEntrance
                 if state.plan != nil { say("underway"); headForSearch() } else { say("needPlan"); state.boat.phase = .standingBy; headForKayak() }
             }
@@ -499,6 +502,7 @@ public final class Game {
     }
     /// Move along the route. True on arrival.
     func follow(_ distance: Double, speed: Double) -> Bool {
+        if ferryStopsBoat() { return false }
         var left = distance
         if state.boat.phase == .transit, let p = state.plan, !state.boat.route.isEmpty {       // the start point drifts too
             state.boat.route[state.boat.route.count - 1] = frame(p, state.clock) + p.path[0]
@@ -522,6 +526,7 @@ public final class Game {
     }
     private func search(_ distance: Double, speed: Double) {
         guard let p = state.plan else { return }
+        if ferryStopsBoat() { return }
         let t = state.clock, path = p.path, f0 = frame(p, t - Tuning.tick), f1 = frame(p, t)
         var rel = state.boat.position - f0, left = distance
         state.boat.speedKnots = speed / Unit.knot
@@ -775,6 +780,7 @@ public final class Game {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
         let r = p.replies[i]
         state.prompt = nil
+        if r.tag?.hasPrefix("ferry") == true { ferryReply(r); return }
         if r.effect == .story { storyReply(r); return }
         if r.line != "medicAsk" { say(r.line) }        // that one needs its words filled in
         switch r.effect {
