@@ -134,7 +134,7 @@ Things to tell me:
 
 ## Build 10, five new cases
 
-The new calls have no voices yet. Their words come up in the log at the pace of speech.
+Every new call has a voice. Marine Patrol and Harbor One have new voices too.
 
 1. Finish a case, then tap NEW CASE. Pick from the list, or tap PLAY NEXT for the easiest one you haven't played.
 2. Engine dead: ask for a tow in three different ways, and ask Sector when the storm comes. Then choose between a tow and taking them off.
@@ -149,6 +149,6 @@ Things to tell me:
 
 - Is the order right, from easiest to hardest?
 - Did you always know who you could still ask for help?
-- Does the silent text scroll too fast or too slow?
+- Do the frightened callers sound real? Can you hear a join after an opening such as "Station Ludington, County"?
 - Did any case drag, or end before you could do anything?
 - Is the Badger a good complication, or just in the way?

@@ -123,7 +123,7 @@ final class RadioVoice {
     }
 
     /// False in a public build, which has no recordings. The game then plays in text.
-    nonisolated static var hasRecordings: Bool { Bundle.main.url(forResource: Script.recordings.first?.name, withExtension: "m4a") != nil }
+    nonisolated static var hasRecordings: Bool { !sheets.isEmpty || Bundle.main.url(forResource: Script.recordings.first?.name, withExtension: "m4a") != nil }
 
     private func start() -> Bool {
         if isReady, engine.isRunning { return true }
@@ -227,10 +227,20 @@ final class RadioVoice {
     nonisolated static func sound(for m: Message, clips: [[[Float]]], squelch: Double) -> [Float] {
         RadioSound.render(.init(pieces: clips, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(bitPattern: Int64(m.id)) &* 977 &+ 5))
     }
-    nonisolated static func recording(_ name: String) -> [Float]? { Bundle.main.url(forResource: name, withExtension: "m4a").flatMap(samples) }
-    nonisolated static func samples(_ url: URL) -> [Float]? {
-        guard let f = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false), f.length > 0,
-              let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
+    /// Where a recording lies in its speaker's sheet, in samples. Recordings are packed one sheet per speaker, so the app stays small.
+    struct Spot: Decodable {
+        let sheet: String, start: Int, count: Int
+        init(from d: Decoder) throws { var c = try d.unkeyedContainer(); sheet = try c.decode(String.self); start = try c.decode(Int.self); count = try c.decode(Int.self) }
+    }
+    nonisolated static let sheets: [String: Spot] = Bundle.main.url(forResource: "sheets", withExtension: "json").flatMap { try? JSONDecoder().decode([String: Spot].self, from: Data(contentsOf: $0)) } ?? [:]
+    nonisolated static func recording(_ name: String) -> [Float]? {
+        if let s = sheets[name] { return Bundle.main.url(forResource: s.sheet, withExtension: "m4a").flatMap { samples($0, from: s.start, count: s.count) } }
+        return Bundle.main.url(forResource: name, withExtension: "m4a").flatMap { samples($0) }
+    }
+    nonisolated static func samples(_ url: URL, from start: Int = 0, count: Int? = nil) -> [Float]? {
+        guard let f = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false), f.length > start else { return nil }
+        let n = AVAudioFrameCount(min(count ?? .max, Int(f.length) - start)); f.framePosition = AVAudioFramePosition(start)
+        guard let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: n), (try? f.read(into: b, frameCount: n)) != nil else { return nil }
         return Array(UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength)))
     }
 }

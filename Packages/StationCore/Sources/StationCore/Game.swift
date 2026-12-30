@@ -894,19 +894,28 @@ public final class Game {
             let s = nice(sweep * k), len = nice(max(now.along * m, state.kind == .breakwater ? 300 : 1000)), wid = max(nice(max(now.across, state.kind == .breakwater ? 60 : 200) * n), s * 2)
             options.append(SearchPlan(kind: .parallelTrack, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: s, length: len, width: wid))
         } } }
+        let near = state.kind == .breakwater
+        // Along the route of an overdue boat: a few long lanes, out and back. SOURCE: SAR Addendum M16130.2D, figure H-35, Trackline Single-Unit Return.
+        if state.kind == .overdue { for l in [8.0, 12, 16, 20] { for lanes in [2.0, 3, 4] { for k in [0.7, 1, 1.5] {
+            let s = nice(sweep * k); options.append(SearchPlan(kind: .parallelTrack, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: s, length: l * Unit.nm, width: s * lanes))
+        } } } }
+        if near { for l in [300.0, 500, 800] { for w in [200.0, 300, 400] {
+            options.append(SearchPlan(kind: .parallelTrack, center: center, reference: state.clock, heading: now.axis.rounded(), spacing: 0.05 * Unit.nm, length: l, width: w))
+        } } }
         let budget = (state.kind == .overdue ? 200 : 75.0) * 60, least = state.kind == .breakwater ? 3.0 * 60 : 10 * 60
         var best: (SearchPlan, Double, Double)?
-        for shift in [0.0, 1] {
+        // Off the breakwater a few hundred metres is a long way, so there the plan moves out only as far as it has to.
+        for shift in near ? [0.0, 100, 200, 300, 450, 600] : [0.0, 1200] {
             for var p in options {
                 // If the plan touches shoal water, try it a little farther offshore.
-                if shift > 0 { p.center.x -= 1200 }
+                p.center.x -= shift
                 guard (least...budget).contains(timing(p).search), objectionLine(p) == nil else { continue }
                 let c = evaluate(p, sample: pts), score = c - 0.02 * timing(p).search / 3600
                 // The first case teaches Victor Sierra, so it gets the nod when it is close, above all one with room for both passes.
                 let bonus = p.kind == .victorSierra ? (state.isFirst && state.log.plans.isEmpty ? (flown(p).passes == 2 ? 3.0 : 1.5) : 1.05) : 1
                 if best == nil || score * bonus > best!.2 { best = (p, c, score * bonus) }
             }
-            if best != nil { break }
+            if best != nil, !near { break }
         }
         guard let b = best else { return nil }
         cachedSuggestion = (state.clock, state.evidence.count, state.boat.phase, b.0, b.1)

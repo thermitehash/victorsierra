@@ -125,7 +125,9 @@ Heather, December 29, 2026: "Military times are rarely read as single digits but
 Heather, December 29, 2026: "All five suit ludington. Build all and sort by difficulty."
 
 - Order, easiest first: the kayak, engine dead with a storm coming, swept off the breakwater, boat taking on water, overdue sailboat, people adrift on ice. The first watch is always the kayak. After that NEW CASE opens a list with the easiest unplayed kind marked NEXT, and "Surprise me" at the end.
-- Heather: "Build full voice transcripts but wait for more credits to record." Every line is written. An unrecorded call shows its words at the pace of speech, in silence, and the next call waits for it. `Script.awaitingVoice` lists what is left to record.
+- Every line has a voice since December 29, when Heather upgraded the voice plan. Lines still to be recorded go in `Script.unrecorded`: such a call shows its words at the pace of speech, in silence, and the next call waits for it.
+- Heather: "Remember to sprite it up to save room and usage." An opening such as "Station Ludington, County" is recorded once and shared by every new call that starts with it (`Script.openers`). Calls full of feeling, such as a mayday or a report of someone not breathing, are recorded whole. The app holds one packed sheet per speaker instead of a file per clip, with a list of where each clip starts.
+- Marine Patrol and Harbor One have new voices. The first two were left over from other parts. The voices Heather picked are unchanged.
 - Heather: "Need rescue tugs you can ask for depending on station." At Ludington you can ask every vessel nearby, where a visiting tug may answer, the sheriff's boat close to shore, or the tow boat from Muskegon, which takes about two hours. Any of them may say no. Their names are invented.
 - An order never shows in a case it has no use in.
 - The overdue boat may be safe in another harbor. Calls alone can settle it.

@@ -3,7 +3,7 @@ import XCTest
 
 final class FerryTests: XCTestCase {
     /// Plays a case the same simple way until something has been asked about the Badger, or time runs out.
-    private func play(_ seed: UInt64, _ kind: CaseKind, wait: Double = 0, answer: String?, hours: Double = 5, step: Double = 10) -> Game {
+    private static func play(_ seed: UInt64, _ kind: CaseKind, wait: Double = 0, answer: String?, hours: Double = 5, step: Double = 10) -> Game {
         let g = Game(seed: seed, edition: .phone, kind: kind), start = g.clock
         func one(_ s: Double) {
             g.advance(s)
@@ -20,12 +20,13 @@ final class FerryTests: XCTestCase {
         }
         return g
     }
+    private func play(_ s: UInt64, _ k: CaseKind, wait: Double = 0, answer: String?, hours: Double = 5, step: Double = 10) -> Game { Self.play(s, k, wait: wait, answer: answer, hours: hours, step: step) }
     private func lines(_ g: Game) -> [String] { g.state.messages.map(\.line) }
     /// The first case where a plain launch meets the Badger and the player is asked about it.
     private static let met: (seed: UInt64, kind: CaseKind) = {
         for k in [CaseKind.breakwater, .disabled, .sinking, .overdue, .kayak] { for s in 0..<120 {
             let g = Game(seed: UInt64(s), edition: .phone, kind: k); guard g.ferryTimesForTesting.contains(where: { $0 > g.clock + 600 && $0 < g.clock + 5400 }) else { continue }
-            g.reply(0); g.perform(.launch); for _ in 0..<150 where !g.isClosed { g.advance(60); if g.state.prompt?.replies.contains(where: { $0.tag == "ferryWait" }) == true { return (UInt64(s), k) }; if g.state.prompt != nil { g.reply(0) } }
+            if play(UInt64(s), k, answer: "ferryWait").state.messages.contains(where: { ["ferryWaits", "ferryStays", "ferryNoRoom", "ferryNoWind"].contains($0.line) }) { return (UInt64(s), k) }
         } }
         fatalError("no case meets the Badger")
     }()

@@ -440,7 +440,7 @@ extension Game {
     public var assetCountdowns: [(name: String, seconds: Double)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.name, max(0, $0.until - state.clock)) } }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
-        switch a.phase { case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .helicopter ? "Hoisting" : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : "With them"; case .leaving: "Heading in"; case .waiting: "Waiting on the shore"; default: "" }
+        switch a.phase { case .coming: "On the way"; case .searching: "Searching"; case .working: a.kind == .helicopter ? "Hoisting" : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: "Heading in"; case .waiting: "Waiting on the shore"; default: "" }
     }
 
     private func sendTow(_ k: Asset.Kind) {
@@ -716,6 +716,8 @@ extension Game {
         }
         return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "")
     }
+    /// The boat in trouble has been reached, so nobody needs an estimate of where it is.
+    public var isReached: Bool { state.story?.isSecured == true }
     /// What the red circle on the chart is.
     public var sceneLabel: (title: String, second: String) {
         let at = Clock.text(kayak.time)
@@ -725,7 +727,7 @@ extension Game {
         case .breakwater: return story.known.isEmpty ? ("BREAKWATER \(at)", "Swept off near here") : ("SEEN \(at)", state.ferry?.saw == kayak.time ? "By the Badger" : "By the deputies")
         case .sinking: return ("SILVER LINING \(at)", story.known.count > 1 ? "Position from their GPS" : "Rough position")
         case .overdue: return story.isLocated ? ("WINDROSE \(at)", "Seen from the air") : ("LEFT MANITOWOC", story.knowsDeparture ? "At \(Clock.text(story.departed)), for Ludington" : "Time not confirmed")
-        case .ice: return ("ICE FLOE \(at)", "\(story.remaining) people")
+        case .ice: return ("ICE FLOE \(at)", story.remaining == 0 ? "Everyone is off" : story.remaining == 1 ? "1 person" : "\(story.remaining) people")
         }
     }
     /// Short name for the red circle, as in "On kayak".

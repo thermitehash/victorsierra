@@ -154,7 +154,8 @@ extension Game {
         let b = state.boat, near = (c.lowerBound - 180)...(c.upperBound + 60)
         switch b.phase {
         case .preparing: return c.contains(b.until)
-        case .moored, .refueling, .recovering where state.handover == nil: return false
+        case .moored, .refueling: return false
+        case .recovering where state.handover == nil: return false
         default:
             if let end = b.route.last, end.distance(to: Place.harborEntrance) < 300 {
                 let knots = b.phase == .towing && story.choice?.isTow == true ? Tuning.towKnots(seasFeet: state.weather.seasFeet(state.clock)) : Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))

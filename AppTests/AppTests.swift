@@ -151,6 +151,17 @@ final class AppTests: XCTestCase {
         try XCTSkipUnless(RadioVoice.hasRecordings, "This copy has no recordings")
         for r in Script.recordings where !Script.awaitingVoice.contains(r.name) { XCTAssertGreaterThan(try XCTUnwrap(RadioVoice.recording(r.name), r.words).count, 2_000, r.words) }
     }
+    /// Every sheet starts with a tone from sample 2,400 to 3,600. If the phone counted samples differently, calls would be clipped.
+    func testTheSheetsAreReadFromTheRightPlace() throws {
+        try XCTSkipUnless(!RadioVoice.sheets.isEmpty, "This copy has no sheets")
+        for s in Set(RadioVoice.sheets.values.map(\.sheet)) {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: s, withExtension: "m4a")), a = try XCTUnwrap(RadioVoice.samples(url, from: 0, count: 6_000))
+            let on = try XCTUnwrap(a.firstIndex { abs($0) > 0.1 }), off = try XCTUnwrap(a.lastIndex { abs($0) > 0.1 })
+            XCTAssertEqual(on, 2_400, accuracy: 60, s); XCTAssertEqual(off, 3_600, accuracy: 60, s)
+            // Reading from the middle gives the same sound as reading from the start.
+            let b = try XCTUnwrap(RadioVoice.samples(url, from: 2_000, count: 4_000)); XCTAssertEqual(try XCTUnwrap(b.firstIndex { abs($0) > 0.1 }), on - 2_000, accuracy: 30, s)
+        }
+    }
     func testAKnobShowsItsSettingAndPutsItAway() async throws {
         let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
         XCTAssertNil(m.knob); m.touch(.squelch); XCTAssertEqual(m.knob, .squelch)

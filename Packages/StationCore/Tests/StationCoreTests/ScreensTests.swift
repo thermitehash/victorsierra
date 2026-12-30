@@ -60,6 +60,30 @@ final class ScreensTests: XCTestCase {
             XCTAssertEqual(words.map(\.start), words.map(\.start).sorted()); XCTAssertGreaterThan(words.last!.start, words[0].start + 2)
             XCTAssertLessThan(words.last!.start, length); XCTAssertLessThan(length, 45, m.text); XCTAssertGreaterThan(length, 5)
         }
-        XCTAssertFalse(Script.awaitingVoice.isEmpty); XCTAssertFalse(Script.awaitingVoice.contains(Script.recordings[0].name))
+        XCTAssertFalse(Script.awaitingVoice.contains(Script.recordings[0].name))
+    }
+    /// Openings are recorded once and shared. Calls recorded before that, and calls full of feeling, stay whole.
+    func testCallsShareTheirOpenings() {
+        XCTAssertEqual(Script.parts(.county, "Station Ludington, County. Two ambulances are on the way to the beach"), ["Station Ludington, County", "Two ambulances are on the way to the beach"])
+        XCTAssertEqual(Script.parts(.rescue29, "Station, two nine. We have recovered the swimmer. Unresponsive, not breathing, no pulse. CPR in progress. Over").count, 1)
+        for l in Script.lines { for case .fixed(let s) in Script.parts(l.template) where !Script.spoken(s).isEmpty { XCTAssertEqual(Script.parts(l.speaker, Script.spoken(s)).count, 1, s) } }
+        // Every word of a joined call still comes up, in order, and the rest starts with its own recording.
+        let text = "Station Ludington, County. Two ambulances are on the way to the beach."
+        let m = Message(id: 1, time: 0, speaker: .county, line: "iceEMS", pieces: [Piece(kind: .words, text: text)], quality: 1, lost: []), w = m.words(clips: [[24_000, 48_000]])
+        XCTAssertEqual(w.map(\.text).joined(separator: " "), text); XCTAssertEqual(w.map(\.start), w.map(\.start).sorted())
+        XCTAssertEqual(w[3].start, w[0].start + 24_000 / RadioSound.sampleRate + RadioSound.gap, accuracy: 0.06)
+    }
+    /// In a tight case the suggested search has to cover the likely water, not a place beside it.
+    func testTheBreakwaterSuggestionCoversTheLikelyWater() {
+        for seed in 1..<13 {
+            let g = Game(seed: UInt64(seed), edition: .phone, kind: .breakwater); g.reply(0); g.perform(.launch); g.advance(20)
+            guard let s = g.suggestion() else { continue }
+            print("ADVICE", seed, s.plan.kind, Int(s.plan.center.distance(to: g.datum!)), Int(s.chance * 100))
+            XCTAssertLessThan(s.plan.center.distance(to: g.datum!), 700, "seed \(seed)")
+        }
+        for seed in 1..<7 {
+            let g = Game(seed: UInt64(seed), edition: .phone, kind: .overdue); g.reply(0); g.perform(.launch); g.perform(.harborOffice); while g.clock < g.state.opened + 1500 { g.advance(60) }
+            if let s = g.suggestion() { print("ROUTE", seed, s.plan.kind, s.plan.length / Unit.nm, s.plan.width / Unit.nm, s.plan.spacing / Unit.nm, Int(s.chance * 100)) }
+        }
     }
 }

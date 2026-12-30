@@ -16,7 +16,7 @@ public struct Lesson: Identifiable, Sendable {
     let here: @Sendable (Game, SearchPlan?) -> String?
 
     /// Written for build 10 and not recorded yet. Some of the steps are the same words as an older lesson, which are.
-    var isUnvoiced: Bool { ["markings-other", "start-other", "tow", "throw", "sinking", "overdue", "ice"].contains(id) }
+    var isUnvoiced: Bool { false }
 
     /// One step as something the radio's speaker can say.
     public func message(_ step: Int) -> Message {

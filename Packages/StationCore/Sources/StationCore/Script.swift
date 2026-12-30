@@ -294,15 +294,34 @@ public enum Script {
     /// The recordings needed to play a line, in order.
     public static func clips(_ speaker: Speaker, _ piece: Piece) -> [String] {
         switch piece.kind {
-        case .words: let s = spoken(piece.text); return s.isEmpty ? [] : [clipName(speaker, s)]
+        case .words: return parts(speaker, spoken(piece.text)).map { clipName(speaker, $0) }
         case .digits: return piece.text.filter { digits.contains(String($0)) }.map { clipName(speaker, "digit " + String($0)) }
         case .time: return timeWords(speaker, piece.text).map { clipName(speaker, $0) }
         }
     }
-    /// Lines written for build 10 that wait for voices. Until they are recorded, the game shows them as text.
-    /// To record them, empty this and run the voice tool.
+    /// Openings said once and reused by every call that starts with them, like an audio sprite sheet (Heather). Longest first.
+    static let openers: [Speaker: [String]] = [
+        .station: ["Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break", "Two nine five zero zero, Station Ludington", "Sector Lake Michigan, Station Ludington", "Marine Patrol, this is Station Ludington",
+                   "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Badger, this is Station Ludington", "Lazy Daze, Station Ludington",
+                   "County, Station Ludington", "Two nine, Station Ludington"],
+        .rescue29: ["Station, two nine, roger", "Station, two nine"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
+        .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Badger, roger", "Station Ludington, Badger"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
+    ]
+    /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
+    private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking"]
+    /// Lines recorded before openings were shared. They stay whole.
+    private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s)) }; return nil } })
+    /// The recordings that make up some words: usually one, or a shared opening and the rest.
+    static func parts(_ speaker: Speaker, _ words: String) -> [String] {
+        guard !words.isEmpty else { return [] }
+        guard let o = openers[speaker]?.first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
+        return [o, spoken(String(words.dropFirst(o.count)))]
+    }
+    /// Lines that wait for voices. Until they are recorded, the game shows them as text.
+    /// New lines go in `unrecorded` until the voice tool has recorded them.
+    static let unrecorded: [Line] = []
     public static let awaitingVoice: Set<String> = {
-        let new = Set((storyLines + ferryLines).map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
@@ -316,7 +335,7 @@ public enum Script {
         for l in lines where !l.speaker.isSilent {
             for p in parts(l.template) {
                 switch p {
-                case .fixed(let s): add(l.speaker, spoken(s))
+                case .fixed(let s): for w in Script.parts(l.speaker, spoken(s)) { add(l.speaker, w) }
                 case .list(_, let list): for w in lists[list]! { add(l.speaker, spoken(w)) }
                 case .digits: for d in digits { add(l.speaker, "digit " + d) }
                 case .time:
@@ -351,10 +370,15 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
             if lost.contains(i) { letters += " ... ".map { ($0, begin) }; continue }
             let text = Array(p.text), end = spans.last?.1 ?? begin
             var digit = 0
+            // A call that opens with a shared recording changes over where its own words begin.
+            let turn = p.kind == .words && spans.count == 2 ? Script.parts(speaker, Script.spoken(p.text))[0].count + 1 : 0
             for (k, c) in text.enumerated() {
                 if p.kind == .digits {
                     letters.append((c, digit < spans.count ? spans[digit].0 : end))
                     if Script.digits.contains(String(c)) { digit += 1 }
+                } else if turn > 0 {
+                    let s = k <= turn ? spans[0] : spans[1], share = k <= turn ? Double(k) / Double(turn + 1) : Double(k - turn - 1) / Double(max(text.count - turn - 1, 1))
+                    letters.append((c, s.0 + (s.1 - s.0) * share))
                 } else { letters.append((c, begin + (end - begin) * Double(k) / Double(max(text.count, 1)))) }
             }
         }
@@ -367,7 +391,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         pieces.enumerated().map { i, p in
             if lost.contains(i) { return [Int(0.4 * RadioSound.sampleRate)] }
             let n = Script.clips(speaker, p).count
-            let each = p.kind == .words ? Double(p.text.count) / 17 : p.kind == .digits ? 0.32 : 0.45        // GUESS: about 170 words a minute
+            let each = p.kind == .words ? Double(p.text.count) / 17 / Double(max(n, 1)) : p.kind == .digits ? 0.32 : 0.45        // GUESS: about 170 words a minute
             return Array(repeating: Int(each * RadioSound.sampleRate), count: n)
         }
     }

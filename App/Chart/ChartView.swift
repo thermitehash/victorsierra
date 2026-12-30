@@ -72,7 +72,7 @@ struct Viewport: Equatable {
     mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 3.2 : 1.9)
         center.y += Double(top - bottom) / (2 * scale)
         settle(s)
     }
@@ -166,7 +166,7 @@ struct ChartView: View {
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
-        move { $0.show(p, least: away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
+        move { $0.show(p, least: model.game?.state.kind == .breakwater ? 1200 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {
