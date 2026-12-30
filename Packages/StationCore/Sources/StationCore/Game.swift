@@ -328,14 +328,14 @@ public final class Game {
         return nil
     }
     /// The published survival range for what is known, in hours since they could have gone in.
-    /// How a suspended search stood when it stopped, for the balance tool.
-    public var stopped: (hours: Double, unseen: Double, inWater: Double, window: Double)? { state.log.suspended.map { (($0.time - state.opened) / 3600, $0.unseen, $0.hoursInWater, $0.windowHours) } }
     public var survivalWindow: (hoursInWater: ClosedRange<Double>, survival: ClosedRange<Double>) {
         let s = belief.guesses.map(\.separated).sorted()
         let early = s.isEmpty ? state.opened : s[s.count / 20], late = s.isEmpty ? state.opened : s[s.count * 19 / 20]
         let h = Survival.hours(waterC: state.weather.waterC, knownClothing)
         return (((state.clock - late) / 3600)...((state.clock - early) / 3600), h.survival)
     }
+    /// How a suspended search stood when it stopped, for the balance tool.
+    public var stopped: (hours: Double, unseen: Double, inWater: Double, window: Double)? { state.log.suspended.map { (($0.time - state.opened) / 3600, $0.unseen, $0.hoursInWater, $0.windowHours) } }
     private var knownClothing: Clothing { state.messages.contains { ["family", "relayWear", "callWearYes", "callWearNo", "lateWearYes", "lateWearNo"].contains($0.line) } ? state.truth.clothing : .street }
     /// Fuel left, as a share of a full tank.
     public var fuelLeft: Double { max(0, 1 - burned / Tuning.fuelGallons) }
