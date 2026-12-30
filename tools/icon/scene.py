@@ -36,6 +36,8 @@ if what in('A','Ad'):   # chart table
     m=mat('#efe5cd',.85); nt,N,l,p=nodes(m); c=tex(m,'chartA2.png' if what=='A' else 'chartAd.png',12,False); l(c,p.inputs['Base Color']); bpy.ops.mesh.primitive_plane_add(size=14); bpy.context.object.data.materials.append(m)
     group(rescue(),(*P(150,2.15),.02),-math.radians(330),4.3)
     world((.78,.86,1),.45); light('AREA',(-7,6,7),(0,0,0),1500,'#ffe6c2',1.6); ex=1.25 if what=='A' else 1.0
+elif what=='Bm':
+    s.render.film_transparent=True; world((.8,.8,.8),.9); light('AREA',(-8,7,9),(0,0,0),1800,'#ffffff',3.5); ex=.6; group(rescue(),(*P(150,2.05),.02),-math.radians(330),4.4)
 elif what in('B','Bd','Bt'):
     if what=='B': sea('#06283b','#11586b','foam.png',wave=.42,rough=.30); world((.55,.72,.95),.6); light('AREA',(-8,7,9),(0,0,0),2500,'#ffe9cf',3.5); ex=.75
     elif what=='Bd': sea('#03141f','#08303f','foam.png',wave=.42,rough=.34,foamcol='#dfe6e6'); world((.30,.45,.72),.55); light('AREA',(-8,7,9),(0,0,0),1700,'#dfe8ff',3.5); ex=.6
