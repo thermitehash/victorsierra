@@ -95,6 +95,9 @@ struct SettingsView: View {
                 Row(title: "Chart light", note: model.settings.chart.name, tone: tone, id: "chartLight") {
                     let all = Settings.ChartLight.allCases; model.settings.chart = all[(all.firstIndex(of: model.settings.chart)! + 1) % all.count]
                 }
+                if AppInfo.hasVoices {
+                    Row(title: "Voices", note: model.settings.readsOnly ? "Off. Every call is there to read" : "On. Other audio pauses while someone speaks", tone: tone, id: "voices") { model.settings.readsOnly.toggle() }
+                }
                 Row(title: "Vibration", note: model.settings.haptics ? "On for calls" : "Off", tone: tone, id: "haptics") { model.settings.haptics.toggle() }
                 Row(title: "Clear all progress", note: "Start your career over", tone: tone, id: "clear") { model.screen = .confirmClear }
             }.padding(.horizontal, 9).padding(.vertical, 6)

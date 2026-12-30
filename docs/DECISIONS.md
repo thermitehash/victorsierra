@@ -137,6 +137,16 @@ Heather, December 29, 2026: "All five suit ludington. Build all and sort by diff
 - Heather: "For ludington badger coming in and out should be a special twice daily event. Could cause marine traffic conflict." The game's ferry is the Wolverine, a stand-in name Heather agreed to on December 29. It keeps the real ferry's published timetable and route.
 - The Wolverine calls before it moves. If your boat or a person in the water is near the entrance, you can ask it to wait, tell 29500 to keep clear, or ask its lookouts to watch. It says no when it is too late or too windy. The review mentions it and never changes points for it.
 
+## Build 11: progress is kept, and other apps' audio
+
+- Heather: "Make updates not clear progress." From now on every build must open what every earlier build saved. `SavesTests` opens and plays on cases written by each build's own code. Add new files from every build that is uploaded, and never change an old one.
+- 580 cases written by builds 1 to 10 all opened in build 10, so the format did not cause a loss that we can repeat.
+- A file that can't be read is never written over. A copy named "unread" stays in the app's folder, and each start tries it again. The record of finished cases is read item by item, so one bad item costs only itself.
+- New saved parts must be optional or read with `part`, and must keep a usual value when they are missing.
+- Deleting the app from the phone still deletes the progress with it. Apple's system does that, not the game.
+- Heather: "Support background audio. Pause it for voices and then auto resume it. Have a way to play reading only." Music or a podcast plays on during the game. It pauses when a voice starts and goes on about a second and a half after the last call, so that calls close together don't switch it on and off. The static between calls never pauses it. Whether the other app really goes on is up to that app.
+- SETTINGS has Voices. Off means no radio sound at all, and other audio is never touched.
+
 ## Planned: tap a chart symbol
 
 Heather, December 28, 2026, after asking what the red shape at the harbor was: tapping chart symbols to see what they mean "could be useful."

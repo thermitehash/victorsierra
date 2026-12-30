@@ -282,7 +282,7 @@ struct LessonView: View {
                         if let n = model.game?.note(l, for: model.draft) {
                             VStack(alignment: .leading, spacing: 0) { Text("THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                         }
-                        if AppInfo.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
+                        if model.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }.padding(.horizontal, 9)

@@ -1,6 +1,27 @@
 import AVFoundation
 import StationCore
 
+/// The phone's speaker, which other apps may be using. Tests put a pretend one in its place.
+struct Speaker {
+    /// Whether another app is playing music, a podcast or anything else.
+    var othersPlay: () -> Bool
+    /// Gets the speaker, alone (which pauses the others) or along with them.
+    var open: (_ alone: Bool) throws -> Void
+    /// Lets go of it. With `tellOthers`, the app that was paused goes on by itself.
+    var close: (_ tellOthers: Bool) -> Void
+
+    static let phone = Speaker(
+        othersPlay: { AVAudioSession.sharedInstance().isOtherAudioPlaying },
+        open: { alone in
+            let s = AVAudioSession.sharedInstance()
+            if alone { try? s.setActive(false) }        // so that taking it alone counts as a new claim
+            try s.setCategory(.playback, options: alone ? [] : .mixWithOthers); try s.setActive(true)
+        },
+        close: { tell in
+            do { try AVAudioSession.sharedInstance().setActive(false, options: tell ? .notifyOthersOnDeactivation : []) } catch { print("The speaker was not let go: \(error)") }
+        })
+}
+
 /// Plays the radio log aloud. Recordings are stored in the app; static and fading are added as each call plays.
 /// Nothing is ever transmitted.
 @MainActor
@@ -40,9 +61,10 @@ final class RadioVoice {
     private(set) var isReady = false
 
     private let load: @Sendable (String) -> [Float]?
+    private let speaker: Speaker
 
-    init(load: @escaping @Sendable (String) -> [Float]? = { RadioVoice.recording($0) }) {
-        self.load = load
+    init(speaker: Speaker = .phone, load: @escaping @Sendable (String) -> [Float]? = { RadioVoice.recording($0) }) {
+        self.load = load; self.speaker = speaker
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
             let type = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, reason = n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
             MainActor.assumeIsolated { self?.interrupted(began: type == AVAudioSession.InterruptionType.began.rawValue, asleep: reason == 1) }
@@ -64,7 +86,7 @@ final class RadioVoice {
         tune()
     }
     /// Holds the call where it is while another app is in front.
-    func pause() { freeze(); isAway = true; tune() }
+    func pause() { freeze(); isAway = true; tune(); giveBack() }
     /// Goes on from the same place. The phone does not always say that an interruption is over, so coming back ends it.
     func resume() { guard isPaused else { return }; isAway = false; isInterrupted = false; thaw(); tune() }
     private func freeze() {
@@ -125,12 +147,40 @@ final class RadioVoice {
     /// False in a public build, which has no recordings. The game then plays in text.
     nonisolated static var hasRecordings: Bool { !sheets.isEmpty || Bundle.main.url(forResource: Script.recordings.first?.name, withExtension: "m4a") != nil }
 
-    private func start() -> Bool {
+    // MARK: Music and podcasts from other apps
+
+    /// The player's music or podcast has been paused so that a voice can be heard.
+    private(set) var isAlone = false
+    private var givenBack = Date.distantPast
+    /// Pauses other audio, if there is any. The static between calls never does.
+    private func quietOthers() {
+        // Music that was just handed back may not have started yet.
+        guard !isAlone, speaker.othersPlay() || Date().timeIntervalSince(givenBack) < 4 else { return }
+        rest(); isAlone = true
+    }
+    /// Lets the other audio go on by itself.
+    private func giveBack() {
+        guard isAlone else { return }
+        rest(); isAlone = false; givenBack = Date(); speaker.close(true); tune()
+    }
+    /// Calls often come in twos and threes, so wait a moment before the music comes back.
+    private func giveBackSoon() {
+        guard isAlone else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, self.playing == nil else { return }; self.giveBack()
+        }
+    }
+    /// The engine has to be still while the phone's speaker changes hands.
+    private func rest() { isHissing = false; if isReady { hiss.stop(); player.stop(); engine.stop() } }
+
+    private func start(voice: Bool = false) -> Bool {
+        if voice { quietOthers() }
         if isReady, engine.isRunning { return true }
         do {
             // Playback, so the radio is heard with the ring switch off. The VOL knob turns it down.
             // This comes before the engine is made, because changing it afterward can stop an engine that has just started.
-            try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers); try AVAudioSession.sharedInstance().setActive(true)
+            try speaker.open(isAlone)
             try engine.start(); engine.mainMixerNode.outputVolume = Float(volume * volume); isReady = true
         } catch { print("Radio audio is unavailable: \(error)"); return false }
         return true
@@ -145,11 +195,11 @@ final class RadioVoice {
     var unheard: [Message] { (playing.map { [$0] } ?? []) + queue }
     /// Cuts this call short and goes on to the next.
     func skip() { guard playing != nil, !isPaused else { return }; if isReady { player.stop() }; next() }
-    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; if isReady { player.stop() }; isSpeaking = false; onChange(nil) }
+    func stop() { turn += 1; queue = []; playing = nil; began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; if isReady { player.stop() }; isSpeaking = false; onChange(nil); giveBackSoon() }
 
     private func next() {
         began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; isSpeaking = false
-        guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); return }       // the last call's clock is off too
+        guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); giveBackSoon(); return }       // the last call's clock is off too
         let m = queue.removeFirst()
         playing = m; turn += 1; let mine = turn
         let level = squelch, load = load
@@ -162,14 +212,14 @@ final class RadioVoice {
             let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []))
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
-                guard let samples, self.start(), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
+                guard let samples, self.start(voice: true), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
                 self.script = words; self.whole = b; self.clips = clips; self.sound(from: 0, mine)
                 if self.squelch != level { self.refit() }
             }
         }
     }
     private func sound(from t: Double, _ mine: Int) {
-        guard start(), let whole, let b = t > 0 ? Self.rest(of: whole, from: t) : whole else { playing = nil; next(); return }
+        guard start(voice: true), let whole, let b = t > 0 ? Self.rest(of: whole, from: t) : whole else { playing = nil; next(); return }
         stoppedAt = nil; play(b, from: t, mine); watch(b, from: t, mine)
     }
     nonisolated static func rest(of b: AVAudioPCMBuffer, from t: Double) -> AVAudioPCMBuffer? {
@@ -196,7 +246,7 @@ final class RadioVoice {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard let self, self.turn == mine else { return }
-            if !self.isSounding, self.isSpeaking { self.isHissing = false; self.engine.stop(); if self.start() { self.play(b, from: t, mine) } }
+            if !self.isSounding, self.isSpeaking { self.isHissing = false; self.engine.stop(); if self.start(voice: true) { self.play(b, from: t, mine) } }
             try? await Task.sleep(for: .seconds(length + 1.2))
             guard self.turn == mine else { return }; self.next()
         }

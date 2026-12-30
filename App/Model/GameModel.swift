@@ -26,7 +26,12 @@ final class GameModel {
     var draft: SearchPlan?
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
-    var settings: Settings { didSet { settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch } }
+    var settings: Settings { didSet {
+        settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch
+        if settings.readsOnly, !oldValue.readsOnly { radio.stop(); held = [] }
+    } }
+    /// Whether calls are said aloud. If not, the whole case is played by reading.
+    var hasVoices: Bool { AppInfo.hasVoices && !settings.readsOnly }
     /// Set when a call arrives, for the flash on the display.
     private(set) var lastCall = Date.distantPast
     private(set) var review: Review?
@@ -49,8 +54,7 @@ final class GameModel {
         self.store = store
         if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
-        if let s = store.loadCase() { let g = Game(state: s); game = g; placed = g.kayak.time; read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
-        spoken = game?.state.messages.count ?? 0
+        openSavedCase()
         radio.volume = settings.volume; radio.squelch = settings.squelch
         radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
         #if DEBUG
@@ -59,6 +63,18 @@ final class GameModel {
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         metronome = Metronome { [weak self] in self?.tick() }
+    }
+
+    private func openSavedCase() {
+        if let s = store.loadCase() { let g = Game(state: s); game = g; placed = g.kayak.time; read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
+        spoken = game?.state.messages.count ?? 0
+    }
+    /// The phone may start the app before it is first unlocked, when no file can be opened. So an empty start looks again.
+    private func lookAgain() {
+        guard game == nil, review == nil, career.records.isEmpty, career.heard == nil else { return }
+        career = store.loadCareer(); if screen == .home { openSavedCase() }
+        let s = Settings.load(); if s != settings { settings = s }
+        beat += 1
     }
 
     /// Red lamp: on for a moment after the station speaks.
@@ -75,7 +91,7 @@ final class GameModel {
         #endif
         speak(); follow()
         let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
-        radio.isListening = runs || knob == .squelch
+        radio.isListening = !settings.readsOnly && (runs || knob == .squelch)
         metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(rate.rawValue))
@@ -122,7 +138,7 @@ final class GameModel {
     private func speak() {
         guard let all = game?.state.messages, all.count > spoken else { return }
         let new = all[spoken...]; spoken = all.count
-        if AppInfo.hasVoices { radio.say(Array(new)); if isReplay, onAir != nil { radio.skip() }; follow() }
+        if hasVoices { radio.say(Array(new)); if isReplay, onAir != nil { radio.skip() }; follow() }
     }
     /// Keeps the log in step with the voice.
     private func follow() {
@@ -133,7 +149,7 @@ final class GameModel {
     /// Hear one entry again, as it came in.
     /// Calls still waiting come after it. Through build 5 they were dropped, so an answer could go unheard.
     func hear(_ m: Message) {
-        guard AppInfo.hasVoices else { return }
+        guard hasVoices else { return }
         hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
     }
     /// The entry being heard again, and the calls to come back to after a lesson.
@@ -185,7 +201,7 @@ final class GameModel {
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
     func leave() { save(); radio.pause(); if rate != .paused { wasRunning = true; rate = .paused } }
-    func resume() { lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
+    func resume() { lookAgain(); lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
     @ObservationIgnored private var wasRunning = false
 
     // MARK: Events on the chart
@@ -221,7 +237,7 @@ final class GameModel {
         if let onAir, onAir.id >= 0 { return onAir }
         guard let s = game?.state else { return nil }
         if let p = s.prompt { return s.messages.first { $0.id == p.messageID } }
-        return AppInfo.hasVoices || Date().timeIntervalSince(lastCall) > 15 ? nil : s.messages.last
+        return hasVoices || Date().timeIntervalSince(lastCall) > 15 ? nil : s.messages.last
     }
     var card: BoatCard? { _ = beat; return followed.flatMap { game?.card($0) } }
     /// Where the followed boat is drawn this instant.
@@ -329,7 +345,7 @@ final class GameModel {
         touch(k)
         guard RadioKnob.step(v) != old else { return }
         if settings.haptics { UISelectionFeedbackGenerator().selectionChanged() }
-        if k == .volume { radio.soundLevel() }
+        if k == .volume, !settings.readsOnly { radio.soundLevel() }
     }
 
     // MARK: The big keys
@@ -433,7 +449,7 @@ final class GameModel {
         if isIntroducing { markHeard(coming.map(\.id)); coming = []; isIntroducing = false; radioAway = wasAway }
         radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release()
     }
-    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
+    private func teach() { radio.stop(); if hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }

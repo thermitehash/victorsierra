@@ -12,6 +12,7 @@
 | 8 | An ambulance to meet the boat and hand the paddler over, radio keys that never change their names, sightings plotted as they are called in, every boat and its track on the chart, times said in pairs, formal calls between agencies, and a chart that is sharp everywhere | never uploaded; it went out as part of build 9 |
 | 9 | Tap a boat to see it in the sidebar while the chart follows it, and land vehicles on the chart | commit [`5e15693`](https://github.com/thermitehash/victorsierra/tree/5e15693e68495bd60f2fad28224da5b948dec76f) |
 | 10 | Five new kinds of case, tows and tugs to ask for, the ferry Wolverine's daily crossings, and radio knobs that answer a tap | the merge of pull request 14 |
+| 11 | Progress kept through updates, music that pauses only for voices, and a reading-only setting | in progress |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 

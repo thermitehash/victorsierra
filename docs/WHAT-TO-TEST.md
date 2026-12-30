@@ -152,3 +152,14 @@ Things to tell me:
 - Do the frightened callers sound real? Can you hear a join after an opening such as "Station Ludington, County"?
 - Did any case drag, or end before you could do anything?
 - Is the Wolverine a good complication, or just in the way?
+
+## Build 11, your progress and your music
+
+1. Before you update, note how many cases RECORD shows, and leave a case open. After the update, both should still be there.
+2. Start music or a podcast in another app, then play. It should pause when someone speaks and go on by itself soon after.
+3. In SETTINGS, turn Voices off and play a case by reading. Your music should never stop.
+
+Things to tell me:
+
+- Does your music or podcast app go on by itself after every call? Which app is it?
+- Is the pause before it comes back too short or too long?

@@ -184,6 +184,90 @@ final class AppTests: XCTestCase {
         let c = try JSONDecoder().decode(Career.self, from: Data(old.utf8))
         XCTAssertNil(c.records[0].kind); XCTAssertEqual(c.played, [.kayak]); XCTAssertEqual(c.best(.kayak), 90); XCTAssertNil(c.best(.ice))
     }
+    // MARK: Progress is kept through updates
+
+    private func file(_ s: Store, _ name: String) -> URL { s.folder.appending(path: name) }
+    private func put(_ text: String, _ s: Store, _ name: String) throws {
+        try FileManager.default.createDirectory(at: s.folder, withIntermediateDirectories: true); try Data(text.utf8).write(to: file(s, name))
+    }
+    private func files(_ s: Store) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: s.folder.path)) ?? []).sorted() }
+    private let good = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","seed":4,"edition":"phone","wasFirst":true,"month":7,"day":2,"opened":50000,"minutes":80,"outcome":"foundWell","score":90}"#
+    private let odd = #"{"id":"7F9619FF-8B86-D011-B42D-00CF4FC964FF","seed":5,"edition":"phone","wasFirst":false,"month":7,"day":2,"opened":50000,"minutes":80,"outcome":"fromALaterBuild","score":70}"#
+
+    func testOneBadRecordDoesNotCostTheRest() throws {
+        let s = store(); try put(#"{"records":[\#(good),\#(odd)],"heard":["datum"],"new":{"a":1}}"#, s, "career.json")
+        let m = GameModel(store: s, arguments: [])
+        XCTAssertEqual(m.career.records.map(\.score), [90]); XCTAssertEqual(m.career.heard, ["datum"])
+        XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-career-") }.count, 1, "the whole file is kept too")
+        // A finished case adds to it, and the copy stays for a build that can read it.
+        m.newCase(); m.suspend(); XCTAssertEqual(s.loadCareer().records.count, 2)
+        XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-career-") }.count, 1)
+        let f = file(s, files(s).first { $0.hasPrefix("unread-career-") }!)
+        try Data(String(contentsOf: f, encoding: .utf8).replacingOccurrences(of: "fromALaterBuild", with: "foundWell").utf8).write(to: f)      // now it can be read
+        XCTAssertEqual(Set(s.loadCareer().records.map(\.score)).intersection([90, 70]), [90, 70]); XCTAssertEqual(s.loadCareer().records.count, 3)
+        XCTAssertEqual(files(s), ["career.json"])
+    }
+    func testAnUnreadableRecordIsNeverWrittenOver() throws {
+        let s = store(); try put("not a record", s, "career.json")
+        let m = GameModel(store: s, arguments: []); XCTAssertTrue(m.career.records.isEmpty); m.newCase(); m.suspend()
+        let kept = try XCTUnwrap(files(s).first { $0.hasPrefix("unread-career-") }); XCTAssertEqual(try String(contentsOf: file(s, kept), encoding: .utf8), "not a record")
+        XCTAssertEqual(s.loadCareer().records.count, 1)
+        // An empty start never wipes what is in the file.
+        s.save(Career()); XCTAssertEqual(s.loadCareer().records.count, 1)
+        m.clearEverything(); XCTAssertEqual(files(s), [], "only the player clears everything")
+    }
+    func testAnUnreadableCaseComesBackOnceItCanBeRead() throws {
+        let s = store(), g = Game(seed: 3, edition: .phone, kind: .sinking); s.save(g.state)
+        let whole = try String(contentsOf: file(s, "case.json"), encoding: .utf8); try put(String(whole.dropLast()), s, "case.json")
+        XCTAssertNil(GameModel(store: s, arguments: []).game); XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-case-") }.count, 1)
+        try put(whole, s, files(s)[0]); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .sinking); XCTAssertEqual(files(s), ["case.json"])
+    }
+    func testAnEmptyStartLooksAgain() throws {
+        let s = store(), m = GameModel(store: s, arguments: []); XCTAssertFalse(m.hasCase)
+        try put(#"{"records":[\#(good)]}"#, s, "career.json"); s.save(Game(seed: 3, edition: .phone, kind: .ice).state)       // the phone was unlocked
+        m.follow(.active); XCTAssertEqual(m.career.records.count, 1); XCTAssertEqual(m.game?.state.kind, .ice)
+    }
+    func testSettingsFromAnEarlierBuildAreKept() throws {
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"chart":"night","haptics":false,"volume":0.3,"squelch":0.6}"#.utf8))
+        XCTAssertEqual(old.chart, .night); XCTAssertFalse(old.haptics); XCTAssertEqual(old.volume, 0.3); XCTAssertEqual(old.squelch, 0.6); XCTAssertFalse(old.readsOnly)
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data(#"{"chart":"sepia","volume":0.3}"#.utf8)).volume, 0.3)
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(old)), old)
+    }
+
+    // MARK: Other apps' audio, and playing by reading
+
+    /// A pretend speaker, with music playing on it.
+    private final class Music { var plays = true, log: [String] = []
+        var speaker: Speaker { Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
+    private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
+    private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
+
+    func testMusicPausesForAVoiceAndComesBack() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(1); XCTAssertEqual(c.count, 1)
+        radio.say(c)
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(radio.isAlone); XCTAssertFalse(music.plays)
+        for _ in 0..<400 where radio.isAlone { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(music.plays, "it goes on by itself"); XCTAssertEqual(music.log.first, "alone"); XCTAssertEqual(music.log.filter { $0 == "back" }.count, 1)
+    }
+    func testLeavingInTheMiddleOfACallGivesTheMusicBack() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(24_000)); radio.say(calls(1))
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
+        radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
+    }
+    func testTheStaticBetweenCallsLeavesMusicPlaying() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); radio.squelch = 0; radio.isListening = true
+        try await Task.sleep(for: .milliseconds(200)); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays); XCTAssertFalse(music.log.contains("alone")); radio.isListening = false
+    }
+    func testReadingOnlyPlaysInText() async throws {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        m.settings.readsOnly = true; XCTAssertFalse(m.hasVoices); m.newCase()
+        try await Task.sleep(for: .milliseconds(600)); XCTAssertNil(m.onAir); XCTAssertNotNil(m.callNow, "the call is there to read")
+        m.hear(m.game!.state.messages[0]); m.openLessons(); m.open(m.lessonList[0]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(m.onAir)
+        XCTAssertTrue(Settings.load().readsOnly)
+    }
+
     func testTheFirstWatchStartsAtOnceAndTheListComesAfter() {
         let s = store(), m = GameModel(store: s, arguments: [])
         m.chooseCase(); XCTAssertEqual(m.screen, .log); XCTAssertTrue(m.game!.state.isFirst); XCTAssertNil(m.game!.state.kind)

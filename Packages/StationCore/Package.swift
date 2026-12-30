@@ -12,6 +12,6 @@ let package = Package(
     targets: [
         .target(name: "StationCore", resources: [.copy("Resources/ludington-depth.bin"), .copy("Resources/ludington-depth.json")]),
         .executableTarget(name: "simcase", dependencies: ["StationCore"]),
-        .testTarget(name: "StationCoreTests", dependencies: ["StationCore"]),
+        .testTarget(name: "StationCoreTests", dependencies: ["StationCore"], resources: [.copy("Saves")]),
     ]
 )
