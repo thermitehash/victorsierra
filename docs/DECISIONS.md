@@ -266,6 +266,7 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | If the raft is found empty, the search goes on upwind for the children | They drift slower than the raft | `Story.newerPlace` |
 | In the fire, staying or leaving is right or wrong by what they said about the fire, never by how it turned out | Rule 14 | `StoryReview.swift` |
 | The strange mayday is real one time in four, and stopping is graded by what had been checked, not by whether anyone was there. The title and the screens never call it false | Rule 3 and rule 14. Ignoring a call must never be the right answer | `StoryReview.swift` |
+| For the crewman overboard, stopping is right after about half a day, four searches and a third of the likely water. Nobody can clear a line that long. The numbers are guesses | The best play never got below about half | `StoryReview.swift` |
 | The crewman overboard fell, and nobody saw it. Nothing suggests anything else | Rule 13 | `LudingtonScript.swift` |
 | The tug and the ship are drawn on the chart. Smoke shows downwind of the burning boat. The raft and the mayday have only a ring | What was reported there may be gone by now | `Plot.swift` |
 | New callers use voices the game already has | 29 of 30 voice slots are used | recordings repository |
