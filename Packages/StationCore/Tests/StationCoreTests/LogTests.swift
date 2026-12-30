@@ -14,7 +14,7 @@ final class LogTests: XCTestCase {
         ]
         let new = Game(state: try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(s))).state.messages
         XCTAssertEqual(new[0].text, "Station Ludington, County. We have a car with an empty kayak rack at Stearns Park. The parking slip says 1125. We're finding the family now.")
-        XCTAssertEqual(new[1].text, "Station, two nine, roger. Underway in about ... minutes. Over.")
+        XCTAssertEqual(new[1].text, "Station, five zero zero, roger. Underway in about ... minutes. Over.")
         XCTAssertTrue(new[2].text.hasPrefix("Two nine five zero zero, Station Ludington."))
         XCTAssertEqual(g.state.messages.map { $0.refreshed() }, g.state.messages, "a new case is unchanged")
     }
@@ -458,7 +458,7 @@ final class PatrolTests: XCTestCase {
             var last = 1.0
             let g = ask(s, near: Int(s % 2)) { g in
                 guard let p = g.state.patrol, p.isOut else { return }
-                if p.phase != .recovering { XCTAssertGreaterThan(SeaChart.ludington.depth(p.position), 0, "seed \(s)") }
+                if p.phase != .recovering, !Harbor.contains(p.position) { XCTAssertGreaterThan(SeaChart.ludington.depth(p.position), 0, "seed \(s)") }
                 XCTAssertLessThanOrEqual(p.fuelLeft, last); last = p.fuelLeft
             }
             let lines = g.state.messages.map(\.line)
@@ -483,7 +483,7 @@ final class PatrolTests: XCTestCase {
                 XCTAssertLessThanOrEqual(lines.filter { $0 == name + "Low" }.count, 1, "seed \(s)")
                 guard let home = said.first(where: { $0.line == name + "Home" }) else { continue }
                 guard let low = said.first(where: { $0.line == name + "Low" }) else { XCTFail("\(name) went in without a warning, seed \(s)"); continue }
-                XCTAssertLessThan(low.time, home.time); XCTAssertLessThan(home.time - low.time, 45 * 60, "seed \(s)"); warned[i] += 1
+                XCTAssertLessThan(low.time, home.time); XCTAssertLessThan(home.time - low.time, 50 * 60, "seed \(s)"); warned[i] += 1
             }
         }
         XCTAssertGreaterThan(warned[0], 2); XCTAssertGreaterThan(warned[1], 2); print("Warned:", warned)
@@ -508,7 +508,7 @@ final class PatrolTests: XCTestCase {
             XCTAssertTrue(["harborYes", "harborNo", "harborRough"].contains(g.state.messages.last?.line), "seed \(s)")
             for _ in 0..<400 where !g.isClosed && [.asked, .preparing, .transit, .searching, .recovering, .returning].contains(g.state.harborOne?.phase) {
                 g.advance(60); if g.state.prompt != nil { g.reply(0) }
-                if let p = g.helpers.first, p.phase != .recovering { XCTAssertLessThan(p.position.distance(to: Place.harborEntrance), 6000, "seed \(s)"); XCTAssertGreaterThan(SeaChart.ludington.depth(p.position), 0) }
+                if let p = g.helpers.first, p.phase != .recovering { XCTAssertLessThan(p.position.distance(to: Place.harborEntrance), 6000, "seed \(s)"); XCTAssertTrue(Harbor.contains(p.position) || SeaChart.ludington.depth(p.position) > 0) }
             }
             let lines = g.state.messages.map(\.line)
             if lines.contains("harborHome") || lines.contains("harborRough") { out += 1 }

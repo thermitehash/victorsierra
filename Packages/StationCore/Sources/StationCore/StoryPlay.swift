@@ -38,9 +38,9 @@ extension Game {
     private var questions: [(String, String, String)] {
         if hasSailRadio { return sailQuestions }
         return switch state.kind {
-        case .disabled: [("dzPeople", "Ask who's aboard, and jackets on", "askDzPeople"), ("dzAnchor", "Ask if they can anchor", "askDzAnchor"), ("dzCalls", "Set a call every 20 minutes", "askDzCalls")]
+        case .disabled: [("dzPeople", "Ask persons on board, advise life jackets", "askDzPeople"), ("dzAnchor", "Ask if they can anchor", "askDzAnchor"), ("dzCalls", "Set a call every 20 minutes", "askDzCalls")]
         case .breakwater: [("bwCaller0", "Question the caller at the light", "askBwCaller0"), ("bwCaller1", "Question the caller on the beach", "askBwCaller1"), ("bwRing", "Have them throw something that floats", "askBwRing")]
-        case .sinking: [("skPosition", "Get the numbers off their GPS", "askSkPosition"), ("skPeople", "How many? Life jackets on now", "askSkPeople"), ("skRaft", "Get the raft and the light ready", "askSkRaft")]
+        case .sinking: [("skPosition", "Ask for their GPS position", "askSkPosition"), ("skPeople", "Ask persons on board, advise life jackets", "askSkPeople"), ("skRaft", "Have them ready the raft and a light", "askSkRaft")]
         case .overdue: [("odHabit", "Ask if this is like them", "askOdHabit"), ("odBoat", "Ask what the boat looks like", "askOdBoat"), ("odSpeed", "Ask how fast they usually sail", "askOdSpeed")]
         case .ice: [("iceAdvice", "Stay together, away from the edge", "askIceAdvice"), ("icePeople", "Ask how everyone is", "askIcePeople"), ("icePhone", "Get a new phone position", "askIcePhone")]
         default: []

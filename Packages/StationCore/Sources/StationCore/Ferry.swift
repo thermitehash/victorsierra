@@ -231,7 +231,7 @@ extension Game {
         state.ferry!.saw = t
         state.contacts = contacts + [Contact(boat: 4, time: t, position: p, what: "a person in the water")]
         say("ferrySees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.seen(at: p, time: t, error: 250)) }
+        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
 
@@ -261,14 +261,14 @@ extension Script {
         Line("ferryAskPerson", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Request you wait until we've looked. Over."),
         Line("ferryAskLook", .station, "Wolverine, this is Station Ludington. There may be a person in the water close to the entrance. Pass at slow speed, keep a sharp lookout, and report any sightings. Over."),
         Line("ferryThanks", .station, "Wolverine, Station Ludington, roger, thank you. Out."),
-        Line("ferryTell", .station, "Two nine, Station Ludington. The Wolverine is using the channel. Keep clear until it's past. Over."),
+        Line("ferryTell", .station, "Five zero zero, Station Ludington. The Wolverine is using the channel. Keep clear until it has passed. Over."),
         Line("ferryWaits", .ferry, "Station Ludington, Wolverine, roger. We'll wait outside for twenty minutes. Over."),
         Line("ferryStays", .ferry, "Station Ludington, Wolverine, roger. We'll stay at the dock another twenty minutes. Over."),
         Line("ferryNoRoom", .ferry, "Station Ludington, Wolverine. We're too far along to stop. Please keep your boats clear of the channel. Over."),
         Line("ferryNoWind", .ferry, "Station Ludington, Wolverine. We can't wait off the breakwaters in this wind. We have to come in now. Please keep your boats clear of the channel. Over."),
         Line("ferryLooking", .ferry, "Station Ludington, Wolverine, roger. Extra lookouts are going up now. Over."),
         Line("ferrySees", .ferry, "Station Ludington, Wolverine. Our lookout sees a person in the water. Position {lat:#} north, {lon:#} west. We're keeping clear of them. Over."),
-        Line("ferryClear", .rescue29, "Station, two nine. Standing clear while the Wolverine goes by. Over."),
-        Line("ferryInside", .rescue29, "Station, two nine. The Wolverine has the channel. We're waiting at the dock until it's past. Over."),
+        Line("ferryClear", .rescue29, "Station, five zero zero. Standing clear until the Wolverine has passed. Over."),
+        Line("ferryInside", .rescue29, "Station, five zero zero. The Wolverine is in the channel. Holding at the dock until it has passed. Over."),
     ]
 }

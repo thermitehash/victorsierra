@@ -536,7 +536,7 @@ public final class Game {
             else if left.seconds < Tuning.lowWarningMinutes * 60, state.boat.saidLow != true { state.boat.saidLow = true; say("low") }
             else if state.boat.phase == .searching, let told = state.boat.toldFuel, Self.fuelStep(fuelLeft) > told {
                 // Boats report "operations normal" as they go (Seamanship Manual M16114.5C, 11-12). Adding the fuel to it is a GUESS.
-                state.boat.toldFuel = Self.fuelStep(fuelLeft); say("fuelState", Self.fuelWord(fuelLeft))
+                state.boat.toldFuel = Self.fuelStep(fuelLeft); say("fuelState", Self.fuelWord(fuelLeft).merging(place(state.boat.position)) { a, _ in a })
             }
         }
     }
@@ -603,7 +603,7 @@ public final class Game {
             }
             state.plan = nil; state.boat.phase = .standingBy; state.boat.route = []; state.boat.speedKnots = 0
             let id = say("complete", ["seas": Self.feet(state.weather.seasFeet(t))])
-            ask(id, [Reply(label: "Stand by for a new plan", line: "standBy", effect: .none)])
+            ask(id, [Reply(label: "New search plan to follow", line: "standBy", effect: .none)])
         } else if p.passes == 2 {
             if !state.boat.saidHalfway, state.boat.leg > SearchPlan.sectorLegs { state.boat.saidHalfway = true; say("secondPass") }
             else if state.boat.leg >= path.count - 2, !state.boat.saidNext, state.kind != .breakwater { askNext() }
@@ -631,7 +631,7 @@ public final class Game {
     }
     private func askNext() {
         state.boat.asked = true
-        ask(say("askNext"), [Reply(label: "Expanding square", line: "nextSquare", effect: .square), Reply(label: "Parallel tracks", line: "nextTracks", effect: .tracks)])
+        ask(say("askNext"), [Reply(label: "Sierra Sierra (expanding square)", line: "nextSquare", effect: .square), Reply(label: "Parallel tracks", line: "nextTracks", effect: .tracks)])
     }
     private func falseAlarm(_ t: Double) {
         guard t >= state.nextFalseSighting else { return }

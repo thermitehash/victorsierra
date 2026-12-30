@@ -13,7 +13,8 @@ final class AnswersTests: XCTestCase {
                 last = p.messageID; let m = g.state.messages[p.messageID]; asked.insert(m.line)
                 XCTAssertNotEqual(m.speaker, .station, "\(kind) \(seed) after \(after): REPLY lit after the station's own call, \(m.line)")
                 // What the player is answering has to come after the station's own last call to the same people.
-                if after.hasPrefix("order") { XCTAssertFalse(g.state.messages.last!.speaker == .station && g.state.messages.last!.id > p.messageID, "\(kind) \(seed) after \(after): nobody answered \(g.state.messages.last!.line)") }
+                // Calling the ambulance is said to County, and leaves 29500's own question open.
+                if after.hasPrefix("order"), !(g.state.messages.last!.line == "medicEarly" && m.speaker == .rescue29) { XCTAssertFalse(g.state.messages.last!.speaker == .station && g.state.messages.last!.id > p.messageID, "\(kind) \(seed) after \(after): nobody answered \(g.state.messages.last!.line)") }
             }
             check("the start")
             while !g.isClosed, g.clock < g.state.opened + 5 * 3600 {

@@ -13,6 +13,8 @@ public enum Evidence: Codable, Equatable, Sendable {
     case wearsLifeJacket(Bool)
     /// A phone's position and the circle that holds it nine times in ten.
     case fix(at: Vec, radius: Double, time: Double)
+    /// Someone on another vessel saw them in the water here.
+    case spotted(at: Vec, radius: Double, time: Double)
     /// Only the cell tower is known, and which way that side of it faces.
     case cell(from: Vec, toward: Double, time: Double)
     /// They were alive and in the water at this time.
@@ -24,7 +26,7 @@ public enum Evidence: Codable, Equatable, Sendable {
     /// When it applies to where they are, for the kinds that do.
     var moment: Double? {
         switch self {
-        case .bearing(_, _, let t, _), .fix(_, _, let t), .cell(_, _, let t), .calledAt(let t), .sees(_, let t): t
+        case .bearing(_, _, let t, _), .fix(_, _, let t), .spotted(_, _, let t), .cell(_, _, let t), .calledAt(let t), .sees(_, let t): t
         default: nil
         }
     }
@@ -150,7 +152,7 @@ struct Belief {
             }
         case .sees(let s, let t): weigh { $0.ashore ? 0 : max(Landmarks.odds($0.position, w, t)[s.rawValue], 0.02) }
         case .calledAt(let t): weigh { $0.ashore || $0.separated > t ? 0 : 1 }
-        case .fix(let p, let radius, let t): fix(p, radius / Tuning.ninetyPercent, t, &r)
+        case .fix(let p, let radius, let t), .spotted(let p, let radius, let t): fix(p, radius / Tuning.ninetyPercent, t, &r)
         default: return
         }
         let total = guesses.reduce(0) { $0 + $1.weight }

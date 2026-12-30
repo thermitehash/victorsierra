@@ -69,7 +69,7 @@ extension Game {
     }
     private func putSwimmer(_ t: Target, _ p: Vec) {
         guard let id = state.messages.last(where: { $0.line == "heloAskRaft" || $0.line == "heloAskPerson" })?.id else { return }
-        var r = [Reply(label: "Put the swimmer in now", line: "heloDeploy", effect: .story, tag: "swimIn")]
+        var r = [Reply(label: "Deploy the swimmer", line: "heloDeploy", effect: .story, tag: "swimIn")]
         if let m = boatMinutes(to: p) { r.append(Reply(label: "\(state.boat.isOut ? "Hold over them" : "Launch and hold") for 29500, \(Int(max(1, m).rounded())) min", line: "heloHold", effect: .story, tag: "swimHold")) }
         ask(id, r); holdOpen(id)
     }

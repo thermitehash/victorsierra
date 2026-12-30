@@ -65,7 +65,7 @@ final class ScreensTests: XCTestCase {
     /// Openings are recorded once and shared. Calls recorded before that, and calls full of feeling, stay whole.
     func testCallsShareTheirOpenings() {
         XCTAssertEqual(Script.parts(.county, "Station Ludington, County. Two ambulances are on the way to the beach"), ["Station Ludington, County", "Two ambulances are on the way to the beach"])
-        XCTAssertEqual(Script.parts(.rescue29, "Station, two nine. We have recovered the swimmer. Unresponsive, not breathing, no pulse. CPR in progress. Over").count, 1)
+        XCTAssertEqual(Script.parts(.rescue29, "Station, five zero zero. We have recovered the swimmer. Unresponsive, not breathing, no pulse. CPR in progress. Over").count, 1)
         for l in Script.lines { for case .fixed(let s) in Script.parts(l.template) where !Script.spoken(s).isEmpty { XCTAssertEqual(Script.parts(l.speaker, Script.spoken(s)).count, 1, s) } }
         // Every word of a joined call still comes up, in order, and the rest starts with its own recording.
         let text = "Station Ludington, County. Two ambulances are on the way to the beach."

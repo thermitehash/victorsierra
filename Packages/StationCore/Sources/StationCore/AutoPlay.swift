@@ -4,10 +4,10 @@ import Foundation
 public enum AutoPlay {
     public struct Result: Sendable { public let outcome: Outcome, minutes: Double, plans: Int, searched: Double, score: Int, firstChance: Double }
     /// `each` runs after every minute of game time.
-    public static func run(_ g: Game, maxHours: Double = 30, each: (Game) -> Void = { _ in }) -> Result {
+    public static func run(_ g: Game, maxHours: Double = 30, aircraft: Bool = true, each: (Game) -> Void = { _ in }) -> Result {
         if g.state.kind != nil { return story(g, maxHours: maxHours, each: each) }
         g.reply(0)
-        g.perform(.launch); g.perform(.broadcast); g.perform(.county); g.perform(.helicopter)
+        g.perform(.launch); g.perform(.broadcast); g.perform(.county); if aircraft { g.perform(.helicopter) }
         while !g.isClosed, g.clock < g.state.opened + maxHours * 3600 {
             g.advance(60); each(g)
             if g.state.prompt != nil { g.reply(0) }

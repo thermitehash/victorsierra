@@ -204,7 +204,7 @@ extension Game {
         state.traffic!.helps[i].saw = t
         state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : 6, time: t, position: p, what: "a person in the water")]
         say(key + "Sees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.seen(at: p, time: t, error: 250)) }
+        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
     /// From the boat that went down: a vessel this close brings them aboard itself.
