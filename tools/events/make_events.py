@@ -3,28 +3,35 @@
 Source: NOAA Integrated Surface Database, public domain, from NOAA's own open data bucket.
   Wind: station 997261, "9087023 - LUDINGTON MI", the gauge in Ludington harbor, hourly.
   Visibility: station 726385, Manistee County Blacker Airport, the nearest airport with a long record.
-Run: python3 make_events.py [folder for downloads]
+Other places are in PLACES below, each with the harbor gauge and airport nearest to it.
+Run: python3 make_events.py [folder for downloads] [place]
 """
-import datetime as D, gzip, json, os, random, sys, urllib.request
+import datetime as D, gzip, json, os, random, sys, urllib.error, urllib.request
 here = os.path.dirname(os.path.abspath(__file__))
 cache = sys.argv[1] if len(sys.argv) > 1 else '/tmp/events'; os.makedirs(cache, exist_ok=True)
-years = [y for y in range(2008, 2025) if y not in (2012, 2016)]      # no harbor file for those two
+place = sys.argv[2] if len(sys.argv) > 2 else 'ludington'
+GAUGE, AIRPORT, OUT = dict(ludington=('997261-99999', '726385-94894', 'event-weeks'),
+                           # "9099018 - MARQUETTE C.G. MI", and Sawyer International Airport, 20 km inland and 190 m higher
+                           marquette=('997262-99999', '726284-94836', 'marquette-weeks'))[place]
+years = [y for y in range(2008, 2025) if y not in (2012, 2016)]      # no Ludington harbor file for those two
 UTC_TO_LOCAL = D.timedelta(hours=-4)                                  # Eastern Daylight Time, like the rest of the game
 
 def lines(station, y):
     p = f'{cache}/{station}-{y}.gz'
-    if not os.path.exists(p): urllib.request.urlretrieve(f'https://noaa-isd-pds.s3.amazonaws.com/data/{y}/{station}-{y}.gz', p)
+    if not os.path.exists(p):
+        try: urllib.request.urlretrieve(f'https://noaa-isd-pds.s3.amazonaws.com/data/{y}/{station}-{y}.gz', p)
+        except urllib.error.HTTPError as e: print(station, y, e.code); return []
     return gzip.open(p, 'rt', errors='replace').read().splitlines()
 def when(l): return D.datetime.strptime(l[15:27], '%Y%m%d%H%M') + UTC_TO_LOCAL
 
 wind, sight = {}, {}
 for y in years:
-    for l in lines('997261-99999', y):
+    for l in lines(GAUGE, y):
         speed, angle = l[65:69], l[60:63]
         if speed == '9999' or l[69] in '2367' or l[63] in '2367': continue       # missing, suspect or wrong
         t = when(l); h = (t + D.timedelta(minutes=30)).replace(minute=0); off = abs((t - h).total_seconds())
         if h not in wind or off < wind[h][2]: wind[h] = (int(speed), None if angle == '999' else int(angle), off)
-    for l in lines('726385-94894', y):
+    for l in lines(AIRPORT, y):
         if l[78:84] != '999999' and l[84] not in '2367': sight.setdefault(when(l).replace(minute=0), int(l[78:84]))
 
 def week(monday):
@@ -71,6 +78,6 @@ for m, n in ((5, 7), (6, 9), (7, 9), (8, 9), (9, 11), (10, 7)):
     picked += sorted((w for w in found if w['month'] == m), key=blow, reverse=True)[:n]
 rest = [w for w in found if w not in picked]; picked += rest[:52 - len(picked)]
 r.shuffle(picked)
-out = os.path.join(here, '../../Packages/StationCore/Sources/StationCore/Resources/event-weeks.json')
+out = os.path.join(here, '../../Packages/StationCore/Sources/StationCore/Resources/' + OUT + '.json')
 json.dump(picked[:52], open(out, 'w'), separators=(',', ':'))
 print(len(picked[:52]), 'weeks written,', os.path.getsize(out) // 1024, 'KB')

@@ -92,3 +92,11 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Event wind | Hourly, Ludington harbor gauge, 2008 to 2024 | [NOAA Integrated Surface Database](https://registry.opendata.aws/noaa-isd/), station 997261. Gaps up to three hours are filled in a line | Yes |
 | Event visibility | Middle value of the daytime hours, Manistee airport | Same database, station 726385 | Yes |
 | Event water temperature | The usual one for the time of year | `Tuning.swift` | Guess |
+| Marquette depths | 100 m grid | NOAA BlueTopo, 76 tiles at 4 m and 16 m, scheme of December 29, 2026 | Yes |
+| Marquette shoreline and hills | 50 m grid | Terrarium elevation tiles, zoom 12. Low specks under 2 m that the depth survey covers are treated as water, so some small rocks are not on the chart | Yes, by eye |
+| Lake Superior level for depths | 183.4 m NAVD88 | A typical summer level | Guess |
+| Marquette lights and points | Positions of the harbor, breakwater, Presque Isle, Big Bay Point and Grand Island lights | [United States Coast Pilot 6, chapter 13](https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C13_WEB.pdf) | Yes |
+| Granite Island | 46.721 N, 87.411 W | The island in the elevation tiles | Yes, by the grid |
+| Marquette breakwaters | They end at their lights. The shore ends and the bend are read off the grid | Coast Pilot 6 for the lights | Shape is a guess |
+| Marquette wind | Hourly, harbor gauge, 52 real weeks from May to October | NOAA Integrated Surface Database, station 997262 | Yes |
+| Marquette visibility | Middle value of the daytime hours at Sawyer airport, about 20 km inland and 190 m above the lake | Same database, station 726284 | Lake fog may differ |

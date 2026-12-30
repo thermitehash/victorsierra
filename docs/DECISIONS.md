@@ -145,7 +145,7 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The board for lieutenant and later ones do not meet yet. Time in rank already counts | They need work the game does not have: inspections, a second posting, ships | `Rank.swift` |
 | Cases from before ranks existed count, by their score | Nobody loses what they have played | `CareerModel.swift` |
 | Postings that are not built say "Coming later" | The map never promises something you can't play | `Posting.swift` |
-| Weekly events take place at Ludington for now | It is the only coast with a chart | `WeeklyEvent.swift` |
+| Weekly events move to places that are not postings, starting with Marquette on Lake Superior. The code still plays them at Ludington, so events stay out of builds until Marquette is ready | Heather, December 29, 2026: "Weekly events should typically not be at bases you can play." Marquette is Claude's pick: a real station, colder water and no real tide | `WeeklyEvent.swift`, `tools/chart/place_grid.py` |
 | Each week uses a real week of wind and visibility recorded at Ludington between May and October. There are 52, then they repeat with new cases | Heather: "Could use past ship traffic with past real weather for shared events" | `tools/events/make_events.py` |
 | Past ship traffic is not in yet | The chart has no other ships to show it with | |
 | One scored try a day. Leaving resumes it, and past days replay unscored | Heather, December 29, 2026 | `WeeklyEvent.swift` |

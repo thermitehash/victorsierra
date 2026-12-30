@@ -1,4 +1,4 @@
-"""Draw the engraved chart of Lake Michigan off Ludington (App/Resources/Art). Only what belongs to the ground is in the pictures:
+"""Draw the engraved chart of Lake Michigan off Ludington (App/Resources/Art), or of the place that WORK_DIR/grid.json names. Only what belongs to the ground is in the pictures:
 shoreline, hills, depth lines, grid. They are tiles, chart-LEVEL-COLUMN-ROW.jpg, sharper at each level, so only what is on the screen loads. Everything that should stay one size on the screen comes out separately:
 soundings.json (where each depth is printed, and from what zoom), one picture per place name, and the compass rose.
 Real shoreline and depths. Style follows the approved look "A1" (chart table).
@@ -11,6 +11,7 @@ from scipy import ndimage as nd
 from skimage import measure
 work, fonts, out = sys.argv[1:4]; close = sys.argv[4:] == ['close']
 g = np.load(f'{work}/grid.npz'); M = json.load(open(f'{work}/grid.json')); depth, elev, lake = g['depth'], g['elev'], g['lake']
+PLACE = M.get('place', 'ludington'); HOME = PLACE == 'ludington'
 U = 48.5 * M['CELL'] / 1852            # chart units per grid cell: 48.5 units to a nautical mile
 H, W = depth.shape; CW, CH = W * U, H * U; PX = 3
 xy = lambda lat, lon: ((lon - M['LON0']) * M['KX'] / M['CELL'] * U, (M['LAT1'] - lat) * M['KY'] / M['CELL'] * U)
@@ -25,10 +26,10 @@ def path(field, lev, pad, minlen=30, tol=.5, up=1):
         if len(c) > 3: d += 'M' + 'L'.join(f'{(q[1] - .5) * U:.{n}f} {(q[0] - .5) * U:.{n}f}' for q in c) + 'Z'
     return d
 sm = nd.gaussian_filter(lake.astype(float), .8)
-land = path(1 - sm, .5, 0, 40, .35)
+land = path(1 - sm, .5, 0, 40 if HOME else 9, .35)      # small enough for Granite Island off Marquette
 elv = nd.gaussian_filter(elev, .6)
 flat = nd.maximum_filter(elev, 3) - nd.minimum_filter(elev, 3) < .12
-lab, n = nd.label(nd.binary_opening((flat | (elev < 177.3)) & ~lake, iterations=1)); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+lab, n = nd.label(nd.binary_opening((flat | (elev < (177.3 if HOME else float(np.median(elev[lake])) + .7))) & ~lake, iterations=1)); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
 inner = np.isin(lab, [i + 1 for i, s in enumerate(size) if s > 90]); inner = nd.binary_closing(inner, iterations=2)
 innerp = path(nd.gaussian_filter(inner.astype(float), .7), .5, 0, 24, .35)
 ft = np.where(lake, depth * 3.28084, 0); fts = nd.gaussian_filter(ft, 5); fts = np.where(lake, fts, 0)
@@ -62,6 +63,8 @@ def rose(cx, cy, r):
     return f'<g fill="none" stroke="#8c1f3a" stroke-width=".45">{s}</g><g fill="#8c1f3a" stroke="#8c1f3a" stroke-width=".3">{n}</g>'
 bs = xy(44.0577, -86.5144); nb = xy(43.9536, -86.4694); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
 LIGHTS = [bs, nb, xy(43.65167, -86.53889), xy(44.2517, -86.3464), xy(44.09275, -87.64359)]      # Little Sable Point, Manistee, Manitowoc
+if not HOME:      # positions from the United States Coast Pilot 6, chapter 13
+    LIGHTS = [xy(*p) for p in {'marquette': [(46.54667, -87.37611), (46.53389, -87.37472), (46.57444, -87.37444), (46.84333, -87.68333), (46.72083, -87.41139), (46.55972, -86.68)]}[PLACE]]
 compass = rose(48, 48, 46)
 def soundings(gap=36, z0=.15, z1=3.3):
     """Depths that keep one size on the screen. The first ones show at every zoom, and more fill in between as there is room.
@@ -91,18 +94,23 @@ def soundings(gap=36, z0=.15, z1=3.3):
     return [[round(q[0], 1), round(q[1], 1), int(q[2]), int(q[3]), round(q[4], 2)] for q in done]
 grid = ''
 for m in range(0, 60, 5):
-    for base in (43, 44):
+    for base in range(int(M['LAT0']), int(M['LAT1']) + 1):
         la = base + m / 60
         if M['LAT0'] < la < M['LAT1']:
-            y = xy(la, -86.5)[1]; grid += f'M0 {y:.1f}H{CW:.1f}'
-for m in range(0, 120, 5):
-    lo = -(86 + m / 60); x = xy(44, lo)[0]
+            y = xy(la, M['LON0'])[1]; grid += f'M0 {y:.1f}H{CW:.1f}'
+for m in range(0, 180, 5):
+    lo = -(86 + m / 60); x = xy(M['LAT0'], lo)[0]
     if 0 < x < CW: grid += f'M{x:.1f} 0V{CH:.1f}'
 hm = xy(44.047, -86.463)
 fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFeENit28P.ttf'), ('FellSC', 'imfellenglishsc_IMFeENsc28P.ttf')]
 css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
 full = f'width="{CW:.1f}" height="{CH:.1f}"'; frame = f'M0 0H{CW:.1f}V{CH:.1f}H0Z'
 folds = ''.join(f'M{CW*k/10:.0f} 0V{CH:.0f}' for k in range(1, 10)) + ''.join(f'M0 {CH*k/8:.0f}H{CW:.0f}' for k in range(1, 8))
+def piers(f):
+    if HOME: return f'''<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>'''
+    # ends at the lights; where each one leaves the shore is read off the depth grid, and so is approximate
+    walls = {'marquette': [((46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)), ((46.5800, -87.3835), (46.57444, -87.37444))]}[PLACE]
+    return ''.join(f'<path d="M{"L".join(f"{a:.2f} {b:.2f}" for a, b in (xy(*p) for p in w))}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>' for w in walls)
 def sheet(x, y, w, h, f=1):       # f makes lines finer
     part = f'x="{x}" y="{y}" width="{w}" height="{h}"'
     return f'''<svg width="{w}" height="{h}" viewBox="{x} {y} {w} {h}" xmlns="http://www.w3.org/2000/svg" style="display:block"><defs>
@@ -115,7 +123,7 @@ def sheet(x, y, w, h, f=1):       # f makes lines finer
 <path d="{land}" fill="#eadcb8" fill-rule="evenodd"/>
 <g clip-path="url(#L)"><image href="data:image/png;base64,{shade(x, y, w, h)}" {part} preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".78"/></g>
 <path d="{innerp}" fill="#c3d3c6" stroke="{ink}" stroke-width="{.5*f}"/><path d="{land}" fill="none" stroke="{ink}" stroke-width="{1.1*f}"/>
-<path d="M{xy(43.9572,-86.4600)[0]} {xy(43.9572,-86.4600)[1]}L{nb[0]} {nb[1]-.8}M{xy(43.9492,-86.4612)[0]} {xy(43.9492,-86.4612)[1]}L{sb[0]} {sb[1]+1.2}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>
+{piers(f)}
 <path d="{grid}" stroke="{ink}" stroke-width="{.4*f}" opacity=".6"/>
 <rect {part} filter="url(#paper)" opacity=".42"/><rect {part} filter="url(#grain)" opacity=".5"/>
 <path d="{folds}" opacity=".10" stroke="#3a2a14" stroke-width="1.6"/></svg>'''
@@ -141,6 +149,11 @@ names = {
     'hamlin-lake': (*hm, 32, 14, 32, 20, T(0, 0, 'Hamlin', 12, 'FellI', C) + T(0, 12, 'Lake', 12, 'FellI', C), .55),
     'ludington': town(43.9553, -86.4526, 'Ludington', 1), 'pentwater': town(43.7817, -86.4331, 'Pentwater', 1), 'manistee': town(44.2444, -86.3243, 'Manistee', 1),
     'manitowoc': town(44.0886, -87.6576, 'Manitowoc', -1), 'two-rivers': town(44.1539, -87.5692, 'Two Rivers', -1), 'kewaunee': town(44.4583, -87.5031, 'Kewaunee', -1), 'sheboygan': town(43.7508, -87.7145, 'Sheboygan', -1)}
+def cape(p, text, z=.3): return (*xy(*p), 2, 20, 16 + round(7 * len(text)), 10, T(12, -4, text, 14, 'FellI'), z)
+if PLACE == 'marquette':
+    names = {'marquette': town(46.5436, -87.3954, 'Marquette', -1), 'munising': town(46.4111, -86.6479, 'Munising', 1), 'big-bay': town(46.8180, -87.7300, 'Big Bay', -1),
+             'granite-island': cape((46.72083, -87.41139), 'Granite I.'), 'big-bay-point': cape((46.84333, -87.68333), 'Big Bay Pt.'),
+             'presque-isle': cape((46.59333, -87.38), 'Presque Isle Pt.', .4), 'grand-island': cape((46.55972, -86.68), 'Grand I.')}
 KEEP = [n[:6] for n in names.values()] + [(*l, 22, 12, 8, 12) for l in LIGHTS]
 from concurrent.futures import ThreadPoolExecutor
 def paler(name, m):        # as in the approved picture
