@@ -21,7 +21,7 @@ public enum AutoPlay {
     }
     /// Sound play in the newer kinds of case: every question, every useful order, then the station's own search plans.
     private static func story(_ g: Game, maxHours: Double, without: [Order], each: (Game) -> Void) -> Result {
-        func answer() { if g.state.prompt != nil { g.reply(0) } }
+        func answer() { if g.state.prompt != nil { g.reply(g.soundReply) } }
         answer()
         while !g.isClosed, g.clock < g.state.opened + maxHours * 3600 {
             let first: [Order] = switch g.state.kind! {
@@ -31,7 +31,7 @@ public enum AutoPlay {
             case .overdue: [.harborOffice, .county, .phoneCompany, .broadcast]
             default: [.helicopter, .iceTeam, .airboat, .ambulances]
             }
-            for o in first where !without.contains(o) && (g.state.prompt == nil || o == .launch) { if o == .forecast ? g.story.told == nil : o == .patrol ? g.state.patrol == nil : o == .harborOne ? g.state.harborOne == nil : true { g.perform(o) } }
+            for o in first where !without.contains(o) && (g.state.prompt == nil || o == .launch && g.state.kind != .disabled) { if o == .forecast ? g.story.told == nil : o == .patrol ? g.state.patrol == nil : o == .harborOne ? g.state.harborOne == nil : true { g.perform(o) } }
             if g.state.kind == .overdue, g.clock > g.state.opened + 30 * 60 { if !g.assets.contains(where: { $0.kind == .helicopter }) { g.perform(.helicopter) }; g.perform(.launch) }
             g.advance(30); each(g); answer()
             if g.state.prompt == nil, !g.isClosed { g.perform(.callBack); answer() }

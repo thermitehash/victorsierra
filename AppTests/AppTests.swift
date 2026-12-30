@@ -282,8 +282,8 @@ final class AppTests: XCTestCase {
     // MARK: Other apps' audio, and playing by reading
 
     /// A pretend speaker, with music playing on it.
-    private final class Music { var plays = true, log: [String] = []
-        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in self.log.append(tell ? "back" : "close"); if tell { self.plays = true } }) } }
+    private final class Music { var plays = true, isBusy = 0, isTaken = false, log: [String] = []
+        var speaker: VictorSierra.Speaker { VictorSierra.Speaker(othersPlay: { self.plays }, open: { alone in if self.isTaken { throw CocoaError(.featureUnsupported) }; self.log.append(alone ? "alone" : "shared"); if alone { self.plays = false } }, close: { tell in if self.isBusy > 0 { self.isBusy -= 1; self.log.append("busy"); return false }; self.log.append(tell ? "back" : "close"); if tell { self.plays = true }; return true }) } }
     private func calls(_ n: Int) -> [Message] { Array(Game(seed: 3, edition: .phone).state.messages.filter { !$0.speaker.isSilent }.prefix(n)) }
     private func tone(_ n: Int) -> @Sendable (String) -> [Float]? { { _ in (0..<n).map { Float(sin(Double($0) * 0.25) * 0.05) } } }
 
@@ -301,6 +301,35 @@ final class AppTests: XCTestCase {
         radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
         radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
     }
+    /// "Sounds pauses but not always resumes." The phone says that something took the speaker, and never that it is free again.
+    private func interrupt() { NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]) }
+    func testACallGoesOnWhenNobodySaysTheInterruptionIsOver() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.1, load: tone(24_000)); music.plays = false; radio.say(calls(2))
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard); music.isTaken = true; interrupt(); XCTAssertTrue(radio.isPaused)
+        try await Task.sleep(for: .milliseconds(500)); XCTAssertTrue(radio.isPaused, "a telephone call still has the speaker"); XCTAssertEqual(radio.unheard.count, 2)
+        music.isTaken = false
+        for _ in 0..<100 where radio.isPaused { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(radio.isPaused, "it goes on by itself"); XCTAssertEqual(radio.unheard.count, 2, "from the same call"); radio.stop()
+    }
+    func testAnInterruptionBetweenCallsDoesNotSilenceTheNextOne() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.1, load: tone(24_000)); music.plays = false; interrupt(); radio.say(calls(1)); XCTAssertNil(radio.heard)
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard); radio.stop()
+    }
+    func testACallIsKeptWhenTheSpeakerIsBusy() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, patience: 0.2, load: tone(24_000)); music.plays = false; music.isTaken = true; radio.say(calls(1))
+        try await Task.sleep(for: .milliseconds(150)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.unheard.count, 1); music.isTaken = false
+        for _ in 0..<200 where radio.heard == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(radio.heard, "it was dropped in build 12"); radio.stop()
+    }
+    func testMusicComesBackEvenWhenTheSpeakerIsSlowToLetGo() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); music.isBusy = 2; radio.say(calls(1))
+        for _ in 0..<200 where !radio.isAlone { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<400 where !music.plays { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(music.plays); XCTAssertEqual(music.log.filter { $0 == "busy" }.count, 2)
+    }
+    func testCallsHeldByALessonAreHeardAfterTheMenu() { let m = GameModel(store: store(), arguments: []); m.newCase(); m.openLessons(); m.openMenu(); m.continueCase(); XCTAssertEqual(m.rate, .live) }
     func testTheStaticBetweenCallsLeavesMusicPlaying() async throws {
         let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)); radio.squelch = 0; radio.isListening = true
         try await Task.sleep(for: .milliseconds(200)); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays); XCTAssertFalse(music.log.contains("alone")); radio.isListening = false

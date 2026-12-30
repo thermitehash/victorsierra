@@ -244,7 +244,8 @@ final class GameModel {
         radio.stop(); held = []; play = p; game = g; spoken = g.state.messages.count; review = nil; draft = nil; followed = nil; facing = [:]; steps = [:]; placed = g.kayak.time
         read = (g.state.messages.count, g.state.evidence.count); lastContact = g.state.contacts?.last; lastLanding = g.state.handover?.landing; focus = .kayak; events += 1; beat += 1; continueCase()
     }
-    func continueCase() { screen = .log; rate = .live }
+    /// Calls held back by a lesson are heard now, also when the lesson was left by way of the menu.
+    func continueCase() { screen = .log; rate = .live; release() }
     private func finish() {
         guard let game, let r = game.review() else { return }
         review = r; rate = .paused; screen = .log; draft = nil; followed = nil; radioAway = false

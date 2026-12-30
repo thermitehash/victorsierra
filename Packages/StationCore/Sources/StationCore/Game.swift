@@ -162,6 +162,8 @@ struct DecisionLog: Codable, Equatable {
     struct Planned: Codable, Equatable { var time: Double, chance: Double, best: Double, kind: PatternKind; var isOwn: Bool? }
     var plans: [Planned] = []
     var idle = 0.0, refusals = 0
+    /// Seconds the boat, the aircraft and callers were left without orders, and since when they wait now. Added in build 13, in place of `idle`.
+    var idleBy: [String: Double]?, idleSince: [String: Double]?
     /// For the newer kinds of case: the helicopter asked for, when a tow was due, and the choice made alongside with the weather that was coming.
     var helo: Double?, towDue: Double?, chose: Double?, choseSeas: Double?, choseWind: Double?
     var suspended: Suspension?
@@ -419,12 +421,12 @@ public final class Game {
         moveFerry(); moveTraffic(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
         moveHandover(dt); if isClosed { return }
         moveStory(dt); if isClosed { return }
+        noteIdle(dt)
         note(0, state.boat.isOut, state.boat.position, state.boat.heading)
         for (i, p) in [state.patrol, state.harborOne].enumerated() { note(i + 1, p?.isOut == true, p?.position ?? .zero, p?.heading ?? 0) }
         if t.truncatingRemainder(dividingBy: 20) == 0 { leaveTrails() }
         if t.truncatingRemainder(dividingBy: 60) == 0 {
             belief.step(from: t - 60, to: t, weather: state.weather, sweeps: logs(last: 6).map { $0.filter { $0.time > t - 60 } })
-            if state.boat.phase == .standingBy && state.boat.route.isEmpty || state.boat.phase == .moored && t > state.opened + 600 { state.log.idle += 60 }
             checkSurvivalWindow()
         }
         serveQueue()
@@ -1103,6 +1105,7 @@ public final class Game {
         return id
     }
     func close(_ o: Outcome) {
+        if o != .relieved { releaseAtTheEnd() }
         closeOut(o)
         state.outcome = o; state.closed = state.clock; state.prompt = nil; state.waiting = nil; state.queue = []; state.plan = nil
     }
@@ -1133,6 +1136,6 @@ public enum Clock {
             return String(format: "%0\(width)d %02d.%0\(places)d", d, parts / k, parts % k)
         }
         let c = SeaChart.now.coordinate(p)
-        return (f(c.latitude, 2), f(-c.longitude, 3))
+        return (f(c.latitude, 2), f(-c.longitude, 2))
     }
 }

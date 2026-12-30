@@ -47,8 +47,7 @@ extension Game {
         let plans = aloft == nil ? 36 : 28
         if l.plans.isEmpty { if l.launched != nil, length > 45 { g.add("Search plans", "You never sent a search plan.", 0, plans) } }
         else { g.plans(plans, " \(l.plans.count == 1 ? "It" : "They") had a \(l.plans.prefix(4).map { "\(Int(($0.chance * 100).rounded()))%" }.joined(separator: ", ")) chance of finding someone in the water.") }
-        if l.launched != nil { g.add("Keeping the search moving", l.idle < 300 ? "The boat was rarely left waiting." : "The boat waited \(Int(l.idle / 60)) minutes for orders. Have the next plan ready before it finishes.", g.fade(l.idle / 60, 3, 35, 10), 10) }
-        g.informed(8); g.watch(12)
+        g.idle(self, 10); g.sequence(self); g.informed(8); g.watch(12)
         if let s = l.suspended {
             let pastWindow = s.hoursInWater > s.windowHours, thorough = s.unseen < 0.25
             let pts = pastWindow && thorough ? 10 : pastWindow || thorough ? 6 : 0
