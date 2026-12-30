@@ -94,16 +94,23 @@ public struct Marks: Codable, Equatable, Sendable {
     let earned: [Skill: Int], possible: [Skill: Int]
     /// Where it was served.
     let posting: Posting.ID?
+    /// Nil for a case saved before build 13. A board can't hold against anyone what it can't tell apart.
+    let kind: CaseKind?
+    /// The part that went worst, if any fell short.
+    var weakest: Skill? {
+        let shares = Skill.allCases.compactMap { s -> (skill: Skill, share: Double)? in let of = possible[s] ?? 0; return of > 0 ? (s, Double(earned[s] ?? 0) / Double(of)) : nil }
+        return shares.filter { $0.share < ServiceRecord.passPlanning }.min { $0.share < $1.share }?.skill
+    }
     /// Good enough to move on to the next case.
     public var isPassed: Bool { score >= ServiceRecord.passScore }
 
-    public init(_ r: Review, at posting: Posting.ID? = .ludington) {
-        score = r.score; self.posting = posting
+    public init(_ r: Review, at posting: Posting.ID? = .ludington, kind: CaseKind? = nil) {
+        score = r.score; self.posting = posting; self.kind = kind
         earned = r.items.reduce(into: [:]) { $0[$1.skill, default: 0] += $1.points }
         possible = r.items.reduce(into: [:]) { $0[$1.skill, default: 0] += $1.outOf }
     }
     /// A case from before the service record was kept, when only the score was saved.
-    public init(score: Int) { self.score = score; earned = [:]; possible = [:]; posting = .ludington }
+    public init(score: Int) { self.score = score; earned = [:]; possible = [:]; posting = .ludington; kind = nil }
 }
 
 /// What a board decided and why. Kept on the record.
@@ -114,13 +121,15 @@ public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
     public let average: Int
     let helped: [String], heldBack: [String]
     public let advice: [String]
+    /// After a no: the kinds of case to pass again. Nil in a letter from before build 13.
+    public let again: [CaseKind]?
     public var strengths: [String] { helped.map { Skill.inWords($0, good: true) } }
     public var faults: [String] { heldBack.map { Skill.inWords($0, good: false) } }
     public var id: Int { atCase }
 
     public var opening: String {
         isPromoted ? "The board has found you fully qualified. You are promoted to \(rank.name)."
-                   : "You were not selected for \(rank.name) this year. The board will look again in a year."
+                   : "You were not selected for \(rank.name) this time." + (again.map { " The board meets again when you have passed \($0.count == 1 ? "one more case" : "\($0.count) more cases")." } ?? "")
     }
     /// SOURCE: 14 U.S.C. 2121 says "fully qualified" for this grade. The rest of the wording is ours.
     public static let closing = "The board read your decisions. It did not count luck, losses or how a case ended."
@@ -157,8 +166,9 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     /// Holds the board if one is due. Also called when a record is opened, because an earlier version may have turned down someone who has passed enough.
     @discardableResult
     public mutating func meet() -> BoardLetter? {
-        guard casesToBoard == 0, let next = rank.next, letters.last?.atCase != marks.count else { return nil }
-        let l = board(for: next); letters.append(l)
+        guard casesToBoard == 0, let next = rank.next else { return nil }
+        let l = board(for: next); if letters.last?.atCase == marks.count { letters.removeLast() }       // a no from an earlier version, looked at again
+        letters.append(l)
         if l.isPromoted { rank = next; promotedAt = marks.count }
         return l
     }
@@ -175,10 +185,33 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     /// Cases left to pass until the next board, or nil when no board is coming in this version. Zero only while one is meeting.
     public var casesToBoard: Int? {
         guard hasBoard, let next = rank.next else { return nil }
+        if !sentBack.isEmpty { return sentBack.count }
         return max(0, next.yearsBelow * Self.casesInYear - passed(since: promotedAt).count)
     }
 
-    /// The cases the next board will read: the latest year. Tries that failed are not held against anyone who passed later.
+    /// The kinds of case a board sent back after a no, easiest first, until each is passed again. With every case played once, a no without
+    /// these would leave no way to earn the next board.
+    public var sentBack: [CaseKind] {
+        guard let l = letters.last, !l.isPromoted, let again = l.again else { return [] }
+        let done = Set(passed(since: l.atCase).compactMap(\.kind)); return CaseKind.allCases.filter { again.contains($0) && !done.contains($0) }
+    }
+
+    /// What failed tries weigh. Heather: "Board should take into account failed cases." GUESS for the numbers: the first failed try of a kind is free,
+    /// for that is how anyone learns. Each later one of that kind counts one, and going wrong in the same part as in an earlier failed try counts one more.
+    struct Failures { var tries: [CaseKind: Int] = [:], weight: [CaseKind: Int] = [:], repeated: [Skill] = []; var total: Int { weight.values.reduce(0, +) } }
+    static let failuresAllowed = 3
+    /// The failed tries since the last board. Each board starts afresh.
+    var failures: Failures {
+        var f = Failures(), wrong = Set<Skill>()
+        for m in marks.dropFirst(max(promotedAt, letters.last?.atCase ?? 0)) where !m.isPassed {
+            guard let k = m.kind else { continue }
+            f.tries[k, default: 0] += 1; if f.tries[k]! > 1 { f.weight[k, default: 0] += 1 }
+            if let w = m.weakest, !wrong.insert(w).inserted { f.weight[k, default: 0] += 1; if !f.repeated.contains(w) { f.repeated.append(w) } }
+        }
+        return f
+    }
+
+    /// The passed cases the next board will read: the latest year.
     var underReview: [Marks] { passed(since: promotedAt).suffix(Self.casesInYear) }
     /// Share of the points earned in the latest year, for each skill that was tested. Until a case is passed it shows the latest tries.
     public var standing: [(skill: Skill, share: Double)] { standing(in: shown) }
@@ -192,18 +225,24 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     public var average: Int? { let year = shown; return year.isEmpty ? nil : Int((Double(year.reduce(0) { $0 + $1.score }) / Double(year.count)).rounded()) }
 
     private func board(for next: Rank) -> BoardLetter {
-        let skills = standing(in: underReview), avg = average ?? 0
-        // Every case it reads was passed, so for now it always says yes. Weak search planning is named in the letter instead: there would be no case left to
-        // make up for it.
-        let isPromoted = avg >= Self.passScore
+        let skills = standing(in: underReview), avg = average ?? 0, f = failures
+        // The passed cases are all good enough, so only the failed tries can turn someone down. Weak planning in a passed case is named in the letter.
+        let isPromoted = f.total <= Self.failuresAllowed
+        // The two that cost the most go back.
+        let back = isPromoted ? [] : CaseKind.allCases.filter { f.weight[$0] != nil }.sorted { f.weight[$0]! > f.weight[$1]! }.prefix(2), again = CaseKind.allCases.filter(back.contains)
         let strong = skills.filter { $0.share >= 0.8 }.sorted { $0.share > $1.share }.prefix(2)
-        // A letter that turns someone down always says why, even when no single skill stands out.
         var weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
-        if !isPromoted, weak.isEmpty, let low = skills.min(by: { $0.share < $1.share }) { weak = [low] }
-        var held = weak.map(\.skill.fault)
-        if avg < Self.passScore { held.insert("Your year averaged \(avg) of 100. The board looks for \(Self.passScore).", at: 0) }
+        // The failed tries come first, for they weigh the most.
+        var held = CaseKind.allCases.filter { f.tries[$0] ?? 0 > 1 || again.contains($0) }.map { k in "You failed “\(k.title)” \(f.tries[k]! == 1 ? "once" : f.tries[k]! == 2 ? "twice" : "\(f.tries[k]!) times")." }
+        if !isPromoted { for s in f.repeated.prefix(2) { held.append("The same part went wrong more than once. \(s.fault)") } }
+        held += weak.map(\.skill.fault).filter { w in !held.contains { $0.hasSuffix(w) } }
+        var advice = weak.map(\.skill.advice)
+        if !isPromoted {
+            for s in f.repeated.prefix(2) where !advice.contains(s.advice) { advice.append(s.advice) }
+            advice.insert("Pass \(again.map { "“\($0.title)”" }.joined(separator: " and ")) again. \(again.count == 1 ? "It comes" : "They come") in as new calls, in another place and weather.", at: 0)
+        }
         return BoardLetter(rank: next, isPromoted: isPromoted, atCase: marks.count, average: avg,
-                           helped: strong.isEmpty && isPromoted ? ["Your decisions were steady all year."] : strong.map(\.skill.praise), heldBack: held, advice: weak.map(\.skill.advice))
+                           helped: strong.isEmpty && isPromoted ? ["Your decisions were steady all year."] : strong.map(\.skill.praise), heldBack: held, advice: advice, again: isPromoted ? nil : again)
     }
 
     // MARK: Postings
@@ -234,12 +273,12 @@ extension KeyedDecodingContainer {
 private struct Readable<T: Decodable>: Decodable { let value: T?; init(from d: Decoder) { value = try? T(from: d) } }
 
 extension Marks {
-    private enum CodingKeys: String, CodingKey { case score, earned, possible, posting }
+    private enum CodingKeys: String, CodingKey { case score, earned, possible, posting, kind }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self); score = try c.decode(Int.self, forKey: .score)
         // Without both, the case still counts, but with no detail.
         let e = c.either(.earned, [Skill: Int]()), p = c.either(.possible, [Skill: Int]()), whole = !e.isEmpty && !p.isEmpty
-        earned = whole ? e : [:]; possible = whole ? p : [:]; posting = c.either(.posting, nil)
+        earned = whole ? e : [:]; possible = whole ? p : [:]; posting = c.either(.posting, nil); kind = c.either(.kind, nil)
     }
 }
 extension ServiceRecord {

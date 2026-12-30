@@ -2,9 +2,9 @@ import XCTest
 @testable import StationCore
 
 final class CareerTests: XCTestCase {
-    private func marks(_ share: Double, planning: Double? = nil) -> Marks {
+    private func marks(_ share: Double, planning: Double? = nil, _ kind: CaseKind? = nil) -> Marks {
         func p(_ of: Int, _ s: Double) -> Int { Int((Double(of) * s).rounded()) }
-        return Marks(Review(items: [.init(title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(title: "Finding out more", note: "", points: p(25, share), outOf: 25)]))
+        return Marks(Review(items: [.init(title: "Search plans", note: "", points: p(50, planning ?? share), outOf: 50), .init(title: "Getting the boat out", note: "", points: p(25, share), outOf: 25), .init(title: "Finding out more", note: "", points: p(25, share), outOf: 25)]), kind: kind)
     }
     func testRanksFollowTheLaw() {
         XCTAssertEqual(Rank.allCases.map(\.yearsBelow), [0, 1, 2, 3, 4, 4]); XCTAssertEqual(Rank.allCases.map(\.yearsBelow).reduce(0, +), 14)
@@ -51,6 +51,31 @@ final class CareerTests: XCTestCase {
     func testAnEarlierNoIsLookedAtAgain() throws {
         var s = try open(ServiceRecord.self, Self.record.replacingOccurrences(of: #""isPromoted":true"#, with: #""isPromoted":false"#).replacingOccurrences(of: #""promotedAt":6,"rank":1"#, with: #""promotedAt":0,"rank":0"#))
         XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.meet()?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertNil(s.meet()); XCTAssertEqual(s.letters.count, 2)
+    }
+    /// Heather: "Board should take into account failed cases."
+    private func year(_ failed: [CaseKind: Int], planning: Double = 0.2) -> ServiceRecord {
+        var s = ServiceRecord(); for k in CaseKind.allCases { for _ in 0..<(failed[k] ?? 0) { XCTAssertNil(s.add(marks(0.5, planning: planning, k))) }; s.add(marks(0.9, k)) }; return s
+    }
+    func testAFewFailedTriesDoNotSinkAnyone() {
+        for f in [[:], [.kayak: 1], [.kayak: 1, .ice: 1], [.kayak: 1, .sinking: 1, .ice: 1], [.breakwater: 2]] as [[CaseKind: Int]] { let s = year(f); XCTAssertEqual(s.rank, .juniorLieutenant, "\(f)"); XCTAssertEqual(s.letters.count, 1); XCTAssertTrue(s.sentBack.isEmpty) }
+        XCTAssertTrue(year([.breakwater: 2]).letters[0].faults.contains("You failed “Swept off the breakwater” twice."), "a yes says it too")
+        // Different mistakes weigh less than the same one again.
+        XCTAssertTrue(year([.breakwater: 4], planning: 0.62).failures.total <= ServiceRecord.failuresAllowed)
+    }
+    func testRepeatedFailuresAreANoWithAWayBack() throws {
+        var s = year([.breakwater: 3, .ice: 1]); let l = s.letters[0]
+        XCTAssertFalse(l.isPromoted); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.sentBack, [.breakwater, .ice]); XCTAssertEqual(s.casesToBoard, 2); XCTAssertTrue(l.opening.contains("2 more cases"), l.opening)
+        XCTAssertTrue(l.faults.contains("You failed “Swept off the breakwater” 3 times.")); XCTAssertTrue(l.faults.contains { $0.hasSuffix(Skill.planning.fault) }); XCTAssertTrue(l.advice[0].contains("Ice fishermen adrift")); XCTAssertTrue(l.advice.contains(Skill.planning.advice))
+        XCTAssertEqual(try open(ServiceRecord.self, String(decoding: JSONEncoder().encode(s), as: UTF8.self)), s, "the list outlives the app")
+        // Passing something else doesn't count, a failed try doesn't clear it, and the old failures are not read twice.
+        XCTAssertNil(s.meet()); s.add(marks(0.9, .kayak)); XCTAssertEqual(s.casesToBoard, 2); s.add(marks(0.5, planning: 0.2, .ice)); XCTAssertEqual(s.sentBack, [.breakwater, .ice])
+        XCTAssertNil(s.add(marks(0.9, .ice))); XCTAssertEqual(s.casesToBoard, 1); XCTAssertEqual(s.add(marks(0.9, .breakwater))?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertTrue(s.sentBack.isEmpty)
+    }
+    func testNobodyIsEverStuck() {
+        // Someone who fails every kind five times before each pass still always has a case to play, and gets there once they fail less.
+        var s = year(Dictionary(uniqueKeysWithValues: CaseKind.allCases.map { ($0, 5) }))
+        for round in 0..<6 { XCTAssertEqual(s.rank, .ensign); let todo = s.sentBack; XCTAssertTrue((1...2).contains(todo.count)); for k in todo { for _ in 0..<(round < 5 ? 5 : 1) { s.add(marks(0.5, planning: 0.2, k)) }; s.add(marks(0.9, k)) } }
+        XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.letters.count, 7); XCTAssertEqual(Set(s.letters.map(\.id)).count, 7)
     }
     func testEarlierCasesCount() {
         let s = ServiceRecord(earlier: [94, 81, 70, 77, 90, 88, 60]); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 7); XCTAssertEqual(s.letters.count, 1)

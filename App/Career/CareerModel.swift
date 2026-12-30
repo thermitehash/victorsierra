@@ -46,7 +46,7 @@ extension GameModel {
     func file(_ r: Review, _ g: Game) {
         switch play {
         case .career:
-            var s = service; let letter = s.add(Marks(r, at: s.posting)); career.service = s
+            var s = service; let letter = s.add(Marks(r, at: s.posting, kind: g.state.kind)); career.service = s
             if let letter { career.unread = letter.atCase }
             let record = CaseRecord(game: g, review: r)
             career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase(); sendScores()
@@ -126,16 +126,18 @@ extension GameModel {
 extension GameModel {
     /// Career pages for the automatic pictures. True when the name was one of them.
     func showCareerScene(_ name: String) -> Bool {
-        func year(_ good: Double, planning: Double) -> Marks {
-            Marks(.sample([(.planning, 36, planning), (.planning, 20, good), (.response, 20, good), (.asking, 24, good)].map { (s: Skill, of: Int, share: Double) in (s, Int(Double(of) * share), of) }))
+        func year(_ good: Double, planning: Double, _ k: CaseKind? = nil) -> Marks {
+            Marks(.sample([(.planning, 36, planning), (.planning, 20, good), (.response, 20, good), (.asking, 24, good)].map { (s: Skill, of: Int, share: Double) in (s, Int(Double(of) * share), of) }), kind: k)
         }
         var s = ServiceRecord()
         switch name {
         case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter":
-            // No board in this version says no. Letters from earlier versions still can.
-            s = try! JSONDecoder().decode(ServiceRecord.self, from: Data(#"{"rank":0,"marks":[{"score":60}],"letters":[{"rank":1,"isPromoted":false,"atCase":6,"average":72,"helped":["Getting help moving: 92% of the points."],"heldBack":["Search planning: 48% of the points."],"advice":["Take cases with a long search. Put the plan where the drift says they are now."]}]}"#.utf8))
+            for k in CaseKind.allCases {
+                for _ in 0..<(k == .breakwater ? 3 : k == .sinking ? 1 : 0) { s.add(year(0.6, planning: 0.3, k)) }
+                s.add(year(0.9, planning: 0.8, k))
+            }
         case "promoted", "sealed": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
@@ -152,7 +154,7 @@ extension GameModel {
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(6) : .map)
+        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }
