@@ -14,15 +14,17 @@ public struct Lesson: Identifiable, Sendable {
     let priority: @Sendable (Game, SearchPlan?) -> Int
     /// The same idea with this case's numbers, written but not spoken. It uses only what the player can already see.
     let here: @Sendable (Game, SearchPlan?) -> String?
+    /// For the talks at the world map, which belong to no case: the same idea with this officer's own record.
+    var mine: (@Sendable (ServiceRecord) -> String)? = nil
 
-    /// Written for build 10 and not recorded yet. Some of the steps are the same words as an older lesson, which are.
-    var isUnvoiced: Bool { false }
+    /// True until it is recorded. Until then it is read, not heard.
+    public var isUnvoiced = false
 
     /// One step as something the radio's speaker can say.
     public func message(_ step: Int) -> Message {
         Message(id: -1 - step, time: 0, speaker: .instructor, line: "lesson", pieces: [Piece(kind: .words, text: steps[step])], quality: 1, lost: [])
     }
-    public static func byID(_ id: String) -> Lesson? { all.first { $0.id == id } }
+    public static func byID(_ id: String) -> Lesson? { (all + career).first { $0.id == id } }
 
     private static func miles(_ m: Double) -> String { String(format: "%.1f", m / Unit.nm) }
 
@@ -176,6 +178,35 @@ public struct Lesson: Identifiable, Sendable {
             "Every bearing is off by a few degrees. The farther out they are, the bigger that error is. A longer call gives a better line.",
         ], sources: ["Rescue 21 published accuracy"], priority: { g, _ in g.bearings.isEmpty ? 0 : 68 }, here: { g, _ in "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s")." }),
     ]
+    private static func career(_ id: String, _ title: String, _ steps: [String], _ sources: [String], _ mine: @escaping @Sendable (ServiceRecord) -> String) -> Lesson {
+        Lesson(id: "career-" + id, title: title, steps: steps, sources: sources, priority: { _, _ in 0 }, here: { _, _ in nil }, mine: mine, isUnvoiced: true)
+    }
+    /// What the instructor explains at the world map. Not recorded yet, so these are read.
+    public static let career: [Lesson] = [
+        career("boards", "How you get promoted", [
+            "Every finished case goes on your record. Six cases make a year. When your time in rank is up, a board reads your latest year.",
+            "The board reads your decisions. It doesn't count luck, or how a case ended. It looks at the whole year, and at your search planning.",
+            "If you aren't selected, the board looks again in a year. Its letter tells you what held you back and what would help.",
+        ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
+            if let n = r.casesToBoard { return "Your next board meets in \(n) case\(n == 1 ? "" : "s")." }
+            return r.rank.next == nil ? "You hold the highest rank in the game." : "Your next board comes in a later version. Your time in rank already counts."
+        },
+        career("insignia", "Reading rank insignia", [
+            "One gold bar is an ensign. One silver bar is a lieutenant, junior grade. Two silver bars are a lieutenant.",
+            "A gold oak leaf is a lieutenant commander. A silver oak leaf is a commander. A silver eagle is a captain.",
+            "Notice that silver ranks above gold. It's true of the bars, and it's true of the oak leaves.",
+        ], ["Uniform Regulations COMDTINST M1020.6", "Navy Uniform Regulations article 4103"]) { r in "You wear \(r.rank == .lieutenant ? "" : "the ")\(r.rank.insignia.replacingOccurrences(of: "one ", with: "")): \(r.rank.name.lowercased())." },
+        career("postings", "Choosing where you serve", [
+            "Every symbol on the map is a place you could command. Tap one to see what it has and what it needs. The pale ones need a higher rank.",
+            "A tour lasts three years. When it ends, or when you are promoted, you can ask for any posting your rank opens. You can also stay.",
+        ], ["Posting.swift", "Tour length is a guess, marked in Rank.swift"]) { r in "You command \(Posting.byID(r.posting).name)." },
+        career("event", "The week's event", [
+            "Each week there is an event somewhere you don't command. There is a new case every day, and everyone gets the same one.",
+            "You get one scored try a day. You can leave and come back to it. After the day ends, you can replay the case for practice.",
+            "Events don't count for promotion. They compare your decisions with other players on the same case, in the same weather.",
+        ], ["WeeklyEvent.swift"]) { _ in "This week's event is marked on the map in its own color." },
+    ]
+    public func note(_ r: ServiceRecord) -> String? { mine?(r) }
 }
 
 extension Game {

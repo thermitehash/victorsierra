@@ -18,6 +18,11 @@ struct WorldView: Equatable {
     var detail: Detail { zoom < 1.5 ? .none : zoom < 2.4 ? .name : zoom < 4 ? .rank : .work }
     func scale(_ s: CGSize) -> Double { max(s.width / Self.art.width, s.height / Self.art.height) * zoom }
     func point(_ p: CGPoint, _ s: CGSize) -> CGPoint { let k = scale(s); return CGPoint(x: s.width / 2 + (p.x - middle.x) * k, y: s.height / 2 + (p.y - middle.y) * k) }
+    /// Zooms while the place under a point of the window, such as the middle of two fingers, stays where it is.
+    mutating func zoom(by m: Double, about p: CGPoint, _ s: CGSize) {
+        let a = scale(s), x = p.x - s.width / 2, y = p.y - s.height / 2; zoom = min(max(zoom * m, 1), Self.closest); let b = scale(s)
+        middle.x += x / a - x / b; middle.y += y / a - y / b; settle(s)
+    }
     /// Keeps the picture covering the whole window.
     mutating func settle(_ s: CGSize) {
         zoom = min(max(zoom, 1), Self.closest)
@@ -87,7 +92,9 @@ struct WorldMap: View {
     @Environment(\.colorScheme) private var scheme
     @State private var picture: Image?
     @State private var view = WorldView()
-    @State private var from: WorldView?
+    /// Where a drag or a pinch began: the view then, and how far the finger had gone or where the fingers were.
+    @State private var dragFrom: (view: WorldView, moved: CGSize)?
+    @State private var pinchFrom: WorldView?
 
     private static let here = Color(red: 0.91, green: 0.38, blue: 0.165), paper = Color(red: 0.945, green: 0.915, blue: 0.845)
 
@@ -100,49 +107,40 @@ struct WorldMap: View {
             ForEach(Posting.all) { posting($0) }
             if view.detail == .none { legend.transition(.opacity) }
             if night { Lamp(size: size, full: full) }
-            keys
+            if model.careerPage != nil, ![.lesson, .lessons].contains(model.screen) { instructor }
         }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped().contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture { tap($0) }
+        .accessibilityZoomAction { a in withAnimation(.easeInOut(duration: 0.3)) { view.zoom(by: a.direction == .zoomIn ? 1.7 : 1 / 1.7, about: CGPoint(x: size.width / 2, y: size.height / 2), size) } }
         .onAppear { if picture == nil { picture = Image(uiImage: Art.load("world", "jpg")) } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("world")       // contain, or every key and label is called "world" too
     }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6).onChanged { g in
-            let start = from ?? view; from = start
-            let k = view.scale(size); view.middle = CGPoint(x: start.middle.x - g.translation.width / k, y: start.middle.y - g.translation.height / k); view.settle(size)
-        }.onEnded { _ in from = nil }
+            // Two fingers zoom. When one lifts, the drag goes on from there without a jump.
+            guard pinchFrom == nil else { dragFrom = nil; return }
+            let start = dragFrom ?? (view: view, moved: g.translation); dragFrom = start
+            let k = view.scale(size); view.middle = CGPoint(x: start.view.middle.x - (g.translation.width - start.moved.width) / k, y: start.view.middle.y - (g.translation.height - start.moved.height) / k); view.settle(size)
+        }.onEnded { _ in dragFrom = nil }
     }
-    @State private var pinchFrom: Double?
     private var pinch: some Gesture {
-        MagnifyGesture().onChanged { g in let z = pinchFrom ?? view.zoom; pinchFrom = z; view.zoom = z * g.magnification; view.settle(size) }.onEnded { _ in pinchFrom = nil }
+        MagnifyGesture().onChanged { g in let start = pinchFrom ?? view; pinchFrom = start; var v = start; v.zoom(by: g.magnification, about: g.startLocation, size); view = v }.onEnded { _ in pinchFrom = nil }
     }
-    private var keys: some View {
-        VStack(spacing: 8) {
-            key("plus", "Closer", view.zoom < WorldView.closest) { step(1.7) }
-            key("minus", "Farther", view.zoom > 1) { step(1 / 1.7) }
-        }.padding(.top, 14).frame(width: size.width - 16, alignment: .trailing)
-    }
-    private func key(_ symbol: String, _ name: String, _ on: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(on ? 0.85 : 0.3)).frame(width: 40, height: 40) }
-            .buttonStyle(Pressed(corner: 8)).disabled(!on)
+    /// The same key as on the case chart, in the same corner.
+    private var instructor: some View {
+        Button { model.openLessons() } label: { Image(systemName: "graduationcap.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white.opacity(0.85)).frame(width: 40, height: 40) }
+            .buttonStyle(Pressed(corner: 8))
             .background(RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.09, blue: 0.095)).shadow(color: .black.opacity(0.35), radius: 3, x: 1, y: 2))
-            .frame(width: 44, height: 44).accessibilityLabel(name).accessibilityIdentifier("world-\(symbol)")
-    }
-    private func step(_ by: Double) {
-        withAnimation(.easeInOut(duration: 0.3)) {
-            // Closes in on the marker being looked at, or on home.
-            if by > 1 { view.middle = onEvent ? eventPixel : pixel(chosen ?? model.service.posting) }
-            view.zoom *= by; view.settle(size)
-        }
+            .frame(width: 44, height: 44).accessibilityLabel("Ask your instructor").accessibilityIdentifier("world-instructor")
+            .padding(.top, 14).frame(width: size.width - 10, alignment: .trailing)
     }
 
     // MARK: Markers
 
-    private var chosen: Posting.ID? { if case .career(.posting(let id)) = model.screen { id } else { nil } }
-    private var onEvent: Bool { model.screen == .career(.event) }
+    private var chosen: Posting.ID? { if case .posting(let id) = model.careerPage { id } else { nil } }
+    private var onEvent: Bool { model.careerPage == .event }
     private func pixel(_ id: Posting.ID) -> CGPoint { let p = Posting.byID(id); return WorldView.pixel(latitude: p.latitude, longitude: p.longitude) }
     private func marker(_ id: Posting.ID) -> CGPoint { Spot.of(id).place(view.point(pixel(id), size), zoom: view.zoom) }
     private var eventPixel: CGPoint { WorldView.pixel(latitude: model.event.latitude, longitude: model.event.longitude) }
@@ -151,10 +149,10 @@ struct WorldMap: View {
     private func posting(_ p: Posting) -> some View {
         let s = model.service.status(of: p), note = switch s { case .here: "You are here"; case .open: "Open to you"; case .later: "Coming later"; case .locked: p.rank.short }
         return mark(WorldMark(p), isHere: s == .here, isPale: s == .locked, isChosen: chosen == p.id, lines: [p.mapName, note, p.work], Spot.of(p.id), marker(p.id),
-                    id: "posting-\(p.id.rawValue)", spoken: "\(p.name), \(p.place). \(s == .locked ? "Locked, needs \(p.rank.name)" : note)") { model.screen = .career(.posting(p.id)) }
+                    id: "posting-\(p.id.rawValue)", spoken: "\(p.name), \(p.place). \(s == .locked ? "Locked, needs \(p.rank.name)" : note)") { model.openCareer(.posting(p.id)) }
     }
     private var event: some View {
-        mark(.event, isChosen: onEvent, lines: [model.event.name, "This week's event", "Day \(model.today - model.event.days.lowerBound + 1) of 7"], .event, eventMarker, id: "event", spoken: "This week's event, \(model.event.name), \(model.event.place)") { model.screen = .career(.event) }
+        mark(.event, isChosen: onEvent, lines: [model.event.name, "This week's event", "Day \(model.today - model.event.days.lowerBound + 1) of 7"], .event, eventMarker, id: "event", spoken: "This week's event, \(model.event.name), \(model.event.place)") { model.openCareer(.event) }
     }
     /// One marker, with as many of its lines as the zoom allows. The chosen one always says its name and rank.
     private func mark(_ m: WorldMark, isHere: Bool = false, isPale: Bool = false, isChosen: Bool, lines: [String], _ s: Spot, _ at: CGPoint, id: String, spoken: String, _ act: @escaping () -> Void) -> some View {
@@ -207,7 +205,7 @@ struct WorldMap: View {
     private func tap(_ q: CGPoint) {
         let all = Posting.all.map { (CareerPage.posting($0.id), marker($0.id)) } + [(.event, eventMarker)]
         guard let near = all.map({ ($0.0, hypot($0.1.x - q.x, $0.1.y - q.y)) }).min(by: { $0.1 < $1.1 }), near.1 < 24 else { return }
-        model.screen = .career(near.0)
+        model.openCareer(near.0)
     }
 }
 

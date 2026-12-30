@@ -107,7 +107,7 @@ extension GameModel {
         }
         var s = ServiceRecord()
         switch name {
-        case "map", "mapnight", "mapclose", "service", "posting", "event":
+        case "map", "mapnight", "mapclose", "service", "posting", "event", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter": for _ in 0..<6 { s.add(year(0.9, planning: 0.4)) }
         case "promoted": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
@@ -119,6 +119,7 @@ extension GameModel {
         if name == "mapnight" { settings.chart = .night }
         if name == "event" { var e = EventLog(); for d in event.days where d < today { _ = e.start(d, today: d); e.finish(d, score: 71 + d % 20, today: d) }; career.events = e }
         screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name == "event" ? .event : ["letter", "promoted"].contains(name) ? .letter(6) : .map)
+        if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }
 }

@@ -37,7 +37,7 @@ struct Display: View {
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1).padding(.horizontal, 9) }
     private func title(_ t: String) -> some View {
         VStack(spacing: 5) {
-            HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
+            HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let g = model.game, !g.isClosed, model.careerPage == nil { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
             Rectangle().fill(tone.line).frame(height: 1)
         }.padding(.horizontal, 9).padding(.top, 8)
     }
@@ -262,7 +262,7 @@ struct LessonList: View {
         ScrollView {
             VStack(spacing: 4) {
                 ForEach(model.lessonList) { l in
-                    Row(title: l.title, note: model.heard.contains(l.id) ? "Heard. Tap to hear it again." : model.game?.note(l, for: model.draft), tone: tone, id: "lesson-\(l.id)") { model.open(l) }
+                    Row(title: l.title, note: model.heard.contains(l.id) ? "Heard. Tap to hear it again." : model.note(l), tone: tone, id: "lesson-\(l.id)") { model.open(l) }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -281,10 +281,10 @@ struct LessonView: View {
                 ScrollViewReader { r in ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         Spoken(text: l.steps[model.step], said: model.onAir?.speaker == .instructor ? model.wordsSaid : nil, ahead: tone.dim.opacity(0.7)).font(.radio(15.5)).lineSpacing(1).accessibilityIdentifier("lessonText")
-                        if let n = model.game?.note(l, for: model.draft) {
-                            VStack(alignment: .leading, spacing: 0) { Text("THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
+                        if let n = model.note(l) {
+                            VStack(alignment: .leading, spacing: 0) { Text(model.careerPage != nil ? "YOUR CAREER" : "THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                         }
-                        if AppInfo.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
+                        if AppInfo.hasVoices, !l.isUnvoiced { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }.padding(.horizontal, 9)

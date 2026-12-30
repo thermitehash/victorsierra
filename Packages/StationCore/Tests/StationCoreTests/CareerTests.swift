@@ -10,6 +10,13 @@ final class CareerTests: XCTestCase {
         XCTAssertEqual(Rank.allCases.map(\.yearsBelow), [0, 1, 2, 3, 4, 4]); XCTAssertEqual(Rank.allCases.map(\.yearsBelow).reduce(0, +), 14)
         XCTAssertNil(Rank.captain.next); XCTAssertLessThan(Rank.ensign, .captain)
     }
+    func testInsigniaAreShownOnlyOnceEarned() {
+        XCTAssertEqual(ServiceRecord().earned, [.ensign]); var s = ServiceRecord(); for _ in 0..<6 { s.add(Marks(score: 95)) }
+        XCTAssertEqual(s.earned, [.ensign, .juniorLieutenant]); XCTAssertEqual(s.rank.insignia, "one silver bar"); XCTAssertEqual(Set(Rank.allCases.map(\.insignia)).count, 6)
+        for l in Lesson.career { XCTAssertFalse(l.note(s)!.isEmpty); XCTAssertTrue(Game(seed: 0, edition: .phone).lessons().allSatisfy { $0.id != l.id }, "never offered inside a case") }
+        XCTAssertEqual(Lesson.byID("career-insignia")!.note(s), "You wear the silver bar: lieutenant (junior grade).")
+        for l in Lesson.career { for i in l.steps.indices { XCTAssertFalse(Script.awaitingVoice.isDisjoint(with: Script.clips(.instructor, l.message(i).pieces[0])), "on the list to record") } }
+    }
     func testAGoodFirstYearIsPromoted() {
         var s = ServiceRecord(); XCTAssertEqual(s.casesToBoard, 6)
         for i in 0..<5 { XCTAssertNil(s.add(marks(0.9))); XCTAssertEqual(s.casesToBoard, 5 - i) }

@@ -117,8 +117,8 @@ final class PhoneTests: XCTestCase {
 
     func testLessonsAreShortRecordedAndHaveASource() {
         let known = Set(Script.recordings.map(\.name))
-        XCTAssertEqual(Set(Lesson.all.map(\.id)).count, Lesson.all.count)
-        for l in Lesson.all {
+        let every = Lesson.all + Lesson.career; XCTAssertEqual(Set(every.map(\.id)).count, every.count)
+        for l in every {
             XCTAssertFalse(l.sources.isEmpty, l.id); XCTAssertTrue((1...4).contains(l.steps.count))
             for (i, s) in l.steps.enumerated() {
                 XCTAssertLessThan(s.split(separator: " ").count, 42, s)

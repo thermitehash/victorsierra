@@ -25,8 +25,28 @@ final class CareerAppTests: XCTestCase {
         // No symbol touches another, so each can be seen and tapped.
         let at = Posting.all.map { Spot.of($0.id).place(v.point(WorldView.pixel(latitude: $0.latitude, longitude: $0.longitude), s), zoom: v.zoom) } + [Spot.event.place(v.point(WorldView.pixel(latitude: WeeklyEvent.on(day: 0).latitude, longitude: WeeklyEvent.on(day: 0).longitude), s), zoom: v.zoom)]
         for i in at.indices { for j in at.indices where j > i { XCTAssertGreaterThan(hypot(at[i].x - at[j].x, at[i].y - at[j].y), 2 * WorldMark.radius, "\(i) and \(j)") } }
-        // Each press of the closer key adds a line.
-        for d in [WorldView.Detail.name, .rank, .work] { v.zoom *= 1.7; v.settle(s); XCTAssertEqual(v.detail, d) }
+        // Spreading two fingers adds a line at a time.
+        for d in [WorldView.Detail.name, .rank, .work] { v.zoom(by: 1.7, about: CGPoint(x: 261, y: 184), s); XCTAssertEqual(v.detail, d) }
+    }
+    func testAPinchHoldsThePlaceUnderTheFingers() {
+        let s = CGSize(width: 522, height: 368), start = { var v = WorldView(); v.zoom = 2; v.settle(s); return v }(), fingers = CGPoint(x: 300, y: 150), k = start.scale(s)
+        let place = CGPoint(x: start.middle.x + (fingers.x - 261) / k, y: start.middle.y + (fingers.y - 184) / k)
+        for m in [1.2, 1.8, 2.4] { var v = start; v.zoom(by: m, about: fingers, s); let q = v.point(place, s); XCTAssertEqual(q.x, fingers.x, accuracy: 0.01); XCTAssertEqual(q.y, fingers.y, accuracy: 0.01) }
+        var v = start; v.zoom(by: 100, about: fingers, s); XCTAssertEqual(v.zoom, WorldView.closest); v.zoom(by: 0.001, about: fingers, s); XCTAssertEqual(v.zoom, 1)
+    }
+    func testTheInstructorIsAtTheWorldMapToo() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.posting(.guam)); m.openLessons()
+        XCTAssertEqual(m.screen, .lessons); XCTAssertEqual(m.careerPage, .posting(.guam), "the map stays up"); XCTAssertEqual(m.lessonList.map(\.id), Lesson.career.map(\.id))
+        m.setRate(.fast); XCTAssertEqual(m.rate, .paused, "the case waits"); XCTAssertFalse(m.canPutRadioAway)
+        let l = m.lessonList[0]; m.open(l); XCTAssertNotNil(m.note(l)); for _ in l.steps { m.nextStep() }
+        XCTAssertEqual(m.screen, .lessons); XCTAssertEqual(m.lessonList.last?.id, l.id, "heard ones go last")
+        m.closeLessons(); XCTAssertEqual(m.screen, .career(.posting(.guam)))
+        m.openLessons(); m.openCareer(.event); XCTAssertEqual(m.screen, .career(.event)); XCTAssertNil(m.lesson)
+        // Back in the case, the talks are about the case again.
+        m.continueCase(); m.openLessons(); XCTAssertNil(m.careerPage); XCTAssertFalse(m.lessonList.contains { $0.id.hasPrefix("career") })
+    }
+    func testEveryRankHasItsPicture() {
+        for r in Rank.allCases { XCTAssertGreaterThan(Art.load("insignia-\(r)", "png").size.width, 100, r.name) }
     }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])

@@ -325,7 +325,7 @@ public enum Script {
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
-    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette], steps: Lesson.all.flatMap(\.steps)) }
+    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette], steps: (Lesson.all + Lesson.career).flatMap(\.steps)) }
     private static func names(of lines: [Line], on coasts: [Coast.ID], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
         var seen = Set<String>(), out: [(String, Speaker, String)] = []
         func add(_ s: Speaker, _ words: String) {

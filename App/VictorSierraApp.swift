@@ -28,7 +28,7 @@ struct TableView: View {
             let scale = g.size.height / Panel.size.height, panel = Panel.size.width * scale, away = model.radioIsAway
             let open = max(g.size.width - panel, 100), slide: Animation? = lessMotion ? nil : .easeInOut(duration: 0.35)
             ZStack(alignment: .topLeading) {
-                if model.screen.isCareer { WorldMap(size: CGSize(width: open, height: g.size.height), full: g.size) } else {
+                if model.careerPage != nil { WorldMap(size: CGSize(width: open, height: g.size.height), full: g.size) } else {
                     ChartView(size: CGSize(width: away ? g.size.width : open, height: g.size.height), full: g.size)
                         .frame(width: g.size.width, height: g.size.height)
                         .clipped()

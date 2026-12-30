@@ -16,6 +16,9 @@ public enum Rank: Int, Codable, CaseIterable, Comparable, Sendable {
     }
     /// For the map, where there is little room.
     public var short: String { self == .juniorLieutenant ? "Lieutenant (j.g.)" : self == .lieutenantCommander ? "Lt. commander" : name }
+    /// The metal device worn on the collar and shoulder.
+    /// SOURCE: Uniform Regulations COMDTINST M1020.6, "Officer Grade Insignia"; described in words in Navy Uniform Regulations article 4103.
+    public var insignia: String { ["one gold bar", "one silver bar", "two silver bars", "gold oak leaf", "silver oak leaf", "silver eagle"][rawValue] }
     public var next: Rank? { Rank(rawValue: rawValue + 1) }
     /// Years in the rank below before a board may look at an officer.
     /// SOURCE: 14 U.S.C. 2121 for lieutenant (junior grade), 14 U.S.C. 2113 for the rest.
@@ -110,6 +113,8 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         return l
     }
 
+    /// Every rank held so far, first to latest.
+    public var earned: [Rank] { Rank.allCases.filter { $0 <= rank } }
     public var yearsInRank: Int { (marks.count - promotedAt) / Self.casesInYear }
     /// Months of service, two for each case.
     public var monthsServed: Int { marks.count * 12 / Self.casesInYear }

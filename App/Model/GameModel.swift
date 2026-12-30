@@ -84,7 +84,7 @@ final class GameModel {
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
         #endif
         speak(); follow(); refreshDay()
-        let runs = game.map { !$0.isClosed } == true && rate != .paused && !screen.isMenu
+        let runs = game.map { !$0.isClosed } == true && rate != .paused && !isAtMenu
         radio.isListening = runs || knob == .squelch
         metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
@@ -160,7 +160,7 @@ final class GameModel {
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
-        guard game != nil, !screen.isMenu else { return }
+        guard game != nil, !isAtMenu else { return }
         if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
     }
 
@@ -313,7 +313,7 @@ final class GameModel {
     private var radioAway = false
     private var heardBefore = 0
     /// The menus and the review need the radio's screen, so it is always there for those.
-    var canPutRadioAway: Bool { game != nil && review == nil && !screen.isMenu }
+    var canPutRadioAway: Bool { game != nil && review == nil && !isAtMenu }
     var radioIsAway: Bool { radioAway && canPutRadioAway }
     func toggleRadio() { radioAway = !radioIsAway; heardBefore = game?.state.messages.count ?? 0 }
     /// Who has called while the radio was away, or is waiting for an answer.
@@ -414,7 +414,19 @@ final class GameModel {
     @ObservationIgnored private var lessonFrom = Screen.log
     @ObservationIgnored private var lessonRate = Rate.live
     var heard: Set<String> { Set(career.heard ?? []) }
-    var lessonList: [Lesson] { game?.lessons(for: draft, heard: heard) ?? [] }
+    /// The career page on the screen, or the one the instructor was asked from. The world map stays up behind both.
+    var careerPage: CareerPage? {
+        if case .career(let p) = screen { return p }
+        if [.lesson, .lessons].contains(screen), case .career(let p) = lessonFrom { return p }
+        return nil
+    }
+    /// Pages that belong to no case, and the instructor's talks there.
+    var isAtMenu: Bool { screen.isMenu || careerPage != nil }
+    var lessonList: [Lesson] { careerPage != nil ? Lesson.career.filter { !heard.contains($0.id) } + Lesson.career.filter { heard.contains($0.id) } : game?.lessons(for: draft, heard: heard) ?? [] }
+    /// What a lesson says about the case or the career in front of the player.
+    func note(_ l: Lesson) -> String? { careerPage != nil ? l.note(service) : game?.note(l, for: draft) }
+    /// Opens a page about the career, putting away the instructor if they were talking.
+    func openCareer(_ p: CareerPage) { if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
@@ -450,7 +462,7 @@ final class GameModel {
         if isIntroducing { markHeard(coming.map(\.id)); coming = []; isIntroducing = false; radioAway = wasAway }
         radio.stop(); lesson = nil; screen = lessonFrom; rate = lessonRate; release()
     }
-    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson { let m = l.message(step); replaying = m.id; radio.say([m]) } }
+    private func teach() { radio.stop(); if AppInfo.hasVoices, let l = lesson, !l.isUnvoiced { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
     func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }

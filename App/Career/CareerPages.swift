@@ -38,6 +38,17 @@ extension ServiceRecord {
     }
 }
 
+/// The metal device of a rank. Only ranks already earned are ever shown.
+struct Insignia: View {
+    let rank: Rank, height: CGFloat
+    static let pictures: [Rank: Image] = Dictionary(uniqueKeysWithValues: Rank.allCases.map { ($0, Image(uiImage: Art.load("insignia-\($0)", "png"))) })
+    var body: some View {
+        // The bars are narrow, so their empty sides are trimmed.
+        Self.pictures[rank]!.resizable().scaledToFill().frame(width: height * (rank < .lieutenant ? 0.45 : 1), height: height).clipped()
+            .accessibilityElement().accessibilityLabel(rank.insignia).accessibilityIdentifier("insignia-\(rank)")
+    }
+}
+
 private struct Hub: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
@@ -45,7 +56,7 @@ private struct Hub: View {
         let s = model.service, day = model.today
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
-                Text(s.rank.name).font(.radio(18, bold: true))
+                HStack(spacing: 7) { Insignia(rank: s.rank, height: 30); Text(s.rank.name).font(.radio(18, bold: true)).fixedSize(horizontal: false, vertical: true) }
                 Text(s.nextBoard).font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if let u = model.career.unread { Row(title: "Read the board's letter", note: "New", tone: tone, id: "hub-letter") { model.screen = .career(.letter(u)) } }
                 Row(title: "This week: \(model.event.name)", note: note(model.status(of: day)), tone: tone, id: "hub-event") { model.screen = .career(.event) }
@@ -96,8 +107,18 @@ private struct ServicePage: View {
         let s = model.service
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: -1) { Text(s.rank.name).font(.radio(18, bold: true)); Text("\(served(s.monthsServed)) served. \(Posting.byID(s.posting).name).").font(.radio(13)).foregroundStyle(tone.dim) }
+                HStack(spacing: 8) {
+                    Insignia(rank: s.rank, height: 38)
+                    VStack(alignment: .leading, spacing: -1) { Text(s.rank.name).font(.radio(18, bold: true)); Text("\(served(s.monthsServed)) served. \(Posting.byID(s.posting).name).").font(.radio(13)).foregroundStyle(tone.dim) }
+                }
                 Text(s.nextBoard).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true)
+                Text("INSIGNIA EARNED").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(s.earned, id: \.self) { r in
+                        VStack(spacing: 2) { Insignia(rank: r, height: 34); Text(r.short).font(.radio(10.5)).foregroundStyle(tone.dim).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                            .frame(width: 62).accessibilityElement(children: .ignore).accessibilityLabel("\(r.name), \(r.insignia)")
+                    }
+                }.accessibilityElement(children: .contain).accessibilityIdentifier("earned")
                 if !s.standing.isEmpty {
                     Text("THIS YEAR").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
                     ForEach(s.standing, id: \.skill) { x in
@@ -124,7 +145,11 @@ private struct LetterPage: View {
         ScrollView {
             if let l = letter {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(l.opening).font(.radio(15.5)).fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .center, spacing: 10) {
+                        // Only a promotion shows the new insignia. A letter that says no doesn't dangle it.
+                        if l.isPromoted { Insignia(rank: l.rank, height: 60) }
+                        Text(l.opening).font(.radio(15.5)).fixedSize(horizontal: false, vertical: true)
+                    }
                     // The reason comes first when the answer is no.
                     if l.isPromoted { part("WHAT HELPED", l.helped) }
                     part("WHAT HELD YOU BACK", l.heldBack); part("WHAT WOULD HELP", l.advice)
