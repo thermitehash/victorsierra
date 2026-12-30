@@ -367,7 +367,10 @@ struct Planner: View {
     private func turn(_ d: SearchPlan) -> some View {
         Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { model.turnFirstLeg($0) }
     }
-    private func miles(_ m: Double) -> String { String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm" }
+    private func miles(_ m: Double) -> String {
+        if m >= 9.95 * Unit.nm { return String(format: "%.1f", m / Unit.nm).replacingOccurrences(of: ".0", with: "") + " nm" }       // short enough for its box
+        return String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm"
+    }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
 }
 struct PatternPicker: View {

@@ -232,7 +232,8 @@ struct Plot {
             list.append(Label(at: view.point(d, s), gap: 14, title: "DATUM \(Clock.text(g.clock))", second: "Best estimate", color: Ink.black))
         }
         let scene = g.sceneLabel
-        list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red))
+        // A plan by the breakwater is small, so the name of the spot makes room for it.
+        if !(model.isPlanning && g.state.kind == .breakwater) { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
@@ -291,7 +292,9 @@ struct Plot {
     private func countdowns(_ c: inout GraphicsContext, _ s: CGSize, _ list: [(name: String, left: Double, color: Color)]) -> [CGRect] {
         guard !list.isEmpty else { return [] }
         let q = view.point(stationSpot, s), h: CGFloat = 40, step = h + 4, lift = 27 + 14 * SeaLook.smooth(0.3, 0.42, view.zoom)
-        let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, foot = min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
+        let top = model.radioIsAway && model.isPlanning ? Planner.topBar : 8, isOff = q.x < 0 || q.x > s.width
+        // With the station off the side, the boxes go to the top corner, clear of the plan.
+        let foot = isOff ? top + CGFloat(list.count) * step : min(max(q.y - lift, top + CGFloat(list.count) * step), s.height - 12)
         return list.enumerated().map { i, item in
             let n = Int(item.left.rounded(.up))
             let one = c.resolve(Text("\(item.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)), two = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
