@@ -4,7 +4,11 @@ import StationCore
 // Plays many cases by following the station's own advice, to check balance.
 // Usage: simcase [cases] [kayak|radio|phone] [seed to print], or simcase [cases] kind:sinking [seed]
 if CommandLine.arguments.contains("recordings") { printRecordings(); exit(0) }
-if CommandLine.arguments.contains("spread") { spread(CommandLine.arguments.last.flatMap(Int.init) ?? 20); exit(0) }
+if CommandLine.arguments.contains("spread") {
+    let words = CommandLine.arguments.dropFirst(), named = words.filter { $0.hasPrefix("kind:") }, kinds = named.compactMap { CaseKind(rawValue: String($0.dropFirst(5))) }
+    guard kinds.count == named.count else { print("No such kind:", named.joined(separator: " ")); exit(1) }
+    spread(words.compactMap(Int.init).first ?? 20, kinds.isEmpty ? CaseKind.allCases : kinds); exit(0)
+}
 let n = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 20 : 20
 let word = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "kayak", kind = word.hasPrefix("kind:") ? CaseKind(rawValue: String(word.dropFirst(5)))! : .kayak
 let edition = kind != .kayak ? .phone : Edition(rawValue: word) ?? .kayak

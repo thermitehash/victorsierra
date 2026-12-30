@@ -1,7 +1,7 @@
 import Foundation
 import StationCore
 
-/// How far apart good, ordinary and careless play score, in every kind of case. Usage: simcase spread [cases]
+/// How far apart good, ordinary and careless play score, in every kind of case. Usage: simcase spread [cases] [kind:name ...]
 /// `wait` is how long an answer or an order takes, in seconds; `forgets` the share of orders never thought of; `wrong` the share of
 /// questions answered with something other than the first choice; `off` how far a search plan is moved from the suggested one.
 struct Habits { let name: String, wait: ClosedRange<Double>, forgets: Double, wrong: Double, off: Double, plans: Bool, acts: Bool }
@@ -55,8 +55,8 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
     return g.review()
 }
 
-func spread(_ n: Int) {
-    for k in CaseKind.allCases {
+func spread(_ n: Int, _ kinds: [CaseKind]) {
+    for k in kinds {
         for h in habits {
             var all: [Int] = [], parts: [String: (Int, Int)] = [:], order: [String] = []
             for i in 1...n { if let v = playthrough(Game(seed: UInt64(i), edition: .phone, kind: k), h, seed: UInt64(i)) { all.append(v.score); for x in v.items { if parts[x.title] == nil { order.append(x.title) }; let o = parts[x.title] ?? (0, 0); parts[x.title] = (o.0 + x.points, o.1 + x.outOf) } } }
