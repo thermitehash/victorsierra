@@ -189,6 +189,8 @@ final class CareerAppTests: XCTestCase {
         let again = GameModel(store: s, arguments: []), total = m.career.records.map(\.score).reduce(0, +)
         XCTAssertEqual(again.standings, m.standings); XCTAssertEqual(m.standings[GameCenter.bestYear], total); XCTAssertEqual(m.standings[GameCenter.career], (m.service.rank.rawValue + 1) * 100_000 + total)
         XCTAssertLessThanOrEqual(m.standings[GameCenter.madeItCount]!, total)
+        // Each year has its own season board, and the first is 2027's.
+        XCTAssertNil(GameCenter.season(2026)); XCTAssertEqual(GameCenter.season(2027), "com.thermitehash.victorsierra.events2027"); XCTAssertEqual(GameCenter.season(2028), "com.thermitehash.victorsierra.events2028")
         // A test play of the event is not on any board.
         let before = m.standings; m.playEvent(m.thisWeek, isTest: true); finish(m); XCTAssertEqual(m.standings, before)
     }

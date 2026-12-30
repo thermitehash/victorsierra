@@ -9,8 +9,9 @@ final class GameCenter: NSObject, GKGameCenterControllerDelegate {
     static let board = "com.thermitehash.victorsierra.weekly"
     /// The boards for the whole game, which never start over. `Standings` says what each counts. Made in App Store Connect with the same names.
     static let career = "com.thermitehash.victorsierra.career", bestYear = "com.thermitehash.victorsierra.bestyear", madeItCount = "com.thermitehash.victorsierra.efficiency"
-    /// Each year of events needs a board of its own, made before the year starts. A year without one is not sent.
-    static let seasons = [2027: "com.thermitehash.victorsierra.events2027"]
+    /// Heather: "Should event season be an annual board that resets?" Apple's own resets go up to 30 days, so every year has a board of its own.
+    /// Make next year's in App Store Connect each December, with the year at the end. The game needs no change. Without it, sending fails quietly.
+    static func season(_ year: Int) -> String? { year < 2027 ? nil : "com.thermitehash.victorsierra.events\(year)" }
     /// The link to this week's event, and friends playing it against each other. Both need iOS 26, and older iPhones do without.
     /// Must be made in App Store Connect with the same names. Tied to the weekly board, and the challenge not repeatable, so it is one try there too.
     /// SOURCE: Apple, "Creating activities for your game" and "Choosing a leaderboard for your challenges".
