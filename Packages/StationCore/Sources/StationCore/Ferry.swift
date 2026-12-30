@@ -165,7 +165,7 @@ extension Game {
         }
     }
     private func offerFerry(_ c: ClosedRange<Double>, _ inbound: Bool) {
-        guard let f = state.ferry, !f.asked, state.prompt == nil, !phoneInUse, state.clock < c.lowerBound - 150 else { return }
+        guard let f = state.ferry, !f.asked, state.clock < c.lowerBound - 150 else { return }
         let person = personNear, boat = boatInTheWay(c)
         guard person || boat else { return }
         state.ferry!.asked = true
@@ -221,10 +221,12 @@ extension Game {
 
     /// The grade, with a word about the Wolverine where it mattered. It never changes the points.
     public func review() -> Review? {
-        guard let r = gradedReview(), let f = state.ferry, let last = r.items.last else { return gradedReview() }
+        guard var r = gradedReview() else { return nil }
+        r.accounts = accounts()
+        guard let f = state.ferry, let last = r.items.last else { return r }
         let minutes = Int((f.waited / 60).rounded())
         let word = f.agreed ? " The Wolverine waited so your crew could work." : minutes >= 1 ? " 29500 stood clear of the Wolverine for \(minutes) minute\(minutes == 1 ? "" : "s"), as a small boat must in a narrow channel." + (f.toldCrew ? "" : " It can be asked to wait.") : ""
-        return Review(items: r.items.dropLast() + [.init(title: last.title, note: last.note + word, points: last.points, outOf: last.outOf)])
+        return Review(items: r.items.dropLast() + [.init(title: last.title, note: last.note + word, points: last.points, outOf: last.outOf)], accounts: r.accounts)
     }
 }
 

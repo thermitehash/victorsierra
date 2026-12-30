@@ -19,6 +19,17 @@ struct Plot {
         if !g.isClosed, let m = g.probabilityMap { likelyArea(&c, s, g, m) }
         bearings(&c, s, g)
         phones(&c, s, g)
+        // The aircraft's own, in its color: water it has looked over, where it has been, what it has left and where it is going.
+        if let a = g.aircraftChart {
+            let ink = Ink.range
+            c.stroke(path(a.trail, s), with: .color(ink.opacity(0.35)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+            c.stroke(path(a.searched, s), with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            if a.plan.count > 1 { c.stroke(path(a.plan, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5])) }
+            if a.course.count > 1 {
+                c.stroke(path(a.course, s), with: .color(Ink.paper.opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+                c.stroke(path(a.course, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round, dash: [11, 4]))
+            }
+        }
         // Where each boat has been, fainter than the water it searched.
         for t in g.pastTracks { c.stroke(path(t.line, s), with: .color((t.isOurs ? Ink.blue : Ink.black).opacity(0.38)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round)) }
         // Water already searched
@@ -237,6 +248,7 @@ struct Plot {
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: "29500", second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
+        for p in g.passing where view.zoom > 0.5 || p.note == "Coming to help" { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.name, second: p.speedKnots > 0 ? String(format: "%@  S %d", p.note, Int(p.speedKnots.rounded())) : p.note, color: Ink.black.opacity(0.75))) }
         for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: Ink.black)) }
         if let f = g.finder { list.append(Label(at: beside(g, s), gap: 16, title: f.isHere ? "SECOND WIND" : "SECOND WIND \(Clock.text(f.heard))", second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
@@ -339,6 +351,7 @@ struct Plot {
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
             for (i, p) in [(Art.light[night]!, Place.bigSablePoint + Vec(150, -80) * (1 - SeaLook.smooth(2, 7, view.zoom))), (Art.station[night]!, stationSpot)] { let q = view.point(p, s); l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
         }
+        airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
         defer { _ = countdowns(&c, s, g) }
@@ -350,6 +363,7 @@ struct Plot {
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
         for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
+        for p in g.passing { passing(&c, s, p, sym) }
         if let f = g.ferry { ferry(&c, s, f, sym) }
         if sym < 1 {
             c.drawLayer { l in
@@ -386,7 +400,38 @@ struct Plot {
             }
         }
         for a in assets where a.kind == .iceTeam { onFoot(&c, at: view.point(model.position(of: a), s)) }
+        selection(&c, s)
         for a in assets where a.kind == .helicopter { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
+    }
+    /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.
+    private func airStation(_ c: inout GraphicsContext, _ s: CGSize) {
+        let q = view.point(Place.airStation, s)
+        if model.showsRange {
+            for miles in stride(from: 50, through: Place.aircraftRadius, by: 50) {
+                let r = Double(miles) * Unit.nm * view.scale
+                c.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(Ink.range), style: StrokeStyle(lineWidth: 1.5, lineCap: .butt, dash: [9, 6]))
+                // Read it wherever the ring crosses the window: toward the harbor first.
+                for a in [Place.airStation.bearing(to: Place.harborEntrance), 180, 0, 270, 90] {
+                    let e = CGPoint(x: q.x + r * sin(a * .pi / 180), y: q.y - r * cos(a * .pi / 180))
+                    if r > 24, CGRect(origin: .zero, size: s).insetBy(dx: 36, dy: 16).contains(e) { letters(&c, "\(miles) NM", e, Ink.range, 11); break }
+                }
+            }
+        }
+        guard CGRect(origin: .zero, size: s).insetBy(dx: -120, dy: -30).contains(q) else { return }
+        c.fill(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.air)); c.stroke(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.black), lineWidth: 1.2)
+        c.drawLayer { l in l.translateBy(x: q.x, y: q.y); l.scaleBy(x: 0.62, y: 0.62); l.translateBy(x: -q.x, y: -q.y); helicopter(&l, at: q, heading: 45, time: nil) }
+        letters(&c, "AIR STATION TRAVERSE CITY", CGPoint(x: q.x, y: q.y + 21), Ink.black, 10)
+    }
+    /// Around whatever was tapped, for as long as its page is open. Four ticks keep it from looking like an area on the chart.
+    private func selection(_ c: inout GraphicsContext, _ s: CGSize) {
+        guard let card = model.card else { return }
+        var q = view.point(model.drawn(card), s)
+        if card.ship == .finder, let g = model.game { q = beside(g, s) }
+        let r: CGFloat = 23, ring = Path { p in
+            p.addEllipse(in: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r))
+            for (x, y) in [(0.0, -1.0), (1, 0), (0, 1), (-1, 0)] { p.move(to: CGPoint(x: q.x + x * r, y: q.y + y * r)); p.addLine(to: CGPoint(x: q.x + x * (r + 6), y: q.y + y * (r + 6))) }
+        }
+        c.stroke(ring, with: .color(Ink.black.opacity(0.75)), lineWidth: 4.2); c.stroke(ring, with: .color(Ink.chosen), lineWidth: 2.2)
     }
     /// A helicopter from above, nose to its heading. Drawn, not photographed, and the same at every zoom. Its rotor stops when motion is off.
     private func helicopter(_ c: inout GraphicsContext, at q: CGPoint, heading: Double, time: Double?) {

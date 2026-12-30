@@ -22,7 +22,15 @@ final class GameModel {
     /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
     @ObservationIgnored private(set) var waterTime = 0.0
     var screen: Screen = .home
+    /// The speed the player has set. It stays theirs: a call only slows the case down while it lasts.
     var rate: Rate = .paused
+    /// The speed the case is running at. Real time while anyone is speaking and while a call can't wait, and the player's own speed otherwise.
+    var pace: Rate { rate.rawValue > 1 && isSlowed ? .live : rate }
+    private(set) var isSlowed = false
+    /// Real time until then. A little longer than the voice, so calls that follow each other don't make the speed jump about.
+    @ObservationIgnored private var quietUntil = Date.distantPast
+    /// A pressing call the player has chosen to speed past.
+    @ObservationIgnored private var letPass: Int?
     var draft: SearchPlan?
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
@@ -90,11 +98,14 @@ final class GameModel {
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
         #endif
         speak(); follow()
+        if onAir != nil || !waiting.isEmpty { quietUntil = max(quietUntil, now + 1.5) }
+        let slow = now < quietUntil || game.map { $0.isAnswerComing || $0.pressing != nil && $0.pressing != letPass } == true
+        if slow != isSlowed { isSlowed = slow }
         let runs = game.map { !$0.isClosed } == true && rate != .paused && screen != .home
         radio.isListening = !settings.readsOnly && (runs || knob == .squelch)
-        metronome?.setPace(runs && rate.rawValue > 1 ? 60 : 20)
+        metronome?.setPace(runs && pace.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
-        let called = game.advance(dt * Double(rate.rawValue))
+        let called = game.advance(dt * Double(pace.rawValue))
         waterTime += dt; swing(game, dt); pulse += 1
         // The rest of the chart and the clock redraw twenty times a second at most, to keep the phone cool.
         if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
@@ -116,12 +127,12 @@ final class GameModel {
         glide(g)
         facing = now.reduce(into: [:]) { all, e in
             guard let old = facing[e.key] else { all[e.key] = e.value; return }
-            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(rate.rawValue) * dt
+            let off = (e.value - old + 540).truncatingRemainder(dividingBy: 360) - 180, most = 12 * Double(pace.rawValue) * dt
             all[e.key] = normalizedDegrees(old + min(max(off * (1 - exp(-dt / 0.15)), -most), most))
         }
     }
     /// Which boat an asset is, to `eased`. 0 to 2 are 29500 and the two local boats.
-    static func turner(_ a: Asset) -> Int { 3 + Ship(a.kind).rawValue }
+    static func turner(_ a: Asset) -> Int { 3 + Ship(a.kind).number }
     /// The rules move helpers once every ten seconds of case time, so the chart draws each a step behind and slides it along.
     @ObservationIgnored private var steps: [Ship: (from: Vec, to: Vec, at: Double)] = [:]
     private func glide(_ g: Game) {
@@ -139,6 +150,8 @@ final class GameModel {
         guard let all = game?.state.messages, all.count > spoken else { return }
         let new = all[spoken...]; spoken = all.count
         if hasVoices { radio.say(Array(new)); if isReplay, onAir != nil { radio.skip() }; follow() }
+        // Read instead of heard: real time for about as long as the call would take to say.
+        else { for m in new { quietUntil = max(quietUntil, Date()) + Double(m.silentLength) / RadioSound.sampleRate } }
     }
     /// Keeps the log in step with the voice.
     private func follow() {
@@ -160,14 +173,15 @@ final class GameModel {
 
     private func callArrived() {
         lastCall = Date()
-        if rate != .paused { rate = .live }
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
         if screen == .orders || screen == .reply { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
         guard game != nil, screen != .home else { return }
-        if r == .fast { rate = rate == .fast ? .faster : .fast } else { rate = r }
+        // Fast, pressed while a call is holding the case back, means go on without answering it.
+        if r == .fast, rate.rawValue > 1, isSlowed, let p = game?.pressing, p != letPass { letPass = p; return }
+        if r == .fast { letPass = game?.pressing; rate = rate == .fast ? .faster : .fast } else { rate = r }
     }
 
     // MARK: Cases
@@ -205,9 +219,9 @@ final class GameModel {
         switch phase { case .background: leave(); case .active: resume(); default: break }
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
-    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = true; rate = .paused } }
-    func resume() { lookAgain(); lastTick = Date(); if wasRunning { wasRunning = false; rate = .live }; radio.resume() }
-    @ObservationIgnored private var wasRunning = false
+    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
+    func resume() { lookAgain(); lastTick = Date(); if let r = wasRunning { wasRunning = nil; rate = r }; radio.resume() }
+    @ObservationIgnored private var wasRunning: Rate?
 
     // MARK: Events on the chart
 
@@ -228,6 +242,8 @@ final class GameModel {
     /// The boat on the radio's screen. The chart keeps it at the same place until the page is closed or the chart is dragged.
     private(set) var followed: Ship?
     var isFollowing = false
+    /// The rings around the aircraft's base: a tap on it brings them out, another puts them away.
+    var showsRange = false
     /// The page to go back to: the plan being drawn, the boat being looked at, or the log.
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.
@@ -248,7 +264,7 @@ final class GameModel {
     /// Where the followed boat is drawn this instant.
     var followedPosition: Vec? { _ = pulse; return !isFollowing ? nil : followed.flatMap { game?.card($0) }.map(drawn) }
     /// Where the chart draws the boat on a card. Helpers slide between the steps the rules move them in.
-    private func drawn(_ c: BoatCard) -> Vec {
+    func drawn(_ c: BoatCard) -> Vec {
         guard let a = game?.shownAssets.last(where: { Ship($0.kind) == c.ship }) else { return c.position }
         return position(of: a)
     }

@@ -81,10 +81,10 @@ struct Viewport: Equatable {
     }
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
-        let c = SeaChart.ludington
-        zoom = min(max(zoom, max(s.width / ((c.width - 60) * Self.base), s.height / (c.height * Self.base)) * 1.002), Self.closest)
+        let c = SeaChart.ludington.corner, r = WideChart.edge, left = c.x + r.minX / Self.base, top = c.y - r.minY / Self.base, wide = r.width / Self.base, high = r.height / Self.base
+        zoom = min(max(zoom, max(s.width / r.width, s.height / r.height) * 1.002), Self.closest)
         let w = s.width / 2 / scale, h = s.height / 2 / scale
-        center.x = min(max(center.x, c.corner.x + w), c.corner.x + c.width - w - 60); center.y = min(max(center.y, c.corner.y - c.height + h), c.corner.y - h)
+        center.x = min(max(center.x, left + w), left + wide - w); center.y = min(max(center.y, top - high + h), top - h)
     }
 }
 
@@ -96,6 +96,8 @@ enum Ink {
     static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
     /// Aircraft, and nothing else.
     static let air = Color(red: 0.49, green: 0.77, blue: 0.95)
+    /// The rings of its range, dark enough to read on paper, and the ring around whatever was tapped.
+    static let range = Color(red: 0.05, green: 0.38, blue: 0.62), chosen = Color(red: 1, green: 0.82, blue: 0.25)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {
@@ -126,7 +128,7 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }

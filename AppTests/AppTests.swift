@@ -361,7 +361,7 @@ final class AppTests: XCTestCase {
         let left = m.game!.launchCountdown!
         m.follow(.inactive); m.follow(.active); XCTAssertEqual(m.rate, .live)
         RunLoop.main.run(until: Date().addingTimeInterval(1.5)); XCTAssertLessThan(m.game!.launchCountdown!, left - 0.5, "the countdown goes on")
-        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .live)
+        m.setRate(.fast); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .fast, "the player's own speed comes back")
         m.setRate(.paused); m.follow(.background); m.follow(.active); XCTAssertEqual(m.rate, .paused, "a case the player paused stays paused")
     }
     /// Heather, December 29: "Auto pauses too often. Should go live when you tap a continue."

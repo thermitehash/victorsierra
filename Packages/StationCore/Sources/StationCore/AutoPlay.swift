@@ -7,7 +7,7 @@ public enum AutoPlay {
     public static func run(_ g: Game, maxHours: Double = 30, each: (Game) -> Void = { _ in }) -> Result {
         if g.state.kind != nil { return story(g, maxHours: maxHours, each: each) }
         g.reply(0)
-        g.perform(.launch); g.perform(.broadcast); g.perform(.county)
+        g.perform(.launch); g.perform(.broadcast); g.perform(.county); g.perform(.helicopter)
         while !g.isClosed, g.clock < g.state.opened + maxHours * 3600 {
             g.advance(60); each(g)
             if g.state.prompt != nil { g.reply(0) }

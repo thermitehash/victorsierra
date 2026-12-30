@@ -164,16 +164,17 @@ final class LogTests: XCTestCase {
         for seed in UInt64(1)...16 {
             guard let g = aboard(seed) else { continue }
             cases += 1
-            XCTAssertEqual(g.orders, [.medic]); XCTAssertTrue(g.available(.medic).allowed)
-            XCTAssertEqual(g.state.prompt?.replies.filter { $0.effect != .sayAgain }.count, 2)
+            XCTAssertEqual(g.orders, [.medic, .recall]); XCTAssertTrue(g.available(.medic).allowed)
+            XCTAssertEqual(g.state.prompt?.replies.filter { $0.effect != .sayAgain }.count, 4)
             let c = g.state.handover!.condition, saved = g.state, forgot = Game(state: saved)
             // It waits for the player, who can come back to it from the orders too.
             g.advance(30); g.state.prompt = nil; g.perform(.medic); XCTAssertNotNil(g.state.prompt); g.reply(0)
-            XCTAssertEqual(g.state.messages.last?.line, "medicAsk"); XCTAssertFalse(g.available(.medic).allowed); XCTAssertEqual(g.state.handover?.landing, .ludington)
+            XCTAssertNil(g.state.handover?.course, "calling an ambulance never moves the boat"); XCTAssertEqual(g.state.messages.last?.line, "medicAsk")
+            XCTAssertTrue(g.available(.recall).allowed); g.reply(0); XCTAssertEqual(g.state.handover?.course, .ludington); XCTAssertFalse(g.available(.medic).allowed); XCTAssertEqual(g.state.handover?.landing, .ludington)
             var last = g.state.boat.position
             for _ in 0..<2000 where !g.isClosed { g.advance(10); if !g.isClosed { XCTAssertLessThan(g.state.boat.position.distance(to: last), 260); last = g.state.boat.position } }
             XCTAssertEqual(g.state.outcome, [.foundWell, .foundPoor, .foundDeceased][c]); XCTAssertLessThan(last.distance(to: Landing.ludington.position), 1)
-            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(6)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicAsk", "medicRoger", "medicTell", "medicThere", "medicYes"])
+            let said = g.state.messages.map(\.line); XCTAssertEqual(Array(said.suffix(2)).filter { $0.hasPrefix("medic") || $0 == "handover" }.sorted(), ["handover", "medicThere"])
             XCTAssertEqual(g.review()!.items.last!.title, "Meeting the ambulance"); XCTAssertGreaterThan(g.review()!.items.last!.points, 4)
             // Nobody called: the crew does, and only the decision costs points.
             for _ in 0..<2000 where !forgot.isClosed { forgot.advance(10) }
@@ -195,7 +196,7 @@ final class LogTests: XCTestCase {
     }
     func testCountyAlwaysAnswersAndReportsBack() {
         for s in UInt64(1)...25 {
-            let g = Game(seed: s, edition: .phone); g.reply(0); g.perform(.county); g.advance(10)
+            let g = Game(seed: s, edition: .phone); g.reply(0); g.perform(.county); for _ in 0..<4 { g.advance(10) }
             XCTAssertTrue(g.state.messages.contains { $0.line == "countyRoger" }, "seed \(s)")
             for _ in 0..<170 where !g.isClosed { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
             XCTAssertTrue(g.isClosed || g.state.messages.contains { ["car", "noCar"].contains($0.line) }, "seed \(s)")

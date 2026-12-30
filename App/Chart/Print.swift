@@ -23,7 +23,7 @@ struct Print: View {
             if compass { kept.append(rose.insetBy(dx: -6, dy: -4)) }
             // The bottom corner of the phone is round, so the note moves in when the radio is away.
             edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6), .bottomTrailing)
-            let every = view.zoom < 0.35 ? 10 : 5
+            let every = view.zoom < 0.03 ? 300 : view.zoom < 0.12 ? 60 : view.zoom < 0.2 ? 30 : view.zoom < 0.35 ? 10 : 5
             for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
             for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }
 
@@ -39,7 +39,7 @@ struct Print: View {
                 c.draw(a.text, at: CGPoint(x: left, y: q.y), anchor: .leading); c.draw(b.text, at: CGPoint(x: left + a.width, y: q.y + 3), anchor: .leading)
             }
             for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
-            for l in Place.lights { light(c, view.point(l, size)) }
+            if view.zoom > 0.15 { for l in Place.lights { light(c, view.point(l, size)) } }
             // The compass comes out only while there are directions to read.
             if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)
@@ -52,14 +52,14 @@ struct Print: View {
         c.fill(Path(ellipseIn: CGRect(x: q.x - 2, y: q.y - 2, width: 4, height: 4)), with: .color(Ink.print))
     }
     /// Where the lines of latitude and longitude cross the window.
-    static func rows(_ v: Viewport, _ s: CGSize) -> [Double] { latitudes.map { v.point($0.at, s).y } }
-    static func columns(_ v: Viewport, _ s: CGSize) -> [Double] { longitudes.map { v.point($0.at, s).x } }
+    static func rows(_ v: Viewport, _ s: CGSize) -> [Double] { latitudes.map { v.point($0.at, s).y }.filter { $0 > -50 && $0 < s.height + 50 } }
+    static func columns(_ v: Viewport, _ s: CGSize) -> [Double] { longitudes.map { v.point($0.at, s).x }.filter { $0 > -50 && $0 < s.width + 400 } }
     private struct Mark { let at: Vec, text: String, minute: Int }
     private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
-    private static let latitudes: [Mark] = stride(from: 43 * 60 + 25, through: 44 * 60 + 35, by: 5).map { (m: Int) -> Mark in
+    private static let latitudes: [Mark] = stride(from: 38 * 60, through: 51 * 60, by: 5).map { (m: Int) -> Mark in
         Mark(at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
     }
-    private static let longitudes: [Mark] = stride(from: 86 * 60, through: 87 * 60 + 50, by: 5).map { (m: Int) -> Mark in
+    private static let longitudes: [Mark] = stride(from: 70 * 60, through: 103 * 60, by: 5).map { (m: Int) -> Mark in
         Mark(at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
     }
 }

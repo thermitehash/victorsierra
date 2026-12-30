@@ -22,7 +22,7 @@ final class ScreensTests: XCTestCase {
             }
             XCTAssertTrue(g.isClosed)
             if let r = g.revealed {
-                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .sinking, k.rawValue)
+                XCTAssertFalse(r.track.isEmpty); XCTAssertEqual(r.final, r.track.last); XCTAssertEqual(r.kayakTrack.isEmpty, k != .sinking || g.state.story?.lostTouch == nil, k.rawValue)
                 for (a, b) in zip(r.track, r.track.dropFirst()) { XCTAssertLessThan(a.distance(to: b), 3000, "\(k) jumps") }
                 // The helicopter sees an ice floe some time before the last person is off it, and it goes on drifting.
                 if let c = g.contacts.last(where: \.isPaddler), k != .sinking, k != .ice { XCTAssertLessThan(c.position.distance(to: r.final), 250, "\(k) seed \(seed) \(g.state.outcome!)") }

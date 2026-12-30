@@ -33,8 +33,8 @@ extension Game {
     }
     /// Orders this case can use. Older saved cases have no phones.
     public var orders: [Order] {
-        if state.handover != nil { return [.medic] }
-        return state.story != nil ? storyOrders : [.launch, .search, .broadcast, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter { $0 != .locate || state.edition == .phone }
+        if let h = state.handover { return h.boat == 0 ? [.medic, .recall] : [.medic] }
+        return state.story != nil ? storyOrders : (state.wing?.lift != nil ? [.medic] : []) + [.launch, .search, .broadcast, .helicopter, .updateHelo, .county, .patrol, .harborOne, .locate, .recall, .suspend].filter { ($0 != .locate || state.edition == .phone) && (state.edition != .kayak || ![.helicopter, .updateHelo].contains($0)) }
     }
     var phoneInUse: Bool { [.offered, .direct].contains(state.phone?.mode) }
     /// Sector needs the caller's number, which comes with the first call.
@@ -116,11 +116,11 @@ extension Game {
     /// The player picked a reply on the phone.
     func phoneReply(_ e: Reply.Effect) {
         switch e {
-        case .takeCall: state.phone!.mode = .direct; schedule(.connect, in: 16)
+        case .takeCall: state.phone!.mode = .direct; schedule(.connect, in: answerTime() + 2)
         case .relayCall: state.phone!.mode = .relayed; schedule(.relayRoger, in: 4); schedule(.relayWear, in: 75); schedule(.relaySee, in: 160); schedule(.relayTime, in: 240)
-        case .phoneSee: schedule(.callerSee, in: 9)
-        case .phoneWear: schedule(.callerWear, in: 9)
-        case .phoneTime: schedule(.callerTime, in: 9)
+        case .phoneSee: schedule(.callerSee, in: answerTime(slowly: isLate))
+        case .phoneWear: schedule(.callerWear, in: answerTime(slowly: isLate))
+        case .phoneTime: schedule(.callerTime, in: answerTime(slowly: isLate))
         case .hangUp: if talking { say(isLate ? "lateBye" : "callBye") }; restCall()
         default: break
         }
@@ -128,7 +128,7 @@ extension Game {
     /// The line is free, and they may call again later.
     private func restCall() { state.phone!.mode = .idle; schedule(.phoneCall, in: state.random.uniform(18, 32) * 60) }
     func dropCall() {
-        state.phone!.mode = .idle; state.prompt = nil
+        takeBack(from: .caller); state.phone!.mode = .idle; state.talk = nil
         say("lostCall"); schedule(.phoneCall, in: state.random.uniform(5, 14) * 60)
     }
 

@@ -74,11 +74,12 @@ struct Display: View {
     }
     private var speeds: some View {
         HStack(spacing: 1) {
-            soft("PAUSE", model.rate == .paused); soft("LIVE", model.rate == .live); soft(model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST", model.rate.rawValue > 1)
+            soft("PAUSE", model.rate == .paused); soft("LIVE", model.pace == .live); soft((model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST"), model.rate.rawValue > 1, held: model.rate.rawValue > 1 && model.isSlowed)
         }.frame(height: 21).accessibilityHidden(true)
     }
-    private func soft(_ t: String, _ on: Bool) -> some View {
-        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on ? tone.amber : tone.key, ignoresSafeAreaEdges: [])
+    /// A speed that is waiting for a call to end keeps its outline, so it's plain which one comes back.
+    private func soft(_ t: String, _ on: Bool, held: Bool = false) -> some View {
+        Text(t).font(.radio(12.5, bold: true)).foregroundStyle(held ? tone.amber : on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on && !held ? tone.amber : tone.key, ignoresSafeAreaEdges: []).overlay { if held { Rectangle().strokeBorder(tone.amber, lineWidth: 1) } }
     }
 
     @ViewBuilder private var replies: some View {
@@ -171,15 +172,25 @@ struct SignalBars: View {
 struct Row: View {
     let title: String, note: String?, tone: Tone, id: String
     var enabled = true
+    /// Orders that end something. Each has a color of its own, and a picture for anyone who can't tell the colors apart.
+    enum Mark {
+        case home, stop
+        var color: Color { self == .home ? Color(red: 0.16, green: 0.48, blue: 0.33) : Color(red: 0.62, green: 0.14, blue: 0.12) }
+        var symbol: String { self == .home ? "house.fill" : "stop.circle.fill" }
+    }
+    var mark: Mark?
     let action: () -> Void
     var body: some View {
         Button(action: action) {
+            HStack(spacing: 7) {
+            if let mark { Image(systemName: mark.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(enabled || mark == .stop ? Color.white : tone.dim).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.radio(15, bold: true)).foregroundStyle(enabled ? tone.text : tone.dim.opacity(0.8))
-                if let note { Text(note).font(.radio(11.5)).foregroundStyle(tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
+                Text(title).font(.radio(15, bold: true)).foregroundStyle(!enabled ? tone.dim.opacity(0.8) : mark == nil ? tone.text : .white)
+                if let note { Text(note).font(.radio(11.5)).foregroundStyle(enabled && mark != nil ? .white.opacity(0.85) : tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
+            }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 3).fill(tone.key.opacity(enabled ? 1 : 0.45)))
+            .background(RoundedRectangle(cornerRadius: 3).fill((mark?.color ?? tone.key).opacity(enabled ? 1 : 0.45)))
         }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
     }
 }
@@ -247,7 +258,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o)
-                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed) { model.perform(o) }
+                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }

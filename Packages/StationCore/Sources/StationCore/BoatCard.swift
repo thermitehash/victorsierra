@@ -1,10 +1,15 @@
 import Foundation
 
 /// Something on the chart the player can tap for more about it.
-public enum Ship: Int, CaseIterable, Sendable {
+public enum Ship: Hashable, CaseIterable, Sendable {
     case ours, sheriff, city, finder, kayak
     // Helpers in the newer kinds of case
     case helicopter, towboat, tug, sheriffTow, airboat, iceTeam
+    /// The car ferry, and everything else passing by, by its number in `Traffic`.
+    case ferry, passing(Int)
+    private static let fixed: [Ship] = [.ours, .sheriff, .city, .finder, .kayak, .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .ferry]
+    public static let allCases = fixed + (0..<60).map { .passing($0) }
+    public var number: Int { if case .passing(let i) = self { Self.fixed.count + i } else { Self.fixed.firstIndex(of: self)! } }
     public init(_ k: Asset.Kind) {
         switch k { case .helicopter: self = .helicopter; case .towboat: self = .towboat; case .tug: self = .tug; case .sheriff: self = .sheriffTow; case .airboat: self = .airboat; case .iceTeam: self = .iceTeam }
     }
@@ -51,6 +56,14 @@ extension Game {
         case .finder:
             guard let f = finder else { return nil }
             return BoatCard(ship: s, name: "SECOND WIND", kind: "Fishing boat that found the kayak", state: f.isHere ? "Standing by the kayak" : "Signed off", position: kayak.position, speedKnots: nil, heading: nil, fuel: nil, crewHours: nil, source: "Position by radio. Last call \(Clock.text(f.heard)).")
+        case .ferry:
+            guard let f = ferry else { return nil }
+            return BoatCard(ship: s, name: "WOLVERINE", kind: "Car ferry, 410 feet", state: f.note, position: f.position, speedKnots: f.speedKnots, heading: f.heading, fuel: nil, crewHours: nil, source: "Position from its AIS signal.")
+        case .passing(let i):
+            guard let p = passing.first(where: { $0.id == i }) else { return nil }
+            let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : nil, last = state.messages.last { $0.speaker == speaker }
+            return BoatCard(ship: s, name: p.name, kind: p.what, state: p.note, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
+                            source: "Position from its AIS signal. Not under your orders." + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
         case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam:
             guard let a = shownAssets.last(where: { Ship($0.kind) == s }) else { return nil }
             let last = state.messages.last { $0.speaker == [.helicopter: .helo, .towboat: .towboat, .tug: .tug, .sheriff: .patrol, .airboat: .county, .iceTeam: .iceTeam][a.kind] }

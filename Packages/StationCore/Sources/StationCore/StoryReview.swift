@@ -62,6 +62,8 @@ extension Game {
             add(title, missed.isEmpty ? good : "You didn't \(missed.map(\.1).joined(separator: " or ")).", Int((Double(outOf) * (1 - Double(fair) / Double(tags.count))).rounded()), outOf)
         }
         let launch = after(l.launched), helo = after(l.helo)
+        // What was decided once the aircraft had someone. It takes its points from another part, so every case still adds up to 100.
+        let aloft = handing(), lift = aloft == nil ? 0 : 8
         let ratio = l.plans.isEmpty ? 0 : l.plans.reduce(0) { $0 + min(1, $1.best > 0.001 ? $1.chance / $1.best : 1) } / Double(l.plans.count)
         func plans(_ outOf: Int, needed: Bool) {
             if l.plans.isEmpty { add("Search plans", needed ? "You never sent a search plan." : "The case closed before a search plan was needed.", needed ? 0 : outOf, outOf); return }
@@ -95,16 +97,16 @@ extension Game {
         case .breakwater:
             asked([("bwCaller0", "question the caller at the light"), ("bwCaller1", "question the caller on the beach")], "Sorting out the callers", "You asked both callers what they could see now, not what they thought they saw.", 18)
             add("Something that floats", s.used.contains("bwRing") ? "You had them throw something that floats and stay out of the water." : "Nobody was told to throw something that floats. It buys more time than anything else.", s.used.contains("bwRing") ? 16 : 0, 16)
-            add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), minutes < 8 && launch == nil ? 12 : fade(launch, 2, 10, 24), 24)
+            add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), min(24 - lift, minutes < 8 && launch == nil ? 12 : fade(launch, 2, 10, 24 - lift)), 24 - lift)
             let near = [s.deputiesAt != nil, state.patrol != nil || state.harborOne != nil].filter { $0 }.count
             add("Help close by", near == 2 ? "You sent deputies on foot and asked another boat." : near == 1 ? "You asked for some of the help nearby. Deputies on foot and the other boats can be there as soon as your own." : "You didn't ask for the help nearby.", near * 10, 20)
-            plans(12, needed: minutes > 40); ending(10)
+            if let aloft { items.append(aloft) }; plans(12, needed: minutes > 40); ending(10)
         case .sinking:
             // The radio only lasts for a few answers, so the order matters.
             let first = s.used.first { ["skPosition", "skPeople", "skRaft"].contains($0) }, got = ["skPosition", "skPeople", "skRaft"].filter { s.used.contains($0) }.count
             add("Using the last of the radio", first == nil ? "You didn't ask anything while the radio still worked." : (first == "skPosition" ? "You got the position first, while the radio was at its best." : "You asked for the position \(s.used.contains("skPosition") ? "later" : "too late, or not at all"). It matters most, because the radio could go at any moment.") + " You got \(got) answer\(got == 1 ? "" : "s").", (first == "skPosition" ? 14 : s.used.contains("skPosition") ? 9 : 0) + min(got, 3) * 4, 26)
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 2, 15, 20), 20)
-            add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. People in the water is reason enough."), fade(helo, 5, 40, 16), 16)
+            add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. People in the water is reason enough."), fade(helo, 5, 40, 16 - lift), 16 - lift); if let aloft { items.append(aloft) }
             add("Asking everyone nearby", s.used.contains("broadcast") ? "You sent a mayday relay to every boat in the area." : "You didn't send a mayday relay.", s.used.contains("broadcast") ? 8 : 0, 8)
             plans(22, needed: s.raftFound == nil || s.found == nil); ending(8)
         case .overdue:
@@ -116,7 +118,7 @@ extension Game {
             plans(22, needed: l.launched != nil && s.found == nil); ending(10)
         case .ice:
             // SOURCE: SAR Addendum 4.9: a helicopter is the primary resource for people on drifting ice. Ask when in doubt.
-            add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. For people on drifting ice, it comes first."), fade(helo, 4, 35, 34), 34)
+            add("Calling for a helicopter", said(helo, "asked for a helicopter", "You never asked for a helicopter. For people on drifting ice, it comes first."), fade(helo, 4, 35, 34 - lift), 34 - lift); if let aloft { items.append(aloft) }
             add("Keeping them together", s.used.contains("iceAdvice") ? (s.used.contains("swam") ? "Your advice came after one of them had already tried to jump." : "You told them to stay together and away from the edge.") : "Nobody told them to stay together and out of the water.", s.used.contains("iceAdvice") ? (s.used.contains("swam") ? 8 : 18) : 0, 18)
             let other = [s.used.contains("airboat"), s.used.contains("iceTeam")].filter { $0 }.count
             add("Help from the shore", other == 2 ? "You sent your ice team and asked for the airboat while they were still close." : other == 1 ? "You used one of the two crews that can work from the beach." : "You didn't use the crews that can work from the beach.", other * 10, 20)

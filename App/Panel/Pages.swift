@@ -35,6 +35,21 @@ struct Grades: View {
     }
 }
 
+/// What became of every boat, raft and aircraft, so nothing in the case is left hanging.
+struct Accounts: View {
+    let all: [Review.Account], tone: Tone
+    var body: some View {
+        if !all.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("WHERE EVERYTHING ENDED UP").font(.radio(12, bold: true)).foregroundStyle(tone.dim)
+                ForEach(all, id: \.who) { a in
+                    VStack(alignment: .leading, spacing: 0) { Text(a.who).font(.radio(13, bold: true)); Text(a.what).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
+                }
+            }.accessibilityIdentifier("accounts")
+        }
+    }
+}
+
 struct ReviewView: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
@@ -43,6 +58,7 @@ struct ReviewView: View {
             if let r = model.review, let g = model.game, let o = g.state.outcome {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(o.ending(g.state.kind)).font(.radio(15))
+                    Accounts(all: r.accounts ?? [], tone: tone)
                     HStack(alignment: .firstTextBaseline) { Text("\(r.score)").font(.radio(30, bold: true)).foregroundStyle(tone.amber); Text("of 100. \(r.summary).").font(.radio(14, bold: true)) }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)

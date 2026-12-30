@@ -15,6 +15,15 @@ struct Story: Codable, Equatable {
     struct Known: Codable, Equatable { var position: Vec, radius: Double, time: Double }
     var assets: [Asset] = []
     var heloSweeps: [Sweep] = []
+    // Added in build 11. Optional, so older saves still open.
+    /// What the aircraft was last told: where to look, and for what. It works from this until the station updates it.
+    var brief: Brief?
+    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String }
+    var heloTrail: [Vec]?
+    /// Rescue 6033 with someone in sight, then with people aboard, and what is kept of that.
+    var hold: Hold?, lift: Lift?, air: Air?
+    /// The flooding boat goes down slowly enough for 29500 to get there. Then when the pump is running, and whether it is keeping up.
+    var isSlow: Bool?, pumpAt: Double?, pumped: Bool?
     /// When the thing in `Truth`, and the raft, were reached.
     var found: Double?, raftFound: Double?, aboard = 0, worst: Int?
     /// It is known exactly where they are, so nobody has to search.
@@ -32,6 +41,10 @@ struct Story: Codable, Equatable {
     var turns = 0, sinks = 0.0, lostTouch: Double?, seeking: Target?, raftSpot: Known?, debris: Known?
     // Overdue sailboat
     var departed = 0.0, broke = 0.0, speed = 0.0, harbor: Landing?, knowsDeparture = false, seen: Known?, isMichiganSide: Bool?, phoneAt: Double?
+    /// When an ambulance is due at the station's dock for the ones already found.
+    var early: Double?
+    /// Seconds the boat waited at the dock for one.
+    var dockWait: Double?
     // Ice fishermen
     var breaks = 0.0, off = 0, isTogether = false, inWater: Double?, lost = 0, staged: Double?
 
@@ -49,7 +62,7 @@ public struct Asset: Codable, Equatable, Sendable {
     /// Something to draw on the chart.
     public var isOut: Bool { ![.getting, .gone].contains(phase) }
     public var name: String {
-        switch kind { case .helicopter: "HELICOPTER 6033"; case .towboat: "MUSKEGON TOW"; case .tug: "TUG LAKE RUNNER"; case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM" }
+        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: "TUG LAKE RUNNER"; case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM" }
     }
 }
 
@@ -57,9 +70,11 @@ extension Tuning {
     // MARK: The five newer cases
     /// SOURCE: SAR Addendum M16130.2D: search aircraft are ready within 30 minutes (B-0); a hoist basket; about 125 knots and six hours
     /// aloft (table 5-6). Ten to twenty five minutes to get away and four minutes a hoist are GUESSES.
+    /// Closer than this, a crew says that it is on its way and calls again on scene, without a time. GUESS.
+    static let nearlyThere = 5 * 60.0
     static let heloReady = 12.0...28.0, heloKnots = 125.0, heloSearchKnots = 80.0, heloHours = 3.5, hoistMinutes = 4.0
     /// Air Station Traverse City.
-    static let heloHome = Place.c.position(latitude: 44.7406, longitude: -85.5822)
+    static let heloHome = Place.airStation
     /// SOURCE for how careful towing in a sea has to be: Boat Crew Seamanship Manual M16114.5C, chapter 17. The speeds are GUESSES.
     static func towKnots(seasFeet s: Double) -> Double { s < 2 ? 9 : s < 4 ? 7 : 5 }
     static let towRigMinutes = 8.0, takeOffMinutes = 6.0, partedPerHour = 1.5     // GUESS
@@ -165,7 +180,8 @@ extension Story {
         let mark = r.pick([Place.harborEntrance, Place.bigSablePoint]), miles = Double(Int(r.uniform(6, 13.99))), way = Double(r.pick([5, 6, 6, 7])) * 45
         let said = mark + Vec.polar(way, miles * Unit.nm), p = mark + Vec.polar(way + r.gaussian(0, 9), miles * Unit.nm + r.gaussian(0, 1300))
         guard c.startsCases(p), c.startsCases(said), c.depth(p) > 15, c.shoreX(p.y) - p.x > 7000, Router.route(from: Place.harborEntrance, to: p) != nil else { return nil }
-        let sinks = open + r.uniform(5, 16) * 60, jacket = r.chance(0.5)
+        // Half of them flood slowly enough for a rescue boat to reach them. GUESS.
+        let slow = r.chance(0.5), sinks = open + (slow ? r.uniform(55, 100) : r.uniform(5, 16)) * 60, jacket = r.chance(0.5)
         var t = truth(.person, at: p, &r, opened: open, since: sinks, reported: said, jacket: jacket)
         // The boat itself drifts until it goes down.
         t.separation = p + Drifter(.powerboat, current: t.person.current, &r).displacement(w, open, sinks); t.position = t.separation
@@ -173,7 +189,7 @@ extension Story {
         guard !ashore else { return nil }
         // How long they last is settled when they go in, because a life jacket may have gone on by then.
         var story = Story(target: .person, people: Int(r.uniform(3, 5.99)))
-        story.sinks = sinks; story.turns = Int(r.uniform(2, 4.99)); story.seeking = .raft
+        story.sinks = sinks; story.isSlow = slow; story.turns = slow ? 9 : Int(r.uniform(2, 4.99)); story.seeking = .raft
         story.known = [Known(position: said, radius: 2.6 * Unit.nm, time: open)]
         return (w, t, story, open)
     }

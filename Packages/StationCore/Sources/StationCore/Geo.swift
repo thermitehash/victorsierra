@@ -118,11 +118,15 @@ public enum Place {
     /// Just outside the Ludington breakwaters, where a boat clears the harbor.
     public static let harborEntrance = c.position(latitude: 43.9528, longitude: -86.4740)
     public static let station = c.position(latitude: 43.9528, longitude: -86.4620)
+    /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
+    public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)
+    /// In nautical miles. SOURCE: SAR Addendum M16130.2D, table 5-6, page 5-17: radius of action of the H-60, which flies from there.
+    public static let aircraftRadius = 300
     public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
     /// The light at the end of the north breakwater.
     public static let breakwaterLight = c.position(latitude: 43.95355, longitude: -86.46955)
     /// The two breakwaters, each from its light to the shore. SOURCE: USACE topobathy lidar of 2019, 1 metre grid, from NOAA's
-    /// public bucket (`tools/chart/fetch_harbor.py`). The chart draws them from the same survey.
+    /// public bucket (`tools/chart/make_harbor.py`). The chart draws them from the same survey.
     public static let breakwaters = [
         [(43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)],
         [(43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016)]

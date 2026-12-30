@@ -109,7 +109,7 @@ extension Game {
             state[keyPath: place] = p
             guard o == .sheriff else { return }
             // The question about where to look is closed once they leave.
-            if state.prompt?.replies.contains(where: { $0.effect == .beach }) == true { state.prompt = nil }
+            takeBack { $0.replies.contains { $0.effect == .beach } }
             if p.phase == .transit { say("patrolOut") }
             return
         case .recovering:

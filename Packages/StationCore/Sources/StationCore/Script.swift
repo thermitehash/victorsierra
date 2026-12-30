@@ -3,7 +3,7 @@ import Foundation
 public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
-    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry
+    case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter
     public var name: String {
         switch self {
         case .station: "STATION"
@@ -25,12 +25,13 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .witness1: "CALLER ON THE BEACH"
         case .iceCaller: "CALLER ON THE ICE"
         case .iceTeam: "ICE TEAM"
-        case .helo: "HELICOPTER 6033"
+        case .helo: "RESCUE 6033"
         case .towboat: "MUSKEGON TOW"
         case .tug: "TUG LAKE RUNNER"
         case .freighter: "LAKE VOYAGER"
         case .harborOffice: "MANITOWOC HARBOR"
         case .ferry: "WOLVERINE"
+        case .charter: "LUCKY COHO"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -116,6 +117,7 @@ public enum Script {
         Line("needPlan", .rescue29, "Station, two nine. Underway and clear of the breakwaters, heading for the kayak's position. Ready to copy your search plan. Over."),
         Line("atKayak", .rescue29, "Station, two nine. We're at the kayak's position, standing by for your search plan. Over."),
         Line("search", .station, "Two nine, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
+        Line("searchRogerNear", .rescue29, "Station, two nine, roger, {pattern:pattern}. Over."),
         Line("searchRoger", .rescue29, "Station, two nine, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
         Line("onScene", .rescue29, "Station, two nine. On scene. Datum marker buoy is in the water. Starting the search. Over."),
         Line("halfway", .rescue29, "Station, two nine. Halfway through the pattern, nothing sighted. Over."),
@@ -137,6 +139,12 @@ public enum Script {
         Line("medicYes", .county, "Station Ludington, County. An ambulance is on the way to {landing:landing}."),
         Line("medicTell", .station, "Two nine, Station Ludington. An ambulance will meet you at {landing:landing}. Over."),
         Line("medicRoger", .rescue29, "Station, two nine, roger. Heading for {landing:landing}. Over."),
+        Line("medicHeard", .rescue29, "Station, five zero zero, roger. Over."),
+        Line("boatTo", .station, "Two nine five zero zero, Station Ludington. Bring your survivor to {landing:landing}. Over."),
+        Line("boatGoes", .rescue29, "Station, five zero zero. We can't wait any longer. Heading for {landing:landing}. Over."),
+        Line("dockWaits", .rescue29, "Station, five zero zero. Moored at {landing:landing}. The ambulance isn't here yet. Over."),
+        Line("patrolWaits", .patrol, "Station Ludington, Marine Patrol. Moored at your dock. The ambulance isn't here yet. Over."),
+        Line("harborWaits", .harborOne, "Station Ludington, Harbor One. Moored at your dock. The ambulance isn't here yet. Over."),
         Line("medicThere", .county, "Station Ludington, County. The ambulance is standing by at {landing:landing}."),
         Line("handover", .rescue29, "Station, two nine. Moored at {landing:landing}. The medics have the patient. Over."),
         Line("recall", .station, "Two nine, Station Ludington. Return to station. Over."),
@@ -236,7 +244,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + storyLines + ferryLines
+    static let all = lines + storyLines + ferryLines + trafficLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
 
