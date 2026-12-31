@@ -86,15 +86,8 @@ def rose(cx, cy, r):
 # The real breakwaters, light to shore, as in Geo.swift. SOURCE: the survey in make_harbor.py.
 walls = ''.join('M' + 'L'.join('%.2f %.2f' % xy(*p) for p in w) for w in (((43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)), ((43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016))))
 bs = xy(44.0577, -86.5144); nb = xy(43.95355, -86.46955); sb = xy(43.9515, -86.4690); lud = xy(43.9553, -86.4526)
-LIGHTS = [bs, nb, xy(43.65167, -86.53889), xy(44.2517, -86.3464), xy(44.09275, -87.64359)]      # Little Sable Point, Manistee, Manitowoc
-# SOURCE for Muskegon, Point Betsie and Frankfort: Coast Pilot 6, chapter 11. The rest: Wikipedia's lists of lighthouses in Michigan and Wisconsin,
-# which take them from the Light List. The same places are in Coast.swift.
-if WIDE: LIGHTS += [xy(*p) for p in ((43.22417, -86.34694), (44.69139, -86.25528), (44.63083, -86.25222), (43.05694, -86.25583), (42.77278, -86.2125), (43.37472, -86.42444), (45.00778, -86.09389), (45.01833, -85.50611),
-                                     (43.02694, -87.88194), (43.38528, -87.85972), (43.74944, -87.69278), (44.4575, -87.49278), (44.60694, -87.42917), (44.79194, -87.30944), (44.65306, -87.90139))]
-if not HOME:      # positions from the United States Coast Pilot 6, chapter 13
-    LIGHTS = [xy(*p) for p in {'marquette': [(46.54667, -87.37611), (46.53389, -87.37472), (46.57444, -87.37444), (46.84333, -87.68333), (46.72083, -87.41139), (46.55972, -86.68)],
-                                  # Cape Henry and Thimble Shoal: United States Coast Pilot 3, chapter 9
-                                  'littlecreek': [(36.92639, -76.00722), (37.01444, -76.23972)]}[PLACE]]
+MARKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'../../Packages/StationCore/Sources/StationCore/Resources/{PLACE}-marks.json')))['marks']
+LIGHTS = [xy(m['latitude'], m['longitude']) for m in MARKS if m['kind'] == 'light']
 compass = rose(48, 48, 46)
 def soundings(gap=36, z0=.15, z1=3.3, kept=()):
     """Depths that keep one size on the screen. The first ones show at every zoom, and more fill in between as there is room.
@@ -176,7 +169,6 @@ def flat(name, ink=(0x23, 0x1d, 0x18)):      # one ink colour, so 16 levels of a
     p.save(f'{out}/{name}.png', bits=4, transparency=bytes(i * 17 for i in range(16)))
 # Lights and names are data, not pictures: <place>-marks.json of the rules. The app sets the names in type. Here they only keep the printed depths out of
 # their way: x, y, and the room left, above, right and below, as in Art.Name.
-MARKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'../../Packages/StationCore/Sources/StationCore/Resources/{PLACE}-marks.json')))['marks']
 def room(m):
     n = max(map(len, m['label'].split('\n'))); left = m.get('side') == 'left'
     if m['kind'] == 'town': w = 14 + 8.2 * n; return (w, 28, 0, 2) if left else (0, 28, w, 2)
