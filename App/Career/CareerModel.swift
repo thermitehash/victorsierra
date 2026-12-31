@@ -9,6 +9,8 @@ enum Play: Codable, Equatable {
     case career
     /// The week's shared case. A replay is for practice and is never scored.
     case event(week: Int, isScored: Bool)
+    /// A case at a station that isn't open yet, for testers. It is saved like an event's practice, and never goes on the record.
+    case trial
 }
 /// A weekly case in progress, kept apart from the career's own case so both can wait.
 struct EventSave: Codable { let play: Play, state: GameState }
@@ -28,6 +30,10 @@ extension GameModel {
     var weekLeft: String { let n = (thisWeek + 1) * 7 - today; return n == 1 ? "Last day" : "\(n) days left" }
     func status(of week: Int) -> EventLog.Status { eventLog.status(of: week, now: thisWeek) }
     var isEvent: Bool { play != .career }
+    var isTrial: Bool { play == .trial }
+    /// Little Creek is built but not open, so only testers can play it, one case at a time from the list. It takes the place that an event in progress would need.
+    var canTry: Bool { AppInfo.isForTesting && !hasCase && canPractice }
+    func tryCase(_ kind: CaseKind, at coast: Coast.ID) { guard canTry else { return }; begin(Game(seed: UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, kind: kind, coast: coast), as: .trial) }
     /// The week being played, if an event is open.
     var eventWeek: Int? { if case .event(let w, _) = play, game != nil { return w }; return nil }
 
@@ -53,6 +59,7 @@ extension GameModel {
         case .event(let week, let isScored):
             if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
+        case .trial: store.clearEvent()
         }
     }
     /// Where to go once the review is put away. A scored event shows the flag it earned.

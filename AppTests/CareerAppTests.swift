@@ -112,6 +112,18 @@ final class CareerAppTests: XCTestCase {
         }
         finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
     }
+    /// Little Creek isn't open yet. A tester can try its cases, and nothing of them goes on the record.
+    func testTryingALittleCreekCase() {
+        Coast.goHome(); let s = store(), m = GameModel(store: s, arguments: [])
+        for k in CaseKind.littleCreek {
+            m.tryCase(k, at: .littlecreek); XCTAssertTrue(m.isTrial); XCTAssertEqual(m.game?.state.kind, k); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertNil(m.eventWeek); XCTAssertFalse(m.canTry, "one at a time")
+            XCTAssertEqual(SeaChart.now.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertFalse(Sounding.all.isEmpty)
+            m.perform(.launch); let said = m.game!.state.messages, again = GameModel(store: s, arguments: []); XCTAssertTrue(again.isTrial); XCTAssertEqual(again.game?.state.messages, said, "it is still there after the app closes")
+            AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .home); XCTAssertEqual(Coast.now.id, .ludington)
+        }
+        XCTAssertTrue(m.career.records.isEmpty); XCTAssertTrue(m.service.marks.isEmpty); XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertNil(s.loadEvent())
+        for x in 0..<13 { for y in 0..<14 { XCTAssertNotNil(Bundle.main.path(forResource: "littlecreek-chart-3-\(x)-\(y)", ofType: "webp"), "\(x) \(y)") } }
+    }
     func testTheEventIsKeptApart() {
         let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.perform(.launch); let mine = m.game!.state.messages, d = m.thisWeek
         m.openMenu(); m.playEvent(d); XCTAssertEqual(m.eventWeek, d); XCTAssertNotEqual(m.game!.state.messages, mine); XCTAssertEqual(m.status(of: d), .playing)

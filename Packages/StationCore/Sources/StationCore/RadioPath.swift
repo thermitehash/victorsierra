@@ -30,14 +30,19 @@ enum RadioPath {
     }
     static func quality(_ s: GameState, _ speaker: Speaker) -> Double {
         switch speaker {
-        case .station, .county, .console, .instructor, .family, .witness0, .witness1, .iceCaller, .harborOffice: 1
+        case .station, .county, .console, .instructor, .family, .witness0, .witness1, .iceCaller, .harborOffice, .passenger, .parent, .bridgePolice: 1
+        case .boater: max(cell(from: s.truth.position, seed: s.seed), 0.66)
+        case .pilot, .cruiseShip, .coalShip, .cutter: 0.9
+        case .sportFisher: 0.75
         // The radio is getting wet, but it is still readable.
-        case .sinking: 0.7
+        case .sinking, .burning: 0.7
+        // One weak call, and both answers to where it came from sound the same.
+        case .unknown: 0.75
         case .skipper: max(quality(from: s.truth.position, height: 3, watts: 25, seed: s.seed), 0.66)
         case .iceTeam: 0.95
         case .helo, .ferry: 0.9
         case .towboat, .tug, .charter: 0.85
-        case .freighter, .windrose: 0.8
+        case .freighter, .windrose, .tugMaster, .goodBoat, .mate: 0.85
         case .caller: cell(from: s.truth.position, seed: s.seed)
         case .sector: 0.95
         case .rescue29: quality(from: s.boat.position, height: 4, watts: 25, seed: s.seed)

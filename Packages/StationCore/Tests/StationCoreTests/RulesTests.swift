@@ -33,7 +33,7 @@ final class RulesTests: XCTestCase {
         var r = SeededRandom(seed: 1); let w = steady(15, from: 270)
         var k = Drifter(.emptyKayak, current: .zero, &r), p = Drifter(.person, current: .zero, &r)
         k.downError = 0; k.crossError = 0; p.downError = 0; p.crossError = 0
-        let a = k.displacement(w, 36000, 39600), b = p.displacement(w, 36000, 39600)
+        let a = k.displacement(w, 36000, 39600, from: .zero), b = p.displacement(w, 36000, 39600, from: .zero)
         XCTAssertGreaterThan(a.x, b.x * 1.5)
         // One hour of 15 knots: 2.9% leeway plus 0.06 m/s, plus the eastward part of a 1.23% current.
         let air = 15 * Unit.knot * 3600

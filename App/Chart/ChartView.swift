@@ -23,8 +23,8 @@ enum Art {
     }
     static let sea = Image(uiImage: load("sea", "png"))
     /// The printed chart of the coast being played.
-    static var ground: Ground { Coast.now.id == .ludington ? ludington : marquette }
-    private static let ludington = Ground(.ludington), marquette = Ground(.marquette)
+    static var ground: Ground { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    private static let ludington = Ground(.ludington), marquette = Ground(.marquette), littlecreek = Ground(.littlecreek)
     static var chart: Image { ground.chart }
     static var water: [(at: CGRect, image: Image)] { ground.water }
     static var names: [Name] { ground.names }
@@ -179,7 +179,7 @@ struct ChartView: View {
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
-        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
+        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
@@ -192,7 +192,7 @@ struct ChartView: View {
         .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
         .onChange(of: model.isFollowing) { keepInSight() }
         .accessibilityElement()
-        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : "Chart of Lake Superior off Marquette")
+        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
     }
@@ -227,7 +227,7 @@ struct ChartView: View {
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }
         let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
-        move { $0.show(p, least: model.game?.state.kind == .breakwater ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
+        move { $0.show(p, least: model.game?.state.kind?.isClose == true ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
     private func zoomForPictures() {

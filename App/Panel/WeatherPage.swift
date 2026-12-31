@@ -13,6 +13,7 @@ struct WeatherPage: View {
                     HStack(alignment: .top, spacing: 6) { cell("WIND", now.wind, now.windTrend); cell("WAVES", now.waves, now.wavesTrend); cell("WATER", now.water, "") }
                     // One line, so that the forecast shows without scrolling.
                     Text("Visibility \(now.visibility). \(now.light).").font(.radio(12.5)).lineLimit(1).minimumScaleFactor(0.7)
+                    if let t = g.tide { Text("Tide at \(t.place): \(t.words)").font(.radio(12.5, bold: true)).accessibilityIdentifier("tide") }
                     rule
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("FORECAST").font(.radio(14, bold: true)).foregroundStyle(tone.amber).fixedSize()

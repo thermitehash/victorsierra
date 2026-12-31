@@ -350,7 +350,7 @@ final class GameModel {
     /// The places to fit on the screen, and the least distance to show across it.
     func places(_ f: Focus) -> (points: [Vec], least: Double)? {
         guard let g = game else { return nil }
-        let boat = g.state.boat, near = g.state.kind == .breakwater
+        let boat = g.state.boat, near = g.state.kind?.isClose == true
         // An overdue boat's last known place is across the lake, off this chart. Until it is seen, look at where it could be.
         let kayak = SeaChart.now.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
         switch f {
@@ -408,9 +408,9 @@ final class GameModel {
     func touch(_ k: RadioKnob) {
         if knob != k { knob = k }
         guard !holdsKnob else { return }
-        knobTouches += 1; let mine = knobTouches
+        knobTouches += 1; let mine = knobTouches, stays = UIAccessibility.isVoiceOverRunning ? 15 : knobStays
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : knobStays))
+            try? await Task.sleep(for: .seconds(stays))
             if let self, self.knobTouches == mine { self.knob = nil }
         }
     }
@@ -467,8 +467,8 @@ final class GameModel {
     var reach: Reach {
         let nm = Unit.nm
         switch game?.state.kind ?? .kayak {
-        case .breakwater: return Reach(radius: 0.2 * nm, step: 0.05 * nm, lane: 0.05 * nm, laneStep: 0.01 * nm, leastLane: 0.02 * nm, least: 0.1 * nm, long: 2 * nm, wide: nm)
-        case .overdue: return Reach(radius: 2 * nm, step: 0.5 * nm, lane: 2 * nm, laneStep: 0.25 * nm, leastLane: 0.25 * nm, least: 0.5 * nm, long: 25 * nm, wide: 15 * nm)
+        case .breakwater, .pier: return Reach(radius: 0.2 * nm, step: 0.05 * nm, lane: 0.05 * nm, laneStep: 0.01 * nm, leastLane: 0.02 * nm, least: 0.1 * nm, long: 2 * nm, wide: nm)
+        case .overdue, .overboard, .hoax: return Reach(radius: 2 * nm, step: 0.5 * nm, lane: 2 * nm, laneStep: 0.25 * nm, leastLane: 0.25 * nm, least: 0.5 * nm, long: 25 * nm, wide: 15 * nm)
         default: return Reach(radius: nm, step: 0.25 * nm, lane: 0.3 * nm, laneStep: 0.05 * nm, leastLane: 0.1 * nm, least: 0.25 * nm, long: 8 * nm, wide: 6 * nm)
         }
     }
@@ -597,6 +597,7 @@ final class GameModel {
             career.records = CaseRecord.samples + [r]; past = (r, name == "past" ? CaseReport(game: g, review: g.review()!) : nil); screen = .past; return
         }
         if name.hasPrefix("case-") { showCase(name.split(separator: "-").dropFirst().map(String.init)); return }
+        if name.hasPrefix("bay-") { showCase(name.split(separator: "-").dropFirst().map(String.init), at: .littlecreek); return }        // Little Creek
         if name == "garbled" {
             start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return
         }
@@ -688,9 +689,9 @@ final class GameModel {
     }
     /// "case-ice" opens that kind of case. A third word goes further into it: "case-ice-orders", "-reply", "-out" once help is on the
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
-    private func showCase(_ words: [String]) {
+    private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : kind == .breakwater ? 2 : 1, edition: AppInfo.edition, kind: kind)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
@@ -703,7 +704,7 @@ final class GameModel {
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if g.state.prompt != nil { g.reply(0) }
-                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
+                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout, .request1, .request2] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
                     if o != .helicopter || kind != .disabled && (kind != .overdue || g.clock > g.state.opened + 1500) { g.perform(o) }
                 }
                 if stage != "plan", g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }

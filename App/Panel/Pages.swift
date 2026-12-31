@@ -44,7 +44,7 @@ struct ReviewView: View {
                     if !model.isEvent { Text(NextCase.isPassed(r.score) ? model.boardAsks.map { "Passed. " + $0 } ?? (model.stationIsDone ? "Passed. That was the last case at this station." : r.verdict) : r.verdict).font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("verdict") }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)
-                    if g.revealed != nil || g.state.kind == .overdue { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
+                    if g.revealed != nil || [.overdue, .hoax].contains(g.state.kind) { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
                 }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.accessibilityIdentifier("review")
@@ -60,6 +60,11 @@ struct CasesView: View {
             VStack(spacing: 4) {
                 ForEach(CaseKind.allCases, id: \.self) { k in
                     Row(title: k.title, note: k.about + (model.career.best(k).map { " Best so far: \($0)." } ?? ""), tone: tone, id: "case-\(k.rawValue)") { model.newCase(k) }
+                }
+                Text("STATION LITTLE CREEK, CHESAPEAKE BAY").font(.radio(13, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                Text(model.canPractice ? "Not open yet, so these are for trying out. Nothing goes on your record." : "Finish this week's event first.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(CaseKind.littleCreek, id: \.self) { k in
+                    Row(title: k.title, note: k.about, tone: tone, id: "bay-\(k.rawValue)", enabled: model.canTry) { model.tryCase(k, at: .littlecreek) }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }

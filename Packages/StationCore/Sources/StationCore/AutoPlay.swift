@@ -29,6 +29,13 @@ public enum AutoPlay {
             case .breakwater: [.launch, .deputies, .harborOne, .patrol, .broadcast]
             case .sinking: [.launch, .helicopter, .broadcast]
             case .overdue: [.harborOffice, .county, .phoneCompany, .broadcast]
+            case _ where g.isBay: g.bayFirst
+            case .tug: [.surgeon] + (g.more.advice == true ? [.helicopter, .forecast] : g.more.advice == false ? [.ambulances] : []) + (g.more.advice != nil && g.more.course == nil ? [.meet] : [])
+            case .pier: [.launch, .broadcast, .deputies, .manifest]
+            case .floatie: [.launch, .helicopter, .lookout, .patrol, .harborOne, .broadcast]
+            case .fire: [.launch, .broadcast, .fireBoat, .ambulances]
+            case .hoax: [.launch, .replay, .broadcast, .county, .deputies, .helicopter]
+            case .overboard: [.launch, .retrace, .helicopter, .broadcast]
             default: [.helicopter, .iceTeam, .airboat, .ambulances]
             }
             for o in first where !without.contains(o) && (g.state.prompt == nil || o == .launch && g.state.kind != .disabled) { if o == .forecast ? g.story.told == nil : o == .patrol ? g.state.patrol == nil : o == .harborOne ? g.state.harborOne == nil : true { g.perform(o) } }

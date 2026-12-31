@@ -119,11 +119,13 @@ enum Router {
         }
         // Longer ways round, with the fewest turns first.
         let near = v.indices.filter { c.isClear(from: a, to: v[$0]) }, ends = Set(v.indices.filter { c.isClear(from: v[$0], to: b) })
-        var ways = near.map { [$0] }
+        guard !ends.isEmpty else { return nil }
+        var ways = near.map { [$0] }, seen = Set(near)
         while let w = ways.first {
             ways.removeFirst()
-            for i in v.indices where !w.contains(i) && Coast.now.joined[w.last!][i] {
+            for i in v.indices where !seen.contains(i) && Coast.now.joined[w.last!][i] {
                 if ends.contains(i) { return (w + [i]).map { v[$0] } + [b] }
+                seen.insert(i)
                 ways.append(w + [i])
             }
         }

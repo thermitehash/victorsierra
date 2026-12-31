@@ -15,6 +15,7 @@ struct Plot {
     func drawInk(_ c: inout GraphicsContext, _ s: CGSize) {
         guard let g = model.game else { return }
         _ = model.beat
+        tide(&c, s, g)
         expectedRoute(&c, s, g)
         if !g.isClosed, let m = g.probabilityMap { likelyArea(&c, s, g, m) }
         bearings(&c, s, g)
@@ -273,7 +274,7 @@ struct Plot {
         if let f = g.finder, g.revealed == nil { list.append(Label(at: beside(g, s), gap: 16, title: Script.shown("SECOND WIND") + (f.isHere ? "" : " \(Clock.text(f.heard))"), second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         // Once the case is closed, "At the end" marks the same place as where they were found.
-        for k in g.contacts where !(k.isPaddler && g.revealed != nil) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
+        for k in g.contacts where !(k.isPaddler && (g.revealed != nil || g.isNamed)) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
         for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: g.state.kind == .overdue ? "By a ship passing it" : "Paddling", color: Ink.red)) }
 
@@ -290,6 +291,9 @@ struct Plot {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
+        if let p = g.shipOnChart { for d in stride(from: -36.0, through: 36, by: 18) { block(p.position + Vec.polar(p.heading, d / view.scale), 20, 20) } }
+        // The smoke would hide whatever is written under it.
+        if let w = g.smoke { let q = view.point(g.kayak.position, s), a = w * .pi / 180; for d in stride(from: 14.0, through: 66, by: 13) { block(at: CGPoint(x: q.x + d * sin(a), y: q.y - d * cos(a)), 30, 30) } }
         for a in g.shownAssets where a.kind == .helicopter { block(model.position(of: a), 42, 42) }
         if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
@@ -364,17 +368,41 @@ struct Plot {
         c.draw(r, at: q)
     }
 
+    /// The way the tide is expected to run, as the tables give it, and never what the water really does where someone is adrift. As on a printed chart, a
+    /// flood arrow carries feathers and an ebb arrow is plain. SOURCE: U.S. Chart No. 1, section H 40 and 41. The arrow is longer where the water runs faster.
+    private func tide(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game) {
+        guard Coast.now.hasTide, !g.isClosed else { return }
+        // They keep to a grid on the ground, so they stay with the water while the chart slides.
+        let gap = 78 / view.scale, step = Unit.nm * pow(2, (log2(gap / Unit.nm)).rounded(.up)), a = view.position(CGPoint(x: 0, y: s.height), s), b = view.position(CGPoint(x: s.width, y: 0), s)
+        var spots: [Vec] = []
+        for i in Int((a.x / step).rounded(.down))...Int((b.x / step).rounded(.up)) { for j in Int((a.y / step).rounded(.down))...Int((b.y / step).rounded(.up)) {
+            let p = Vec((Double(i) + (j % 2 == 0 ? 0.25 : 0.75)) * step, (Double(j) + 0.5) * step); if SeaChart.now.isWater(p) { spots.append(p) }
+        } }
+        // They step aside for the printed names, and for what the station has marked.
+        let names = printedNames(s).map { $0.insetBy(dx: -9, dy: -7) }, flood = Vec.polar(Coast.now.floodToward, 1)
+        for (p, v) in zip(spots, g.currents(at: spots)) {
+            let knots = v.length / Unit.knot; guard knots > 0.15 else { continue }
+            let u = CGVector(dx: v.x / v.length, dy: -v.y / v.length), long = CGFloat(9 + 11 * min(knots, 3)), m = view.point(p, s), n = CGVector(dx: -u.dy, dy: u.dx)
+            if names.contains(where: { $0.contains(m) || $0.contains(CGPoint(x: m.x + u.dx * long / 2, y: m.y + u.dy * long / 2)) || $0.contains(CGPoint(x: m.x - u.dx * long / 2, y: m.y - u.dy * long / 2)) }) { continue }
+            func at(_ along: CGFloat, _ off: CGFloat) -> CGPoint { CGPoint(x: m.x + u.dx * along + n.dx * off, y: m.y + u.dy * along + n.dy * off) }
+            var line = Path(); line.move(to: at(-long / 2, 0)); line.addLine(to: at(long / 2, 0)); line.move(to: at(long / 2 - 4.5, -2.6)); line.addLine(to: at(long / 2, 0)); line.addLine(to: at(long / 2 - 4.5, 2.6))
+            if v.x * flood.x + v.y * flood.y > 0 { for k in 0..<2 { line.move(to: at(-long / 2 + CGFloat(k) * 3.2, 0)); line.addLine(to: at(-long / 2 - 3 + CGFloat(k) * 3.2, 3)) } }
+            c.stroke(line, with: .color(Ink.blue.opacity(0.5)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
+        }
+    }
+
     // MARK: Pieces standing on the chart
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
     /// Beside its printed light, where the model hides neither the mark nor the water: seaward at Ludington until the chart is close, on the rocks at Marquette.
-    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Vec(-120, 40)), s) }
+    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Coast.now.id == .marquette ? Vec(-120, 40) : Vec(-60, -260)), s) }
     /// 1 far out, 0 close in.
     private var far: Double { 1 - SeaLook.smooth(2, 7, view.zoom) }
     /// Far out the model stands inland, clear of the harbor. Close in it moves to where the station is, beside the channel.
     /// Marquette's station is close to its lighthouse, so far out it steps aside to keep both in sight.
     private func stationSpot(_ s: CGSize) -> CGPoint {
+        if Coast.now.id == .littlecreek { return view.point(Place.station + Vec(150, -500) * far, s) }        // the ground is south of the harbor
         guard Coast.now.id == .marquette else { return view.point(Place.station + Vec(257, 33) + Vec(843, 27) * far, s) }
         let q = view.point(Place.station + Vec(-900, 500), s), l = lightSpot(s)
         return CGPoint(x: min(q.x, l.x - 40), y: min(q.y, l.y - 14))
@@ -393,13 +421,16 @@ struct Plot {
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
-        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat], isKayak = (g.state.kind ?? .kayak) == .kayak
+        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
         for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
         if let f = g.ferry { ferry(&c, s, f, sym) }
+        for a in assets where a.kind == .searchShip { passing(&c, s, Passing(id: -2, kind: .freighter, name: a.name, position: model.position(of: a), heading: a.heading, speedKnots: a.speedKnots, note: ""), sym) }
+        for t in [g.tugOnChart, g.shipOnChart] { if let t { passing(&c, s, t, sym) } }
+        if let w = g.smoke { smoke(&c, at: empty, toward: w, time: time) }
         if let t = g.tow { tow(&c, s, t, sym, g, time) }        // under the boat that tows it
         if sym < 1 {
             c.drawLayer { l in
@@ -497,6 +528,15 @@ struct Plot {
         if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: p.at, heading: p.faces, vector: 0) } }
     }
     /// A crew on foot: a plain letter in a box, like the vehicles.
+    /// Smoke from a burning boat, blowing downwind. It is seen for miles, so it shows at every zoom.
+    private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
+        let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3
+        for i in 0..<7 {
+            let k = Double(i) + drift, r = 4 + 3.4 * k, d = 6 + 9 * k, side = 3 * sin(k * 1.7)
+            let p = CGPoint(x: q.x + d * sin(a) + side * cos(a), y: q.y - d * cos(a) + side * sin(a))
+            c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(Color(white: 0.12).opacity(0.6 * (1 - k / 7))))
+        }
+    }
     private func onFoot(_ c: inout GraphicsContext, at q: CGPoint) {
         let b = Path(roundedRect: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16), cornerRadius: 3)
         c.fill(b, with: .color(Ink.blue)); c.stroke(b, with: .color(Ink.paper), lineWidth: 1.2); c.draw(Text("T").font(.plot(12, bold: true)).foregroundColor(Ink.paper), at: q)

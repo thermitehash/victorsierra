@@ -23,6 +23,9 @@ extension Game {
         guard let s = state.story else { return state.handover == nil && !state.isRescued && state.wing?.found == nil }
         switch state.kind {
         case .sinking: return s.found == nil || s.raftFound == nil
+        // A count that nobody has questioned looks complete.
+        case .pier: return s.raftFound == nil || s.found == nil && s.more?.countKnown == true
+        case .tug: return false
         default: return s.found == nil && state.handover == nil && !state.isRescued
         }
     }

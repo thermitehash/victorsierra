@@ -54,7 +54,7 @@ final class CareerTests: XCTestCase {
     }
     /// Heather: "Board should take into account failed cases."
     private func year(_ failed: [CaseKind: Int], planning: Double = 0.2) -> ServiceRecord {
-        var s = ServiceRecord(); for k in CaseKind.allCases { for _ in 0..<(failed[k] ?? 0) { XCTAssertNil(s.add(marks(0.5, planning: planning, k))) }; s.add(marks(0.9, k)) }; return s
+        var s = ServiceRecord(); for k in CaseKind.allCases.prefix(6) { for _ in 0..<(failed[k] ?? 0) { XCTAssertNil(s.add(marks(0.5, planning: planning, k))) }; s.add(marks(0.9, k)) }; return s
     }
     func testAFewFailedTriesDoNotSinkAnyone() {
         for f in [[:], [.kayak: 1], [.kayak: 1, .ice: 1], [.kayak: 1, .sinking: 1, .ice: 1], [.breakwater: 2]] as [[CaseKind: Int]] { let s = year(f); XCTAssertEqual(s.rank, .juniorLieutenant, "\(f)"); XCTAssertEqual(s.letters.count, 1); XCTAssertTrue(s.sentBack.isEmpty) }
@@ -73,7 +73,7 @@ final class CareerTests: XCTestCase {
     }
     func testNobodyIsEverStuck() {
         // Someone who fails every kind five times before each pass still always has a case to play, and gets there once they fail less.
-        var s = year(Dictionary(uniqueKeysWithValues: CaseKind.allCases.map { ($0, 5) }))
+        var s = year(Dictionary(uniqueKeysWithValues: CaseKind.allCases.prefix(6).map { ($0, 5) }))
         for round in 0..<6 { XCTAssertEqual(s.rank, .ensign); let todo = s.sentBack; XCTAssertTrue((1...2).contains(todo.count)); for k in todo { for _ in 0..<(round < 5 ? 5 : 1) { s.add(marks(0.5, planning: 0.2, k)) }; s.add(marks(0.9, k)) } }
         XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.letters.count, 7); XCTAssertEqual(Set(s.letters.map(\.id)).count, 7)
     }

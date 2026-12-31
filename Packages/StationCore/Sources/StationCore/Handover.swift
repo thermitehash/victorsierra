@@ -5,7 +5,7 @@ import Foundation
 /// Pentwater and Manistee as other choices, and five minutes for a crew to set off, are GUESSES.
 public enum Landing: Int, Codable, CaseIterable, Sendable {
     case ludington, pentwater, manistee
-    public var name: String { (Coast.now.id == .ludington ? ["Station Ludington", "Pentwater", "Manistee"] : ["Station Marquette", "Presque Isle Harbor", "Big Bay"])[rawValue] }
+    public var name: String { let all = switch Coast.now.id { case .ludington: ["Station Ludington", "Pentwater", "Manistee"]; case .marquette: ["Station Marquette", "Presque Isle Harbor", "Big Bay"]; case .littlecreek: ["Station Little Creek", "Lynnhaven Inlet", "Cape Charles"] }; return all[rawValue] }
     /// The way it is said on the radio.
     var spoken: String { Script.list("landing")[rawValue] }
     /// The station's own dock, or the entrance of the other harbors.
@@ -177,7 +177,7 @@ extension Game {
         guard h.given == nil, let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
         // A boat that has said it is moored doesn't say so again.
         if h.waited == true { say(["handoverThen", "patrolThen", "harborThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:]) }
-        let o: Outcome = state.kind == .sinking ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
+        let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind?.hasTwoSearches == true || state.kind == .fire || state.kind == .hoax ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
         state.handover!.given = t; finish(o)
     }
     /// One step toward the landing. True once it is there.

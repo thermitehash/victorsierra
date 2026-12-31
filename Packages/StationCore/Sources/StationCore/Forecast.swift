@@ -35,13 +35,13 @@ extension Game {
         let up = t - day < sun.lowerBound ? "Sunrise \(Clock.text(sun.lowerBound))" : t - day < sun.upperBound ? "Sunset \(Clock.text(sun.upperBound))" : "Sunrise \(Clock.text(sun.lowerBound)) tomorrow"
         return Conditions(wind: "\(Self.points[Self.point(w.windFrom(t))]) \(Int(w.windKnots(t).rounded())) kt", windTrend: trend(w.windKnots(before), w.windKnots(t), 2, "rising", "easing"),
                           waves: "\(max(1, Int(w.seasFeet(t).rounded()))) ft", wavesTrend: trend(w.seasFeet(before), w.seasFeet(t), 0.5, "building", "subsiding"),
-                          water: "\(Int(w.waterF.rounded()))°F", visibility: "\(Int(w.visibilityNM.rounded())) nm", light: up)
+                          water: "\(Int(w.waterF.rounded()))°F", visibility: w.visibilityNM < 1 ? "\(Int((w.visibilityNM * Unit.nm / 0.9144 / 50).rounded()) * 50) yd" : "\(Int(w.visibilityNM.rounded())) nm", light: up)
     }
 
     /// When Sector said the storm would come, once it has been asked. "1630"
     public var stormWord: String? {
         guard let s = state.story, s.told != nil, s.stormAt > 0 else { return nil }
-        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
+        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : state.coast == .littlecreek ? "Little Creek" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
     }
 
     public var forecast: Forecast {
@@ -94,7 +94,7 @@ extension Game {
         let headline = strong >= 34 ? "Gale warning" : strong >= 22 || (high > 4 && !ice) ? "Small craft advisory" : stormy ? "Small craft should watch for thunderstorms" : nil
         let when = Int((issued / 86400).rounded(.down)), d = Self.date(w, when)
         return Forecast(issued: issued, stamp: "\(Clock.text(issued - Double(when) * 86400)) \(Self.weekday(w, when).prefix(3)) \(WeeklyEvent.months[d.month - 1].prefix(3)) \(d.day)",
-                        zone: state.coast == .marquette ? "Marquette to Munising" : "Pentwater to Manistee", headline: headline, periods: periods)
+                        zone: state.coast == .marquette ? "Marquette to Munising" : state.coast == .littlecreek ? "Mouth of Chesapeake Bay" : "Pentwater to Manistee", headline: headline, periods: periods)
     }
 
     /// Cases have a month and a day but no year. The days of the week are those of 2026.

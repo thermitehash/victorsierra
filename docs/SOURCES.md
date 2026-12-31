@@ -174,3 +174,63 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 - The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
 - The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
 - Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.
+
+## The six newer Ludington cases
+
+Each case starts from something that happened on Lake Michigan. The people, boats and details in the game are invented, and the endings are the game's own.
+
+| Case | What happened | Where it was reported |
+|---|---|---|
+| Sick sailor on a tug | September 2015: a tug's crewman with a suspected heart attack in a storm. The tug changed course for the helicopter, and weather moved the landing from one airport to another | splash247.com/?p=30424 |
+| Boat hits the pier in fog | May 2010, Manistee: a charter boat hit the pier before dawn and sank. A boat nearby picked up six people. One died | foxnews.com, "1 man dies, 6 rescued after charter boat hits pier" |
+| Children blown out on a raft | July 10, 2023, Platte River Point: two children adrift on inflatables, found alive | cbsnews.com/detroit/news/2-michigan-children-rescued-after-found-adrift-on-inflatables |
+| Boat on fire | July 18, 2017, near Big Sable Point: five people off a burning boat, picked up by another boater. Possible smoke inhalation | cbsnews.com/detroit/news/coast-guard-good-samaritans-rescue-5-from-vessel-fire |
+| A mayday with nobody there | June 24, 2024, Little Sable Point Light: a mayday sent from the lighthouse's own radio | oceanacountypress.com/2024/06/28/mayday-call-for-sinking-vessel-was-a-prank |
+| Overboard from a ship at night | August 23, 2015: a freighter's crewman missing. The ship turned back, and others joined, the car ferry among them | masoncountypress.com/?p=25225, professionalmariner.com |
+
+What the watch asks, and in what order, follows the First District's search and rescue check sheets (`d1_20checksheets.pdf` from wow.uscgaux.info): K-7 medical evacuation, K-14 collision, K-8 fire, K-5 uncorrelated mayday and probable hoax, K-11 person in the water.
+
+| Number or practice | Source | Certain? |
+|---|---|---|
+| A flight surgeon hears about the patient before a hoist | K-7, B4 | Yes |
+| For a hoist: clear the deck aft, slow down, wind on the port bow, life jacket on the patient | Helicopter evacuation checklist, nasdonline.org/1048 | Yes |
+| What the flight surgeon and the tug say | Written for the game around the questions on K-7 | The words are ours |
+| Mason County and Manistee County airports, their places and runways | airnav.com, KLDM and KMBL | Yes |
+| When fog or low cloud closes an airport | None | Guess |
+| Life jackets first in a fire, then gather far from it, and leave on the upwind side | K-8, B1, and boatingmag.com/?p=87509 | Yes |
+| How a beach raft drifts | Allen and Plourde 1999 (ADA366414), a life raft without ballast | Guess. Not checked against the printed table, and a toy isn't a life raft |
+| Playing back a recorded call, asking County about overdue boats and trailers, and Sector agreeing before the case closes | K-5, B2, B6, B9 and D1 | Yes |
+| One strange mayday in four is real | None | Guess |
+| A ship asked to turn back along its track, with lookouts | K-11 and the 2015 case | Yes |
+| How far off voices are heard in fog, how soon another boat turns up, how fast a fire spreads | None | Guesses, marked in `Ludington.swift` |
+| Tugs send out AIS | 33 CFR 164.46: commercial towing vessels of 26 feet or more and over 600 horsepower | Yes |
+
+## Little Creek, Chesapeake Bay
+
+Each case starts from a real rescue near there. The people, boats and ships in the game are invented, and so is how each case ends.
+
+| Case | What happened | Where it was reported |
+|---|---|---|
+| Sailboat in front of a ship | About 2 a.m.: a 48-foot sailboat blocked Thimble Shoal Channel two miles east of the bridge-tunnel and answered nobody. Four people, 48 hours at sea, a failed autopilot. Towed to Little Creek | wavy.com |
+| Six adrift in a squall | About 9 p.m., off Ocean View: six people taken off an 18-foot boat, which ended up aground | yahoo.com |
+| Capsized at Second Island | July 3, 2026: a 17-foot boat, four people on the rocks, two with minor injuries | aol.com |
+| Chest pains on a cruise ship | Called in at 1:54 a.m., four miles east of Cape Henry. The boat arrived at 2:30, and the man, his wife and a nurse were ashore at 3:28 | military.com |
+| Truck through the rail | December 29, 2020: 178 square miles searched, then suspended | content.govdelivery.com/accounts/USDHSCG/bulletins/2b35f92 |
+| Kayaker overdue | Left Crab Creek at 11:30 p.m., due at 3 a.m., reported at 10 a.m. 1,873 square miles searched over two days, then suspended | chesapeakebaymagazine.com |
+| Sport fisher sinks offshore | June 12, 2025: a 57-foot boat 34 miles southeast. A raft, an emergency beacon, a cutter, then a transfer to a 45-foot boat | news.uscg.mil, article 4215577 |
+| Swimmer missing at night | September 21, 2024: three in trouble off Virginia Beach at 8:30 p.m., one found on the beach. 102 square miles searched, then suspended | news.uscg.mil, article 3913570 |
+| Coal ship aground | January 10, 2019: 958 feet, 26 crew, 2.5 miles east of Virginia Beach. It came off on the rising tide and was escorted to an anchorage. No pollution | content.govdelivery.com/accounts/USDHSCG/bulletins/2275f5e, professionalmariner.com |
+| Boat taking on water at the bridge | The same kind of case as at Ludington, with the tide carrying it | None: written for the game |
+
+| Number or practice | Source | Certain? |
+|---|---|---|
+| Lights, Little Creek, Lynnhaven Inlet, the bridge-tunnel and its islands | Coast Pilot 3, chapter 9 | Yes |
+| Tides, tidal currents and water temperature | NOAA's Chesapeake Bay forecast model (CBOFS), July 2026, fitted by `tools/tide/fit_tide.py` | Yes, for the fit. Simplified |
+| Jetties and docks at Little Creek | The depth survey, by eye | Guess, to about 100 yards |
+| Five short blasts for danger | Inland Rule 34(d), 33 CFR 83.34 | Yes |
+| When to say securite, pan-pan and mayday | Radiotelephone Handbook, CGTTP 6-01.1A | Yes |
+| A ship makes a lee for the boat | Boat Crew Seamanship Manual, M16114.5C | Yes |
+| What the pilot, bridge police and lifeguards say | None | Guess |
+| When a ship comes free, how long a tug takes, how long people last holding on | None | Guesses, marked in `LittleCreek.swift` and `LittleCreekPlay.swift` |
+
+The voices follow the area's people. Virginia Beach, July 2025 estimates: white, not Hispanic 59.1%, Black 20.4%, Hispanic 9.4%, Asian 8.1% (census.gov/quickfacts/virginiabeachcitycountyvirginia). The Filipino community there is one of the region's largest: 17,930 people in 2010 (Old Dominion University's fact sheet).

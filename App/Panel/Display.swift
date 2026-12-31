@@ -63,7 +63,7 @@ struct Display: View {
             rule
             HStack(spacing: 0) {
                 Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
-                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); cell("WATER", "\(Int(w.waterF.rounded()))°F")
+                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); if let tide = g.tide { cell("TIDE", tide.text) } else { cell("WATER", "\(Int(w.waterF.rounded()))°F") }
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).padding(.leading, 7)
             }.padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4)
         }.padding(.bottom, 4).contentShape(Rectangle()).onTapGesture { model.screen = .weather }
@@ -84,7 +84,7 @@ struct Display: View {
             ScrollView {
                 VStack(spacing: 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
@@ -104,6 +104,7 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Active searching stops and the case closes.")
                 Text(g.state.track.isEmpty ? "The boat hasn't searched any water yet." : "The blue lines on the chart show where the boat has searched.").foregroundStyle(tone.amber)
+                if g.state.kind == .hoax { Text("You may never learn if anyone was there. What counts is what you have checked, and how much of the likely water has been searched.") }
                 if g.state.kind == .overdue { Text("They should still be aboard the boat, so what counts most is how much of the likely water has been searched.") }
                 else { Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).") }
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
@@ -412,7 +413,7 @@ struct Planner: View {
             switch d.kind {
             case .victorSierra: Stepper2(name: "RADIUS", text: miles(d.spacing), tone: tone) { step(\.spacing, r.step * $0, r.step, max(3 * Unit.nm, r.radius * 2)) }; turn(d)
             case .expandingSquare: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "SIZE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
-            case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, r.step * $0, 2 * r.least, r.long) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
+            case .parallelTrack: Stepper2(name: "LANES", text: short(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "LONG", text: short(d.length), tone: tone) { step(\.length, r.step * $0, 2 * r.least, r.long) }; Stepper2(name: "WIDE", text: short(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
             }
         }
         if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) }.frame(maxWidth: isBar ? 105 : .infinity) }
@@ -424,6 +425,8 @@ struct Planner: View {
         if m >= 9.95 * Unit.nm { return String(format: "%.1f", m / Unit.nm).replacingOccurrences(of: ".0", with: "") + " nm" }       // short enough for its box
         return String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm"
     }
+    /// Three boxes share a row, so a number with two decimals goes without its unit there.
+    private func short(_ m: Double) -> String { let t = miles(m); return t.count > 6 ? t.replacingOccurrences(of: " nm", with: "") : t }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
 }
 struct PatternPicker: View {
@@ -448,7 +451,7 @@ struct Stepper2: View {
         HStack(spacing: 0) {
             key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
         }.frame(height: height).background(tone.key, ignoresSafeAreaEdges: [])
-        .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
+        .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text.contains(".") && !text.contains("nm") ? text + " nm" : text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
     }
     private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: height > 30 ? 30 : 21, height: height).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
 }

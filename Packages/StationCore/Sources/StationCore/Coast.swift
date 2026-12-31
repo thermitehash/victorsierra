@@ -3,7 +3,7 @@ import Foundation
 /// Everything about one coast that the rules need: its chart, harbor, lights, weather and launch sites.
 /// Ludington's numbers must not change, or saved cases there would no longer match.
 public struct Coast: @unchecked Sendable {
-    public enum ID: String, Codable, Sendable { case ludington, marquette }
+    public enum ID: String, Codable, Sendable { case ludington, marquette, littlecreek }
     public let id: ID
     public let chart: SeaChart
     public let entrance: Vec, station: Vec, farLight: Vec, breakwaterLight: Vec
@@ -22,6 +22,21 @@ public struct Coast: @unchecked Sendable {
     let fetch: [Double]
     let climate: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)]
     let latitude: Double, longitude: Double
+    /// The tide, where there is one, the place its state is told for, and the way it runs there when it floods, as a true bearing.
+    var tide: Tide? = nil, tidePlace: (name: String, position: Vec) = ("", .zero)
+    public var floodToward = 0.0
+    public var hasTide: Bool { tide != nil }
+    /// Bridges on piles. Water and people in it pass between them, and so do boats under way. A boat adrift is held against them.
+    public var trestles: [[Vec]] = []
+    /// Where the pile bridges stop a boat adrift that went from one place to another, or nil.
+    func trestle(from a: Vec, to b: Vec) -> Vec? {
+        for (c, d) in trestles.flatMap({ zip($0, $0.dropFirst()) }) {
+            let u = b - a, v = d - c, w = c - a, k = u.x * v.y - u.y * v.x; guard abs(k) > 1e-9 else { continue }
+            let s = (w.x * v.y - w.y * v.x) / k, q = (w.x * u.y - w.y * u.x) / k
+            if (0...1).contains(s), (0...1).contains(q) { return a + u * s }
+        }
+        return nil
+    }
     /// 1 where the lake lies to the east of the harbor, -1 where it lies to the west.
     public var seaward: Double { id == .ludington ? -1 : 1 }
     /// Back to the player's own coast, for when no case is open.
@@ -31,7 +46,7 @@ public struct Coast: @unchecked Sendable {
 
     /// The coast of the case being played. Only one case is open at a time, and opening or advancing it sets this.
     public internal(set) static var now = ludington
-    public static func byID(_ id: ID) -> Coast { id == .ludington ? ludington : marquette }
+    public static func byID(_ id: ID) -> Coast { switch id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
 
     public static let ludington: Coast = {
         let c = SeaChart.ludington
@@ -74,6 +89,41 @@ public struct Coast: @unchecked Sendable {
                      fetch: [230, 210, 190, 150, 40, 15, 10, 8, 8, 10, 25, 110],
                      climate: superior, latitude: 46.54, longitude: -87.38, joined: ways.map { a in ways.map { c.isClear(from: a, to: $0) } })
     }()
+    /// The mouth of Chesapeake Bay. The first coast with a tide.
+    /// SOURCE: Coast Pilot 3, chapter 9, for the lights, Little Creek, Lynnhaven Inlet and the bridge-tunnel. The bridge's line is from the USGS National
+    /// Transportation Dataset, Virginia (public domain). Little Creek's jetties and docks are placed from the depth survey, which is a GUESS to about 100 yards.
+    public static let littlecreek: Coast = {
+        let c = SeaChart.littlecreek
+        func p(_ a: Double, _ b: Double) -> Vec { c.position(latitude: a, longitude: b) }
+        let entrance = p(36.9345, -76.1785), henry = p(36.92639, -76.00722), thimble = p(37.01444, -76.23972)
+        // Off Cape Henry, out at sea, down the ocean beach, the middle of the bay, off Hampton Roads, off Cape Charles, the foot of its harbor channel, and off Lynnhaven.
+        let ways = [entrance, p(36.955, -75.985), p(36.915, -75.930), p(36.800, -75.900), p(37.100, -76.120), p(37.005, -76.290), p(37.255, -76.070), p(37.2500, -76.0330), p(36.935, -76.090)]
+        return Coast(id: .littlecreek, chart: c, entrance: entrance, station: p(36.9150, -76.1740), farLight: henry, breakwaterLight: thimble,
+                     lights: [henry, thimble],
+                     towers: [p(36.9080, -76.1000), p(37.2600, -75.9900)],                  // GUESS
+                     waypoints: ways,
+                     // GUESS: Lynnhaven Inlet, Chic's Beach and Ocean View are all used by paddlers. How often is invented.
+                     sites: [p(36.9170, -76.0890), p(36.9215, -76.1260), p(36.9575, -76.2480)], siteOdds: [0, 0, 0, 1, 2], headings: [350, 20, 45, 330, 300],
+                     landings: [entrance, p(36.9176, -76.0905), p(37.2630, -76.0287)], driveMinutes: [10, 9, 6],       // GUESS: road lengths over a speed for each class of road
+                     // SOURCE: Coast Pilot 3, chapter 9: Cape Henry Light stands 164 feet above the water. Thimble Shoal Light: 55 feet (Light List, through its Wikipedia page).
+                     // High ground: the dunes at Cape Henry. GUESS.
+                     farLightFeet: 164, breakwaterFeet: 55, hill: p(36.9200, -76.0200), hillFeet: 80,
+                     // Measured roughly on a map from the middle of the entrance (GUESS). The ocean is counted as 300 km.
+                     fetch: [110, 25, 20, 300, 60, 8, 6, 6, 10, 30, 35, 50],
+                     climate: bayMouth, latitude: 36.93, longitude: -76.18,
+                     // SOURCE for the way it floods: the long axis of the fitted currents there runs 119 to 299 degrees.
+                     tide: Tide("littlecreek-tide", on: c), tidePlace: ("Thimble Shoal Channel", p(36.9747, -76.1092)), floodToward: 299,
+                     trestles: [[(36.9190, -76.1297), (36.9447, -76.1214), (36.9592, -76.1161), (36.9648, -76.1132)],
+                                [(36.9837, -76.1054), (36.9885, -76.1043), (37.0001, -76.0995), (37.0277, -76.0881), (37.0304, -76.0862)],
+                                [(37.0474, -76.0608), (37.0567, -76.0488), (37.0820, -76.0110), (37.0877, -75.9997), (37.0924, -75.9750)]].map { $0.map { p($0.0, $0.1) } },
+                     joined: ways.map { a in ways.map { c.isClear(from: a, to: $0) } })
+    }()
+    /// Surface temperature by the bridge-tunnel, °C: mean, spread, lowest and highest, then the mean wind in knots. SOURCE: NOAA CBOFS nowcasts, 4 to 11 days a
+    /// month from 2024 to 2026, at 36.96 N 76.09 W; and the wind at Norfolk naval station, every hour of 2019 to 2024 in NOAA's Integrated Surface Database.
+    private static let bayMouth: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)] = [
+        (5.4, 1.8, 1.9, 7.3, 8.5), (3.7, 1.8, 0.6, 5.8, 8.4), (7.9, 1.7, 5.1, 9.7, 8.8), (14.9, 1.5, 12.6, 16.4, 8.7), (18.4, 1.5, 16.5, 20.7, 8.1), (24.0, 1.5, 20.9, 25.4, 7.0),
+        (27.0, 1.2, 24.6, 28.0, 6.5), (27.4, 0.8, 25.9, 28.5, 6.0), (26.2, 1.6, 23.5, 28.3, 7.5), (20.8, 2.1, 17.2, 22.3, 7.1), (14.7, 1.4, 11.8, 16.2, 7.6), (11.4, 0.6, 10.8, 12.3, 7.3),
+    ]
     /// Surface temperature off Marquette, °C: mean, spread, lowest and highest. SOURCE: NOAA daily OISST v2.1 (public domain), the cell at 46.625 N
     /// 87.375 W, four days a month from 2016 to 2025. The winds are a GUESS, and events use the recorded weather instead.
     private static let superior: [(mean: Double, sd: Double, low: Double, high: Double, windKnots: Double)] = [

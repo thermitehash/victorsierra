@@ -16,6 +16,9 @@ import Foundation
 public struct Passing: Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case freighter, barge, charter, sail }
     public let id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String
+    public init(id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String) {
+        (self.id, self.kind, self.name, self.position, self.heading, self.speedKnots, self.note) = (id, kind, name, position, heading, speedKnots, note)
+    }
     /// In metres, for the chart.
     public var length: Double { switch kind { case .freighter: 192; case .barge: 100; case .charter: 10; case .sail: 11 } }
     public var what: String {
@@ -130,7 +133,7 @@ extension Game {
 
     /// After a broadcast. The two with a voice answer if they are near enough to matter. The rest hear it and say nothing.
     func trafficHears() {
-        guard state.kind != .ice, state.kind != .disabled, Coast.now.id == .ludington else { return }
+        guard ![.ice, .disabled, .tug, .pier, .fire, .hoax].contains(state.kind), Coast.now.id == .ludington else { return }
         state.traffic = state.traffic ?? TrafficLog()
         later("shipAnswer", in: r("shipWait").uniform(50, 110)); later("charterAnswer", in: r("charterWait").uniform(130, 220))
     }
@@ -192,7 +195,7 @@ extension Game {
             guard h.there != nil else { continue }
             let run = 5 * Unit.knot * dt
             state.traffic!.sweeps.append(Sweep(time: t, position: h.position, run: run, width: Spotting.sweepWidth(w, t, state.sought, lifeJacket: 0.5), target: state.sought))
-            if state.kind == .sinking { takeAboard(i, key, run) } else if [.kayak, .breakwater].contains(state.kind ?? .kayak) { sees(i, key, run) }
+            if state.kind == .sinking { takeAboard(i, key, run) } else if (state.kind ?? .kayak).isOneSearch { sees(i, key, run) }
             if isClosed { return }
         }
     }
@@ -206,7 +209,7 @@ extension Game {
         state.traffic!.helps[i].saw = t
         state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : 6, time: t, position: p, what: "a person in the water")]
         say(key + "Sees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
+        if state.kind != nil { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
     /// From the boat that went down: a vessel this close brings them aboard itself.

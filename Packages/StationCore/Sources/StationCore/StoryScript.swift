@@ -212,6 +212,10 @@ extension Script {
         Line("offNow@sinking", .rescue29, "Station, five zero zero. The boat is becoming unstable. Taking everyone off now. Over."),
         Line("offDone@sinking", .rescue29, "Station, five zero zero. We have all {count:count} aboard. The boat is sinking. Heading in. Over."),
         Line("skLost", .console, "Silver Lining has gone silent. No answer on channel 16."),
+        // Only at Little Creek, where the tide can set a drifting boat against the bridge-tunnel. GUESS for the words; the real rescue behind the case is in docs/SOURCES.md.
+        Line("skBridge", .sinking, "Mayday, Silver Lining! The current has us up against the bridge! We're pinned on the pilings and it's getting worse. It says {lat:#} north, {lon:#} west. Please hurry!"),
+        Line("rogerBridge", .station, "Silver Lining, Station Ludington, roger, we have your position. Keep your hands and feet inside the boat, away from the pilings. Help is on the way. Over."),
+        Line("skBridgeSeen", .county, "Station Ludington, County. The bridge police have a boat pinned against the pilings, low in the water, at {lat:#} north, {lon:#} west. No one is answering their loudspeaker."),
         Line("skDebris", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We're passing seat cushions and an oil slick at {lat:#} north, {lon:#} west. Nobody in sight. Over."),
         Line("skAshore", .county, "Station Ludington, County. One of your people from the Silver Lining has come ashore, alive. The medics have them."),
         Line("raftFound", .rescue29, "Station, five zero zero. We have the raft. {count:count} people aboard, cold but alert. One is missing. They were parted when the boat went down. {vest:one}. Request a new search plan. Over."),

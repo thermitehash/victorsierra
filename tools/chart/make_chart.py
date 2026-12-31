@@ -49,7 +49,8 @@ sm = nd.gaussian_filter(lake.astype(float), .8)
 land = path(1 - sm, .5, 0, 40 if HOME else 9, .35)      # small enough for Granite Island off Marquette
 elv = nd.gaussian_filter(elev, .6)
 flat = nd.maximum_filter(elev, 3) - nd.minimum_filter(elev, 3) < .12
-lab, n = nd.label(nd.binary_opening((flat | (elev < (177.3 if HOME else float(np.median(elev[lake])) + .7))) & ~lake, iterations=1)); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+if 'low' in M: flat &= elev < .6      # by the sea, flat ground higher than this is fields
+lab, n = nd.label(nd.binary_opening((flat | (elev < (177.3 if HOME else M.get('low', float(np.median(elev[lake])) + .7)))) & ~lake, iterations=1)); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
 inner = np.isin(lab, [i + 1 for i, s in enumerate(size) if s > 90]); inner = nd.binary_closing(inner, iterations=2)
 innerp = path(nd.gaussian_filter(inner.astype(float), .7), .5, 0, 24, .35)
 ft = np.where(lake, depth * 3.28084, 0); fts = nd.gaussian_filter(ft, 5); fts = np.where(lake, fts, 0)
@@ -90,7 +91,9 @@ LIGHTS = [bs, nb, xy(43.65167, -86.53889), xy(44.2517, -86.3464), xy(44.09275, -
 if WIDE: LIGHTS += [xy(*p) for p in ((43.22417, -86.34694), (44.69139, -86.25528), (44.63083, -86.25222), (43.05694, -86.25583), (42.77278, -86.2125), (43.37472, -86.42444), (45.00778, -86.09389), (45.01833, -85.50611),
                                      (43.02694, -87.88194), (43.38528, -87.85972), (43.74944, -87.69278), (44.4575, -87.49278), (44.60694, -87.42917), (44.79194, -87.30944), (44.65306, -87.90139))]
 if not HOME:      # positions from the United States Coast Pilot 6, chapter 13
-    LIGHTS = [xy(*p) for p in {'marquette': [(46.54667, -87.37611), (46.53389, -87.37472), (46.57444, -87.37444), (46.84333, -87.68333), (46.72083, -87.41139), (46.55972, -86.68)]}[PLACE]]
+    LIGHTS = [xy(*p) for p in {'marquette': [(46.54667, -87.37611), (46.53389, -87.37472), (46.57444, -87.37444), (46.84333, -87.68333), (46.72083, -87.41139), (46.55972, -86.68)],
+                                  # Cape Henry and Thimble Shoal: United States Coast Pilot 3, chapter 9
+                                  'littlecreek': [(36.92639, -76.00722), (37.01444, -76.23972)]}[PLACE]]
 compass = rose(48, 48, 46)
 def soundings(gap=36, z0=.15, z1=3.3, kept=()):
     """Depths that keep one size on the screen. The first ones show at every zoom, and more fill in between as there is room.
@@ -128,18 +131,23 @@ for m in range(0, 60, 5):
         la = base + m / 60
         if M['LAT0'] < la < M['LAT1']:
             y = xy(la, M['LON0'])[1]; grid += f'M{SX:.1f} {y:.1f}H{SX + SW:.1f}'
-for m in range(-60, 180, 5):
-    lo = -(86 + m / 60); x = xy(M['LAT0'], lo)[0]
+for m in range(int(-M['LON1'] - 1) * 60, int(-M['LON0'] + 2) * 60, 5):
+    lo = -m / 60; x = xy(M['LAT0'], lo)[0]
     if SX < x < SX + SW: grid += f'M{x:.1f} {SY:.1f}V{SY + SH:.1f}'
 hm = xy(44.047, -86.463)
 fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFeENit28P.ttf'), ('FellSC', 'imfellenglishsc_IMFeENsc28P.ttf')]
 css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
 full = f'width="{CW:.1f}" height="{CH:.1f}"'; frame = f'M{SX:.1f} {SY:.1f}H{SX + SW:.1f}V{SY + SH:.1f}H{SX:.1f}Z'
 folds = ''.join(f'M{HW*k/10:.0f} {SY:.0f}V{SY + SH:.0f}' for k in range(-30, 30) if SX < HW * k / 10 < SX + SW and (WIDE or 0 < k < 10)) + ''.join(f'M{SX:.0f} {HH*k/8:.0f}H{SX + SW:.0f}' for k in range(-30, 30) if SY < HH * k / 8 < SY + SH and (WIDE or 0 < k < 8))
+# The three trestles of the Chesapeake Bay Bridge-Tunnel. Between them the road runs under the two ship channels, and the water is open.
+# SOURCE: USGS National Transportation Dataset, Virginia (public domain). The islands at the tunnel ends are in place_grid.py.
+TRESTLES = [((36.9190, -76.1297), (36.9447, -76.1214), (36.9592, -76.1161), (36.9648, -76.1132)), ((36.9837, -76.1054), (36.9885, -76.1043), (37.0001, -76.0995), (37.0277, -76.0881), (37.0304, -76.0862)),
+            ((37.0474, -76.0608), (37.0567, -76.0488), (37.0820, -76.0110), (37.0877, -75.9997), (37.0924, -75.9750))]
 def piers(f):
     if HOME: return f'<path d="{walls}" stroke-linejoin="round" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>'
     # ends at the lights; where each one leaves the shore is read off the depth grid, and so is approximate
-    those = {'marquette': [((46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)), ((46.5800, -87.3835), (46.57444, -87.37444))]}[PLACE]
+    those = {'marquette': [((46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)), ((46.5800, -87.3835), (46.57444, -87.37444))],
+             'littlecreek': TRESTLES}[PLACE]
     return ''.join(f'<path d="M{"L".join(f"{a:.2f} {b:.2f}" for a, b in (xy(*p) for p in w))}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>' for w in those)
 def sheet(x, y, w, h, f=1):       # f makes lines finer
     part = f'x="{x}" y="{y}" width="{w}" height="{h}"'; C_ = lambda k: cut(k, x, y, w, h); ground = C_(land)
@@ -175,7 +183,7 @@ def town(lat, lon, text, side):      # inland of its harbor
 # x, y, room left, above, right and below the anchor, the lettering, and the zoom from which it shows
 names = {
     'big-sable': (*bs, 2, 20, 112, 10, T(22, -2, 'Big Sable Pt.', 14, 'FellI'), .3),
-    'little-sable': (*LIGHTS[2], 2, 20, 122, 10, T(22, -2, 'Little Sable Pt.', 14, 'FellI'), .3),
+    'little-sable': (*xy(43.65167, -86.53889), 2, 20, 122, 10, T(22, -2, 'Little Sable Pt.', 14, 'FellI'), .3),
     'hamlin-lake': (*hm, 32, 14, 32, 20, T(0, 0, 'Hamlin', 12, 'FellI', C) + T(0, 12, 'Lake', 12, 'FellI', C), .55),
     'ludington': town(43.9553, -86.4526, 'Ludington', 1), 'pentwater': town(43.7817, -86.4331, 'Pentwater', 1), 'manistee': town(44.2444, -86.3243, 'Manistee', 1),
     'manitowoc': town(44.0886, -87.6576, 'Manitowoc', -1), 'two-rivers': town(44.1539, -87.5692, 'Two Rivers', -1), 'kewaunee': town(44.4583, -87.5031, 'Kewaunee', -1), 'sheboygan': town(43.7508, -87.7145, 'Sheboygan', -1)}
@@ -190,6 +198,11 @@ if PLACE == 'marquette':
     names = {'marquette': town(46.5330, -87.4000, 'Marquette', -1), 'munising': town(46.4111, -86.6479, 'Munising', 1), 'big-bay': town(46.8180, -87.7300, 'Big Bay', -1),
              'granite-island': cape((46.72083, -87.41139), 'Granite I.'), 'big-bay-point': cape((46.84333, -87.68333), 'Big Bay Pt.'),
              'presque-isle': cape((46.59333, -87.38), 'Presque Isle Pt.', .4), 'grand-island': cape((46.55972, -86.68), 'Grand I.')}
+if PLACE == 'littlecreek':
+    names = {'cape-henry': cape((36.9290, -76.0072), 'Cape Henry'), 'cape-charles': cape((37.1230, -75.9700), 'Cape Charles', .3), 'virginia-beach': town(36.8450, -75.9760, 'Virginia Beach', -1),
+             'little-creek': town(36.9130, -76.1780, 'Little Creek', -1), 'lynnhaven': town(36.9000, -76.0930, 'Lynnhaven', 1), 'norfolk': town(36.8800, -76.2900, 'Norfolk', 1), 'hampton': town(37.0300, -76.3400, 'Hampton', -1),
+             'thimble-shoal': cape((37.01444, -76.23972), 'Thimble Shoal', .4), 'first-island': cape((36.9650, -76.1131), 'First Island', .6), 'second-island': cape((36.9825, -76.1058), 'Second Island', .6),
+             'third-island': cape((37.0315, -76.0850), 'Third Island', .6), 'fourth-island': cape((37.0465, -76.0621), 'Fourth Island', .6), 'fishermans-island': cape((37.0900, -75.9650), "Fisherman's I.", .4)}
 KEEP = [n[:6] for n in names.values()] + [(*l, 22, 12, 8, 12) for l in LIGHTS]
 from concurrent.futures import ThreadPoolExecutor
 def paler(name, m):        # as in the approved picture
