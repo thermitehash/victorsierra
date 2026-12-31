@@ -54,6 +54,7 @@ final class ChartBuilderTests: XCTestCase {
                     func strip(_ far: Bool) -> CGRect { dx != 0 ? CGRect(x: far ? n - 4 : 0, y: 0, width: 4, height: n) : CGRect(x: 0, y: far ? n - 4 : 0, width: n, height: 4) }
                     func part(_ i: CGImage, _ far: Bool) throws -> [Double] { let j = try XCTUnwrap(i.cropping(to: strip(far))); return try bands(j) }
                     let d = apart(try part(mine, dx + dy > 0), try part(other, dx + dy < 0)); seams += 1; all += d.mean
+                    if d.mean > 3.5 { print("CHART seam \(String(format: "%.1f", d.mean)): \(Tile(coast: c, square: s).name) and \(t.name)"); if d.mean > 5 { add(pair("seam-\(t.name)", mine, other)) } }
                     if d.mean > worst.0 { worst = (d.mean, "\(Ground.prefix(c))\(s.level)-\(s.column)-\(s.row) and \(t.name)") }
                 }
             }

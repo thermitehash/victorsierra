@@ -101,7 +101,8 @@ def main(work, art):
         part = e[np.ix_(np.clip(np.arange(i0, int(ys[-1]) + 9), 0, e.shape[0] - 1), np.clip(np.arange(j0, int(xs[-1]) + 9), 0, e.shape[1] - 1))]
         z = nd.map_coordinates(part, np.meshgrid(ys - i0, xs - j0, indexing='ij'), order=3, mode='nearest'); gy, gx = np.gradient(z); s = nd.gaussian_filter(np.clip(.95 - (gx + gy) * Z * .062 * (50 / 38), .35, 1), .8)
         s = s.reshape(s.shape[0] // Z, Z, -1, Z).mean((1, 3))[4:-4, 4:-4]; y, x = q // across * n, q % across * n; atlas[y:y + n, x:x + n] = ((1 - s) * 255).round()
-    if cells: Image.fromarray(atlas).save(f'{art}/{pre}hills.heic', quality=65)
+    # In three equal colors. iOS bends the middle tones of a picture that holds only gray when it opens it.
+    if cells: Image.fromarray(atlas).convert('RGB').save(f'{art}/{pre}hills.heic', quality=65)
     sheet = dict(note='Made by tools/chart/pack_sea.py. drawn: tiles the phone draws, as level, column, row and 1 for land. hills: the squares of the hills picture in its order, counted in steps of 192 points.',
                  x=SX, y=SY, width=SW, height=SH, drawn=drawn, hills=cells, hillsAcross=across)
     h = hashlib.sha256(json.dumps(sheet, sort_keys=True).encode())
