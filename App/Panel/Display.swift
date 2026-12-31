@@ -182,18 +182,21 @@ struct Row: View {
         var symbol: String { self == .home ? "house.fill" : "stop.circle.fill" }
     }
     var mark: Mark?
+    /// Words to the rescue aircraft, in the color of its timer and its tracks.
+    var isAir = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
             if let mark { Image(systemName: mark.symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(enabled || mark == .stop ? Color.white : tone.dim).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.radio(15, bold: true)).foregroundStyle(!enabled ? tone.dim.opacity(0.8) : mark == nil ? tone.text : .white)
+                Text(title).font(.radio(15, bold: true)).foregroundStyle(!enabled ? tone.dim.opacity(0.8) : isAir ? Ink.air : mark == nil ? tone.text : .white)
                 if let note { Text(note).font(.radio(11.5)).foregroundStyle(enabled && mark != nil ? .white.opacity(0.85) : tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
             }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
             .background(RoundedRectangle(cornerRadius: 3).fill((mark?.color ?? tone.key).opacity(enabled ? 1 : 0.45)))
+            .overlay(alignment: .leading) { if isAir { RoundedRectangle(cornerRadius: 1.5).fill(Ink.air.opacity(enabled ? 1 : 0.45)).frame(width: 3).padding(.vertical, 3) } }
         }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
     }
 }
@@ -299,7 +302,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o)
-                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil) { model.perform(o) }
+                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }

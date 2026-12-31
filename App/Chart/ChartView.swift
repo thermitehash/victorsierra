@@ -173,10 +173,11 @@ enum Ink {
     static let orange = Color(red: 0.93, green: 0.45, blue: 0.09)
     /// The boats that belong to someone else.
     static let gray = Color(red: 0.70, green: 0.72, blue: 0.74)
-    /// Aircraft, and nothing else.
-    static let air = Color(red: 0.49, green: 0.77, blue: 0.95)
-    /// The rings of its range, dark enough to read on paper, and the ring around whatever was tapped.
-    static let range = Color(red: 0.05, green: 0.38, blue: 0.62), chosen = Color(red: 1, green: 0.82, blue: 0.25)
+    /// Aircraft, and nothing else: violet, light for its launch timer and its orders on the radio, and dark enough to read on paper for its name,
+    /// its tracks and the rings of its range. Through build 19 the dark one was a blue too near the ink of 29500.
+    static let air = Color(red: 0.79, green: 0.65, blue: 0.98), range = Color(red: 0.46, green: 0.09, blue: 0.62)
+    /// The ring around whatever was tapped.
+    static let chosen = Color(red: 1, green: 0.82, blue: 0.25)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
 }
 extension Font {

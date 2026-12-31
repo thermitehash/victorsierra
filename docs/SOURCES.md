@@ -100,6 +100,10 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |
 | Call signs on the radio, "wait, out", persons on board | Radiotelephone Handbook, CGTTP 6-01.1A; Boat Crew Seamanship Manual, M16114.5C, chapter 11 |
+| Sector's "Stand by. Out." | From Heather. Radiotelephone Handbook, CGTTP 6-01.1B, section 3.m and appendix B, gives "WAIT" and "WAIT - OUT" instead, and no published example of "stand by" was found | No |
+| A tug and barge at Ludington: 8 miles an hour in the harbor, and a wharf of 1,367 feet with 23 to 27 feet of water | [Coast Pilot 6, chapter 11](https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C11_WEB.pdf). It is private, and tugs have waited their turn there ([Mason County Press, May 17, 2026](https://www.masoncountypress.com/2026/05/17/candice-elise-robert-f-deegan-waiting-in-line-at-oxy/)). The exact spot is a GUESS | Yes |
+| A "harbormaster of Ludington" | Named in [33 CFR 165.972](https://www.law.cornell.edu/cfr/text/33/165.972), only as someone to be told. Nothing published says who gives a commercial vessel a berth | Yes |
+| How fast a tug with a barge turns, 30 degrees a minute | None | Guess |
 | "Active search suspended pending further developments", search pattern letters | Addendum to the National SAR Supplement, M16130.2D, 3.8.3 and table 3 |
 | Station alarms on a launch | Station Belle Isle 2012 (military.com), Quillayute River 1997 (usni.org), Montauk (dvidshub.net 143920) |
 | Mason County Airport runways, 5,003 and 3,503 feet; the hospital's pad, 44 feet | airnav.com, KLDM and 3MI4 |

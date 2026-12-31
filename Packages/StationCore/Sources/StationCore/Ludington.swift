@@ -20,7 +20,7 @@ extension Story {
         /// Where whatever is adrift has been, every few minutes, for the chart at the end.
         var trail: [Vec] = []
         // Sick sailor on a tug
-        var grave = false, closes: Double?, course: String?, heading = 0.0, route: [Vec] = [], advice: Bool?, deck = false, steady: Double?, wasTurned = false, moored: Double?, diverted = false, saidWorse = 0
+        var grave = false, closes: Double?, course: String?, heading = 0.0, turnTo: Double?, route: [Vec] = [], advice: Bool?, deck = false, steady: Double?, wasTurned = false, moored: Double?, diverted = false, saidWorse = 0
         // Boat hits the pier in fog
         var said = 0, countKnown = false, phoneGone = 0.0, heard: Known?, trap = false, byBoat = false
         // Children blown out on a raft
@@ -37,7 +37,8 @@ extension Story {
 extension Tuning {
     // MARK: The six newest cases. All GUESSES unless a source is named.
     /// SOURCE for the distances and runways: Manistee County-Blacker Airport, 5,501 and 2,721 feet, three miles from Manistee (airnav.com/airport/KMBL).
-    static let surgeonMinutes = 3.0...5.0, tugKnots = 8.0, tugSlowKnots = 3.0, turnMinutes = 9.0, tugOwnMind = 45 * 60.0
+    /// `tugTurn` is degrees a second: a tug with a barge on her bow comes about in about six minutes. GUESS.
+    static let surgeonMinutes = 3.0...5.0, tugKnots = 8.0, tugSlowKnots = 3.0, tugTurn = 30.0 / 60, turnMinutes = 9.0, tugBerthKnots = 3.0, tugMoorMinutes = 5.0, tugOwnMind = 45 * 60.0
     static let manifestMinutes = 6.0...10.0, passerMinutes = 9.0...16.0, passerOdds = 0.5
     static let rangerMinutes = 6.0...12.0, rangerReach = 4.0
     static let helpfulOdds = 0.8, fireBoatOdds = 0.85, fireBoatReach = 9.0

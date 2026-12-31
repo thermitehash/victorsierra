@@ -7,6 +7,8 @@ enum SeaLook {
 
     // Zoom (Viewport.zoom, 48.5 pt per nautical mile at 1)
     static func symbols(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }          // 0 = floating boats and water, 1 = plotter symbols
+    /// For what stands on land: 0 = the model, 1 = a small symbol. Sooner than the boats, because a model at its real place would hide the harbor.
+    static func landmarks(_ zoom: Double) -> Double { smooth(3, 2.4, zoom) }
     /// Waves are locked to the chart and zoom with it. Past this point a finer set of waves, half as long, takes over.
     static func fine(_ zoom: Double) -> Double { smooth(1.4, 2.4, zoom) }
 
@@ -71,6 +73,15 @@ extension GraphicsContext {
         c.stroke(Path { $0.move(to: CGPoint(x: 0, y: -9)); $0.addLine(to: CGPoint(x: 0, y: -18)) }, with: .color(ink), lineWidth: 1)
         if vector > 18 { c.stroke(Path { $0.move(to: CGPoint(x: 0, y: -18)); $0.addLine(to: CGPoint(x: 0, y: -vector)) }, with: .color(ink), style: StrokeStyle(lineWidth: 1.4, dash: [3.2, 3.6])) }
         c.fill(hull, with: .color(Color(red: 0.93, green: 0.95, blue: 0.9))); c.stroke(hull, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineJoin: .miter))
+    }
+
+    /// The station when its model would hide the harbor: a small house with the same brick roof. Our own mark, not a printed chart symbol.
+    mutating func stationSymbol(at q: CGPoint) {
+        let black = Color(red: 0.09, green: 0.094, blue: 0.106)
+        let house = Path { $0.move(to: CGPoint(x: q.x - 6, y: q.y - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: q.y - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: q.y + 7)); $0.addLine(to: CGPoint(x: q.x - 6, y: q.y + 7)); $0.closeSubpath() }
+        let roof = Path { $0.move(to: CGPoint(x: q.x, y: q.y - 8)); $0.addLine(to: CGPoint(x: q.x + 9, y: q.y - 0.5)); $0.addLine(to: CGPoint(x: q.x - 9, y: q.y - 0.5)); $0.closeSubpath() }
+        fill(house, with: .color(Color(red: 0.96, green: 0.95, blue: 0.91))); stroke(house, with: .color(black), lineWidth: 1.2)
+        fill(roof, with: .color(Color(red: 0.6, green: 0.2, blue: 0.15))); stroke(roof, with: .color(black), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
     }
 
     /// Event mark (same circular): a rectangle with a diagonal line, explained by the label beside it. For the empty kayak.

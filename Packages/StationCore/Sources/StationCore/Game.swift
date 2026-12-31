@@ -53,6 +53,8 @@ public enum Order: String, CaseIterable, Sendable {
     case request1, request2
     // Added in build 14
     case surgeon, meet, manifest, lookout, fireBoat, replay, retrace
+    /// Orders about the rescue aircraft, which are shown in its own color.
+    public var isForAircraft: Bool { self == .helicopter || self == .updateHelo }
     public var title: String {
         switch self {
         case .medic: "Call County for an ambulance"
