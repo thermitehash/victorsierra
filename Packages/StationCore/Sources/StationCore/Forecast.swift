@@ -98,7 +98,7 @@ extension Game {
     }
 
     /// Cases have a month and a day but no year. The days of the week are those of 2026.
-    private static func date(_ w: Weather, _ later: Int) -> (month: Int, day: Int, number: Int) {
+    static func date(_ w: Weather, _ later: Int) -> (month: Int, day: Int, number: Int) {
         let lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
         let n = ((lengths.prefix(w.month - 1).reduce(0, +) + w.day - 1 + later) % 365 + 365) % 365
         var m = 0, d = n; while d >= lengths[m] { d -= lengths[m]; m += 1 }
