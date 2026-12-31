@@ -213,7 +213,7 @@ Things to tell me:
 - Is the board too strict or too easy?
 - Is it clear from the menu where everything is?
 
-## Six more Ludington cases
+## Build 14, six more Ludington cases
 
 They come up once the first six are passed, easiest first.
 
@@ -231,7 +231,7 @@ Things to tell me:
 - Was the order of difficulty right?
 - Is the smoke on the chart clear, or in the way?
 
-## Little Creek, ten cases (not in a build yet)
+## Build 14, Little Creek's ten cases
 
 Open PICK A CASE and look under STATION LITTLE CREEK. These are trials, so nothing counts toward your record.
 
