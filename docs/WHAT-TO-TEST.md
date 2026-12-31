@@ -293,3 +293,15 @@ Things to tell me:
 
 - Does any reply still come late? Which one?
 - Does the thank you ever come before you have read the call?
+
+## Lighthouses
+
+1. Zoom in on Ludington's breakwater and on Big Sable Point. Each should look like the real one.
+2. Play a case after dark. Ludington shows green, three seconds on and three off. Big Sable Point is a steady white.
+3. Play the angler swept off the breakwater, which is in fog. Zoom in on the breakwater: you should hear two blasts every half minute and see their rings.
+4. Zoom in closer to read what each light shows, printed beside it.
+
+Things to tell me:
+
+- Is the horn too loud, too soft or tiring? Does it ever get in the way of a call?
+- Can you read the chart around the lights at night?

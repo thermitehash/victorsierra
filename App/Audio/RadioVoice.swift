@@ -29,11 +29,14 @@ struct Speaker {
 final class RadioVoice {
     /// Made at the first call, because reaching for the speaker can hold up the app's start.
     private lazy var engine: AVAudioEngine = {
-        let e = AVAudioEngine(); for p in [player, hiss] { e.attach(p); e.connect(p, to: e.mainMixerNode, format: format) }; return e
+        let e = AVAudioEngine(); for p in [player, hiss, horn] { e.attach(p); e.connect(p, to: e.mainMixerNode, format: format) }; return e
     }()
     private let player = AVAudioPlayerNode()
     /// The static of an open squelch between calls.
     private let hiss = AVAudioPlayerNode()
+    /// The nearest lighthouse's fog horn, heard at the station between calls. It is never on the radio.
+    private let horn = AVAudioPlayerNode()
+    private var hornSounds: [Double: AVAudioPCMBuffer] = [:]
     private lazy var hissSound = Self.buffer(RadioSound.openStatic(), format)
     private let format = AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
@@ -119,6 +122,7 @@ final class RadioVoice {
     private var isHissing = false, sample = 0
     /// Starts or stops the static to match the squelch knob.
     private func tune() {
+        if isPaused || isSpeaking, isReady { horn.stop() }
         let wants = !isPaused && !isSpeaking && (sample > 0 || isListening && Squelch.isOpen(squelch))
         if wants, !isHissing || !hiss.isPlaying, let b = hissSound, start() {
             hiss.stop(); hiss.volume = 0.6; hiss.scheduleBuffer(b, at: nil, options: .loops); hiss.play(); isHissing = true
@@ -198,7 +202,12 @@ final class RadioVoice {
         }
     }
     /// The engine has to be still while the phone's speaker changes hands.
-    private func rest() { isHissing = false; if isReady { hiss.stop(); player.stop(); engine.stop() } }
+    private func rest() { isHissing = false; if isReady { hiss.stop(); horn.stop(); player.stop(); engine.stop() } }
+    /// One blast. A call always comes first, and other apps' music plays on.
+    func blast(_ length: Double, loudness: Double) {
+        guard !isPaused, !isSpeaking, playing == nil, let b = hornSounds[length] ?? Self.buffer(Horn.sound(length), format), start() else { return }
+        hornSounds[length] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
+    }
 
     private func start(voice: Bool = false) -> Bool {
         if voice { quietOthers() }

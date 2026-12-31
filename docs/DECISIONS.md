@@ -343,3 +343,15 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Asked for the aircraft for the sick crewman, Sector gets the flight surgeon on the line itself once the tug has said how he is, and sends the aircraft if the surgeon recommends it. Before that it says what it needs | Heather: "sector won't send helicopter even after learning about his condition" | `heloAnswer` |
 | An ice rescue or a sick crewman left open in an earlier build starts again from its first call, once, with the same people, place and weather. Every other open case plays on. Finished cases, rank and letters stay, and one that wasn't passed comes in again anyway | Heather: "Ok reset case with correction" | `Game.startedAgain` |
 | Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |
+
+## Lighthouses
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Every lighthouse stands on its real spot, modeled on the real tower, from the zoom where the boats float. Farther out only the printed magenta flare shows. A lighthouse that is out of service has its tower and no light | Heather, December 31, 2026: "Would be cool if lighthouses were visible on zoom in with light and fog horn is applicable" | `Lights.swift`, `tools/art/lighthouses.py` |
+| After dark and in fog each lamp keeps its real color and rhythm, in real seconds even when the clock runs fast. While time is stopped, or with Reduce Motion or Low Power Mode on, it shines steadily | A frozen lamp would look broken half the time | `Lamp.brightness` |
+| A light with a red sector is drawn white | Which color is seen depends on where from | `Lamp.color` |
+| Horns sound when the visibility is under one nautical mile. Really a mariner has to call for most of them by radio | Rule 4: the horn is a real aid, and somebody would have called for it. GUESS: the limit | `Horn.fog` |
+| A horn is heard only when its light is on the screen and zoomed in, louder the closer the chart is, and never over a call. Other apps' music plays on. With Voices off there are only the rings | Heather: "Support background audio. Pause it for voices" | `GameModel.soundHorns`, `RadioVoice.blast` |
+| Close in, the chart prints what each light shows, such as "Iso G 6s 55ft HORN" | Heather: "Jargon is a fun game thing to learn" | `ChartMark.short` |
+| Algoma's light is only a printed mark, because the tower went ashore for repairs in June 2026. Take out `isAway` once it is back | What is really there | `ludington-marks.json` |

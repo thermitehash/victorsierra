@@ -286,6 +286,7 @@ struct Plot {
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
+        if SeaLook.symbols(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), 22, 30) } }
         block(at: stationSpot(s), 56, 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
@@ -412,8 +413,9 @@ struct Plot {
         // Far out there is no room for the models, so only the printed marks stay.
         c.drawLayer { l in
             l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            for (i, q) in [(Art.ground.light[night]!, lightSpot(s)), (Art.station[night]!, stationSpot(s))] { l.draw(i, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) }
+            let q = stationSpot(s); l.draw(Art.station[night]!, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80))
         }
+        lighthouses(&c, s)
         airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.

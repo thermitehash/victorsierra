@@ -50,11 +50,12 @@ enum Art {
         let mark: ChartMark, image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double
         /// Towns stand in small capitals beside their harbor, points in italics to the right of their light, and lakes and islands in the middle of themselves.
         @MainActor init?(_ m: ChartMark, on chart: SeaChart) {
-            guard let label = m.label, let zoom = m.zoom else { return nil }
+            guard let label = m.lettering, let zoom = m.showsFrom else { return nil }
             let p = chart.position(latitude: m.latitude, longitude: m.longitude), lines = label.components(separatedBy: "\n"), n = CGFloat(lines.map(\.count).max() ?? 0), left = m.side == "left"
             let font: UIFont?, start: CGPoint
             switch m.kind {
-            case .light: return nil
+            // Beside the tower, on its seaward side. A dwelling reaches farther to the left.
+            case .light: font = UIFont(name: "IM_FELL_English_Italic", size: 12); start = CGPoint(x: left ? -20 : 13, y: -14); size = CGSize(width: 24 + 6.5 * n, height: 34); anchor = CGPoint(x: left ? size.width : 0, y: 26)
             case .town: font = UIFont(name: "IM_FELL_English_SC", size: 15); size = CGSize(width: 14 + 8.2 * n, height: 30); anchor = CGPoint(x: left ? size.width : 0, y: 28); start = CGPoint(x: left ? -10 : 10, y: -10)
             case .point: font = UIFont(name: "IM_FELL_English_Italic", size: 14); start = m.offset.map { CGPoint(x: $0[0], y: $0[1]) } ?? CGPoint(x: 12, y: -4); size = CGSize(width: start.x + 4 + 7 * n, height: 30); anchor = CGPoint(x: 2, y: 20)
             case .area: font = UIFont(name: "IM_FELL_English_Italic", size: 12); size = CGSize(width: 12 * n, height: 34); anchor = CGPoint(x: size.width / 2, y: 14); start = .zero
@@ -85,8 +86,8 @@ enum Art {
 /// One coast's printed chart. `tools/chart/make_chart.py` draws the files. Ludington's have plain names, and every other coast's start with its own.
 struct Ground {
     let chart: Image, water: [(at: CGRect, image: Image)], names: [Art.Name], sheet: CGRect, soundings: [Sounding]
-    /// The model of the coast's own lighthouse, by day and by night.
-    let light: [Bool: Image]
+    /// The coast's lights and where they stand, from north to south, so that a nearer tower covers one behind it.
+    let lights: [(mark: ChartMark, at: Vec)]
 
     static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
     static func name(_ c: Coast.ID) -> String { c.rawValue }
@@ -94,7 +95,7 @@ struct Ground {
     static let sheets: [Coast.ID: DrawnChart.Sheet] = Dictionary(uniqueKeysWithValues: [.ludington, .marquette, .littlecreek].compactMap { c in read(prefix(c) + "sheet").map { (c, $0) } })
     @MainActor init(_ c: Coast.ID) {
         let p = Self.prefix(c), s = Self.sheets[c], squares: Squares? = c == .ludington ? Self.read(p + "water-squares") : nil
-        light = [false: Image(uiImage: Art.load(p + "light-day", "png")), true: Image(uiImage: Art.load(p + "light-night", "png"))]
+        lights = ChartMark.all(c).filter { $0.kind == .light }.map { ($0, Coast.byID(c).chart.position(latitude: $0.latitude, longitude: $0.longitude)) }.sorted { $0.1.y > $1.1.y }
         sheet = CGRect(x: s?.x ?? 0, y: s?.y ?? 0, width: s?.width ?? 1, height: s?.height ?? 1)
         chart = Image(uiImage: Art.load(c == .ludington ? "chart-whole" : p + "chart-0-0-0", "heic"))
         water = squares.map { Self.packed(p + "water-squares", $0.squares) } ?? Self.squares(p + "water-mask", sheet.size)
@@ -210,6 +211,7 @@ struct ChartView: View {
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
+        .onChange(of: hornsInSight, initial: true) { _, new in model.hornsInSight = new }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
@@ -239,6 +241,12 @@ struct ChartView: View {
     private func keepInSight() {
         guard let p = model.followedPosition, !CGRect(origin: .zero, size: size).insetBy(dx: 60, dy: 50).contains(view.point(p, size)) else { return }
         move { $0.center = p; $0.settle(size) }
+    }
+    /// The fog horns near enough on the screen to be heard, and how loud each is: louder the closer the chart is.
+    private var hornsInSight: [String: Double] {
+        guard let w = model.game?.state.weather, w.visibilityNM < Horn.fog, view.zoom > 0.76 else { return [:] }
+        let window = CGRect(origin: .zero, size: size), loud = (SeaLook.smooth(0.5, 4, view.zoom) * 10).rounded() / 10
+        return Dictionary(Art.ground.lights.filter { $0.mark.horn != nil && $0.mark.isAway != true && window.contains(view.point($0.at, size)) }.map { ($0.mark.id, loud) }, uniquingKeysWith: { a, _ in a })
     }
     private var still: Bool { lessMotion || ProcessInfo.processInfo.isLowPowerModeEnabled }
     private func move(slowly: Bool = true, _ change: (inout Viewport) -> Void) {
@@ -334,6 +342,7 @@ struct ChartView: View {
         if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
+        if let h = Art.ground.lights.first(where: { model.hornsInSight[$0.mark.id] != nil }) { s += " Fog horn sounding at \(h.mark.name)." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         return s
     }

@@ -133,7 +133,7 @@ final class GameModel {
         metronome?.setPace(runs && pace.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(pace.rawValue))
-        waterTime += dt; swing(game, dt); pulse += 1
+        waterTime += dt; swing(game, dt); pulse += 1; soundHorns(dt)
         // The rest of the chart and the clock redraw twenty times a second at most, to keep the phone cool.
         if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
         noticeEvents()
@@ -141,6 +141,18 @@ final class GameModel {
         if followed != nil, card == nil { closeShip() }        // back at its dock
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
+    }
+    /// The fog horns in sight on the chart and how loud each is. The chart fills it in.
+    @ObservationIgnored var hornsInSight: [String: Double] = [:]
+    /// The horns that begin a blast now. Where two would sound together, one is heard.
+    private func soundHorns(_ dt: Double) {
+        guard !settings.readsOnly, onAir == nil, !hornsInSight.isEmpty else { return }
+        var due: (length: Double, loudness: Double)?
+        for l in Art.ground.lights {
+            guard let horn = l.mark.horn, let loud = hornsInSight[l.mark.id], horn.begins(after: waterTime - dt, by: waterTime) else { continue }
+            if loud > due?.loudness ?? 0 { due = (horn.length, loud) }
+        }
+        if let due { radio.blast(due.length, loudness: due.loudness) }
     }
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)

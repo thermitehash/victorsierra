@@ -39,7 +39,11 @@ struct Print: View {
                 c.draw(a.text, at: CGPoint(x: left, y: q.y), anchor: .leading); c.draw(b.text, at: CGPoint(x: left + a.width, y: q.y + 3), anchor: .leading)
             }
             for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
-            if view.zoom > 0.15 { for l in Place.lights { light(c, view.point(l, size)) } }
+            // Close in, the towers themselves stand there (`Lights.swift`). A dark one never had a flare.
+            if view.zoom > 0.15 {
+                c.drawLayer { k in k.opacity = SeaLook.symbols(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true { light(k, view.point(l.at, size)) } } }
+                for l in Art.ground.lights where l.mark.isAway == true { light(c, view.point(l.at, size)) }
+            }
             // The compass comes out only while there are directions to read.
             if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)
