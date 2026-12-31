@@ -60,6 +60,13 @@ final class CareerAppTests: XCTestCase {
         for m in [1.2, 1.8, 2.4] { var v = start; v.zoom(by: m, about: fingers, s); let q = v.point(place, s); XCTAssertEqual(q.x, fingers.x, accuracy: 0.01); XCTAssertEqual(q.y, fingers.y, accuracy: 0.01) }
         var v = start; v.zoom(by: 100, about: fingers, s); XCTAssertEqual(v.zoom, WorldView.closest); v.zoom(by: 0.001, about: fingers, s); XCTAssertEqual(v.zoom, 1)
     }
+    /// The page about a place covers neither its marker nor its name.
+    func testThePageLeavesRoomForTheName() {
+        for s in [CGSize(width: 667, height: 375), CGSize(width: 874, height: 402)] { for p in Posting.all {
+            let at = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); var v = WorldView(); v.aside = 310; v.settle(s); v.show(at, s, room: 100)
+            let q = v.point(at, s); XCTAssertLessThanOrEqual(q.x, max(s.width - 310 - 100, 111) + 0.5, p.name)
+        } }
+    }
     func testTheInstructorIsAtTheWorldMapToo() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.posting(.guam)); m.openLessons()
         XCTAssertEqual(m.screen, .lessons); XCTAssertEqual(m.careerPage, .posting(.guam), "the map stays up"); XCTAssertEqual(m.lessonList.map(\.id), Lesson.career.map(\.id))

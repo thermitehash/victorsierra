@@ -30,9 +30,9 @@ struct WorldView: Equatable {
         let k = scale(s), w = full.width / k, h = full.height / k
         return CGRect(x: middle.x - s.width / 2 / k, y: middle.y - s.height / 2 / k, width: w, height: h).insetBy(dx: -w * more, dy: -h * more).intersection(CGRect(origin: .zero, size: Self.art))
     }
-    /// Moves a place out from under the page beside the map, or back in from an edge.
-    mutating func show(_ p: CGPoint, _ s: CGSize) {
-        let q = point(p, s), left = 110.0, right = max(s.width - aside - 40, left + 1), top = 50.0, bottom = s.height - 50, k = scale(s)
+    /// Moves a place out from under the page beside the map, or back in from an edge. `room` is what its name needs on its right.
+    mutating func show(_ p: CGPoint, _ s: CGSize, room: Double = 40) {
+        let q = point(p, s), left = 110.0, right = max(s.width - aside - room, left + 1), top = 50.0, bottom = s.height - 50, k = scale(s)
         middle.x += (q.x - min(max(q.x, left), right)) / k; middle.y += (q.y - min(max(q.y, top), bottom)) / k; settle(s)
     }
     /// Keeps the picture covering the whole window.
@@ -212,7 +212,10 @@ private struct WorldStage: View {
 
     /// The page beside the map never covers the place it is about.
     private func showChosen(slowly: Bool = true) {
-        var v = view; v.aside = aside; v.settle(size); if let p = places.first(where: \.isChosen) { v.show(p.pixel, size) }
+        var v = view; v.aside = aside; v.settle(size); if let p = places.first(where: \.isChosen) {
+            let name = MapName.picture(p.name, p.mark).size.width
+            v.show(p.pixel, size, room: p.spot.isLeft ? 40 : max(40, p.spot.x + name))
+        }
         guard v != view else { return }
         withAnimation(slowly && !lessMotion ? .easeInOut(duration: 0.3) : nil) { view = v }
     }
@@ -303,7 +306,7 @@ private struct MapSymbol: View {
     /// Heather: "Change map symbol when all cases mastered", in gold, and "maybe another ring color for in progress". The blue one fills clockwise.
     /// Blue and gold stay apart for color-blind players too.
     static let gold = Color(red: 0.85, green: 0.635, blue: 0.105), goldEdge = Color(red: 0.43, green: 0.29, blue: 0)
-    static let sky = Color(red: 0.30, green: 0.705, blue: 0.918), skyEdge = Color(red: 0.06, green: 0.30, blue: 0.47), empty = Color(red: 0.875, green: 0.90, blue: 0.918)
+    static let sky = Color(red: 0.13, green: 0.56, blue: 0.87), skyEdge = Color(red: 0.06, green: 0.30, blue: 0.47), empty = Color(red: 0.875, green: 0.90, blue: 0.918)
     var body: some View {
         // A real frame round the anchor. In a frame of no size, SwiftUI draws none of it.
         let side: CGFloat = 24, small = share != nil ? 0.82 : 1, path = mark.path.applying(CGAffineTransform(translationX: side / 2, y: side / 2).scaledBy(x: small, y: small))
@@ -329,11 +332,17 @@ private struct MapSymbol: View {
 private struct MapKey: View {
     let hasSpecial: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            row(MapSymbol(mark: .station, isHere: true), "You are here"); row(MapSymbol(mark: .station), "Station"); row(MapSymbol(mark: .ship), "Ship"); row(MapSymbol(mark: .final), "Final posting")
-            row(MapSymbol(mark: .event), "This week's event"); if hasSpecial { row(MapSymbol(mark: .special), "Special event") }; row(MapSymbol(mark: .station, isPale: true, isLocked: true), "Locked")
-            row(MapSymbol(mark: .station, share: 0.6).scaleEffect(0.72, anchor: .topLeading), "Cases in progress")
-            row(MapSymbol(mark: .station, share: 1).scaleEffect(0.72, anchor: .topLeading), "Every case passed")
+        // Two columns, so that it hides as little of the west coast as it can when the map is close in.
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                row(MapSymbol(mark: .station, isHere: true), "You are here"); row(MapSymbol(mark: .station), "Station"); row(MapSymbol(mark: .ship), "Ship"); row(MapSymbol(mark: .final), "Final posting")
+                row(MapSymbol(mark: .station, isPale: true, isLocked: true), "Locked")
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                row(MapSymbol(mark: .station, share: 0.6).scaleEffect(0.72, anchor: .topLeading), "Cases in progress")
+                row(MapSymbol(mark: .station, share: 1).scaleEffect(0.72, anchor: .topLeading), "Every case passed")
+                row(MapSymbol(mark: .event), "This week's event"); if hasSpecial { row(MapSymbol(mark: .special), "Special event") }
+            }
         }
         .padding(.horizontal, 7).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 4).fill(WorldMark.paper.opacity(0.88)))
         .padding(.leading, 92).padding(.bottom, 22).allowsHitTesting(false).accessibilityHidden(true)
