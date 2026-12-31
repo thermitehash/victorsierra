@@ -257,3 +257,11 @@ Things to tell me:
 - Can you tell the blue ring from the gold one at a glance, zoomed all the way out?
 - Is eight cases about right for the first promotion?
 - Was it clear how to move, and that you can go back once Little Creek is done?
+
+## Charts drawn on the phone
+
+1. Open the app and slide the chart far out over the lake, then zoom in and out. The first time, sharper squares appear one after the other. Is it ever blank, and does it feel slow?
+2. Follow the shore, by day and at night. Can you see where a picture of the coast ends and the drawn water begins?
+3. Open this week's event, then go back to Ludington. Ludington's chart should be there at once.
+4. In SETTINGS, tap "Draw the chart again" and tell me how many seconds it takes on your phone. This row is in test copies only.
+5. Do the place names look the same as before?

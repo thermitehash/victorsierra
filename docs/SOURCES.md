@@ -54,8 +54,8 @@ Every number lives in `Packages/StationCore/Sources/StationCore/Tuning.swift`, m
 | Which pattern to use, a first leg down the drift (north with no drift), a second Victor Sierra turned 30° right | `Lesson.swift`, `Game.swift` | SAR Addendum M16130.2D, pages 3-13 to 3-17, and the [Auxiliary search and rescue guide](https://wow.uscgaux.info/Uploads_wowII/070-11/SARGuide.pdf) | Yes |
 | Lessons: more coverage helps less and less | `Lesson.swift` | [Search theory report](https://apps.dtic.mil/sti/pdfs/ADA397065.pdf) | Yes |
 | Symbols for the rescue boat, the kayak and the search route | Search and rescue vessel, event mark, monitored route | [IMO SN.1/Circ.243/Rev.2](https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/IMO%20Documents%20related%20to/SN.1-Circ.243-Rev.2%20+%20Corr.1.pdf). Our own drawings. The colors are ours | Text only, not its drawings |
-| Places of the lights | Five on the chart | Wikipedia: [Little Sable Point](https://en.wikipedia.org/wiki/Little_Sable_Point_Light), [Manistee](https://en.wikipedia.org/wiki/Manistee_Pierhead_lights), [Manitowoc](https://en.wikipedia.org/wiki/Manitowoc_Breakwater_Light) | Yes |
-| Places of the town names | `make_chart.py` | Placed from memory, for lettering only | Guess |
+| Places of the lights | `<place>-marks.json`, each with its source | Wikipedia: [Little Sable Point](https://en.wikipedia.org/wiki/Little_Sable_Point_Light), [Manistee](https://en.wikipedia.org/wiki/Manistee_Pierhead_lights), [Manitowoc](https://en.wikipedia.org/wiki/Manitowoc_Breakwater_Light) | Yes |
+| Places of the town names | `<place>-marks.json` | Placed from memory, for lettering only | Guess |
 | Station Ludington: name, waters and 29-foot boat | Big Sable Point to Stony Lake | [Station page](https://www.atlanticarea.uscg.mil/Our-Organization/Great-Lakes-District/Units/Sector-Lake-Michigan/Units/Ludington/), [2019 news release](https://content.govdelivery.com/accounts/USDHSCG/bulletins/252ae99) | Yes |
 | The real station has had no crew since 2022 | About page | [Mason County Press, May 11, 2026](https://www.masoncountypress.com/2026/05/11/mason-county-sheriffs-marine-patrol-to-move-operations-to-coast-guard-station/) | Yes |
 | Call signs: place names ashore, the number for a boat | Radio lines | [Radiotelephone Handbook](https://wow.uscgaux.info/Uploads_wowII/114-01-05/CGTTP_6_01_1_Radiotelephone_Handbook.pdf), section 3.n | Yes |
@@ -234,3 +234,8 @@ Each case starts from a real rescue near there. The people, boats and ships in t
 | When a ship comes free, how long a tug takes, how long people last holding on | None | Guesses, marked in `LittleCreek.swift` and `LittleCreekPlay.swift` |
 
 The voices follow the area's people. Virginia Beach, July 2025 estimates: white, not Hispanic 59.1%, Black 20.4%, Hispanic 9.4%, Asian 8.1% (census.gov/quickfacts/virginiabeachcitycountyvirginia). The Filipino community there is one of the region's largest: 17,930 people in 2010 (Old Dominion University's fact sheet).
+
+### Charts drawn on the phone
+
+- The paper's noise: the reference code for `feTurbulence` in the W3C's [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/#feTurbulenceElement).
+- Every light and name on a chart has its source beside it in `Packages/StationCore/Sources/StationCore/Resources/<place>-marks.json`.
