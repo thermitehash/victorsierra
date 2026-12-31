@@ -308,6 +308,8 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The squares for the two farthest zooms stay pictures, also at sea | They are few, and they show underneath while a sharper square is being drawn, so nothing is ever blank | `pack_sea.py` |
 | What is on the screen is drawn first, then the rest from the harbor outward, three at a time, or one in Low Power Mode. It waits while the phone is hot | The player never waits for the whole chart | `ChartBuilder.swift` |
 | Saved squares lie outside the phone's backup, but not in the folder that iOS empties by itself. Anything missing or damaged is drawn again | They can always be made again, but shouldn't vanish in the middle of a case | `ChartShelf.swift` |
+| The window's squares go before the quiet drawing, on threads of their own | A test showed the coast blurry for many seconds while the rest was being drawn | `ChartBuilder.swift` |
+| Every saved square ends in a mark | A picture whose file was cut off still opens, with a part missing, so opening it proves nothing | `ChartShelf.swift` |
 | The stain and grain of the paper are worked out with the same published noise that the tool's browser used | A drawn square has to meet a picture without a seam, and it takes no room in the app | `OldPaper.swift` |
 
 To add a place: draw its tiles with `make_chart.py` into a folder of its own, run `pack_sea.py` on that folder, copy the result into `App/Resources/Art`, and write its marks file.

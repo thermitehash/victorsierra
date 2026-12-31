@@ -189,7 +189,8 @@ if close:
     Q = 86        # lower smooths the paper away
     m = 2 / 6      # 2 pixels all round, so no seam shows
     todo = [(i, j) for i in range(math.ceil(CW / 192)) for j in range(math.ceil(CH / 192))]
-    if os.environ.get('ONLY') == 'edge': todo = [t for t in todo if t[0] == math.ceil(CW / 192) - 1 or t[1] == math.ceil(CH / 192) - 1]      # only the last column and row
+    todo = [t for t in todo if t[0] * 192 < HW and t[1] * 192 < HH]
+    if os.environ.get('ONLY') == 'edge': todo = [t for t in todo if t[0] in (0, math.ceil(HW / 192) - 1) or t[1] in (0, math.ceil(HH / 192) - 1)]      # only those along the edge
     with ThreadPoolExecutor(4) as ex: list(ex.map(lambda t: shoot(f'close-{t[0]}-{t[1]}', sheet(t[0] * 192 - 4, t[1] * 192 - 4, 200, 200, .5), 200, 200, 6, False), todo))
     for i, j in todo: paler(f'close-{i}-{j}', 22).save(f'{out}/chart-3-{i}-{j}.webp', quality=Q, method=6)
     print(len(todo), 'close tiles'); sys.exit()
