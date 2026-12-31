@@ -313,3 +313,19 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | The stain and grain of the paper are worked out with the same published noise that the tool's browser used | A drawn square has to meet a picture without a seam, and it takes no room in the app | `OldPaper.swift` |
 
 To add a place: draw its tiles with `make_chart.py` into a folder of its own, run `pack_sea.py` on that folder, copy the result into `App/Resources/Art`, and write its marks file.
+
+## The station between cases
+
+| Choice | Why | Change it in |
+|---|---|---|
+| A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
+| Each case that was played has its name, its level and whether it is passed. A tap opens the latest review and radio log. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
+| When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
+| The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |
+| Once every case at a station is passed, a tap on any of them starts a new one of that kind. It is practice: it counts toward the level shown there, and no record, rank or leaderboard changes. Past reviews are still in the service record | Heather: "Once all cases passed allow click any to replay", and rule 18 | `GameModel.replay` |
+| Four levels stand in place of the score: Trainee under 40, Crew member from 40, Coxswain from 65 and Surfman from 85. Passing is where a coxswain begins. The review still shows the number | Heather: "Instead of score maybe divide scores into four groups mastery grading wise", and the names and icons are their pick from three sets | `Mastery.swift`, `MasteryMark.swift` |
+| Repeated tries at a case are graded by a decaying average: the newest counts 65%, the result so far 35% | Heather's pick from three methods in use: this, the average of the last three, and the best | `Mastery.newest` |
+| A passed case never shows less than Coxswain, whatever the average is | One good try passes a case for good, so a lower level would contradict it. Heather was told with the choice | `Mastery.init(tries:isPassed:)` |
+| One replay is open at a time, and none while this week's event is open | Ours. They share one saved file, and the event has only one play | `GameModel.canReplay` |
+| Behind it is a photograph of the station's own waters, in the public domain, with no readable boat name | Heather: "Should have local nautical imagery but not named boats. Public access" | `StationPicture` |

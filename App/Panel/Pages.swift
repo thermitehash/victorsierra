@@ -41,6 +41,7 @@ struct ReviewView: View {
                     Text(o.ending(g.state.kind)).font(.radio(15))
                     Accounts(all: r.accounts ?? [], tone: tone)
                     HStack(alignment: .firstTextBaseline) { Text("\(r.score)").font(.radio(30, bold: true)).foregroundStyle(tone.amber); Text("of 100. \(r.summary).").font(.radio(14, bold: true)) }
+                    if model.isPractice { Text("Practice. It counts toward your level for this case, not your rank or the leaderboards.").font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                     if !model.isEvent { Text(NextCase.isPassed(r.score) ? model.boardAsks.map { "Passed. " + $0 } ?? (model.stationIsDone ? "Passed. That was the last case at this station." : r.verdict) : r.verdict).font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("verdict") }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)
@@ -181,7 +182,7 @@ struct AboutView: View {
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model, and NOAA daily sea surface temperature for Lake Superior. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Weather of the weekly events: NOAA Integrated Surface Database.")
+                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model, and NOAA daily sea surface temperature for Lake Superior. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Photographs: B. Halchishak, U.S. Fish and Wildlife Service (Ludington), and N. Littlejohn, DVIDS (Cape Henry). Weather of the weekly events: NOAA Integrated Surface Database.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
                 Text("FLAGS").font(.radio(13, bold: true)).foregroundStyle(tone.amber)

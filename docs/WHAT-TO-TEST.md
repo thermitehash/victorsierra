@@ -269,3 +269,12 @@ Nothing new to look for. The game can now make Morse code and the sound of older
 3. Open this week's event, then go back to Ludington. Ludington's chart should be there at once.
 4. In SETTINGS, tap "Draw the chart again" and tell me how many seconds it takes on your phone. This row is in test copies only.
 5. Do the place names look the same as before?
+
+## Build 18, the station between cases
+
+1. Finish a case. You should land on the station, not the main menu. Is it clear what to do next?
+2. Look at the cases you have played. Each has a level (Trainee, Crew member, Coxswain or Surfman) with an icon. The others should give nothing away. Can you read the icons at that size?
+3. Play a case again that you haven't passed. The newest try counts the most. Does the level that comes out seem fair?
+4. If every case at your station is passed, tap one to replay it. It should move that case's level and nothing on your service record.
+5. How does the photograph look behind the text, by day and at night?
+6. Your earlier cases, rank and letters should all still be there.

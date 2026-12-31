@@ -13,6 +13,8 @@
 | `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
 | Boat, kayak, station, lighthouse and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
+| `App/Resources/Art/station-ludington.jpg`, the pierhead light behind the station screen. Cropped | Bobbie Halchishak, US Fish and Wildlife Service, October 27, 2010, [on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ludington_Lighthouse_on_Lake_Michigan_(16904510463).jpg) | Public domain, US government work | Yes | Yes |
+| `App/Resources/Art/station-littlecreek.jpg`, the Cape Henry lights behind the station screen. Cropped | Petty Officer 2nd Class Nate Littlejohn, November 18, 2016, [on DVIDS](https://www.dvidshub.net/image/3056642) | Public domain, US government work. DVIDS asks that use not imply endorsement | Yes | Yes |
 | App icon, in standard, dark and tinted versions | Made for this game, with its own rescue boat model. `tools/icon`, `tools/art` | Ours | Yes | Yes |
 | Barlow Semi Condensed | Google Fonts | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
 | DINish | `@fontsource-variable/dinish` 6.0.0, two weights cut out and renamed "DINish VS" | SIL Open Font License 1.1, copy in `App/Resources/Fonts` | Yes | Yes |
