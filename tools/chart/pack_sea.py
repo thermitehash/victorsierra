@@ -32,7 +32,11 @@ def curves(M, field, lev, minlen, tol):
     for c in measure.find_contours(np.pad(field.astype(float), 1), lev):
         if len(c) < minlen: continue
         c = measure.approximate_polygon(c, tol)
-        for _ in range(2): p, q = c[:-1], c[1:]; c = np.stack([p * .75 + q * .25, p * .25 + q * .75], 1).reshape(-1, 2); c = np.vstack([c, c[:1]])      # round the corners
+        # Round the corners, but not where the chart ends: the water goes on there, and cutting a corner off would leave a wedge of the wrong color.
+        end = lambda v: (v[:, 0] < 1.6) | (v[:, 1] < 1.6) | (v[:, 0] > field.shape[0] - .6) | (v[:, 1] > field.shape[1] - .6)
+        for _ in range(2):
+            p, q = c[:-1], c[1:]; a, b = end(p)[:, None], end(q)[:, None]
+            c = np.stack([np.where(a, p, p * .75 + q * .25), np.where(b, q, p * .25 + q * .75)], 1).reshape(-1, 2); c = np.vstack([c, c[:1]])
         if len(c) > 3: out.append(np.stack([(c[:, 1] - .5) * M['U'] + M['OX'], (c[:, 0] - .5) * M['U'] + M['OY']], 1))
     return out
 

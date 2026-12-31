@@ -28,12 +28,21 @@ final class ChartInk: Sendable {
         self.sheet = sheet; self.fills = fills; self.lines = lines
         hills = sheet.hills.isEmpty ? nil : Self.gray(url).map(Hills.init); if !sheet.hills.isEmpty, hills == nil { return nil }
     }
-    /// The light on the hills. The file holds how much light is missing. One byte a pixel, because a picture as it comes from the file would be unpacked to four.
+    /// The light on the hills. The file holds how much light is missing. The numbers are taken as they are, because changing them to another kind of gray would
+    /// bend them. One byte a pixel, a strip at a time: the whole picture unpacked to four would take a lot of memory.
     private static func gray(_ u: URL) -> CGImage? {
-        guard let i = picture(u), let c = CGContext(data: nil, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        c.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height))
-        if let d = c.data?.assumingMemoryBound(to: UInt8.self) { for k in 0..<(c.bytesPerRow * i.height) { d[k] = 255 - d[k] } }
-        return c.makeImage()
+        guard let i = picture(u) else { return nil }
+        let w = i.width, h = i.height, isGray = i.colorSpace?.model == .monochrome, own = i.colorSpace ?? CGColorSpaceCreateDeviceRGB(), n = isGray ? 1 : 4, strip = 200
+        guard let c = CGContext(data: nil, width: w, height: strip, bitsPerComponent: 8, bytesPerRow: w * n, space: own, bitmapInfo: isGray ? CGImageAlphaInfo.none.rawValue : CGImageAlphaInfo.noneSkipLast.rawValue), let d = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        var light = Data(count: w * h); c.setBlendMode(.copy)
+        light.withUnsafeMutableBytes { (o: UnsafeMutableRawBufferPointer) in
+            for y in stride(from: 0, to: h, by: strip) {
+                c.draw(i, in: CGRect(x: 0, y: y + strip - h, width: w, height: h))
+                for k in 0..<(w * min(strip, h - y)) { o[y * w + k] = 255 - d[k * n] }
+            }
+        }
+        guard let from = CGDataProvider(data: light as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: from, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -79,9 +88,10 @@ final class ChartInk: Sendable {
             for (du, dv, e) in [(-1, 0, CGRectEdge.minXEdge), (1, 0, .maxXEdge), (0, -1, .minYEdge), (0, 1, .maxYEdge)] where sheet.hills[[u + du, v + dv]] == nil {
                 switch e { case .minXEdge: open = open.union(open.offsetBy(dx: -pad / 2, dy: 0)); case .maxXEdge: open = open.union(open.offsetBy(dx: pad / 2, dy: 0)); case .minYEdge: open = open.union(open.offsetBy(dx: 0, dy: -pad / 2)); case .maxYEdge: open = open.union(open.offsetBy(dx: 0, dy: pad / 2)) }
             }
-            c.saveGState(); c.clip(to: open)
+            // The land keeps 0.22 of its color, and the light adds up to 0.78 of white.
+            c.saveGState(); c.clip(to: open); c.setFillColor(Self.color(0, 0.78)); c.fill(open)
             let spot = own.insetBy(dx: -pad, dy: -pad); c.translateBy(x: spot.minX, y: spot.maxY); c.scaleBy(x: 1, y: -1); let z = CGRect(origin: .zero, size: spot.size)
-            c.setAlpha(0.78); c.draw(i, in: z); c.restoreGState()
+            c.clip(to: z, mask: i); c.setBlendMode(.plusLighter); c.setFillColor(Self.color(0xffffff, 0.78)); c.fill(z); c.restoreGState()
         } }
     }
 

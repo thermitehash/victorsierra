@@ -44,8 +44,7 @@ final class ChartBuilderTests: XCTestCase {
     func testNoSeamShowsBesideTheCoast() throws {
         for c in [Coast.ID.ludington, .marquette, .littlecreek] {
             let sheet = try XCTUnwrap(Ground.sheets[c]), ink = try ink(c), n = ChartSquare.pixels; var seams = 0, worst = (0.0, ""), all = 0.0
-            // Every fifth one is enough to find a fault, and they come from all over the chart.
-            for (k, s) in sheet.order(fromX: 0, y: 0).enumerated() where k % 5 == 0 {
+            for s in sheet.order(fromX: 0, y: 0) {
                 let sides = [(1, 0), (-1, 0), (0, 1), (0, -1)].map { ($0, Tile(coast: c, level: s.level, column: s.column + $0.0, row: s.row + $0.1)) }.filter { !$0.1.isDrawn && $0.1.isThere }
                 guard !sides.isEmpty else { continue }
                 let mine = try XCTUnwrap(ink.draw(s))
