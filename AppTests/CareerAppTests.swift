@@ -119,7 +119,7 @@ final class CareerAppTests: XCTestCase {
             m.tryCase(k, at: .littlecreek); XCTAssertTrue(m.isTrial); XCTAssertEqual(m.game?.state.kind, k); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertNil(m.eventWeek); XCTAssertFalse(m.canTry, "one at a time")
             XCTAssertEqual(SeaChart.now.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertFalse(Sounding.all.isEmpty)
             m.perform(.launch); let said = m.game!.state.messages, again = GameModel(store: s, arguments: []); XCTAssertTrue(again.isTrial); XCTAssertEqual(again.game?.state.messages, said, "it is still there after the app closes")
-            AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .home); XCTAssertEqual(Coast.now.id, .ludington)
+            _ = AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .home); XCTAssertEqual(Coast.now.id, .ludington)
         }
         XCTAssertTrue(m.career.records.isEmpty); XCTAssertTrue(m.service.marks.isEmpty); XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertNil(s.loadEvent())
         for x in 0..<13 { for y in 0..<14 { XCTAssertNotNil(Bundle.main.path(forResource: "littlecreek-chart-3-\(x)-\(y)", ofType: "webp"), "\(x) \(y)") } }
@@ -131,10 +131,10 @@ final class CareerAppTests: XCTestCase {
         for k in CaseKind.allCases.prefix(7) { pass(k, at: .ludington) }
         m.putAwayReview(); m.move(to: bay); XCTAssertEqual(m.service.posting, .ludington, "still an ensign")
         pass(CaseKind.allCases[7], at: .ludington); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertFalse(m.career.isMastered(home)); m.putAwayReview()
-        m.nextCase(); m.move(to: bay); XCTAssertEqual(m.service.posting, .ludington, "the open case comes first"); AutoPlay.run(m.game!); finish(m)
+        m.nextCase(); m.move(to: bay); XCTAssertEqual(m.service.posting, .ludington, "the open case comes first"); _ = AutoPlay.run(m.game!); finish(m)
         m.move(to: bay); XCTAssertEqual(m.service.posting, .chesapeake); XCTAssertFalse(m.mayMove)
         // The calls are Little Creek's now, and they count.
-        m.nextCase(); XCTAssertEqual(m.game?.state.kind, .crossing); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertFalse(m.isTrial); AutoPlay.run(m.game!); finish(m)
+        m.nextCase(); XCTAssertEqual(m.game?.state.kind, .crossing); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertFalse(m.isTrial); _ = AutoPlay.run(m.game!); finish(m)
         XCTAssertEqual(m.career.records.last?.coast, .littlecreek); XCTAssertEqual(m.career.past(at: .littlecreek).count, 1); XCTAssertNotNil(m.career.passed(bay)); XCTAssertGreaterThanOrEqual(m.career.passed(home)!, 8); XCTAssertNil(m.career.passed(.byID(.guam)))
         // The boat taking on water was passed at Ludington, which says nothing about this station.
         for k in CaseKind.littleCreek { XCTAssertLessThan(m.career.passed(bay)!, 10); XCTAssertFalse(m.career.isMastered(bay)); pass(k, at: .littlecreek) }
