@@ -83,11 +83,31 @@ final class CareerAppTests: XCTestCase {
     }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.newCase(); finish(m); XCTAssertEqual(m.screen, .home); XCTAssertEqual(m.service.marks.count, 1); XCTAssertEqual(m.service.casesToBoard, m.service.marks[0].isPassed ? 7 : 8); m.clearEverything()
-        for i in 1...8 { pass(m); XCTAssertEqual(m.service.marks.count, i); XCTAssertEqual(m.afterReview, i < 8 ? .home : .career(.letter(8))) }
+        m.newCase(); finish(m); XCTAssertEqual(m.screen, .career(.station)); XCTAssertEqual(m.service.marks.count, 1); XCTAssertEqual(m.service.casesToBoard, m.service.marks[0].isPassed ? 7 : 8); m.clearEverything()
+        for i in 1...8 { pass(m); XCTAssertEqual(m.service.marks.count, i); XCTAssertEqual(m.afterReview, i < 8 ? .career(.station) : .career(.letter(8))) }
         XCTAssertEqual(m.service.letters.count, 1)
         XCTAssertEqual(GameModel(store: s, arguments: []).career.unread, 8, "an unread letter waits"); m.readLetter(8); XCTAssertNil(GameModel(store: s, arguments: []).career.unread)
         m.clearEverything(); XCTAssertEqual(m.service.rank, .ensign); XCTAssertTrue(m.service.marks.isEmpty)
+    }
+    /// Heather, December 31: "Don't go back to main menu between missions." Every page read between two cases leads back to the station.
+    func testTheStationComesBetweenCases() throws {
+        func back(_ m: GameModel) throws { guard case .career(let p) = m.screen else { return XCTFail("\(m.screen)") }; try XCTUnwrap(m.careerKeys(p).first { $0.id == "back" }).act() }
+        let m = GameModel(store: store(), arguments: []), station = Screen.career(.station)
+        XCTAssertTrue(m.stationCases.allSatisfy { $0.kind == nil }); m.nextCase(); finish(m)
+        XCTAssertEqual(m.screen, station); XCTAssertTrue(m.isAtMenu); XCTAssertNil(m.game)
+        XCTAssertEqual(m.stationCases[0].kind, .kayak); XCTAssertEqual(m.stationCases[0].best, m.career.records[0].score); XCTAssertNil(m.stationCases[1].kind, "still a mystery")
+        // A tile opens the latest play, and its BACK comes back here.
+        m.open(try XCTUnwrap(m.latest(.kayak))); XCTAssertEqual(m.screen, .past); m.closePast(); XCTAssertEqual(m.screen, station); XCTAssertNil(m.latest(.disabled))
+        for p in [CareerPage.map, .service] { m.screen = .career(p); try back(m); XCTAssertEqual(m.screen, station, "\(p)") }
+        // The next case starts from here.
+        m.playCareer(); XCTAssertTrue(m.hasCase); finish(m); XCTAssertEqual(m.screen, station)
+        // From the menu the same pages lead back to the menu.
+        m.screen = .home; for p in [CareerPage.map, .service] { m.screen = .career(p); try back(m); XCTAssertEqual(m.screen, .home, "\(p)") }
+        m.openEvent(); try back(m); XCTAssertEqual(m.screen, .home)
+        // The week's event ends with its flags, and then the station.
+        m.playEvent(m.thisWeek); finish(m); XCTAssertEqual(m.screen, .career(.year(m.thisYear))); try back(m); XCTAssertEqual(m.screen, station)
+        m.screen = .home; m.screen = .career(.service); m.screen = .career(.year(m.thisYear)); try back(m); XCTAssertEqual(m.screen, .career(.service))
+        for c in [Coast.ID.ludington, .littlecreek] { XCTAssertGreaterThan(StationPicture.picture(c).size.width, 1000) }
     }
     func testAnOlderRecordOpensWithItsRank() throws {
         let s = store(); try FileManager.default.createDirectory(at: s.folder, withIntermediateDirectories: true)
@@ -126,7 +146,7 @@ final class CareerAppTests: XCTestCase {
             m.tryCase(k, at: .littlecreek); XCTAssertTrue(m.isTrial); XCTAssertEqual(m.game?.state.kind, k); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertNil(m.eventWeek); XCTAssertFalse(m.canTry, "one at a time")
             XCTAssertEqual(SeaChart.now.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertFalse(Sounding.all.isEmpty)
             m.perform(.launch); let said = m.game!.state.messages, again = GameModel(store: s, arguments: []); XCTAssertTrue(again.isTrial); XCTAssertEqual(again.game?.state.messages, said, "it is still there after the app closes")
-            _ = AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .home); XCTAssertEqual(Coast.now.id, .ludington)
+            _ = AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .career(.station)); XCTAssertEqual(Coast.now.id, .ludington)
         }
         XCTAssertTrue(m.career.records.isEmpty); XCTAssertTrue(m.service.marks.isEmpty); XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertNil(s.loadEvent())
         for x in 0..<13 { for y in 0..<14 { XCTAssertTrue(Tile(coast: .littlecreek, level: 3, column: x, row: y).isThere, "\(x) \(y)") } }

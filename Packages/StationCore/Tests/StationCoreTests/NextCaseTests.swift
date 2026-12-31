@@ -18,6 +18,16 @@ final class NextCaseTests: XCTestCase {
         XCTAssertEqual(NextCase.kind(past: all, sentBack: [.breakwater, .ice]), .breakwater); XCTAssertEqual(NextCase.kind(past: [(.kayak, 80)], sentBack: [.kayak]), .kayak)
         let g = NextCase.game(past: all, sentBack: [.ice], edition: .phone, seed: 5); XCTAssertEqual(g?.state.kind, .ice); XCTAssertNil(NextCase.game(past: all, edition: .phone, seed: 5))
     }
+    /// Heather: "Case scores. Type of case once run. Otherwise mystery."
+    func testTheStationScreenKeepsUnplayedCasesAMystery() {
+        XCTAssertTrue(StationCase.all(past: []).allSatisfy { $0.kind == nil && $0.best == nil && $0.tries == 0 && !$0.isPassed })
+        let all = StationCase.all(past: [(.kayak, 50), (.kayak, 82), (.disabled, 64), (.kayak, 70)], sentBack: [.kayak, .ice])
+        XCTAssertEqual(all.map(\.number), Array(1...CaseKind.allCases.count)); XCTAssertEqual(all.map(\.kind), [.kayak, .disabled] + Array(repeating: nil, count: CaseKind.allCases.count - 2))
+        XCTAssertEqual(all[0].best, 82); XCTAssertEqual(all[0].tries, 3); XCTAssertTrue(all[0].isPassed); XCTAssertTrue(all[0].isSentBack)
+        XCTAssertEqual(all[1].best, 64); XCTAssertFalse(all[1].isPassed); XCTAssertFalse(all[1].isSentBack)
+        XCTAssertFalse(all.contains { $0.kind == nil && $0.isSentBack }, "a board never names a case that wasn't played")
+        XCTAssertEqual(StationCase.all(past: [(.crossing, 90)], at: .littlecreek).count, 10); XCTAssertEqual(StationCase.all(past: [(.crossing, 90)], at: .littlecreek).filter(\.isPassed).count, 1)
+    }
     func testAReplayIsAnotherCase() {
         for k in CaseKind.allCases {
             var past = CaseKind.allCases.prefix { $0 != k }.map { (kind: $0, score: 80) }; past.append((k, 20))

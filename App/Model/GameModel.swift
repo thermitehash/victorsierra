@@ -21,7 +21,11 @@ final class GameModel {
     @ObservationIgnored private var facing: [Int: Double] = [:]
     /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
     @ObservationIgnored private(set) var waterTime = 0.0
-    var screen: Screen = .home
+    var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false } } }
+    /// Where the career pages lead back to: the menu, or the station between cases. Heather: "Don't go back to main menu between missions."
+    var hub = Screen.home
+    /// From the end of a case until the station's screen is up.
+    @ObservationIgnored private(set) var isBetweenCases = false
     /// The speed the player has set. It stays theirs: a call only slows the case down while it lasts.
     var rate: Rate = .paused
     /// The speed the case is running at. Real time while anyone is speaking and while a call can't wait, and the player's own speed otherwise.
@@ -270,7 +274,7 @@ final class GameModel {
     @ObservationIgnored private var pastFrom = Screen.record
     func open(_ r: CaseRecord) { past = (r, store.loadReport(r.id)); pastFrom = screen; screen = .past }
     func closePast() { past = nil; screen = pastFrom }
-    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0; steps = [:]; placed = game?.kayak.time ?? 0 } else { game = nil }; screen = next; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0; steps = [:]; placed = game?.kayak.time ?? 0 } else { game = nil }; hub = .career(.station); isBetweenCases = true; screen = next; beat += 1 }
     /// The daily tries stay, because a cleared career must not buy a second one.
     func clearEverything() {
         radio.stop(); held = []; store.clearAll(keepsEvent: true); let events = career.events; career = Career(); if events != nil { career.events = events; store.save(career) }

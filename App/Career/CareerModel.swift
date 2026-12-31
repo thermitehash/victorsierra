@@ -2,7 +2,7 @@ import Foundation
 import StationCore
 
 /// The pages about the player's career. `MenuStage` shows them, some beside the world map or the player's ship.
-enum CareerPage: Equatable { case map, posting(Posting.ID), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
+enum CareerPage: Equatable { case station, map, posting(Posting.ID), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
 
 /// Which kind of case is being played.
 enum Play: Codable, Equatable {
@@ -68,8 +68,14 @@ extension GameModel {
     /// Where to go once the review is put away. A scored event shows the flag it earned.
     var afterReview: Screen {
         if case .event(let w, let isScored) = play { return .career(isScored ? .year(EventLog.year(ofWeek: w)) : .event) }
-        return career.unread.map { .career(.letter($0)) } ?? .home
+        return career.unread.map { .career(.letter($0)) } ?? .career(.station)
     }
+    /// Where a letter or the year of flags leads once it has been read: on to the station right after a case, and otherwise to the service record.
+    var afterReading: Screen { .career(isBetweenCases ? .station : .service) }
+    /// The cases at the player's station, each a mystery until it has been played.
+    var stationCases: [StationCase] { StationCase.all(past: career.past(at: coast), sentBack: service.sentBack, at: coast) }
+    /// The latest play of a kind at this station, for its review and radio log.
+    func latest(_ k: CaseKind) -> CaseRecord? { career.records.last { ($0.kind ?? .kayak) == k && ($0.coast ?? .ludington) == coast } }
     var thisYear: Int { EventLog.year(ofWeek: thisWeek) }
     /// The year of flags on the screen, if a yearly page is open.
     var yearShown: EventYear? { switch careerPage { case .year(let y), .flags(let y): eventLog.year(y, now: thisWeek); default: nil } }
@@ -152,6 +158,12 @@ extension GameModel {
             }
         case "promoted", "sealed": for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
+        case "station", "stationnew", "stationdone", "stationbay":        // between cases: some played, none, all, and Little Creek
+            let bay = name == "stationbay", kinds = CaseKind.all(at: bay ? .littlecreek : .ludington), n = name == "stationnew" ? 0 : name == "stationdone" ? kinds.count : bay ? 3 : 5
+            if bay { for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }; s.move(to: .byID(.chesapeake), isDone: true) } else { for _ in 0..<n { s.add(year(0.9, planning: 0.8)) } }
+            career.service = s
+            career.records = kinds.prefix(n).enumerated().map { i, k in CaseRecord(seed: UInt64(i), edition: .phone, wasFirst: false, month: 7, day: 3 + i, opened: 50000, minutes: 80, outcome: .foundWell, score: name == "station" && i == n - 1 ? 58 : [94, 81, 88, 72, 90][i % 5], kind: k, coast: bay ? .littlecreek : nil) }
+            screen = .career(.station); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false
         }

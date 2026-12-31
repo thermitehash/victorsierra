@@ -17,6 +17,8 @@ struct MenuStage: View {
         ZStack(alignment: .topLeading) {
             if case .letter(let n)? = page, let l = model.service.letters.first(where: { $0.atCase == n }) {
                 BoardStage(letter: l, size: size, k: k).id(n)
+            } else if page == .station, !isTeaching {
+                StationStage(size: size, k: k)
             } else if let y = model.yearShown {
                 YearView(year: y, size: size)
                 SidePanel().scaled(size, k)
@@ -24,7 +26,7 @@ struct MenuStage: View {
                 let isOpen = page != .map || isTeaching
                 WorldMap(size: size, aside: isOpen ? SidePanel.taken * k : 0)
                 if isOpen { SidePanel().scaled(size, k).transition(.opacity) } else {
-                    HStack(alignment: .top) { MenuBack(title: "MENU") { model.screen = .home }; Spacer(); InstructorKey() }.padding(.horizontal, Self.edge - 8).padding(.top, 14).scaled(size, k)
+                    HStack(alignment: .top) { MenuBack(title: model.hub == .home ? "MENU" : "STATION") { model.screen = model.hub }; Spacer(); InstructorKey() }.padding(.horizontal, Self.edge - 8).padding(.top, 14).scaled(size, k)
                 }
             } else {
                 Sea(isDark: model.screen != .home, isNight: model.isNight(system: scheme == .dark), size: size)
@@ -53,7 +55,7 @@ extension CareerPage {
     /// Pages about a place, which open beside the map.
     var isOnMap: Bool { switch self { case .map, .posting, .event, .special: true; default: false } }
 }
-private extension View {
+extension View {
     /// Lays out at the menu's own height and scales the result to the phone.
     func scaled(_ s: CGSize, _ k: CGFloat) -> some View {
         frame(width: s.width / k, height: MenuStage.height, alignment: .topLeading).scaleEffect(k, anchor: .topLeading).frame(width: s.width, height: s.height, alignment: .topLeading)
@@ -89,7 +91,9 @@ struct MainMenu: View {
         let s = model.service, e = model.event, place = Posting.byID(s.posting).name, eventIsOpen = model.isEvent && model.hasCase
         let open = model.hasCase ? model.game.map { "\($0.headline). It's \(Clock.text($0.clock))." } : nil
         let stationNote = model.careerCaseWaits ? (eventIsOpen ? nil : open) ?? "\(place). Your case is still open." : model.career.records.isEmpty ? "\(place). Your first watch." : model.boardAsks ?? (model.stationIsDone ? "\(place). All passed. More cases are on the way." : "\(place). Your crew is ready.")
-        let station = Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : model.stationIsDone ? "PAST CASES" : "NEW CASE", note: stationNote) { model.playCareer() }
+        // Once there is something to show, the station comes before its next case.
+        let isResting = !model.careerCaseWaits && !model.career.past(at: model.coast).isEmpty
+        let station = isResting ? Entry(id: eventIsOpen ? "menu-station" : "go", title: "YOUR STATION", note: stationNote) { model.screen = .career(.station) } : Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : "NEW CASE", note: stationNote) { model.playCareer() }
         let event = eventIsOpen
             ? Entry(id: "go", title: "CONTINUE", note: open.map { (model.isTrial ? "Trial case. " : "This week's event. ") + $0 } ?? "This week's event") { model.continueCase() }
             : Entry(id: "menu-event", title: "THIS WEEK'S EVENT", note: note(model.status(of: model.thisWeek), e)) { model.openEvent() }

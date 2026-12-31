@@ -34,3 +34,25 @@ public enum NextCase {
         return drawn[passed < 2 ? 0 : passed < 4 ? 1 : 2]
     }
 }
+
+/// One of a station's cases on the screen between them. Heather, December 31: "Have station screen showing progress. Case scores. Type of case once
+/// run. Otherwise mystery." So a kind that was never played is only a number here, and nothing about it can be asked for.
+public struct StationCase: Equatable, Sendable, Identifiable {
+    /// Its place in the station's list, from 1.
+    public let number: Int
+    public var id: Int { number }
+    /// Nil until it has been played.
+    public let kind: CaseKind?
+    /// The best score, and how often it was played.
+    public let best: Int?, tries: Int
+    /// A promotion board asked to see it again.
+    public let isSentBack: Bool
+    public var isPassed: Bool { best.map(NextCase.isPassed) ?? false }
+
+    public static func all(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = [], at coast: Coast.ID = .ludington) -> [StationCase] {
+        CaseKind.all(at: coast).enumerated().map { i, k in
+            let scores = past.filter { $0.kind == k }.map(\.score)
+            return StationCase(number: i + 1, kind: scores.isEmpty ? nil : k, best: scores.max(), tries: scores.count, isSentBack: !scores.isEmpty && sentBack.contains(k))
+        }
+    }
+}

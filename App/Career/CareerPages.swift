@@ -9,7 +9,7 @@ struct CareerPages: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .map, .letter: EmptyView()        // the map by itself, and `BoardStage`
+        case .station, .map, .letter: EmptyView()        // `StationStage`, the map by itself, and `BoardStage`
         case .posting(let id): head("POSTING", nil); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
@@ -169,18 +169,19 @@ extension GameModel {
     func careerKeys(_ p: CareerPage) -> [CareerKey] {
         func back(_ to: Screen) -> CareerKey { CareerKey(id: "back", title: "BACK") { self.screen = to } }
         switch p {
-        case .map: return [back(.home)]
-        case .service: return [back(.home), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
+        case .station: return []        // `StationStage` has its own keys
+        case .map: return [back(hub)]
+        case .service: return [back(hub), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
         case .letter: return [back(.career(.service))]        // `BoardStage` has its own keys
         case .posting(let id):
             let x = Posting.byID(id)
             return [back(.career(.map))] + (service.status(of: x) == .open ? [CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: mayMove && !careerCaseWaits) { self.move(to: x) }] : [])
         case .special: return [back(.career(.map))]
-        case .year(let y): return [back(.career(y == thisYear ? .service : .year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
+        case .year(let y): return [back(y == thisYear ? afterReading : .career(.year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
         case .flags(let y): return [back(.career(.year(y)))]
         case .event:
             let s = status(of: thisWeek)
-            return [back(eventFromMap ? .career(.map) : .home), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
+            return [back(eventFromMap ? .career(.map) : hub), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
                 + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.playEvent(self.thisWeek) }] : [])
         }
     }
