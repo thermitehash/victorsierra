@@ -304,7 +304,8 @@ final class GameModel {
     /// When the last reported place was true. A newer one moves the chart to it.
     @ObservationIgnored private var placed = 0.0
     /// A crew was already watching them, and how many ambulances were on the chart, the last time anything was noticed.
-    @ObservationIgnored private var wasWatched = false, ambulances = 0
+    @ObservationIgnored private var wasWatched = false
+    @ObservationIgnored private var ambulances = 0
     private var ambulancesShown: Int { game?.landVehicles.filter { $0.kind == .ambulance && SeaChart.now.contains($0.road.last ?? $0.position) }.count ?? 0 }
     private func noteChart() { wasWatched = game?.isInSight == true; ambulances = ambulancesShown }
     @ObservationIgnored private var lastLanding: Landing?
