@@ -234,8 +234,8 @@ final class RadioVoice {
             let clips = Self.clips(for: m, load: load)
             // A call with no recording yet holds the radio for as long as it would take to say, and its words come up in silence.
             let isSilent = clips == nil && Script.recordings.first.flatMap { load($0.name) } != nil
-            let alarm = clips == nil ? [] : Self.alarm(for: m), wait = Double(alarm.count) / RadioSound.sampleRate
-            let samples = clips.map { alarm + Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
+            let alarm = clips == nil && !isSilent ? [] : Self.alarm(for: m), wait = Double(alarm.count) / RadioSound.sampleRate
+            let samples = clips.map { alarm + Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? alarm + [Float](repeating: 0, count: m.silentLength) : nil)
             let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times).map { (text: $0.text, start: $0.start + wait) }
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
@@ -325,7 +325,7 @@ final class RadioVoice {
     nonisolated static func alarm(for m: Message) -> [Float] {
         let isBoat = m.speaker == .station && m.line.split(separator: "@").first == "launch", isAir = m.speaker == .sector && m.line.split(separator: "@").first == "heloYes"
         guard isBoat || isAir, let s = Bundle.main.url(forResource: isBoat ? "alarm-boat" : "alarm-air", withExtension: "m4a").flatMap({ samples($0) }) else { return [] }
-        let level: Float = isBoat ? 0.4 : 0.75        // the boat's is the louder recording. By ear against a voice, so a GUESS.
+        let level: Float = isBoat ? 0.4 : 1        // the boat's is the louder recording. By ear against a voice, so a GUESS.
         return s.map { $0 * level } + [Float](repeating: 0, count: Int(0.3 * RadioSound.sampleRate))
     }
     /// Where a recording lies in its speaker's sheet, in samples. Recordings are packed one sheet per speaker, so the app stays small.
