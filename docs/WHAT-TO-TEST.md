@@ -278,3 +278,17 @@ Nothing new to look for. The game can now make Morse code and the sound of older
 4. If every case at your station is passed, tap one to replay it. It should move that case's level and nothing on your service record.
 5. How does the photograph look behind the text, by day and at night?
 6. Your earlier cases, rank and letters should all still be there.
+
+## Build 19, fixes from playing build 18
+
+1. Ice fishermen adrift: stage the ambulances, send the ice team and ask for the helicopter. Two ambulances should drive to the beach on the chart.
+2. Once the ice team is at the beach, the best estimate should be gone and the floe marked "in sight".
+3. While the helicopter is on its way, open ORDERS and have the ice team guide Rescue 6033. It should fly straight to them. Try it once without the order too.
+4. The sick crewman on the tug: ask how he is, then ask for the helicopter. Sector should get the flight surgeon by itself.
+5. In any case, a call with only a thank you left should end by itself, and you should still hear it.
+6. Zoom in on the land east of Ludington for Mason County Airport.
+
+Things to tell me:
+
+- Does any reply still come late? Which one?
+- Does the thank you ever come before you have read the call?

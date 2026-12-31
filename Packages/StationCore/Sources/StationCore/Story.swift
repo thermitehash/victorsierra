@@ -53,6 +53,8 @@ struct Story: Codable, Equatable {
     var release: Release?
     // Ice fishermen
     var breaks = 0.0, off = 0, isTogether = false, inWater: Double?, lost = 0, staged: Double?
+    /// Someone is watching the floe, and when the aircraft was talked in to it. Added in build 19.
+    var inSight: Bool?, guided: Double?
 
     /// The six newest kinds. Added in build 14, so optional.
     var more: More?

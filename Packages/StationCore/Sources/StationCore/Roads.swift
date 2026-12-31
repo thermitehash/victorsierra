@@ -23,6 +23,29 @@ enum Roads {
         way([(36.86543, -76.13127), (36.86598, -76.13145), (36.86581, -76.13218), (36.87417, -76.13446), (36.87928, -76.13310), (36.88226, -76.13308), (36.89138, -76.13888), (36.89298, -76.14029), (36.89419, -76.14205), (36.89449, -76.14180), (36.89696, -76.13882), (36.89897, -76.13763), (36.89990, -76.13288), (36.90097, -76.13074), (36.90217, -76.12960), (36.90388, -76.12887), (36.90717, -76.11193), (36.90810, -76.10034), (36.90773, -76.09404)], on: .littlecreek),
         way([(37.28725, -75.97045), (37.28724, -75.97096), (37.28046, -75.97160), (37.27310, -75.97408), (37.27236, -75.97477), (37.27137, -75.97706), (37.26917, -76.00108), (37.26828, -76.00710), (37.26819, -76.01081), (37.26723, -76.01090), (37.26704, -76.02224)], on: .littlecreek),
     ]
+    /// From the hospital along Lakeshore Drive and the state park road, which follow the beach north of the harbor to its end.
+    private static let shore = way([(43.96738, -86.42990), (43.96868, -86.43006), (43.96908, -86.43054), (43.96918, -86.43118), (43.97054, -86.43110), (43.97047, -86.43935), (43.96992, -86.45944), (43.98894, -86.45938), (43.99025, -86.45971), (43.99100, -86.46015), (43.99238, -86.46156), (43.99308, -86.46278), (43.99362, -86.46427), (43.99383, -86.46734), (43.99296, -86.47252), (43.99288, -86.47417), (43.99326, -86.47607), (43.99428, -86.47787), (43.99554, -86.47884), (43.99963, -86.48031), (44.00180, -86.48173), (44.01039, -86.48918), (44.01641, -86.49596), (44.01978, -86.49922), (44.02408, -86.50259), (44.02622, -86.50398), (44.02859, -86.50495), (44.03210, -86.50576), (44.03217, -86.50674), (44.03257, -86.50740)])
+    /// The whole of it takes about ten minutes.
+    static let shoreMinutes = 9.9
+    /// The way to the place on it nearest to `p`, and how many minutes that takes.
+    static func beach(near p: Vec) -> (road: [Vec], minutes: Double) {
+        let all = length(shore), best = (20...200).min { along(shore, Double($0) / 200).distance(to: p) < along(shore, Double($1) / 200).distance(to: p) }!, share = Double(best) / 200
+        var road = [shore[0]], gone = 0.0
+        for (a, b) in zip(shore, shore.dropFirst()) { gone += a.distance(to: b); if gone >= share * all { break }; road.append(b) }
+        return (road + [along(shore, share)], shoreMinutes * share)
+    }
+    /// To the airfields. Those off the edge of the data that was read are only a place.
+    static func airfield(_ f: Airfield) -> [Vec] {
+        switch (f, Coast.now.id) {
+        case (.mason, .ludington): masonCounty
+        case (.manistee, _): blacker
+        case (.mason, .marquette): sawyer
+        default: [f.position]
+        }
+    }
+    private static let masonCounty = way([(43.96738, -86.42990), (43.96868, -86.43006), (43.96908, -86.43054), (43.96918, -86.43118), (43.97054, -86.43110), (43.97064, -86.41914), (43.97428, -86.41914), (43.97424, -86.39988), (43.96452, -86.39995), (43.96339, -86.40183), (43.96337, -86.40807)])
+    private static let blacker = way([(44.26314, -86.29454), (44.26823, -86.29898), (44.27264, -86.27170), (44.27468, -86.26191), (44.27520, -86.25996), (44.27599, -86.25807), (44.27863, -86.25350), (44.27565, -86.24891), (44.27541, -86.24809), (44.27527, -86.24611)])
+    private static let sawyer = way([(46.53989, -87.40729), (46.53963, -87.40718), (46.53738, -87.41165), (46.53656, -87.41582), (46.53652, -87.41707), (46.53517, -87.41712), (46.53252, -87.41815), (46.53162, -87.41809), (46.52924, -87.41692), (46.52817, -87.41668), (46.52451, -87.41710), (46.52335, -87.41687), (46.51570, -87.41323), (46.51311, -87.41328), (46.51172, -87.41378), (46.51083, -87.41467), (46.51013, -87.41581), (46.50868, -87.42011), (46.50713, -87.42589), (46.50637, -87.42700), (46.50564, -87.42740), (46.50472, -87.42737), (46.50413, -87.42704), (46.50073, -87.42400), (46.49994, -87.42303), (46.49755, -87.41744), (46.49476, -87.41378), (46.49318, -87.41299), (46.48802, -87.41495), (46.47928, -87.41755), (46.47404, -87.42232), (46.46924, -87.42461), (46.46330, -87.42548), (46.45443, -87.42562), (46.45226, -87.42526), (46.44998, -87.42445), (46.42332, -87.41102), (46.41506, -87.40712), (46.41229, -87.40679), (46.39059, -87.40714), (46.37611, -87.40793), (46.35544, -87.40741), (46.35488, -87.40205), (46.35414, -87.40035), (46.35404, -87.39924)], on: .marquette)
     /// The parking places at the launch sites, in the order the cases use.
     static var sites: [Vec] { switch Coast.now.id { case .ludington: ludingtonSites; case .marquette: marquetteSites; case .littlecreek: littlecreekSites } }
     private static let littlecreekSites = way([(36.91130, -76.08298), (36.91697, -76.12492), (36.95420, -76.25136)], on: .littlecreek)
@@ -49,11 +72,25 @@ extension Game {
     public var landVehicles: [LandVehicle] {
         guard !isClosed else { return [] }
         var all: [LandVehicle] = []
-        if let a = ambulance, state.messages.contains(where: { $0.line == "medicYes" || $0.line == "medicThere" }) {
-            // The last stretch before the due time is the drive.
-            let road = Roads.ambulance[a.landing.rawValue], drive = a.landing.driveMinutes * 60
-            all.append(LandVehicle(kind: .ambulance, position: a.isThere ? road.last! : Roads.along(road, 1 - (a.due - state.clock) / drive), road: road, title: a.isThere ? "AMBULANCE WAITING" : "AMBULANCE DUE \(Clock.text(a.due))", second: a.landing.name))
+        /// One on its way, or there. The last stretch before the due time is the drive.
+        func add(_ road: [Vec], _ due: Double, _ minutes: Double, there: Bool? = nil, two: Bool = false, _ place: String) {
+            let isThere = there ?? (state.clock >= due), who = two ? "2 AMBULANCES" : "AMBULANCE"
+            all.append(LandVehicle(kind: .ambulance, position: isThere ? road.last! : Roads.along(road, 1 - (due - state.clock) / (minutes * 60)), road: road, title: isThere ? "\(who) WAITING" : "\(who) DUE \(Clock.text(due))", second: place))
         }
+        func heard(_ lines: String..., since: Double = 0) -> Bool { state.messages.contains { $0.time >= since && lines.contains($0.line) } }
+        let s = state.flight, home = Landing.ludington
+        if let a = ambulance {
+            if heard("medicYes", "medicThere", "staged") { add(Roads.ambulance[a.landing.rawValue], a.due, a.landing.driveMinutes, there: a.isThere, a.landing.name) }
+        } else if state.kind == .ice {
+            // County sends two to the beach, as near as the road goes to where the ice was first reported.
+            if let at = s?.staged, heard("staged"), let p = s?.known.first?.position { let b = Roads.beach(near: p); add(b.road, at + (5.5 + b.minutes) * 60, b.minutes, two: true, "At the beach") }
+        } else if let due = s?.early {
+            if heard("medicYes", "staged") || s!.used.contains("noAmbulance") { add(Roads.ambulance[0], due, home.driveMinutes, home.name) }
+        } else if let q = state.queue.first(where: { $0.tag == "docked" }), heard("medicYes") {
+            // 29500 is at the dock with the first ones found, waiting for it.
+            add(Roads.ambulance[0], q.time - 120, home.driveMinutes, home.name)
+        }
+        if let l = s?.lift, let f = l.goal, let due = l.medic, heard("liftCountyYes", "liftSectorYes", "liftWaits", since: due - (f.ambulanceMinutes + 0.6) * 60) { add(Roads.airfield(f), due, f.driveMinutes, f.name) }
         // Nobody tells the station where the deputy is until County calls back about the car.
         if let site = launchSite, !state.messages.contains(where: { ["family", "safe", "wasHome"].contains($0.line) }) {
             all.append(LandVehicle(kind: .deputy, position: Roads.sites[site], road: [], title: "DEPUTY", second: "Found the car here"))

@@ -20,6 +20,7 @@
 | 16 | Morse code made from any text, and the sound of older radio, both following the squelch knob. No case uses them yet, so nothing looks or plays differently | pull request 16 |
 | 17 | Charts that are partly drawn on the phone: only squares with a shoreline are pictures, and the app is about 32 MB smaller | commit [`99394e7`](https://github.com/thermitehash/victorsierra/tree/99394e7fdf988ecdcd203914fc54dc272872d193) |
 | 18 | A station screen between cases, with a photograph of the place, a level for each case that was played, and practice replays once all are passed | commit [`f650dde`](https://github.com/thermitehash/victorsierra/tree/f650dde0aff70c9f9f30a8d51317f79eb330d933) |
+| 19 | Fixes from playing build 18: ambulances on the chart, answers without a wait, no best estimate once they are in sight, an ice team that guides the helicopter, thank yous that say themselves, a Sector that calls the flight surgeon itself, and Mason County Airport | branch `claude/project-thread-ll0tha` |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 

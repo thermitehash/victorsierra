@@ -264,3 +264,14 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | 65% for the newest try and 35% for the result so far | The usual setting of school mastery software, https://community.canvaslms.com/t5/MasteryConnect-Admin/Proficiency-Calculations-Overview/ta-p/386970 | Yes |
 | Recent tries say more about skill than the whole history | Galyardt and Goldin, 2015, https://arxiv.org/abs/1501.02732 | Yes. It doesn't test the 65% itself |
 | The cutoffs at 40, 65 and 85 | None | Guess, the same as the words in the review |
+
+### Fixes from playing build 18
+
+| What | Source | Confirmed |
+|---|---|---|
+| Roads to the beach and the airports, and the minutes they take by class of road | USGS National Transportation Dataset, Michigan, February 12, 2026, public domain. Found with `tools/chart/roads.py` | The roads, yes. The speeds are guesses |
+| An aircraft on a rescue is "Rescue" and its number, and what "roger", "wilco", "over" and "out" mean | Radiotelephone Handbook, CGTTP 6-01.1B | Yes. "Wilco" includes "roger", so they aren't said together |
+| How the ice team guides an aircraft: "in sight" and "proceeding to that position" | Written for the game in the handbook's form. No published example of a crew on the ice guiding an aircraft was found | No |
+| How far off a floe can be made out from the beach by day, two miles | None | Guess |
+| The watch at Sector consults the duty flight surgeon, who recommends, and then sends help | https://www.news.uscg.mil/Press-Releases/Article/3427378/ | Yes |
+| The flight surgeon only recommends, and tries to answer by telephone within five minutes | Aviation Medicine Manual, 5.D.2.h, https://www.omao.noaa.gov/sites/default/files/documents/Coast%20Guard%20Aviation%20Medicine%20Manual.pdf | Yes |

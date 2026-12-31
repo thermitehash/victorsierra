@@ -6,7 +6,7 @@ import Foundation
 extension Game {
     var isNewer: Bool { state.kind?.isNewer == true }
     var more: Story.More { get { state.story?.more ?? .init() } set { state.story?.more = newValue } }
-    private func shuffled(_ range: ClosedRange<Double>, _ name: String) -> Double { r(name).uniform(range.lowerBound, range.upperBound) * 60 }
+    func shuffled(_ range: ClosedRange<Double>, _ name: String) -> Double { r(name).uniform(range.lowerBound, range.upperBound) * 60 }
     private func active(_ k: Asset.Kind) -> Bool { story.assets.contains { $0.kind == k && $0.phase != .gone } }
 
     // MARK: Opening calls and questions
@@ -60,7 +60,7 @@ extension Game {
         case "tgWind", "tgIn", "tgKeep":
             let tag = r.tag!
             say(r.line); story.used.append(tag); if more.steady == nil { steer(tag == "tgWind" ? "wind" : tag == "tgIn" ? "in" : "keep") }; later(tag + "Roger", in: answerTime())
-        case "prNames": say(r.line); story.used.append("prNames"); later("prNamesDone", in: 45)
+        case "prNames": say(r.line); story.used.append("prNames"); later("prNamesDone", in: answerTime() + 4)
         case "prBringIn":
             say(r.line); more.trap = true
             if [.standingBy, .transit, .searching].contains(state.boat.phase) { goHome() }
@@ -88,7 +88,9 @@ extension Game {
         case "tgHere":
             guard newerInTouch else { return true }
             ask(say("tgHere"), [Reply(label: "Head for Ludington", line: "tgInTell", effect: .story, tag: "tgIn"), Reply(label: "Slow down, wind on the port bow", line: "tgWindTell", effect: .story, tag: "tgWind"), Reply(label: "Hold your course and speed", line: "tgKeepTell", effect: .story, tag: "tgKeep")])
-        case "surgeon": more.advice = more.grave; say(more.grave ? "surgeonYes" : "surgeonNo"); offerRoger("rogerSurgeon", "Acknowledge")
+        case "surgeon":
+            more.advice = more.grave; say(more.grave ? "surgeonYes" : "surgeonNo"); offerRoger("rogerSurgeon", "Acknowledge")
+            if more.grave, story.used.contains("heloAfterSurgeon") { later("helo", in: afterLast() + 6) }
         case "forecast" where state.kind == .tug:
             let c = more.closes ?? t; story.told = t; story.used.append("closes")
             if t < c { say("tgForecast", ["time": Clock.text((c / 900).rounded() * 900)]) } else { say("tgForecastNow") }
@@ -199,8 +201,9 @@ extension Game {
             let m = Int(((q.time - t) / 300).rounded(.up)) * 5; return (false, m <= 5 ? "Asked. Waiting for an answer." : "Asked. They'll call back, in about \(m) minutes.")
         }
         switch o {
+        case .helicopter where state.kind == .tug && more.advice == nil && s.used.contains("surgeon"): return (false, "Sector is asking the flight surgeon first.")
         case .surgeon:
-            if !s.used.contains("tgPatient") || state.queue.contains(where: { $0.tag == "tgPatient" }) { return (false, "Ask how the patient is first. The surgeon will want to know.") }
+            if !patientIsKnown { return (false, "Ask how the patient is first. The surgeon will want to know.") }
             return once("surgeon", "A doctor on call decides if a hoist is worth the risk.")
         case .meet:
             if s.found != nil || more.moored != nil { return (false, "They don't need it any more.") }
@@ -238,7 +241,7 @@ extension Game {
             say("askDeputies"); story.deputiesAt = "pier"; story.deputiesDue = t + shuffled(Tuning.deputyMinutes, "deputies"); later("prDeputiesRoger", in: answerTime())
         case .deputies: request("askDeputies", "hxLight", Tuning.lightMinutes, roger: "hxDeputiesRoger")
         case .lookout: request("askRangers", "lookout", Tuning.rangerMinutes, roger: "rgRoger")
-        case .fireBoat: request("askFireBoat", "fireBoat", 0.4...0.9)
+        case .fireBoat: say("askFireBoat"); story.used.append("fireBoat"); later("fireBoat", in: answerTime() + 3)
         case .replay: request("askReplay", "hxReplay", Tuning.replaySeconds.lowerBound / 60...Tuning.replaySeconds.upperBound / 60, roger: "hxReplayWait")
         case .county: state.log.county = t; request("askRamps", "hxCounty", Tuning.rampMinutes, roger: "hxCountyWait")
         case .retrace: say("askRetrace"); turnBack(); later("obRetraceRoger", in: answerTime())
@@ -255,6 +258,8 @@ extension Game {
         default: break
         }
     }
+    /// The tug has said how the sick man is.
+    var patientIsKnown: Bool { story.used.contains("tgPatient") && !state.queue.contains { $0.tag == "tgPatient" } }
     /// What Sector says when it won't send an aircraft yet.
     var newerHeloNo: String? {
         switch state.kind {

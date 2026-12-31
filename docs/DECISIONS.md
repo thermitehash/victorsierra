@@ -330,3 +330,15 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | A passed case never shows less than Coxswain, whatever the average is | One good try passes a case for good, so a lower level would contradict it. Heather was told with the choice | `Mastery.init(tries:isPassed:)` |
 | One replay is open at a time, and none while this week's event is open | Ours. They share one saved file, and the event has only one play | `GameModel.canReplay` |
 | Behind it is a photograph of the station's own waters, in the public domain, with no readable boat name | Heather: "Should have local nautical imagery but not named boats. Public access" | `StationPicture` |
+
+## Fixes from playing build 18
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Every ambulance County or Sector says is coming is drawn on its road: to the beach for the ice, to the dock for the first ones found, and to the airport for the aircraft. Two drive to the beach, because County sends two | Heather, December 31, 2026: "Ice rescue Ludington ambulances don't show on map" | `Game.landVehicles`, `Roads.swift` |
+| Anyone the station speaks to directly answers as soon as the station has finished, and a breath. Only a call to everyone at once, and answers someone has said they will call back with, take longer. A test asks for everything in every case | Heather: "some replies don't come right away as they should" | `BeachTests`, `answerTime` |
+| The best estimate and the shaded area go away as soon as someone is looking at the people: the crews on the ice, or the aircraft over them. Their mark then says "in sight" and is kept up to date | Heather: "best estimate shouldn't show once they are found" | `Game.isInSight` |
+| The ice team can give the aircraft the place itself, as an order. The aircraft then flies straight there and doesn't search. Without the order, the ice team calls it by itself once it is overhead and still looking | Heather: "ice team can see them so why did helicopter have to search?" and "audio of ice team updating helo maybe an order set?" | `guideHelo` |
+| When a thank you, a roger or a goodbye is all that is left to say, the station says it by itself and the call ends. A call that came through broken can still be asked for again, so there the player chooses | Heather: "Calls that just have a thank you option left should auto select that and end game wide" | `signOff` in `Conversation.swift` |
+| Asked for the aircraft for the sick crewman, Sector gets the flight surgeon on the line itself once the tug has said how he is, and sends the aircraft if the surgeon recommends it. Before that it says what it needs | Heather: "sector won't send helicopter even after learning about his condition" | `heloAnswer` |
+| Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |

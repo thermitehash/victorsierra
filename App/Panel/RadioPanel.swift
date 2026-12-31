@@ -58,7 +58,7 @@ struct RadioPanel: View {
     private struct Key { let title: String; var enabled = true; var flashing = false; let action: () -> Void }
     private var isWorking: Bool { model.hasCase && !model.screen.isMenu && ![.lesson, .lessons].contains(model.screen) }
     private var primary: Key {
-        let waits = isWorking && model.game?.state.prompt != nil
+        let waits = isWorking && model.game?.question != nil
         return Key(title: "REPLY", enabled: waits || isWorking && model.screen == .reply, flashing: waits && model.screen != .reply) { model.pressReply() }
     }
     private var secondary: Key { Key(title: "ORDERS", enabled: isWorking) { model.pressOrders() } }
