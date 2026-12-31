@@ -109,6 +109,18 @@ final class CareerAppTests: XCTestCase {
         m.screen = .home; m.screen = .career(.service); m.screen = .career(.year(m.thisYear)); try back(m); XCTAssertEqual(m.screen, .career(.service))
         for c in [Coast.ID.ludington, .littlecreek] { XCTAssertGreaterThan(StationPicture.picture(c).size.width, 1000) }
     }
+    /// Heather, December 31: "Once all cases passed allow click any to replay." Practice changes nothing on the record.
+    func testEveryCaseCanBeReplayedOnceAllArePassed() {
+        let s = store(), m = GameModel(store: s, arguments: []); m.replay(.ice); XCTAssertNil(m.game, "not before all are passed")
+        for k in CaseKind.allCases { XCTAssertFalse(m.canReplay); m.newCase(k); m.file(.sample([(.planning, 40, 50), (.response, 22, 25), (.asking, 23, 25)]), m.game!); m.putAwayReview() }
+        if let n = m.career.unread { m.readLetter(n) }
+        XCTAssertTrue(m.canReplay); let before = m.career, sent = m.standings
+        m.replay(.ice); XCTAssertTrue(m.isPractice); XCTAssertEqual(m.game?.state.kind, .ice); XCTAssertFalse(m.canReplay, "one at a time"); XCTAssertNil(m.eventWeek)
+        let again = GameModel(store: s, arguments: []); XCTAssertTrue(again.isPractice, "it is still there after the app closes"); XCTAssertTrue(again.hasCase)
+        finish(m); XCTAssertEqual(m.screen, .career(.station)); XCTAssertEqual(m.career, before); XCTAssertEqual(m.standings, sent); XCTAssertNil(s.loadEvent()); XCTAssertTrue(m.canReplay)
+        // This week's one play keeps its place.
+        m.playEvent(m.thisWeek); XCTAssertFalse(m.canReplay); m.replay(.kayak); XCTAssertEqual(m.eventWeek, m.thisWeek)
+    }
     func testAnOlderRecordOpensWithItsRank() throws {
         let s = store(); try FileManager.default.createDirectory(at: s.folder, withIntermediateDirectories: true)
         var c = Career(); c.records = (0..<3).flatMap { _ in CaseRecord.samples }

@@ -28,6 +28,11 @@ public enum NextCase {
         guard let k = kind(past: past, sentBack: sentBack, at: coast) else { return nil }
         var r = SeededRandom(seed: seed); return draw(k, passed: Set(past.filter { isPassed($0.score) }.map(\.kind)).count, at: coast, edition: edition, &r)
     }
+    /// A kind to play again for practice, once everything at the station is passed. Like any case that comes in again, it has another place, time
+    /// and weather. Heather: "Once all cases passed allow click any to replay."
+    public static func replay(_ k: CaseKind, at coast: Coast.ID, edition: Edition, seed: UInt64) -> Game {
+        var r = SeededRandom(seed: seed); return draw(k, passed: CaseKind.all(at: coast).count, at: coast, edition: edition, &r)
+    }
     /// Three are drawn. The first kinds get the gentlest weather of them and the last ones the roughest.
     static func draw(_ k: CaseKind, passed: Int, at coast: Coast.ID = .ludington, edition: Edition, _ r: inout SeededRandom) -> Game {
         let drawn = (0..<3).map { _ in Game(seed: UInt64(r.uniform(1, Double(UInt32.max))), edition: edition, kind: k, coast: coast) }.sorted { roughness($0.state) < roughness($1.state) }

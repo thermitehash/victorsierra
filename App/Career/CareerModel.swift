@@ -11,6 +11,8 @@ enum Play: Codable, Equatable {
     case event(week: Int, isScored: Bool)
     /// A case at a station the tester doesn't command. It is saved like an event's practice, and never goes on the record.
     case trial
+    /// A case at the player's own station, played again after every one there was passed. It is saved like a trial, and never goes on the record.
+    case practice
 }
 /// A weekly case in progress, kept apart from the career's own case so both can wait.
 struct EventSave: Codable { let play: Play, state: GameState }
@@ -31,12 +33,16 @@ extension GameModel {
     func status(of week: Int) -> EventLog.Status { eventLog.status(of: week, now: thisWeek) }
     var isEvent: Bool { play != .career }
     var isTrial: Bool { play == .trial }
+    var isPractice: Bool { play == .practice }
     /// Testers can try Little Creek's cases before their rank opens it, one at a time from the list. That takes the place that an event in progress would need.
     var canTry: Bool { AppInfo.isForTesting && !hasCase && canPractice }
     /// Someone who commands the station plays them for the record.
     func canPick(at c: Coast.ID) -> Bool { c == coast ? AppInfo.isForTesting : canTry }
     func pick(_ kind: CaseKind, at c: Coast.ID) { c == coast ? newCase(kind, at: c) : tryCase(kind, at: c) }
     func tryCase(_ kind: CaseKind, at coast: Coast.ID) { guard canTry else { return }; begin(Game(seed: UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, kind: kind, coast: coast), as: .trial) }
+    /// Heather, December 31: "Once all cases passed allow click any to replay." One at a time, and never in the place of this week's one play.
+    var canReplay: Bool { stationIsDone && !careerCaseWaits && !hasCase && canPractice }
+    func replay(_ k: CaseKind) { guard canReplay else { return }; begin(NextCase.replay(k, at: coast, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max))), as: .practice) }
     /// The week being played, if an event is open.
     var eventWeek: Int? { if case .event(let w, _) = play, game != nil { return w }; return nil }
 
@@ -62,7 +68,7 @@ extension GameModel {
         case .event(let week, let isScored):
             if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
-        case .trial: store.clearEvent()
+        case .trial, .practice: store.clearEvent()
         }
     }
     /// Where to go once the review is put away. A scored event shows the flag it earned.

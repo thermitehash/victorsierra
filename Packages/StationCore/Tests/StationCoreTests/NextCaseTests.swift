@@ -35,6 +35,12 @@ final class NextCaseTests: XCTestCase {
             XCTAssertEqual(a.state.kind ?? .kayak, k); XCTAssertNotEqual(a.state.seed, b.state.seed); XCTAssertNotEqual(a.state.weather, b.state.weather); XCTAssertNotEqual(a.state.opened, b.state.opened); XCTAssertFalse(a.state.isFirst)
         }
     }
+    func testAnyKindCanBeReplayed() {
+        for c in [Coast.ID.ludington, .littlecreek] { for k in CaseKind.all(at: c) {
+            let a = NextCase.replay(k, at: c, edition: .phone, seed: 3), b = NextCase.replay(k, at: c, edition: .phone, seed: 4)
+            XCTAssertEqual(a.state.kind ?? .kayak, k); XCTAssertEqual(a.state.coast ?? .ludington, c); XCTAssertNotEqual(a.state.seed, b.state.seed); XCTAssertFalse(a.state.isFirst)
+        } }
+    }
     /// What an earlier build saved still counts, in any order and with repeats.
     func testAnEarlierRecordKeepsWhatWasPassed() {
         XCTAssertEqual(NextCase.kind(past: (0..<12).map { _ in (.kayak, 90) }), .disabled)

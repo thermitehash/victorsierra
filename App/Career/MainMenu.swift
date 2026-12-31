@@ -95,7 +95,7 @@ struct MainMenu: View {
         let isResting = !model.careerCaseWaits && !model.career.past(at: model.coast).isEmpty
         let station = isResting ? Entry(id: eventIsOpen ? "menu-station" : "go", title: "YOUR STATION", note: stationNote) { model.screen = .career(.station) } : Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : "NEW CASE", note: stationNote) { model.playCareer() }
         let event = eventIsOpen
-            ? Entry(id: "go", title: "CONTINUE", note: open.map { (model.isTrial ? "Trial case. " : "This week's event. ") + $0 } ?? "This week's event") { model.continueCase() }
+            ? Entry(id: "go", title: "CONTINUE", note: open.map { (model.isTrial ? "Trial case. " : model.isPractice ? "Practice. " : "This week's event. ") + $0 } ?? "This week's event") { model.continueCase() }
             : Entry(id: "menu-event", title: "THIS WEEK'S EVENT", note: note(model.status(of: model.thisWeek), e)) { model.openEvent() }
         let unread = model.career.unread
         return (eventIsOpen ? [event, station] : [station, event]) + [
