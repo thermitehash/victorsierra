@@ -21,4 +21,16 @@ final class SavesTests: XCTestCase {
             XCTAssertNotNil(g.review(), name)
         }
     }
+    /// Heather: "Make updates not clear progress." So only an open ice rescue or sick crewman from before build 19 starts again.
+    func testOnlyTheSpoiledCasesStartAgain() throws {
+        let folder = try XCTUnwrap(Bundle.module.url(forResource: "Saves", withExtension: nil)); var again = Set<String>()
+        for f in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "json" }) {
+            let s = try JSONDecoder().decode(GameState.self, from: Data(contentsOf: f)), name = f.lastPathComponent
+            guard let n = Game.startedAgain(s) else { XCTAssertFalse(["ice", "tug"].contains(s.kind?.rawValue ?? ""), name); continue }
+            again.insert(n.kind!.rawValue); XCTAssertTrue([.ice, .tug].contains(s.kind), name)
+            XCTAssertEqual(n.kind, s.kind); XCTAssertEqual(n.seed, s.seed); XCTAssertEqual(n.clock, n.opened, name); XCTAssertNil(Game.startedAgain(n), "only once")
+        }
+        XCTAssertEqual(again, ["ice", "tug"])
+        let g = Game(seed: 5, edition: .radio, kind: .ice); var s = g.state; s.version = 3; s.outcome = .suspended; XCTAssertNil(Game.startedAgain(s), "a finished case stands")
+    }
 }

@@ -287,6 +287,7 @@ Nothing new to look for. The game can now make Morse code and the sound of older
 4. The sick crewman on the tug: ask how he is, then ask for the helicopter. Sector should get the flight surgeon by itself.
 5. In any case, a call with only a thank you left should end by itself, and you should still hear it.
 6. Zoom in on the land east of Ludington for Mason County Airport.
+7. If the ice rescue or the sick crewman was open when you updated, it starts again from its first call. Nothing else should have changed.
 
 Things to tell me:
 

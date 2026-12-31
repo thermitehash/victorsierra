@@ -272,6 +272,20 @@ final class AppTests: XCTestCase {
         XCTAssertNil(GameModel(store: s, arguments: []).game); XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-case-") }.count, 1)
         try put(whole, s, files(s)[0]); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .sinking); XCTAssertEqual(files(s), ["case.json"])
     }
+    func testOnlyTheTwoSpoiledCasesStartAgain() throws {
+        // As build 18 left them: partway, with version 3 in the file. Everything else on the record stays.
+        for k in [CaseKind.ice, .tug, .sinking] {
+            let s = store(), g = Game(seed: 3, edition: .radio, kind: k); g.advance(600); s.save(g.state)
+            var c = Career(); c.records = CaseRecord.samples; s.save(c)
+            let now = try String(contentsOf: file(s, "case.json"), encoding: .utf8); XCTAssertTrue(now.contains("\"version\":4"))
+            XCTAssertEqual(GameModel(store: s, arguments: []).game?.clock, g.clock, "a case from this build plays on")
+            try put(now.replacingOccurrences(of: "\"version\":4", with: "\"version\":3"), s, "case.json")
+            let m = GameModel(store: s, arguments: []), open = try XCTUnwrap(m.game)
+            XCTAssertEqual(open.state.kind, k); XCTAssertEqual(open.state.seed, 3)
+            if k == .sinking { XCTAssertEqual(open.clock, g.clock) } else { XCTAssertEqual(open.clock, open.state.opened); XCTAssertLessThan(open.clock, g.clock) }
+            XCTAssertEqual(m.career.records, CaseRecord.samples)
+        }
+    }
     func testAnEmptyStartLooksAgain() throws {
         let s = store(), m = GameModel(store: s, arguments: []); XCTAssertFalse(m.hasCase)
         try put(#"{"records":[\#(good)]}"#, s, "career.json"); s.save(Game(seed: 3, edition: .phone, kind: .ice).state)       // the phone was unlocked

@@ -125,9 +125,9 @@ struct Store {
     func save(_ s: GameState) { _ = write(s, caseFile) }
     /// The open case. If it can't be read it is set aside, and an older one that now can be read comes back.
     func loadCase() -> GameState? {
-        if let s = read(GameState.self, caseFile) { return s }
+        if let s = read(GameState.self, caseFile) { return Game.startedAgain(s) ?? s }
         if isThere(caseFile) { guard setAside(caseFile, "case") else { return nil }; remove(caseFile) }
-        for f in asides("case") { if let s = read(GameState.self, f) { if write(s, caseFile) { remove(f) }; return s } }
+        for f in asides("case") { if let s = read(GameState.self, f) { if write(s, caseFile) { remove(f) }; return Game.startedAgain(s) ?? s } }
         return nil
     }
     /// A daily case that is open. It is kept apart, so that the career's own case can wait beside it.

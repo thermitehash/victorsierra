@@ -108,7 +108,8 @@ public struct Contact: Codable, Equatable, Sendable {
 /// Everything about a case in progress. This is the save file.
 public struct GameState: Codable, Equatable {
     /// Raised when a save changes shape. Anything added since version 1 must be optional, so older saves still open.
-    var version: Int? = 3
+    /// 4 is build 19.
+    var version: Int? = 4
     public let seed: UInt64, edition: Edition, isFirst: Bool
     public let weather: Weather
     public internal(set) var clock: Double
@@ -219,6 +220,13 @@ public final class Game {
         ask(id, [Reply(label: "Ask them to check the kayak", line: "askKayak", effect: .checkKayak),
                  Reply(label: "Thank them and sign off", line: "thanks", effect: .none)])
         if edition != .kayak { scheduleRadioEvents() }
+    }
+    /// The same case from its first call, if a fault in builds 10 to 18 spoiled it. Nil for any other case, which plays on where it was left.
+    /// Heather, December 31, on the ice rescue and the sick crewman: "Ok reset case with correction". Only a case still open starts again; a
+    /// finished one keeps its result.
+    public static func startedAgain(_ s: GameState) -> GameState? {
+        guard (s.version ?? 1) < 4, let k = s.kind, [.ice, .tug].contains(k), s.coast ?? .ludington == .ludington, s.outcome == nil else { return nil }
+        return Game(seed: s.seed, edition: s.edition, kind: k).state
     }
     public init(state: GameState) {
         Coast.now = .byID(state.coast ?? .ludington)
