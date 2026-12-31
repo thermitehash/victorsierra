@@ -259,7 +259,7 @@ public final class Game {
     /// Length and width of the likely area.
     public var likelySize: (long: Double, wide: Double)? { belief.summary().map { ($0.along * 4, $0.across * 4) } }
     public var probabilityMap: ProbabilityMap? {
-        guard isLooking else { return nil }
+        guard isLooking, !isNamed else { return nil }
         if let c = cachedMap, abs(c.time - state.clock) < 60 { return c.map }
         let m = ProbabilityMap(belief); cachedMap = (state.clock, m); return m
     }

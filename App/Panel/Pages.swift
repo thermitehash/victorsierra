@@ -62,7 +62,7 @@ struct CasesView: View {
                     Row(title: k.title, note: k.about + (model.career.best(k).map { " Best so far: \($0)." } ?? ""), tone: tone, id: "case-\(k.rawValue)") { model.newCase(k) }
                 }
                 Text("STATION LITTLE CREEK, CHESAPEAKE BAY").font(.radio(13, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                Text(model.canPractice ? "Not open yet, so these are for trying out. Mostly text, because its voices are not recorded yet, and nothing goes on your record." : "Finish this week's event first.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text(model.canPractice ? "Not open yet, so these are for trying out. Nothing goes on your record." : "Finish this week's event first.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(CaseKind.littleCreek, id: \.self) { k in
                     Row(title: k.title, note: k.about, tone: tone, id: "bay-\(k.rawValue)", enabled: model.canTry) { model.tryCase(k, at: .littlecreek) }
                 }
