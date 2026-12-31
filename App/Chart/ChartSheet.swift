@@ -117,8 +117,8 @@ final class Tiles {
     }
     private static func read(_ t: Tile) async -> Image? {
         if t.isDrawn { return await ChartBuilder.shared.picture(t).map { Image(decorative: $0.image, scale: 1) } }
-        guard let path = Bundle.main.path(forResource: t.name, ofType: "heic") else { assertionFailure("Missing \(t.name)"); return nil }
-        return await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value.map { Image(uiImage: $0) }
+        guard let u = Bundle.main.url(forResource: t.name, withExtension: "heic") else { assertionFailure("Missing \(t.name)"); return nil }
+        return await ChartBuilder.shared.picture(at: u).map { Image(decorative: $0.image, scale: 1) }
     }
 }
 

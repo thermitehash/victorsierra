@@ -153,6 +153,18 @@ final class ChartBuilderTests: XCTestCase {
         await b.want(station: .littlecreek, playing: .marquette); while (saved("event")["marquette"] ?? 0) < 6 { try await Task.sleep(for: .milliseconds(20)) }
         await b.want(station: .marquette); await b.finish(); XCTAssertEqual(saved("station"), ["marquette": count(.marquette)]); XCTAssertEqual(saved("event"), [:])
     }
+    /// While the whole chart is being drawn, a picture of the coast that the window needs still comes quickly.
+    func testTheCoastDoesNotWaitForTheDrawing() async throws {
+        let b = ChartBuilder(root: root); await b.want(station: .littlecreek); while (saved("station")["littlecreek"] ?? 0) < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        let names = Tile.pictures.filter { $0.hasPrefix("littlecreek-chart-3") || $0.hasPrefix(Ground.prefix(.littlecreek) + "chart-3") }.sorted().prefix(12); XCTAssertEqual(names.count, 12)
+        func time(_ b: ChartBuilder) async throws -> [Double] {
+            var all: [Double] = []
+            for n in names { let u = try XCTUnwrap(Bundle.main.url(forResource: n, withExtension: "heic")), t = ContinuousClock.now, i = await b.picture(at: u); XCTAssertNotNil(i); all.append((ContinuousClock.now - t) / .seconds(1)) }
+            return all.sorted()
+        }
+        let busy = try await time(b); await b.stop(); let calm = try await time(b)
+        print("CHART coast squares: \(String(format: "%.3f", busy[6])) s and at most \(String(format: "%.3f", busy[11])) s while drawing, \(String(format: "%.3f", calm[6])) s otherwise"); XCTAssertLessThan(busy[6], max(1, calm[6] * 5))
+    }
     /// The game asks for the right charts: the event's when it opens, and the new station's after a move.
     func testTheGameAsksForItsCharts() async throws {
         let b = ChartBuilder(root: root); var s = Store(); s.folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
