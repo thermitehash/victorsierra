@@ -161,7 +161,8 @@ struct SettingsView: View {
 /// For testers: draws the chart again and says how long it took on this phone.
 private struct ChartTimer: View {
     let tone: Tone
-    @State private var isDrawing = false, last: ChartBuilder.Report?
+    @State private var isDrawing = false
+    @State private var last: ChartBuilder.Report?
     var body: some View {
         Row(title: "Draw the chart again", note: isDrawing ? "Drawing" : last.map { "\($0.squares) squares took \(String(format: "%.1f", $0.seconds)) seconds" } ?? "For testing. Shows how long this phone takes", tone: tone, id: "redraw", enabled: !isDrawing) {
             isDrawing = true; Task { await ChartBuilder.shared.redraw(); last = await ChartBuilder.shared.reports.last; isDrawing = false }

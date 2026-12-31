@@ -90,7 +90,7 @@ struct Ground {
         light = [false: Image(uiImage: Art.load(p + "light-day", "png")), true: Image(uiImage: Art.load(p + "light-night", "png"))]
         sheet = CGRect(x: s?.x ?? 0, y: s?.y ?? 0, width: s?.width ?? 1, height: s?.height ?? 1)
         chart = Image(uiImage: Art.load(c == .ludington ? "chart-whole" : p + "chart-0-0-0", "heic"))
-        water = squares?.squares.map { Self.packed(p + "water-squares", $0) } ?? Self.squares(p + "water-mask", sheet.size)
+        water = squares.map { Self.packed(p + "water-squares", $0.squares) } ?? Self.squares(p + "water-mask", sheet.size)
         names = ChartMark.all(c).compactMap { Art.Name($0, on: Coast.byID(c).chart) }
         let rows: [[Double]] = Self.read(p + "soundings") ?? []
         soundings = rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
