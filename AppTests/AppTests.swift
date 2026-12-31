@@ -1,6 +1,6 @@
 import AVFoundation
 import XCTest
-import StationCore
+@testable import StationCore
 @testable import VictorSierra
 
 @MainActor
