@@ -18,7 +18,7 @@
 | 14 | Station Little Creek at the mouth of Chesapeake Bay, with real tides and ten trial cases, each from a real rescue and with its own cast of voices, and six more Ludington cases, each from something that happened on Lake Michigan: a sick sailor on a tug, a charter boat on the pier in fog, children blown out on a raft, a boat on fire, a mayday with nobody there, and a crewman overboard from a ship at night. All voiced | branch `claude/project-thread-xf0von` |
 | 15 | Rank opens Station Little Creek, where cases now count, the first promotion board meets after eight passed cases, and rings on the world map show how far along each station is | branch `claude/project-thread-9w8cc9` |
 | 16 | Morse code made from any text, and the sound of older radio, both following the squelch knob. No case uses them yet, so nothing looks or plays differently | pull request 16 |
-| Next | Charts that are partly drawn on the phone: only squares with a shoreline are pictures, and the app is about 32 MB smaller | branch `claude/project-thread-3kt6xo`, pull request 21, not uploaded |
+| 17 | Charts that are partly drawn on the phone: only squares with a shoreline are pictures, and the app is about 32 MB smaller | commit [`99394e7`](https://github.com/thermitehash/victorsierra/tree/99394e7fdf988ecdcd203914fc54dc272872d193) |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
