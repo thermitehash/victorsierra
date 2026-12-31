@@ -58,17 +58,24 @@ enum Art {
             case .town: font = UIFont(name: "IM_FELL_English_SC", size: 15); size = CGSize(width: 14 + 8.2 * n, height: 30); anchor = CGPoint(x: left ? size.width : 0, y: 28); start = CGPoint(x: left ? -10 : 10, y: -10)
             case .point: font = UIFont(name: "IM_FELL_English_Italic", size: 14); start = m.offset.map { CGPoint(x: $0[0], y: $0[1]) } ?? CGPoint(x: 12, y: -4); size = CGSize(width: start.x + 4 + 7 * n, height: 30); anchor = CGPoint(x: 2, y: 20)
             case .area: font = UIFont(name: "IM_FELL_English_Italic", size: 12); size = CGSize(width: 12 * n, height: 34); anchor = CGPoint(x: size.width / 2, y: 14); start = .zero
+            case .airport: font = UIFont(name: "IM_FELL_English_Italic", size: 12); start = m.offset.map { CGPoint(x: $0[0], y: $0[1]) } ?? CGPoint(x: 10, y: 4); size = CGSize(width: start.x + 12 + 6.5 * n, height: 36); anchor = CGPoint(x: 8, y: 14)
             }
             guard let font else { assertionFailure("Missing type for \(m.id)"); return nil }
             mark = m; self.zoom = zoom; at = CGPoint(x: (p.x - chart.corner.x) * Viewport.base, y: (chart.corner.y - p.y) * Viewport.base)
             let format = UIGraphicsImageRendererFormat(), type: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(Ink.print)], middle = m.kind == .area; format.scale = 3; format.opaque = false; format.preferredRange = .standard
             let foot = anchor
-            image = Image(uiImage: UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image = Image(uiImage: UIGraphicsImageRenderer(size: size, format: format).image { c in
+                if m.kind == .airport { Self.runways(c.cgContext, at: foot) }
                 for (i, l) in lines.enumerated() {
                     let w = (l as NSString).size(withAttributes: type).width, x = foot.x + start.x - (middle ? w / 2 : left ? w : 0)
                     (l as NSString).draw(at: CGPoint(x: x, y: foot.y + start.y + CGFloat(i) * 12 - font.ascender), withAttributes: type)
                 }
             })
+        }
+        /// An airfield: a ring with its two runways across it.
+        private static func runways(_ c: CGContext, at p: CGPoint) {
+            c.setStrokeColor(UIColor(Ink.print).cgColor); c.setLineWidth(1); c.strokeEllipse(in: CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10))
+            c.setLineWidth(1.8); for d in [CGPoint(x: 7, y: 1.5), CGPoint(x: -3, y: 6)] { c.move(to: CGPoint(x: p.x - d.x, y: p.y - d.y)); c.addLine(to: CGPoint(x: p.x + d.x, y: p.y + d.y)) }; c.strokePath()
         }
     }
     static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
@@ -318,12 +325,12 @@ struct ChartView: View {
         guard let g = model.game else { return "No case open" }
         let k = Clock.coordinate(g.kayak.position), isKayak = (g.state.kind ?? .kayak) == .kayak, l = g.sceneLabel
         var s = isKayak ? "Kayak found at \(k.0) north, \(k.1) west. " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.now.contains(g.kayak.position) ? ", \(k.0) north, \(k.1) west. " : ". ")
-        if let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) north, \(c.1) west. " }
+        if !g.isReached, let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) north, \(c.1) west. " }
         s += "Boat \(Script.shown("29500")) is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
         if let f = g.finder { s += Script.shown(f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard)).") }
         if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) found \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
-        if let a = g.ambulance { s += a.isThere ? " The ambulance is waiting at \(a.landing.name)." : " An ambulance is due at \(a.landing.name) at \(Clock.text(a.due))." }
+        for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
         if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }

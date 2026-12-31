@@ -38,7 +38,7 @@ final class ConversationTests: XCTestCase {
         for k in CaseKind.allCases { for seed in 0..<6 as Range<UInt64> {
             let g = Game(seed: seed, edition: .phone, kind: k); var last: Prompt?, wait = 0
             for _ in 0..<900 where !g.isClosed {
-                if let p = last, let now = g.state.prompt, now.messageID != p.messageID, g.party(g.state.messages[now.messageID].speaker) != g.party(g.state.messages[p.messageID].speaker), g.clock < p.expires {
+                if let p = last, !g.isClosing(p), let now = g.state.prompt, now.messageID != p.messageID, g.party(g.state.messages[now.messageID].speaker) != g.party(g.state.messages[p.messageID].speaker), g.clock < p.expires {
                     XCTAssertTrue(now.replies.contains { $0.tag == "swimIn" } || g.isAsked(p.messageID) || g.state.handover != nil || g.state.messages.contains { ["skLost", "iceBroke", "lostCall"].contains($0.line) && $0.time >= g.clock - 30 }, "\(k) \(seed): \(g.state.messages[p.messageID].line) lost to \(g.state.messages[now.messageID].line)")
                 }
                 last = g.state.prompt; wait += 1

@@ -39,7 +39,7 @@ extension Script {
         Line("surgeonYes", .sector, "Station Ludington, Sector. The flight surgeon believes it's his heart, and recommends a medevac. Keep him lying still, and give him nothing to eat. Over."),
         Line("surgeonNo", .sector, "Station Ludington, Sector. The flight surgeon says a hoist is a bigger risk than waiting. Bring him in by water, with small sips to drink, and have an ambulance meet him. Over."),
         Line("rogerSurgeon", .station, "Sector, Station Ludington, roger. Out."),
-        Line("heloConfirm@tug", .sector, "Station Ludington, Sector. Not yet. The flight surgeon has to hear about the patient before we send a crew out in this. Over."),
+        Line("heloConfirm@tug", .sector, "Station Ludington, Sector. Not yet. The flight surgeon has to know how he is before we send a crew. Ask the tug how the patient is doing, then call us back. Over."),
         Line("heloWait@tug", .sector, "Station Ludington, Sector. The flight surgeon doesn't recommend a hoist. Bring him in by water, and call us if he gets worse. Over."),
         Line("askForecast@tug", .station, "Sector Lake Michigan, Station Ludington. Request the weather at the airports, for an aircraft landing with a patient. Over."),
         Line("tgForecast", .sector, "Station Ludington, Sector. Low cloud is moving in. Mason County Airport is open now, and should go below minimums at about {time:@}. Manistee County stays open. Over."),

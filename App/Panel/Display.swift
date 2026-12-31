@@ -80,7 +80,7 @@ struct Display: View {
     }
 
     @ViewBuilder private var replies: some View {
-        if let g = model.game, let p = g.state.prompt {
+        if let g = model.game, let p = g.question {
             ScrollView {
                 VStack(spacing: 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }

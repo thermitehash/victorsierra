@@ -108,7 +108,8 @@ public struct Contact: Codable, Equatable, Sendable {
 /// Everything about a case in progress. This is the save file.
 public struct GameState: Codable, Equatable {
     /// Raised when a save changes shape. Anything added since version 1 must be optional, so older saves still open.
-    var version: Int? = 3
+    /// 4 is build 19.
+    var version: Int? = 4
     public let seed: UInt64, edition: Edition, isFirst: Bool
     public let weather: Weather
     public internal(set) var clock: Double
@@ -220,6 +221,13 @@ public final class Game {
                  Reply(label: "Thank them and sign off", line: "thanks", effect: .none)])
         if edition != .kayak { scheduleRadioEvents() }
     }
+    /// The same case from its first call, if a fault in builds 10 to 18 spoiled it. Nil for any other case, which plays on where it was left.
+    /// Heather, December 31, on the ice rescue and the sick crewman: "Ok reset case with correction". Only a case still open starts again; a
+    /// finished one keeps its result.
+    public static func startedAgain(_ s: GameState) -> GameState? {
+        guard (s.version ?? 1) < 4, let k = s.kind, [.ice, .tug].contains(k), s.coast ?? .ludington == .ludington, s.outcome == nil else { return nil }
+        return Game(seed: s.seed, edition: s.edition, kind: k).state
+    }
     public init(state: GameState) {
         Coast.now = .byID(state.coast ?? .ludington)
         self.state = state
@@ -259,7 +267,7 @@ public final class Game {
     /// Length and width of the likely area.
     public var likelySize: (long: Double, wide: Double)? { belief.summary().map { ($0.along * 4, $0.across * 4) } }
     public var probabilityMap: ProbabilityMap? {
-        guard isLooking, !isNamed else { return nil }
+        guard isLooking, !isNamed, !isInSight else { return nil }
         if let c = cachedMap, abs(c.time - state.clock) < 60 { return c.map }
         let m = ProbabilityMap(belief); cachedMap = (state.clock, m); return m
     }
@@ -414,7 +422,7 @@ public final class Game {
         let calls = state.calls, end = state.clock + seconds
         while state.clock < end, !isClosed {
             // Whole ticks keep a case identical however fast it is played.
-            let due = state.queue.map(\.time).filter { $0 > state.clock }.min() ?? end
+            let due = (state.queue.map(\.time) + [closingAt ?? 0]).filter { $0 > state.clock }.min() ?? end
             let next = min(((state.clock / Tuning.tick).rounded(.down) + 1) * Tuning.tick, end, due)
             let whole = next.truncatingRemainder(dividingBy: Tuning.tick) == 0
             state.clock = next
@@ -869,7 +877,7 @@ public final class Game {
         if r.effect != .none { stayWith(p) }
         if r.tag?.hasPrefix("boatTo") == true { boatReply(r); return }
         if r.tag?.hasPrefix("ferry") == true { ferryReply(r); return }
-        if r.tag == "charterAgain" { say(r.line); later("charterAgain", in: 20); return }
+        if r.tag == "charterAgain" { say(r.line); later("charterAgain", in: answerTime() + 3); return }
         if r.effect == .story { storyReply(r); return }
         if r.line != "medicAsk" { say(r.line) }        // that one needs its words filled in
         switch r.effect {
@@ -878,8 +886,8 @@ public final class Game {
         case .countToTen: schedule(.counting, in: 12)
         case .square: state.boat.next = .expandingSquare
         case .tracks: state.boat.next = .parallelTrack
-        case .beach: state.patrol?.nearKayak = false
-        case .kayakArea: state.patrol?.nearKayak = true
+        case .beach: state.patrol?.nearKayak = false; later("patrolRoger", in: answerTime())
+        case .kayakArea: state.patrol?.nearKayak = true; later("patrolRoger", in: answerTime())
         case .askView: schedule(.see, in: 12)
         case .ludington: callAmbulance(to: .ludington)
         case .pentwater: callAmbulance(to: .pentwater)

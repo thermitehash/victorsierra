@@ -3,8 +3,8 @@ import Foundation
 /// Something printed on the chart besides the ground and the depths: a light or a name. Each is kept as data, with its place, what is known about it
 /// and where that comes from, in `<coast>-marks.json`. The app draws them, always at one size. A new coast needs only its own file.
 public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
-    /// `town`, `point` and `area` are names. A name stands beside its place, but an area's is centered on it.
-    public enum Kind: String, Decodable, Sendable { case light, town, point, area }
+    /// `town`, `point` and `area` are names, and an `airport` has a small sign of its own before its name. A name stands beside its place, but an area's is centered on it.
+    public enum Kind: String, Decodable, Sendable { case light, town, point, area, airport }
     public let id: String, kind: Kind
     /// What it is called in full.
     public let name: String

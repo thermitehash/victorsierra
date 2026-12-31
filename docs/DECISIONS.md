@@ -65,6 +65,7 @@ Heather asked for and approved these on December 28, 2026.
 | No chance of success on screen during a case. The game still works it out, and the review shows it | Heather: "Shouldn't have a live probability of finding percentage" and "Can know in background" | `Display.swift`, `Review.swift` |
 | A plan turns by any corner, with the angle by the finger, and catches on the kayak or the datum. With the radio away, its controls sit along the bottom of the chart | Heather, after build 5 | `ChartView.swift`, `Display.swift` |
 | The instructor explains the chart markings and each pattern the first time they appear, with a skip | Heather: "Instructor should explain each on first load" | `Lesson.swift`, `GameModel.swift` |
+| A finished case keeps its result and review, not its radio log. An open case still saves its log, so it can be put down and taken up again. Logs saved by builds 11 to 18 are no longer shown, and their files are left alone until CLEAR ALL | Heather, December 31: "Don't save case radio log." | `CaseReport` in `Store.swift`, `PastView` in `Pages.swift` |
 | The radio log follows new calls only while the player is at its end. After scrolling up it stays put, and a small key says how many calls are new | Heather, playing build 12: "Need to be able to scroll text event when live text is coming in. It keeps knocking me back down." | `Display.swift` |
 | The instructor has their own key beside ORDERS, which turns into REPLY while someone waits, and a key on the chart | Heather: "Asking instructor shouldn't be under orders but it's own top menu" | `RadioPanel.swift`, `ChartKeys.swift` |
 | County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
@@ -319,7 +320,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Choice | Why | Change it in |
 |---|---|---|
 | A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
-| Each case that was played has its name, its level and whether it is passed. A tap opens the latest review and radio log. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| Each case that was played has its name, its level and whether it is passed. A tap opens the latest review. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
 | The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
 | When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
 | The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |
@@ -329,3 +330,16 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | A passed case never shows less than Coxswain, whatever the average is | One good try passes a case for good, so a lower level would contradict it. Heather was told with the choice | `Mastery.init(tries:isPassed:)` |
 | One replay is open at a time, and none while this week's event is open | Ours. They share one saved file, and the event has only one play | `GameModel.canReplay` |
 | Behind it is a photograph of the station's own waters, in the public domain, with no readable boat name | Heather: "Should have local nautical imagery but not named boats. Public access" | `StationPicture` |
+
+## Fixes from playing build 18
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Every ambulance County or Sector says is coming is drawn on its road: to the beach for the ice, to the dock for the first ones found, and to the airport for the aircraft. Two drive to the beach, because County sends two | Heather, December 31, 2026: "Ice rescue Ludington ambulances don't show on map" | `Game.landVehicles`, `Roads.swift` |
+| Anyone the station speaks to directly answers as soon as the station has finished, and a breath. Only a call to everyone at once, and answers someone has said they will call back with, take longer. A test asks for everything in every case | Heather: "some replies don't come right away as they should" | `BeachTests`, `answerTime` |
+| The best estimate and the shaded area go away as soon as someone is looking at the people: the crews on the ice, or the aircraft over them. Their mark then says "in sight" and is kept up to date | Heather: "best estimate shouldn't show once they are found" | `Game.isInSight` |
+| The ice team can give the aircraft the place itself, as an order. The aircraft then flies straight there and doesn't search. Without the order, the ice team calls it by itself once it is overhead and still looking | Heather: "ice team can see them so why did helicopter have to search?" and "audio of ice team updating helo maybe an order set?" | `guideHelo` |
+| When a thank you, a roger or a goodbye is all that is left to say, the station says it by itself and the call ends. A call that came through broken can still be asked for again, so there the player chooses | Heather: "Calls that just have a thank you option left should auto select that and end game wide" | `signOff` in `Conversation.swift` |
+| Asked for the aircraft for the sick crewman, Sector gets the flight surgeon on the line itself once the tug has said how he is, and sends the aircraft if the surgeon recommends it. Before that it says what it needs | Heather: "sector won't send helicopter even after learning about his condition" | `heloAnswer` |
+| An ice rescue or a sick crewman left open in an earlier build starts again from its first call, once, with the same people, place and weather. Every other open case plays on. Finished cases, rank and letters stay, and one that wasn't passed comes in again anyway | Heather: "Ok reset case with correction" | `Game.startedAgain` |
+| Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |

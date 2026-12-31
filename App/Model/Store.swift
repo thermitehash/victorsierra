@@ -28,19 +28,17 @@ extension CaseRecord {
         CaseRecord(seed: 7, edition: .phone, wasFirst: false, month: 7, day: 21, opened: 48000, minutes: 71, outcome: .towedIn, score: 88, kind: .disabled),
     ]
 }
-/// The details of a finished case, for the record.
+/// The details of a finished case, for the record. The radio log is not kept: Heather, December 31, "Don't save case radio log."
+/// Builds 11 to 18 did save it, as `calls`. Those files still open, and that part is passed over.
 struct CaseReport: Codable, Equatable {
-    struct Call: Codable, Equatable { let time: Double, name: String, text: String, isOurs: Bool }
     let items: [Review.Item], story: String?
     /// Where every boat ended up. Optional, because it can be missing from a saved file.
     var accounts: [Review.Account]?
     let windKnots: Double, seasFeet: Double, waterC: Double
-    let calls: [Call]
     init(game g: Game, review: Review) {
         let s = g.state
         items = review.items; accounts = review.accounts; story = g.revealed != nil || [.overdue, .hoax].contains(s.kind) ? g.endStory : nil
         windKnots = s.weather.windKnots(s.opened); seasFeet = s.weather.seasFeet(s.opened); waterC = s.weather.waterC
-        calls = s.messages.map { Call(time: $0.time, name: $0.speaker.name, text: $0.text, isOurs: $0.speaker == .station) }
     }
 }
 struct Career: Codable, Equatable {
@@ -127,9 +125,9 @@ struct Store {
     func save(_ s: GameState) { _ = write(s, caseFile) }
     /// The open case. If it can't be read it is set aside, and an older one that now can be read comes back.
     func loadCase() -> GameState? {
-        if let s = read(GameState.self, caseFile) { return s }
+        if let s = read(GameState.self, caseFile) { return Game.startedAgain(s) ?? s }
         if isThere(caseFile) { guard setAside(caseFile, "case") else { return nil }; remove(caseFile) }
-        for f in asides("case") { if let s = read(GameState.self, f) { if write(s, caseFile) { remove(f) }; return s } }
+        for f in asides("case") { if let s = read(GameState.self, f) { if write(s, caseFile) { remove(f) }; return Game.startedAgain(s) ?? s } }
         return nil
     }
     /// A daily case that is open. It is kept apart, so that the career's own case can wait beside it.
@@ -170,7 +168,7 @@ struct Store {
         }
         return all
     }
-    /// What the review said and the calls of a finished case, each in a file of its own so that the record stays small.
+    /// What the review said of a finished case, each in a file of its own so that the record stays small.
     private func reportFile(_ id: UUID) -> URL { folder.appending(path: "report-\(id.uuidString).json") }
     func save(_ r: CaseReport, for id: UUID) { _ = write(r, reportFile(id)) }
     /// Nothing for a case finished before build 11, or if it can't be read. It is never written over.

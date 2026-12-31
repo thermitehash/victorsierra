@@ -360,12 +360,14 @@ public enum Script {
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
     static let unrecorded: [Line] = []
+    /// Said at Ludington already, and waiting for Little Creek's own voices.
+    static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true
     public static let awaitingVoice: Set<String> = {
         let new = Set(unrecorded.map(\.id)), done = all.filter { !new.contains($0.id) }
         var old = names(of: done, on: marquetteIsRecorded ? [.ludington, .marquette] : [.ludington], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
         if !marquetteIsRecorded { old += names(of: done.filter(wasHeard), on: [.marquette], steps: []).filter { !$0.name.hasPrefix("marquette") && !isNewAtMarquette($0.words) } }
-        if littleCreekIsRecorded { old += names(of: done, on: [.littlecreek], steps: []) }
+        if littleCreekIsRecorded { old += names(of: done.filter { !unrecordedAtLittleCreek.contains($0.id) }, on: [.littlecreek], steps: []) }
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.

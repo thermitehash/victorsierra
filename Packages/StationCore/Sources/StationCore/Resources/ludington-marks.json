@@ -25,6 +25,8 @@
   {"id": "little-sable", "kind": "point", "name": "Little Sable Point", "label": "Little Sable Pt.", "latitude": 43.65167, "longitude": -86.53889, "zoom": 0.3, "offset": [22, -2], "source": "Light List, through its Wikipedia page"},
   {"id": "hamlin-lake", "kind": "area", "name": "Hamlin Lake", "label": "Hamlin\nLake", "latitude": 44.047, "longitude": -86.463, "zoom": 0.55, "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "ludington", "kind": "town", "name": "Ludington", "label": "Ludington", "latitude": 43.9553, "longitude": -86.4526, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "mason-county-airport", "kind": "airport", "name": "Mason County Airport", "label": "Mason County\nAirport", "latitude": 43.9625, "longitude": -86.4079, "zoom": 1, "source": "airnav.com/airport/KLDM"},
+  {"id": "manistee-airport", "kind": "airport", "name": "Manistee County-Blacker Airport", "label": "Manistee\nAirport", "latitude": 44.2725, "longitude": -86.2469, "zoom": 0.7, "source": "airnav.com/airport/KMBL"},
   {"id": "pentwater", "kind": "town", "name": "Pentwater", "label": "Pentwater", "latitude": 43.7817, "longitude": -86.4331, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "manistee", "kind": "town", "name": "Manistee", "label": "Manistee", "latitude": 44.2444, "longitude": -86.3243, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "manitowoc", "kind": "town", "name": "Manitowoc", "label": "Manitowoc", "latitude": 44.0886, "longitude": -87.6576, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},

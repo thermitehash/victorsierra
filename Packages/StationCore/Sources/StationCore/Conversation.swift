@@ -52,15 +52,32 @@ extension Game {
     /// Brings up the next question once the one before it is over.
     func nextCall() {
         if let p = state.prompt, state.clock >= p.expires { if isDecision(p) { noteWait(p) }; let phone = party(p) == "caller"; state.prompt = nil; if phone, phoneInUse { dropCall() } }
+        signOff()
         guard state.prompt == nil, let w = state.waiting, !w.isEmpty else { return }
         // A plain "roger" isn't worth coming back to after a few minutes.
         let live = w.filter { $0.expires > state.clock + 3 * 60 || !$0.replies.allSatisfy { [.none, .sayAgain].contains($0.effect) } }
         let who = engaged; state.waiting = live
         guard let i = live.firstIndex(where: { who == nil || party($0) == who }) else { return }
         var p = state.waiting!.remove(at: i); p.expires = max(p.expires, state.clock + 6 * 60); state.prompt = p
+        signOff()
     }
+
+    // MARK: Signing off
+
+    /// With only a thank you, a roger or a goodbye left to say, there is nothing to choose, so the station says it by itself (Heather:
+    /// "Calls that just have a thank you option left should auto select that and end game wide"). A call that came through broken can
+    /// still be asked for again, so that one is left to the player.
+    func isClosing(_ p: Prompt) -> Bool { p.replies.count == 1 && [.none, .hangUp].contains(p.replies[0].effect) }
+    /// The question on the screen, when there is something to choose.
+    public var question: Prompt? { state.prompt.flatMap { isClosing($0) ? nil : $0 } }
+    /// When the other side has finished speaking, and a breath. Calls are heard one after another, so each waits for the one before it.
+    var closingAt: Double? {
+        guard let p = state.prompt, isClosing(p) else { return nil }
+        return state.messages.suffix(6).reduce(0) { max($0, $1.time) + Double($1.silentLength) / RadioSound.sampleRate } + 1.5
+    }
+    private func signOff() { while let at = closingAt, state.clock >= at { let was = state.prompt; reply(0); if state.prompt == was { return } } }
     /// Who else is calling, for the screen.
-    public var waitingCalls: [String] { (state.waiting ?? []).map { state.messages[$0.messageID].speaker.name } }
+    public var waitingCalls: [String] { (state.waiting ?? []).filter { !isClosing($0) }.map { state.messages[$0.messageID].speaker.name } }
 
     /// Who has said they will call back, and about when, so a long wait never looks like a lost answer (Heather: "Overdue sailboat has a
     /// few delayed responses").

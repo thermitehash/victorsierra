@@ -8,7 +8,7 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 25)
+        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27)
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
@@ -272,6 +272,20 @@ final class AppTests: XCTestCase {
         XCTAssertNil(GameModel(store: s, arguments: []).game); XCTAssertEqual(files(s).filter { $0.hasPrefix("unread-case-") }.count, 1)
         try put(whole, s, files(s)[0]); XCTAssertEqual(GameModel(store: s, arguments: []).game?.state.kind, .sinking); XCTAssertEqual(files(s), ["case.json"])
     }
+    func testOnlyTheTwoSpoiledCasesStartAgain() throws {
+        // As build 18 left them: partway, with version 3 in the file. Everything else on the record stays.
+        for k in [CaseKind.ice, .tug, .sinking] {
+            let s = store(), g = Game(seed: 3, edition: .radio, kind: k); g.advance(600); s.save(g.state)
+            var c = Career(); c.records = CaseRecord.samples; s.save(c)
+            let now = try String(contentsOf: file(s, "case.json"), encoding: .utf8); XCTAssertTrue(now.contains("\"version\":4"))
+            XCTAssertEqual(GameModel(store: s, arguments: []).game?.clock, g.clock, "a case from this build plays on")
+            try put(now.replacingOccurrences(of: "\"version\":4", with: "\"version\":3"), s, "case.json")
+            let m = GameModel(store: s, arguments: []), open = try XCTUnwrap(m.game)
+            XCTAssertEqual(open.state.kind, k); XCTAssertEqual(open.state.seed, 3)
+            if k == .sinking { XCTAssertEqual(open.clock, g.clock) } else { XCTAssertEqual(open.clock, open.state.opened); XCTAssertLessThan(open.clock, g.clock) }
+            XCTAssertEqual(m.career.records, CaseRecord.samples)
+        }
+    }
     func testAnEmptyStartLooksAgain() throws {
         let s = store(), m = GameModel(store: s, arguments: []); XCTAssertFalse(m.hasCase)
         try put(#"{"records":[\#(good)]}"#, s, "career.json"); s.save(Game(seed: 3, edition: .phone, kind: .ice).state)       // the phone was unlocked
@@ -364,9 +378,14 @@ final class AppTests: XCTestCase {
         m.career.records = CaseKind.allCases.map(passed); XCTAssertTrue(m.stationIsDone); m.nextCase(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .record)
     }
     func testAFinishedCaseOpensFromTheRecord() throws {
-        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); let calls = m.game!.state.messages.count; m.suspend(); let items = m.review!.items; m.putAwayReview()
+        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); m.suspend(); let items = m.review!.items; m.putAwayReview()
         let n = GameModel(store: s, arguments: []); n.screen = .record; n.open(n.career.records[0])
-        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items); XCTAssertGreaterThanOrEqual(try XCTUnwrap(n.past?.report).calls.count, calls)
+        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items)
+        // The radio log isn't kept with it. Heather: "Don't save case radio log." A file from builds 11 to 18 has one, and still opens.
+        let id = n.career.records[0].id, file = s.folder.appending(path: "report-\(id.uuidString).json")
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]); XCTAssertNil(saved["calls"])
+        saved["calls"] = [["time": 50000, "name": "Station Ludington", "text": "Over.", "isOurs": true]]; try JSONSerialization.data(withJSONObject: saved).write(to: file)
+        XCTAssertEqual(s.loadReport(id)?.items, items); XCTAssertEqual(n.career.records.count, 1)
         n.closePast(); XCTAssertEqual(n.screen, .record); XCTAssertNil(n.past)
         // One from before build 11 has no details, and still opens.
         n.open(CaseRecord.samples[0]); XCTAssertEqual(n.screen, .past); XCTAssertNil(n.past?.report)

@@ -95,7 +95,7 @@ final class GameModel {
 
     private func openSavedCase() {
         if let e = store.latestEvent() { game = Game(state: e.state); play = e.play } else if let s = store.loadCase() { game = Game(state: s) }
-        if let g = game { let s = g.state; placed = g.kayak.time; read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
+        if let g = game { let s = g.state; placed = g.kayak.time; noteChart(); read = (s.messages.count, s.evidence.count); lastContact = s.contacts?.last; lastLanding = s.handover?.landing }
         spoken = game?.state.messages.count ?? 0
     }
     /// The phone may start the app before it is first unlocked, when no file can be opened. So an empty start looks again.
@@ -222,7 +222,7 @@ final class GameModel {
         lastCall = Date()
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
         // An answer being picked stays on the screen while the question is still the same one.
-        if screen == .orders || screen == .reply && game?.state.prompt?.messageID != answering { screen = base }
+        if screen == .orders || screen == .reply && game?.question?.messageID != answering { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
@@ -253,13 +253,13 @@ final class GameModel {
         start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first, kind: kind, coast: coast))
     }
     private func start(_ g: Game) {
-        radio.stop(); held = []; spoken = 0; game = g; facing = [:]; steps = [:]; placed = g.kayak.time; followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
+        radio.stop(); held = []; spoken = 0; game = g; facing = [:]; steps = [:]; placed = g.kayak.time; noteChart(); followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()
         focus = .kayak; events += 1; read = (g.state.messages.count, g.state.evidence.count); radioAway = false; lastContact = g.contacts.last; lastLanding = g.state.handover?.landing
     }
     func begin(_ g: Game, as p: Play) { play = p; start(g) }
     /// Takes up a saved case, in place of the one that is open.
     func open(_ g: Game, as p: Play) {
-        radio.stop(); held = []; play = p; game = g; spoken = g.state.messages.count; review = nil; draft = nil; followed = nil; facing = [:]; steps = [:]; placed = g.kayak.time
+        radio.stop(); held = []; play = p; game = g; spoken = g.state.messages.count; review = nil; draft = nil; followed = nil; facing = [:]; steps = [:]; placed = g.kayak.time; noteChart()
         read = (g.state.messages.count, g.state.evidence.count); lastContact = g.state.contacts?.last; lastLanding = g.state.handover?.landing; focus = .kayak; events += 1; beat += 1; continueCase()
     }
     /// Calls held back by a lesson are heard now, also when the lesson was left by way of the menu.
@@ -274,7 +274,7 @@ final class GameModel {
     @ObservationIgnored private var pastFrom = Screen.record
     func open(_ r: CaseRecord) { past = (r, store.loadReport(r.id)); pastFrom = screen; screen = .past }
     func closePast() { past = nil; screen = pastFrom }
-    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0; steps = [:]; placed = game?.kayak.time ?? 0 } else { game = nil }; hub = .career(.station); isBetweenCases = true; screen = next; beat += 1 }
+    func putAwayReview() { radio.stop(); held = []; review = nil; let next = afterReview; if isEvent { play = .career; game = store.loadCase().map(Game.init(state:)); spoken = game?.state.messages.count ?? 0; steps = [:]; placed = game?.kayak.time ?? 0; noteChart() } else { game = nil }; hub = .career(.station); isBetweenCases = true; screen = next; beat += 1 }
     /// The daily tries stay, because a cleared career must not buy a second one.
     func clearEverything() {
         radio.stop(); held = []; store.clearAll(keepsEvent: true); let events = career.events; career = Career(); if events != nil { career.events = events; store.save(career) }
@@ -303,6 +303,11 @@ final class GameModel {
     @ObservationIgnored private var lastContact: Contact?
     /// When the last reported place was true. A newer one moves the chart to it.
     @ObservationIgnored private var placed = 0.0
+    /// A crew was already watching them, and how many ambulances were on the chart, the last time anything was noticed.
+    @ObservationIgnored private var wasWatched = false
+    @ObservationIgnored private var ambulances = 0
+    private var ambulancesShown: Int { game?.landVehicles.filter { $0.kind == .ambulance && SeaChart.now.contains($0.road.last ?? $0.position) }.count ?? 0 }
+    private func noteChart() { wasWatched = game?.isInSight == true; ambulances = ambulancesShown }
     @ObservationIgnored private var lastLanding: Landing?
 
     func recenter() { isFollowing = false; recenterTaps += 1 }
@@ -325,7 +330,7 @@ final class GameModel {
         _ = beat
         if let onAir, onAir.id >= 0 { return onAir }
         guard let s = game?.state else { return nil }
-        if let p = s.prompt { return s.messages.first { $0.id == p.messageID } }
+        if let p = game?.question { return s.messages.first { $0.id == p.messageID } }
         return hasVoices || Date().timeIntervalSince(lastCall) > 15 ? nil : s.messages.last
     }
     var card: BoatCard? { _ = beat; return followed.flatMap { game?.card($0) } }
@@ -356,10 +361,18 @@ final class GameModel {
         if s.messages.dropFirst(read.messages).contains(where: { ["heloAirborne", "heloThere"].contains($0.line) }) { f = .search }
         read = (s.messages.count, s.evidence.count)
         // Somebody has given a newer place.
-        if let k = game?.kayak, k.time != placed { placed = k.time; f = .kayak }
+        if let k = game?.kayak, k.time != placed {
+            // While a crew watches them the place is kept up to date by the minute, and the chart moves to them only the first time.
+            let isWatched = game?.isInSight == true; if !(isWatched && wasWatched) { f = .kayak }
+            placed = k.time; wasWatched = isWatched
+        }
         // A sighting, and then the run in to the ambulance, show both ends.
         if let c = game?.contacts.last, c != lastContact { lastContact = c; f = .contact }
         if s.handover?.landing != nil, lastLanding != s.handover?.landing { lastLanding = s.handover?.landing; f = .landing }
+        // The first sight of an ambulance that isn't going to a boat with a patient: to the beach, the dock or an airport on this chart.
+        let sent = ambulancesShown
+        if sent > ambulances, s.handover == nil { f = .landing }
+        ambulances = sent
         if let f { focus = f; events += 1 }
     }
     /// The places to fit on the screen, and the least distance to show across it.
@@ -374,7 +387,7 @@ final class GameModel {
             return (near ? [kayak] : [kayak, Place.harborEntrance], near ? 700 : 6000)
         case .boat: return ([boat.position] + (boat.phase == .searching ? g.planPath : []), 6000)
         case .contact: return ([g.contacts.last?.position, boat.isOut ? boat.position : nil].compactMap { $0 } + (g.contacts.isEmpty ? [kayak] : []), 700)        // as near as the crew's report allows
-        case .landing: return ([g.state.handover?.landing?.position, g.rescuer].compactMap { $0 } + (g.state.handover == nil ? [kayak] : []), 4000)
+        case .landing: return ([g.state.handover?.landing?.position, g.rescuer].compactMap { $0 } + (g.state.handover == nil ? g.landVehicles.filter { $0.kind == .ambulance }.flatMap { [$0.position] + $0.road.suffix(1) } : []) + (g.state.handover == nil ? [kayak] : []), 4000)
         case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, near ? 700 : 6000)
         case .phone:
             guard let a = g.phoneAreas.last else { return places(.search) }
@@ -408,7 +421,7 @@ final class GameModel {
     var missedCall: String? {
         _ = beat
         guard radioIsAway, let s = game?.state else { return nil }
-        if let p = s.prompt, let m = s.messages.first(where: { $0.id == p.messageID }) { return m.speaker.name }
+        if let p = game?.question, let m = s.messages.first(where: { $0.id == p.messageID }) { return m.speaker.name }
         return s.messages.dropFirst(heardBefore).last { $0.speaker != .station && !$0.speaker.isSilent }?.speaker.name
     }
 
@@ -446,7 +459,7 @@ final class GameModel {
     func pressReply() { if screen == .reply { screen = base } else { showQuestion() } }
     /// The call whose answers are on the screen.
     @ObservationIgnored private var answering: Int?
-    private func showQuestion() { answering = game?.state.prompt?.messageID; screen = .reply }
+    private func showQuestion() { answering = game?.question?.messageID; screen = .reply }
     /// ORDERS opens the list, and a second press goes back.
     func pressOrders() { if screen == .orders { screen = base } else { draft = nil; screen = .orders } }
 
@@ -459,9 +472,9 @@ final class GameModel {
         case .suspend: screen = .confirmSuspend
         case .medic, .recall:
             // Either may ask where to go first. If so, the places to choose from come up at once.
-            let before = game.state.prompt
+            let before = game.question
             game.perform(o); wake(); noticeEvents(); beat += 1; save()
-            if let p = game.state.prompt, p != before { showQuestion() } else { screen = base }
+            if let p = game.question, p != before { showQuestion() } else { screen = base }
         default: game.perform(o); wake(); noticeEvents(); screen = base; beat += 1; save()
         }
     }

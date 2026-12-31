@@ -24,9 +24,9 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
     /// SOURCE: Norfolk International Airport, 36.8946 north, 76.2012 west (airnav.com/airport/KORF). Real crews often fly patients straight to a hospital in
     /// Norfolk. The airport is used here so that an ambulance still has to be asked for. GUESS.
     private static let norfolk = SeaChart.littlecreek.position(latitude: 36.8946, longitude: -76.2012)
-    /// Five minutes to set off, as at the docks, and the drive. The airport is three quarters of a mile from the hospital. GUESSES.
-    /// Marquette's hospital is about 20 miles from Sawyer. GUESS.
-    var ambulanceMinutes: Double { self == .mason && Coast.now.id == .marquette ? 27 : [8, 11, 12][rawValue] }
+    /// Five minutes to set off, as at the docks (GUESS), and the drive by the roads in `Roads`. Traverse City's and Norfolk's drives are GUESSES.
+    var ambulanceMinutes: Double { 5 + driveMinutes }
+    var driveMinutes: Double { self == .mason ? [.ludington: 6, .marquette: 19, .littlecreek: 3][Coast.now.id]! : self == .traverse ? 6 : 4 }
 }
 
 extension Story {
@@ -161,8 +161,8 @@ extension Game {
         let a = story.assets.last { $0.kind == .helicopter }, f = l.goal ?? .mason, eta = Self.eta(a.map { flying(to: f, from: $0) } ?? 300)
         switch tag {
         case "liftRoger": say(tag, ["airfield": f.spoken])
-        case "liftCounty", "liftCounty2": say("liftCounty", ["which": Script.list("which")[tag == "liftCounty" ? 0 : 1], "eta": eta, "airfield": f.spoken]); later("liftCountyYes", in: 12)
-        case "liftSector": say(tag, ["eta": eta]); later("liftSectorYes", in: 12)
+        case "liftCounty", "liftCounty2": say("liftCounty", ["which": Script.list("which")[tag == "liftCounty" ? 0 : 1], "eta": eta, "airfield": f.spoken]); later("liftCountyYes", in: answerTime() + 2)
+        case "liftSector": say(tag, ["eta": eta]); later("liftSectorYes", in: answerTime() + 2)
         default: say(tag)
         }
     }
