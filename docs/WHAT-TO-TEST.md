@@ -257,3 +257,7 @@ Things to tell me:
 - Can you tell the blue ring from the gold one at a glance, zoomed all the way out?
 - Is eight cases about right for the first promotion?
 - Was it clear how to move, and that you can go back once Little Creek is done?
+
+## Build 16, Morse and older radio
+
+Nothing new to look for. The game can now make Morse code and the sound of older radio, but no case uses them yet. A case that was open in build 15 should open where you left it.

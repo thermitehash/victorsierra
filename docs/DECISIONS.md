@@ -286,3 +286,12 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | Tired sailors told to sail on end up in the channel again | A poor decision should have a cause and an effect, not a penalty out of nowhere | `LittleCreekPlay.swift` |
 | Local voices match the area's people, and no group is kept to one kind of role. The cruise ship is Norwegian and the coal ship Filipino | Rule 23 | `cast-littlecreek.json` in the recordings repository |
 | The station and the helicopter keep their voices | The station is the player, and it is the same aircraft | `CoastWords.swift` |
+
+## Morse and older radio, for events set in the past
+
+- Heather: "Be able to programmatically generate Morse code. For distress calls." `Morse.swift` turns any text into Morse in the app, so a new message needs no recording. `OldRadio.swift` makes the sound, for Morse and for voices on AM.
+- Nothing in the game uses either yet. An event chooses them.
+- On the Great Lakes, Morse fits events from about 1910 to 1939. After that ships used voice. For November 1975 use the game's present FM sound on channel 16, or AM on 2182 kHz.
+- To hear any text: `simcase morse "<SOS> DE WXYZ" out.wav tone 750 15 0.8`. Letters inside < > run together as one sign.
+- Heather: "Morse sounds great. Should change with squelch setting." `OldRadio` takes the squelch knob's setting and uses the same strengths as the voice radio. Open, the static never stops and weak calls get through. Closed, the static goes quiet between words. Tight, weak calls are cut off. The words stay in the log either way.
+- Whether radios of 1910 to the 1950s had a squelch is not confirmed, so this is a simplification.

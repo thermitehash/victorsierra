@@ -234,3 +234,18 @@ Each case starts from a real rescue near there. The people, boats and ships in t
 | When a ship comes free, how long a tug takes, how long people last holding on | None | Guesses, marked in `LittleCreek.swift` and `LittleCreekPlay.swift` |
 
 The voices follow the area's people. Virginia Beach, July 2025 estimates: white, not Hispanic 59.1%, Black 20.4%, Hispanic 9.4%, Asian 8.1% (census.gov/quickfacts/virginiabeachcitycountyvirginia). The Filipino community there is one of the region's largest: 17,930 people in 2010 (Old Dominion University's fact sheet).
+
+## Morse and older radio
+
+| What | Source |
+|---|---|
+| Morse characters, and the lengths of dots, dashes and gaps | ITU-R M.1677, https://www.johndcook.com/ITU_Morse_Code.pdf |
+| Alarm of twelve four-second dashes, one second apart | 47 CFR 80.317, https://www.law.cornell.edu/cfr/text/47/80.317. The year it came into use is not confirmed |
+| Distress calls sent at 8 to 16 words a minute, with two dashes of 10 to 15 seconds for bearings | 47 CFR 80.319 (1997), https://kiwi.hallikainen.org/org/FCC/FccRules/1997/80/319 |
+| Answer to a distress message, in Morse and by voice | 47 CFR 80.322, https://codes.findlaw.com/cfr/title-47-telecommunication/cfr-sect-47-80-322/. The present rule. The wording used in earlier years is not confirmed |
+| CQD from 1904, SOS under the rules in force from July 1908, both heard for some years after | https://earlyradiohistory.us/1913dist.htm |
+| Spark sets sounded like a buzz to a musical note, at about 50 to 1,000 sparks a second | https://en.wikipedia.org/wiki/Spark_transmitter and https://www.hammondmuseumofradio.org/spark.html |
+| Morse on the lakes from about 1910, voice taking over from about 1939, distress on 410 kHz and then 500 kHz from 1940 | https://imradioha.org/CW.htm and https://imradioha.org/Great_Lakes.htm |
+| Lake ships carried voice sets so that mates could work them, and called Mayday on channels 51 (2182 kHz) and 16 | Proceedings, July 1968, https://www.dco.uscg.mil/Portals/9/DCO%20Documents/Proceedings%20Magazine/Archive/1968/Vol25_No7_Jul1968.pdf |
+| Repeating the signal and the call signs three times at the start of a Morse distress call | Not found in a source yet. Guess, from the voice form in 47 CFR 80.314 and the answer in 80.322 |
+| How uneven the operator's hand is, the headphone's ring, and how loud fading and static are | Guess |

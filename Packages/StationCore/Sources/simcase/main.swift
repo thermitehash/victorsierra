@@ -4,6 +4,7 @@ import StationCore
 // Plays many cases by following the station's own advice, to check balance.
 // Usage: simcase [cases] [kayak|radio|phone] [seed to print], or simcase [cases] kind:sinking@littlecreek [seed]
 if CommandLine.arguments.contains("recordings") { printRecordings(); exit(0) }
+if CommandLine.arguments.count > 3, ["morse", "am"].contains(CommandLine.arguments[1]) { try makeOldRadio(CommandLine.arguments); exit(0) }
 if let i = CommandLine.arguments.firstIndex(of: "script") { printScript(Coast.ID(rawValue: CommandLine.arguments[i + 1])!, folder: CommandLine.arguments[i + 2]); exit(0) }      // simcase script littlecreek folder
 if CommandLine.arguments.contains("making") {     // how long each new case takes to make: simcase 20 kind:truck@littlecreek making
     let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"); var all: [Double] = []
