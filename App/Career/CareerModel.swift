@@ -143,7 +143,7 @@ extension GameModel {
         }
         var s = ServiceRecord()
         switch name {
-        case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
+        case "map", "mapdone", "postingopen", "postinghere", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter":
             for k in CaseKind.allCases.prefix(ServiceRecord.firstBoard) {
@@ -156,6 +156,7 @@ extension GameModel {
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
+        if name == "mapdone" { career.records = CaseKind.allCases.map { k in var r = CaseRecord.samples[0]; r.id = UUID(); r.kind = k; return r } }
         if name == "mapnight" || name == "yearnight" { settings.chart = .night }
         if name == "sealed" { career.unread = ServiceRecord.firstBoard }
         if name.hasPrefix("event") { var e = EventLog(); for (w, n) in [(thisWeek - 1, 78), (thisWeek, 91)] where w < thisWeek || name == "eventdone" { _ = e.start(w, now: w); e.finish(w, score: n, now: w) }; career.events = e }
@@ -166,7 +167,7 @@ extension GameModel {
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
+        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name == "postingopen" ? .posting(.chesapeake) : name == "postinghere" ? .posting(.ludington) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }
