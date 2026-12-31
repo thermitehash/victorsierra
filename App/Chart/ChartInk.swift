@@ -28,7 +28,7 @@ final class ChartInk: Sendable {
         self.sheet = sheet; self.fills = fills; self.lines = lines
         hills = sheet.hills.isEmpty ? nil : Self.gray(url).map(Hills.init); if !sheet.hills.isEmpty, hills == nil { return nil }
     }
-    /// The light on the hills. The file holds how much light is missing. The numbers are taken as they are, because changing them to another kind of gray would
+    /// The light on the hills. The file holds how much light is missing. The numbers are taken as they are, so no change of color space can
     /// bend them. One byte a pixel, a strip at a time: the whole picture unpacked to four would take a lot of memory.
     private static func gray(_ u: URL) -> CGImage? {
         guard let i = picture(u) else { return nil }

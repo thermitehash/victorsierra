@@ -89,7 +89,7 @@ def main(work, art):
         if l >= 2 and whole and not shore[max(y0, 0):y0 + n, max(x0, 0):x0 + n].any(): drawn.append([l, i, j, int(not lake[max(y0, 0):y0 + n, max(x0, 0):x0 + n].any())]); os.remove(f); continue
         g = f[:-len(m.group(4))] + 'heic'; Image.open(f).convert('RGB').save(g, quality=QUALITY); after += os.path.getsize(g); os.remove(f); kept += 1
     if home and os.path.exists(f'{art}/chart-whole.jpg'): Image.open(f'{art}/chart-whole.jpg').save(f'{art}/chart-whole.heic', quality=QUALITY); os.remove(f'{art}/chart-whole.jpg')
-    # Light on the hills, as in make_chart.py's shade(), in squares of 192 points. What is kept is how much light is missing.
+    # Light on the hills, as in make_chart.py's shade(), in squares of 192 points. The slope there is counted by the grid cell and here by the point, hence U. What is kept is how much light is missing.
     e = nd.gaussian_filter(elev, .6).astype('f4'); Z, S, PAD = 3, 192, 4; cells = set()
     for l, i, j, land in drawn:
         if land:
@@ -99,9 +99,8 @@ def main(work, art):
     for q, (cx, cy) in enumerate(cells):
         m = PAD + 4; t = lambda c, O: ((c * S - m - O) + (np.arange((S + 2 * m) * Z) + .5) / Z) / U - .5; ys, xs = t(cy, OY), t(cx, OX); i0, j0 = int(ys[0]) - 8, int(xs[0]) - 8
         part = e[np.ix_(np.clip(np.arange(i0, int(ys[-1]) + 9), 0, e.shape[0] - 1), np.clip(np.arange(j0, int(xs[-1]) + 9), 0, e.shape[1] - 1))]
-        z = nd.map_coordinates(part, np.meshgrid(ys - i0, xs - j0, indexing='ij'), order=3, mode='nearest'); gy, gx = np.gradient(z); s = nd.gaussian_filter(np.clip(.95 - (gx + gy) * Z * .062 * (50 / 38), .35, 1), .8)
+        z = nd.map_coordinates(part, np.meshgrid(ys - i0, xs - j0, indexing='ij'), order=3, mode='nearest'); gy, gx = np.gradient(z); s = nd.gaussian_filter(np.clip(.95 - (gx + gy) * Z * U * .062 * (50 / 38), .35, 1), .8)
         s = s.reshape(s.shape[0] // Z, Z, -1, Z).mean((1, 3))[4:-4, 4:-4]; y, x = q // across * n, q % across * n; atlas[y:y + n, x:x + n] = ((1 - s) * 255).round()
-    # In three equal colors. iOS bends the middle tones of a picture that holds only gray when it opens it.
     if cells: Image.fromarray(atlas).convert('RGB').save(f'{art}/{pre}hills.heic', quality=65)
     sheet = dict(note='Made by tools/chart/pack_sea.py. drawn: tiles the phone draws, as level, column, row and 1 for land. hills: the squares of the hills picture in its order, counted in steps of 192 points.',
                  x=SX, y=SY, width=SW, height=SH, drawn=drawn, hills=cells, hillsAcross=across)
