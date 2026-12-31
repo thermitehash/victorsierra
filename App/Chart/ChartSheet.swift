@@ -58,20 +58,25 @@ struct Paper: View {
     private func lay(_ i: Image, _ r: CGRect) -> some View { i.resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).transition(.identity) }
 }
 
-/// One square of the printed chart. `tools/chart/make_chart.py` cuts them.
+/// One square of the printed chart. Those with a shoreline are pictures in the app, cut by `tools/chart/make_chart.py`. The others are drawn on the phone, see `ChartBuilder`.
 struct Tile: Hashable, Sendable {
-    var coast = Coast.now.id
+    let coast: Coast.ID
     let level: Int, column: Int, row: Int
     /// Points across, at zoom 1. Every tile is 1,152 pixels, and 2 more all round so no seam shows.
     /// Level 3 is for looking closely. Level 2 lies under it while it loads.
-    static let across = [0: 1536.0, 1: 768.0, 2: 384.0, 3: 192.0]
+    static let across = ChartSquare.across
+    var square: ChartSquare { ChartSquare(level: level, column: column, row: row) }
+    init(coast: Coast.ID = Coast.now.id, level: Int, column: Int, row: Int) { self.coast = coast; self.level = level; self.column = column; self.row = row }
+    init(coast: Coast.ID, square s: ChartSquare) { self.init(coast: coast, level: s.level, column: s.column, row: s.row) }
     var name: String { "\(Ground.prefix(coast))chart-\(level)-\(column)-\(row)" }
     @MainActor var rect: CGRect { let a = Self.across[level]!, m = a / 1152 * 2, o = Self.area(level); return CGRect(x: o.minX + Double(column) * a - m, y: o.minY + Double(row) * a - m, width: a + 2 * m, height: a + 2 * m) }
     /// What the tiles of a level cover. The closest ones are only for the waters where cases happen, which is the rules' own chart.
     @MainActor static func area(_ level: Int) -> CGRect { level == 3 ? CGRect(x: 0, y: 0, width: SeaChart.now.width * Viewport.base, height: SeaChart.now.height * Viewport.base) : Art.sheet }
-    /// Every tile in the app, and the kind of file it is. Deep inland there are none of the sharp ones.
-    static let files: [String: String] = Dictionary(((try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.resourcePath ?? "")) ?? []).filter { $0.contains("chart-") }.map { (($0 as NSString).deletingPathExtension, ($0 as NSString).pathExtension) }, uniquingKeysWith: { a, _ in a })
-    var isThere: Bool { Self.files[name] != nil }
+    /// Every picture square in the app.
+    static let pictures = Set(((try? FileManager.default.contentsOfDirectory(atPath: Bundle.main.resourcePath ?? "")) ?? []).filter { $0.contains("chart-") && $0.hasSuffix(".heic") }.map { String($0.dropLast(5)) })
+    var isDrawn: Bool { Ground.sheets[coast]?.drawn[square] != nil }
+    /// Deep inland there are none of the sharp ones.
+    var isThere: Bool { isDrawn || Self.pictures.contains(name) }
 
     @MainActor static func needed(_ v: Viewport, _ size: CGSize, _ full: CGSize) -> [Tile] {
         let level = v.zoom > 0.6 ? 2 : v.zoom > 0.26 ? 1 : 0
@@ -92,7 +97,7 @@ struct Tile: Hashable, Sendable {
     }
 }
 
-/// Tiles are read away from the main thread, and only the last few dozen are kept.
+/// Tiles are read or drawn away from the main thread, and only the last few dozen are kept.
 @Observable @MainActor
 final class Tiles {
     private(set) var ready: [Tile: Image] = [:]
@@ -103,14 +108,17 @@ final class Tiles {
         order.removeAll { need.contains($0) }; order += need
         while order.count > max(need.count + 12, 30) { ready[order.removeFirst()] = nil }
         for t in need where ready[t] == nil && !reading.contains(t) {
-            guard let path = Bundle.main.path(forResource: t.name, ofType: Tile.files[t.name]) else { assertionFailure("Missing \(t.name)"); continue }
             reading.insert(t)
             Task {
-                let i = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: path)?.preparingForDisplay() }.value
-                reading.remove(t)
-                if let i, order.contains(t) { ready[t] = Image(uiImage: i) }
+                let i = await Self.read(t); reading.remove(t)
+                if let i, order.contains(t) { ready[t] = i }
             }
         }
+    }
+    private static func read(_ t: Tile) async -> Image? {
+        if t.isDrawn { return await ChartBuilder.shared.picture(t).map { Image(decorative: $0.image, scale: 1) } }
+        guard let u = Bundle.main.url(forResource: t.name, withExtension: "heic") else { assertionFailure("Missing \(t.name)"); return nil }
+        return await ChartBuilder.shared.picture(at: u).map { Image(decorative: $0.image, scale: 1) }
     }
 }
 

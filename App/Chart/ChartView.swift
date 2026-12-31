@@ -45,8 +45,32 @@ enum Art {
     /// The rescue helicopter seen from above, nose up, in three pictures that share one square with the rotor's mast at its middle.
     static let jayhawk = [false: Image(uiImage: load("jayhawk-body-day", "png")), true: Image(uiImage: load("jayhawk-body-night", "png"))]
     static let rotor = [false: Image(uiImage: load("jayhawk-rotor-day", "png")), true: Image(uiImage: load("jayhawk-rotor-night", "png"))], jayhawkShadow = Image(uiImage: load("jayhawk-shadow", "png"))
-    /// Place names, in chart points (48.5 to a nautical mile from the north-west corner). The picture sits with its anchor on `at`.
-    struct Name { let image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double }
+    /// The lettering of a place name, which stays one size. It is set in type once, as a picture that sits with its anchor on `at`, in chart points.
+    struct Name {
+        let mark: ChartMark, image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double
+        /// Towns stand in small capitals beside their harbor, points in italics to the right of their light, and lakes and islands in the middle of themselves.
+        @MainActor init?(_ m: ChartMark, on chart: SeaChart) {
+            guard let label = m.label, let zoom = m.zoom else { return nil }
+            let p = chart.position(latitude: m.latitude, longitude: m.longitude), lines = label.components(separatedBy: "\n"), n = CGFloat(lines.map(\.count).max() ?? 0), left = m.side == "left"
+            let font: UIFont?, start: CGPoint
+            switch m.kind {
+            case .light: return nil
+            case .town: font = UIFont(name: "IM_FELL_English_SC", size: 15); size = CGSize(width: 14 + 8.2 * n, height: 30); anchor = CGPoint(x: left ? size.width : 0, y: 28); start = CGPoint(x: left ? -10 : 10, y: -10)
+            case .point: font = UIFont(name: "IM_FELL_English_Italic", size: 14); start = m.offset.map { CGPoint(x: $0[0], y: $0[1]) } ?? CGPoint(x: 12, y: -4); size = CGSize(width: start.x + 4 + 7 * n, height: 30); anchor = CGPoint(x: 2, y: 20)
+            case .area: font = UIFont(name: "IM_FELL_English_Italic", size: 12); size = CGSize(width: 12 * n, height: 34); anchor = CGPoint(x: size.width / 2, y: 14); start = .zero
+            }
+            guard let font else { assertionFailure("Missing type for \(m.id)"); return nil }
+            mark = m; self.zoom = zoom; at = CGPoint(x: (p.x - chart.corner.x) * Viewport.base, y: (chart.corner.y - p.y) * Viewport.base)
+            let format = UIGraphicsImageRendererFormat(), type: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(Ink.print)], middle = m.kind == .area; format.scale = 3; format.opaque = false; format.preferredRange = .standard
+            let foot = anchor
+            image = Image(uiImage: UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                for (i, l) in lines.enumerated() {
+                    let w = (l as NSString).size(withAttributes: type).width, x = foot.x + start.x - (middle ? w / 2 : left ? w : 0)
+                    (l as NSString).draw(at: CGPoint(x: x, y: foot.y + start.y + CGFloat(i) * 12 - font.ascender), withAttributes: type)
+                }
+            })
+        }
+    }
     static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
     static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
 }
@@ -58,20 +82,20 @@ struct Ground {
     let light: [Bool: Image]
 
     static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
+    static func name(_ c: Coast.ID) -> String { c.rawValue }
+    /// Which squares of each chart the phone draws by itself, and where the whole chart lies.
+    static let sheets: [Coast.ID: DrawnChart.Sheet] = Dictionary(uniqueKeysWithValues: [.ludington, .marquette, .littlecreek].compactMap { c in read(prefix(c) + "sheet").map { (c, $0) } })
     @MainActor init(_ c: Coast.ID) {
-        let p = Self.prefix(c), list: Names? = Self.read(p + "names")
+        let p = Self.prefix(c), s = Self.sheets[c], squares: Squares? = c == .ludington ? Self.read(p + "water-squares") : nil
         light = [false: Image(uiImage: Art.load(p + "light-day", "png")), true: Image(uiImage: Art.load(p + "light-night", "png"))]
-        sheet = CGRect(x: list?.x ?? 0, y: list?.y ?? 0, width: list?.width ?? 1, height: list?.height ?? 1)
-        chart = Image(uiImage: Art.load(c == .ludington ? "chart-whole" : p + "chart-0-0-0", "jpg"))
-        water = list?.water.map { Self.packed(p + "water-squares", $0) } ?? Self.squares(p + "water-mask", sheet.size)
-        names = (list?.names ?? []).map { Art.Name(image: Image(uiImage: Art.load($0.file, "png")), at: CGPoint(x: $0.x, y: $0.y), size: CGSize(width: $0.width, height: $0.height), anchor: CGPoint(x: $0.anchorX, y: $0.anchorY), zoom: $0.zoom) }
+        sheet = CGRect(x: s?.x ?? 0, y: s?.y ?? 0, width: s?.width ?? 1, height: s?.height ?? 1)
+        chart = Image(uiImage: Art.load(c == .ludington ? "chart-whole" : p + "chart-0-0-0", "heic"))
+        water = squares.map { Self.packed(p + "water-squares", $0.squares) } ?? Self.squares(p + "water-mask", sheet.size)
+        names = ChartMark.all(c).compactMap { Art.Name($0, on: Coast.byID(c).chart) }
         let rows: [[Double]] = Self.read(p + "soundings") ?? []
         soundings = rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
     }
-    private struct Names: Decodable {
-        struct Entry: Decodable { let file: String, x: Double, y: Double, width: Double, height: Double, anchorX: Double, anchorY: Double, zoom: Double }
-        let x: Double?, y: Double?, width: Double, height: Double, names: [Entry], water: [[Double]]?
-    }
+    private struct Squares: Decodable { let squares: [[Double]] }
     private static func read<T: Decodable>(_ name: String) -> T? {
         guard let u = Bundle.main.url(forResource: name, withExtension: "json"), let d = try? Data(contentsOf: u), let v = try? JSONDecoder().decode(T.self, from: d) else { assertionFailure("Missing \(name)"); return nil }
         return v

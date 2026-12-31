@@ -7,7 +7,7 @@ public struct Coast: @unchecked Sendable {
     public let id: ID
     public let chart: SeaChart
     public let entrance: Vec, station: Vec, farLight: Vec, breakwaterLight: Vec
-    /// The lights printed on the chart.
+    /// The lights printed on the chart, from its marks (`ChartMark`).
     public let lights: [Vec]
     /// Radio towers with direction finding, which carry cell phones too. Positions are invented for the game.
     let towers: [Vec]
@@ -53,13 +53,7 @@ public struct Coast: @unchecked Sendable {
         func p(_ a: Double, _ b: Double) -> Vec { c.position(latitude: a, longitude: b) }
         let entrance = p(43.9528, -86.4740), sable = p(44.0577, -86.5144), pier = p(43.95355, -86.46955)
         return Coast(id: .ludington, chart: c, entrance: entrance, station: p(43.9528, -86.4620), farLight: sable, breakwaterLight: pier,
-                     // SOURCE for the last three: their Wikipedia pages, read December 29, 2026. Little Sable Point, Manistee North Pierhead, Manitowoc Breakwater.
-                     // SOURCE for Muskegon, Point Betsie and Frankfort: Coast Pilot 6, chapter 11. For the rest: Wikipedia's lists of lighthouses in
-                     // Michigan and Wisconsin, which take them from the Light List: Grand Haven, Holland, White River, South Manitou, Mission Point,
-                     // Milwaukee, Port Washington, Sheboygan, Kewaunee, Algoma, Sturgeon Bay canal and Green Bay.
-                     lights: [sable, pier, p(43.65167, -86.53889), p(44.2517, -86.3464), p(44.09275, -87.64359),
-                              p(43.22417, -86.34694), p(44.69139, -86.25528), p(44.63083, -86.25222), p(43.05694, -86.25583), p(42.77278, -86.2125), p(43.37472, -86.42444), p(45.00778, -86.09389), p(45.01833, -85.50611),
-                              p(43.02694, -87.88194), p(43.38528, -87.85972), p(43.74944, -87.69278), p(44.4575, -87.49278), p(44.60694, -87.42917), p(44.79194, -87.30944), p(44.65306, -87.90139)],
+                     lights: ChartMark.lights(.ludington, on: c),
                      towers: [p(43.9560, -86.4400), p(44.1450, -86.4050)],
                      waypoints: [entrance, p(44.0610, -86.5480)],       // off Big Sable Point
                      sites: [p(44.0322, -86.5085), p(43.9600, -86.4640), p(43.9380, -86.4590)], siteOdds: [0, 0, 1, 1, 2], headings: [335, 180, 200, 270, 300, 240],
@@ -78,7 +72,7 @@ public struct Coast: @unchecked Sendable {
         let entrance = p(46.5318, -87.3700), breakwater = p(46.53389, -87.37472), harborLight = p(46.54667, -87.37611)
         let ways = [entrance, p(46.5950, -87.3550), p(46.6250, -87.4000), p(46.7000, -87.4700), p(46.8600, -87.6500), p(46.5325, -87.3765)]      // Presque Isle, Partridge Island, Granite Point, Big Bay Point, and inside the breakwater
         return Coast(id: .marquette, chart: c, entrance: entrance, station: p(46.5450, -87.3785), farLight: harborLight, breakwaterLight: breakwater,
-                     lights: [harborLight, breakwater, p(46.57444, -87.37444), p(46.84333, -87.68333), p(46.72083, -87.41139), p(46.55972, -86.68)],
+                     lights: ChartMark.lights(.marquette, on: c),
                      towers: [p(46.5300, -87.4300), p(46.7300, -87.6100)],
                      waypoints: ways,
                      // GUESS: McCarty's Cove, South Beach and Little Presque Isle are all used by paddlers. How often is invented.
@@ -99,7 +93,7 @@ public struct Coast: @unchecked Sendable {
         // Off Cape Henry, out at sea, down the ocean beach, the middle of the bay, off Hampton Roads, off Cape Charles, the foot of its harbor channel, and off Lynnhaven.
         let ways = [entrance, p(36.955, -75.985), p(36.915, -75.930), p(36.800, -75.900), p(37.100, -76.120), p(37.005, -76.290), p(37.255, -76.070), p(37.2500, -76.0330), p(36.935, -76.090)]
         return Coast(id: .littlecreek, chart: c, entrance: entrance, station: p(36.9150, -76.1740), farLight: henry, breakwaterLight: thimble,
-                     lights: [henry, thimble],
+                     lights: ChartMark.lights(.littlecreek, on: c),
                      towers: [p(36.9080, -76.1000), p(37.2600, -75.9900)],                  // GUESS
                      waypoints: ways,
                      // GUESS: Lynnhaven Inlet, Chic's Beach and Ocean View are all used by paddlers. How often is invented.

@@ -12,7 +12,8 @@ let package = Package(
     targets: [
         .target(name: "StationCore", resources: [.copy("Resources/ludington-depth.bin"), .copy("Resources/ludington-depth.json"),
             .copy("Resources/littlecreek-depth.bin"), .copy("Resources/littlecreek-depth.json"), .copy("Resources/littlecreek-tide.bin"), .copy("Resources/littlecreek-tide.json"),
-            .copy("Resources/marquette-depth.bin"), .copy("Resources/marquette-depth.json"), .copy("Resources/marquette-weeks.json"), .copy("Resources/marquette-days.json")]),
+            .copy("Resources/marquette-depth.bin"), .copy("Resources/marquette-depth.json"), .copy("Resources/marquette-weeks.json"), .copy("Resources/marquette-days.json"),
+            .copy("Resources/ludington-marks.json"), .copy("Resources/marquette-marks.json"), .copy("Resources/littlecreek-marks.json")]),
         .executableTarget(name: "simcase", dependencies: ["StationCore"]),
         .testTarget(name: "StationCoreTests", dependencies: ["StationCore"], resources: [.copy("Saves")]),
     ]

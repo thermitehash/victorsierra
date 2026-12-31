@@ -261,3 +261,11 @@ Things to tell me:
 ## Build 16, Morse and older radio
 
 Nothing new to look for. The game can now make Morse code and the sound of older radio, but no case uses them yet. A case that was open in build 15 should open where you left it.
+
+## Build 17, charts drawn on the phone
+
+1. Open the app and slide the chart far out over the lake, then zoom in and out. The first time, sharper squares appear one after the other. Is it ever blank, and does it feel slow?
+2. Follow the shore, by day and at night. Can you see where a picture of the coast ends and the drawn water begins?
+3. Open this week's event, then go back to Ludington. Ludington's chart should be there at once.
+4. In SETTINGS, tap "Draw the chart again" and tell me how many seconds it takes on your phone. This row is in test copies only.
+5. Do the place names look the same as before?

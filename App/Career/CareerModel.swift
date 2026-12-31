@@ -109,7 +109,7 @@ extension GameModel {
     }
     /// Orders wait until the open case is finished, for it belongs to the station it began at.
     var mayMove: Bool { service.mayMove(isDone: career.isMastered(.byID(service.posting))) }
-    func move(to p: Posting) { guard !careerCaseWaits else { return }; var s = service; s.move(to: p, isDone: career.isMastered(.byID(s.posting))); career.service = s; store.save(career); screen = .career(.map) }
+    func move(to p: Posting) { guard !careerCaseWaits else { return }; var s = service; s.move(to: p, isDone: career.isMastered(.byID(s.posting))); career.service = s; store.save(career); wantCharts(); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
 
     /// Where the player stands on the boards for the whole game. Only what has a value yet.

@@ -295,3 +295,21 @@ Heather approved building these on December 29, 2026, apart from build 10.
 - To hear any text: `simcase morse "<SOS> DE WXYZ" out.wav tone 750 15 0.8`. Letters inside < > run together as one sign.
 - Heather: "Morse sounds great. Should change with squelch setting." `OldRadio` takes the squelch knob's setting and uses the same strengths as the voice radio. Open, the static never stops and weak calls get through. Closed, the static goes quiet between words. Tight, weak calls are cut off. The words stay in the log either way.
 - Whether radios of 1910 to the 1950s had a squelch is not confirmed, so this is a simplification.
+
+## Charts drawn on the phone
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Only the squares with a shoreline are pictures in the app. Open water, depth lines and the country behind the shore are drawn on the phone | Heather, December 30, 2026: "at sea it should all look the same except depth markers which you can store programmatically", and "Keep coastline tiles" | `pack_sea.py`, `ChartInk.swift` |
+| The rules for which squares show at which zoom haven't changed | Heather: "Zoom would just keep same rules we've already set but with layer over layer" | `ChartSheet.swift` |
+| The station's chart is drawn once, when the station is chosen, and kept until the station changes. A weekly event or a trial case somewhere else gets its own when it is loaded, beside the station's. If that place becomes the station, its chart moves over | Heather: "save until the station changes", and for the weekly mission "Just build it when you load the mission" | `ChartBuilder.swift`, `ChartShelf.swift` |
+| Lights and place names are data, each with its place, what is known about it and the source. The app sets the names in type | Heather: "Other non depth markers can be stored programmatically with details and coordinates" | `<place>-marks.json`, `ChartMarks.swift` |
+| Every square is HEIC, in the app and on the phone | Heather: "one tile format for saved tiles. Modern format". A phone can write HEIC on every iOS the app runs on. It can't write WebP | `ChartInk.swift` |
+| The squares for the two farthest zooms stay pictures, also at sea | They are few, and they show underneath while a sharper square is being drawn, so nothing is ever blank | `pack_sea.py` |
+| What is on the screen is drawn first, then the rest from the harbor outward, three at a time, or one in Low Power Mode. It waits while the phone is hot | The player never waits for the whole chart | `ChartBuilder.swift` |
+| Saved squares lie outside the phone's backup, but not in the folder that iOS empties by itself. Anything missing or damaged is drawn again | They can always be made again, but shouldn't vanish in the middle of a case | `ChartShelf.swift` |
+| The window's squares go before the quiet drawing, on threads of their own | A test showed the coast blurry for many seconds while the rest was being drawn | `ChartBuilder.swift` |
+| Every saved square ends in a mark | A picture whose file was cut off still opens, with a part missing, so opening it proves nothing | `ChartShelf.swift` |
+| The stain and grain of the paper are worked out with the same published noise that the tool's browser used | A drawn square has to meet a picture without a seam, and it takes no room in the app | `OldPaper.swift` |
+
+To add a place: draw its tiles with `make_chart.py` into a folder of its own, run `pack_sea.py` on that folder, copy the result into `App/Resources/Art`, and write its marks file.
