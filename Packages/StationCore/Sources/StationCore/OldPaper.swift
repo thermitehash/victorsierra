@@ -12,8 +12,9 @@ public final class OldPaper: Sendable {
 
     private init() {
         let n = Noise(seed: 9), side = Self.grainSide, step = Float(0.8 / 3)
-        // How strongly the grain covers. Less than in the recipe (0.5), because the pictures lost some of theirs when they were packed.
-        grain = (0..<(side * side)).map { k in min(max(0.5 * n.value(Float(k % side + 1) * step, Float(k / side + 1) * step, octaves: 2) - 0.2, 0), 1) * 0.33 }
+        // How strongly the grain covers. Less than in the recipe (0.5), because the pictures lost some of theirs when they were packed. The even part makes up
+        // for what is missing, so that both are equally dark. Measured on six squares of water against their pictures.
+        grain = (0..<(side * side)).map { k in min(max(0.5 * n.value(Float(k % side + 1) * step, Float(k / side + 1) * step, octaves: 2) - 0.2, 0), 1) * 0.33 + 0.016 }
         // Above 225 the light is held back softly, so the paper never turns white. Eight steps for each level.
         shoulder = (0..<2400).map { i in let v = Double(i) / 8; return UInt8(min(max((v > 225 ? 225 + 28 * (1 - exp(-(v - 225) / 28)) : v).rounded(), 0), 255)) }
     }

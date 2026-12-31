@@ -30,5 +30,13 @@ public struct ChartShelf: Sendable {
         return squares.filter { !there.contains(file($0, in: folder).lastPathComponent) }
     }
     /// All of a file or none of it, even if the app is closed in the middle. A folder that was cleared away meanwhile isn't made again.
-    public static func save(_ data: Data, as s: ChartSquare, in folder: URL) throws { try data.write(to: file(s, in: folder), options: .atomic) }
+    public static func save(_ data: Data, as s: ChartSquare, in folder: URL) throws { try (data + end).write(to: file(s, in: folder), options: .atomic) }
+    /// Stands at the end of every file kept here: an empty box, which readers of HEIC pass over. A picture whose file was cut off can still open, with a part of it missing, so opening it proves nothing.
+    private static let end = Data([0, 0, 0, 12]) + Data("freeADRF".utf8)
+    /// Whether a file is there to its last byte.
+    public static func isWhole(_ u: URL) -> Bool {
+        guard let h = try? FileHandle(forReadingFrom: u) else { return false }; defer { try? h.close() }
+        guard let n = try? h.seekToEnd(), n > UInt64(end.count), (try? h.seek(toOffset: n - UInt64(end.count))) != nil else { return false }
+        return (try? h.readToEnd()) == end
+    }
 }

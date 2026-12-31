@@ -71,6 +71,11 @@ final class ChartTests: XCTestCase {
         // Everything was cleared away: it is all drawn again.
         try FileManager.default.removeItem(at: root); XCTAssertEqual(ChartShelf.missing(squares, in: try s.open("ludington", version: "1", use: .station)), squares)
     }
+    func testAFileThatWasCutOffIsFound() throws {
+        let f = try ChartShelf(root: root).open("ludington", version: "1", use: .station), u = ChartShelf.file(squares[0], in: f); XCTAssertFalse(ChartShelf.isWhole(u))
+        try ChartShelf.save(Data(repeating: 7, count: 500), as: squares[0], in: f); XCTAssertTrue(ChartShelf.isWhole(u)); let all = try Data(contentsOf: u)
+        for n in [0, 5, 12, 300, all.count - 1] { try all.prefix(n).write(to: u); XCTAssertFalse(ChartShelf.isWhole(u), "\(n)") }
+    }
     func testAnUpdatedChartIsDrawnAgainAndTheOldOneCleared() throws {
         let s = ChartShelf(root: root), old = try s.open("ludington", version: "1", use: .station); try ChartShelf.save(Data([1]), as: squares[0], in: old)
         let new = try s.open("ludington", version: "2", use: .station); XCTAssertEqual(ChartShelf.missing(squares, in: new), squares); XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))

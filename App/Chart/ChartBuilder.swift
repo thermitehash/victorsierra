@@ -98,8 +98,8 @@ actor ChartBuilder {
         if let f = folders[t.coast] {
             let u = ChartShelf.file(t.square, in: f)
             if FileManager.default.fileExists(atPath: u.path) {
-                if let i = await Self.run(on: Self.quick, { ChartInk.picture(u).map(Picture.init) }), i.image.width == ChartSquare.pixels { return i }
-                try? FileManager.default.removeItem(at: u)        // it can't be read, so it is drawn again
+                if let i = await Self.run(on: Self.quick, { ChartShelf.isWhole(u) ? ChartInk.picture(u).map(Picture.init) : nil }), i.image.width == ChartSquare.pixels { return i }
+                try? FileManager.default.removeItem(at: u)        // it can't be read or was cut off, so it is drawn again
             }
         }
         return await make(t, Self.quick).drawn.value        // the window doesn't wait for the file

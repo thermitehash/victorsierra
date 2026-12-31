@@ -28,10 +28,12 @@ final class ChartInk: Sendable {
         self.sheet = sheet; self.fills = fills; self.lines = lines
         hills = sheet.hills.isEmpty ? nil : Self.gray(url).map(Hills.init); if !sheet.hills.isEmpty, hills == nil { return nil }
     }
-    /// One byte a pixel. A picture as it comes from the file would be unpacked to four.
+    /// The light on the hills. The file holds how much light is missing. One byte a pixel, because a picture as it comes from the file would be unpacked to four.
     private static func gray(_ u: URL) -> CGImage? {
         guard let i = picture(u), let c = CGContext(data: nil, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        c.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)); return c.makeImage()
+        c.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height))
+        if let d = c.data?.assumingMemoryBound(to: UInt8.self) { for k in 0..<(c.bytesPerRow * i.height) { d[k] = 255 - d[k] } }
+        return c.makeImage()
     }
 
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -65,7 +67,7 @@ final class ChartInk: Sendable {
         OldPaper.shared.finish(data.assumingMemoryBound(to: UInt8.self), side: n, x: x, y: y, scale: k)
         return c.makeImage()
     }
-    /// The shadow of the hills. The picture holds squares of 192 points, a pixel a point, with 4 more all round to blend with.
+    /// The light on the hills, laid over the land like thin white paint and not multiplied into it: the tool asks for multiply, but its clip keeps the browser from mixing the two. The picture holds squares of 192 points, a pixel a point, with 4 more all round to blend with.
     private func shade(_ c: CGContext, _ r: CGRect) {
         guard let hills else { return }
         let a = 192.0, pad = 4.0, cut = Int(a + 2 * pad); c.interpolationQuality = .high
@@ -79,7 +81,7 @@ final class ChartInk: Sendable {
             }
             c.saveGState(); c.clip(to: open)
             let spot = own.insetBy(dx: -pad, dy: -pad); c.translateBy(x: spot.minX, y: spot.maxY); c.scaleBy(x: 1, y: -1); let z = CGRect(origin: .zero, size: spot.size)
-            c.clip(to: z, mask: i); c.setFillColor(Self.color(0, 0.78)); c.fill(z); c.restoreGState()
+            c.setAlpha(0.78); c.draw(i, in: z); c.restoreGState()
         } }
     }
 

@@ -28,10 +28,10 @@ final class ChartBuilderTests: XCTestCase {
     func testDrawnSquaresLookLikeThePicturesTheyReplace() throws {
         for (c, l, x, y) in [(Coast.ID.ludington, 3, 18, 4), (.ludington, 3, 13, 8), (.ludington, 2, 9, 5), (.ludington, 2, 11, 16), (.littlecreek, 3, 8, 10), (.littlecreek, 3, 6, 6), (.marquette, 3, 1, 1), (.marquette, 3, 1, 5)] {
             let t = Tile(coast: c, level: l, column: x, row: y); XCTAssertTrue(t.isDrawn, t.name)
-            let u = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "before-" + t.name, withExtension: "webp"), t.name), before = try XCTUnwrap(ChartInk.picture(u)), now = try XCTUnwrap(try ink(c).draw(t.square))
-            XCTAssertEqual(now.width, ChartSquare.pixels); let packed = try XCTUnwrap(ChartInk.packed(now)), d = apart(try cells(before, 48), try cells(now, 48))
-            print("CHART \(t.name): apart \(String(format: "%.2f", d.mean)) on average, \(String(format: "%.1f", d.most)) at most, \(packed.count / 1000) KB")
-            add(pair(t.name, before, now)); XCTAssertLessThan(d.mean, 2.5, t.name); XCTAssertLessThan(d.most, 22, t.name)
+            let u = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "before-" + t.name, withExtension: "webp"), t.name), before = try XCTUnwrap(ChartInk.picture(u)), ink = try ink(c), t0 = ContinuousClock.now, now = try XCTUnwrap(ink.draw(t.square)), t1 = ContinuousClock.now
+            XCTAssertEqual(now.width, ChartSquare.pixels); let packed = try XCTUnwrap(ChartInk.packed(now)), t2 = ContinuousClock.now, d = apart(try cells(before, 48), try cells(now, 48))
+            print("CHART \(t.name): apart \(String(format: "%.2f", d.mean)) on average, \(String(format: "%.1f", d.most)) at most, \(packed.count / 1000) KB, drawn in \(String(format: "%.2f", (t1 - t0) / .seconds(1))) s, packed in \(String(format: "%.2f", (t2 - t1) / .seconds(1))) s")
+            add(pair(t.name, before, now)); XCTAssertLessThan(d.mean, 2, t.name); XCTAssertLessThan(d.most, 22, t.name)
         }
     }
     private func pair(_ name: String, _ a: CGImage, _ b: CGImage) -> XCTAttachment {
