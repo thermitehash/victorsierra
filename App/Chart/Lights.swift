@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The lighthouses standing on the chart. They come in at the zoom where the boats float, each on its real spot. After dark and in fog a lamp keeps
+/// The lighthouses standing on the chart. They come in at the same zoom as the station's model, each on its real spot. After dark and in fog a lamp keeps
 /// its real color and rhythm, and in fog the horns send out rings. What each one shows is in `<coast>-marks.json`.
 @MainActor
 enum Tower {
@@ -21,7 +21,7 @@ enum Tower {
 
 extension Plot {
     func lighthouses(_ c: inout GraphicsContext, _ s: CGSize) {
-        let shown = 1 - SeaLook.symbols(view.zoom); guard shown > 0 else { return }
+        let shown = 1 - SeaLook.landmarks(view.zoom); guard shown > 0 else { return }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: -80, dy: -80), w = model.game?.state.weather, fog = (w?.visibilityNM ?? 10) < Horn.fog
         let isLit = night || fog || model.game.map { $0.state.weather.isDark($0.clock) } == true
         // While time stands still, a lamp would be stuck wherever it was, so it simply shines.

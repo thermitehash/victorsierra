@@ -35,7 +35,7 @@ RATE = 24000
 PEAK_DBFS = -3.0
 
 # ---- alarm-air: measured --------------------------------------------------
-AIR_REPEATS = 1          # not measurable, see above
+AIR_REPEATS = 3          # not measurable, see above. One was over in a second and easily missed, so three
 AIR_GAP = 0.25           # s between whoops if repeated; not measurable
 AIR_STEP = 0.02003       # s between the columns of the tables below
 AIR_PITCH = [            # Hz

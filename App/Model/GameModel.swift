@@ -163,6 +163,7 @@ final class GameModel {
         if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
         for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
         for a in g.shownAssets { now[Self.turner(a)] = a.heading }
+        if let t = g.tugOnChart { now[Self.bargeNumber] = t.heading }
         glide(g)
         let line = follow(g, dt)
         facing = now.reduce(into: [:]) { all, e in
@@ -191,6 +192,8 @@ final class GameModel {
     static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }
     /// The boat in tow, whichever boat is towing it.
     static let towNumber = -1
+    /// The tug with the sick crewman, which turns as smoothly as the boats do.
+    static let bargeNumber = -2
     func asset(_ s: Ship) -> Asset? { game?.shownAssets.last { Ship($0.kind) == s } }
     /// The rules move helpers once every ten seconds of case time, so the chart draws each a step behind and slides it along.
     @ObservationIgnored private var steps: [Ship: (from: Vec, to: Vec, at: Double)] = [:]

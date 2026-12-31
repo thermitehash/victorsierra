@@ -294,6 +294,19 @@ Things to tell me:
 - Does any reply still come late? Which one?
 - Does the thank you ever come before you have read the call?
 
+## Build 20, fixes from playing build 19
+
+1. Send the aircraft in any case. Three whoops should sound before Sector's call. Is it loud enough next to the voices?
+2. Look at the aircraft's countdown, track and orders. They are all violet now. Can you tell them from 29500's at a glance, by day and at night?
+3. The sick crewman on the tug: call the Dorothy Kane and send her to Ludington. She should answer "Go ahead", turn bow first, call the harbormaster for a berth, and come through the channel to a wharf on Pere Marquette Lake.
+4. Zoom out and in over the harbor. The station should stay where it is, and turn into a small house when you are far out.
+5. Your open case, results and rank should all still be there.
+
+Things to tell me:
+
+- Does the tug come in the way a real one would?
+- Does the small house read as the station?
+
 ## Lighthouses
 
 1. Zoom in on Ludington's breakwater and on Big Sable Point. Each should look like the real one.

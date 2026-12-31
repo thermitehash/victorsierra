@@ -4,15 +4,16 @@ import StationCore
 extension Plot {
     /// Vessels passing by. Far out each is the plotter's symbol for another vessel, like every boat. Close in it is a model seen from
     /// above: a long hull for a freighter, a tug behind its barge, a sail, or the same gray boat as the other local ones.
-    func passing(_ c: inout GraphicsContext, _ s: CGSize, _ p: Passing, _ symbols: Double) {
+    func passing(_ c: inout GraphicsContext, _ s: CGSize, _ p: Passing, _ symbols: Double, faces: Double? = nil) {
+        let faces = faces ?? p.heading
         let q = view.point(p.position, s); guard CGRect(origin: .zero, size: s).insetBy(dx: -120, dy: -120).contains(q) else { return }
-        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) } }
+        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) } }
         guard symbols < 1 else { return }
         // Larger than life until the chart is close enough to show them at their own size.
         let long = max([.freighter: 88.0, .barge: 58, .charter: 24, .sail: 24][p.kind]!, p.length * view.scale), isLiner = p.id == -4, hullColor = isLiner ? Color(white: 0.93) : p.kind == .freighter ? Color(red: 0.36, green: 0.15, blue: 0.11) : p.kind == .barge ? Color(white: 0.2) : Color(white: 0.93)
         let wide = long * [.freighter: 0.108, .barge: 0.25, .charter: 0.34, .sail: 0.3][p.kind]!
         c.drawLayer { l in
-            l.opacity = 1 - symbols; l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(p.heading))
+            l.opacity = 1 - symbols; l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(faces))
             func hull(_ w: CGFloat, _ top: CGFloat, _ bottom: CGFloat, bow: CGFloat) -> Path {
                 Path { h in
                     h.move(to: CGPoint(x: 0, y: top)); h.addQuadCurve(to: CGPoint(x: w / 2, y: top + bow), control: CGPoint(x: w * 0.42, y: top + bow * 0.3)); h.addLine(to: CGPoint(x: w * 0.46, y: bottom))

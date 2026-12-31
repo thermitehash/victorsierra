@@ -25,6 +25,8 @@ enum Roads {
     ]
     /// From the hospital along Lakeshore Drive and the state park road, which follow the beach north of the harbor to its end.
     private static let shore = way([(43.96738, -86.42990), (43.96868, -86.43006), (43.96908, -86.43054), (43.96918, -86.43118), (43.97054, -86.43110), (43.97047, -86.43935), (43.96992, -86.45944), (43.98894, -86.45938), (43.99025, -86.45971), (43.99100, -86.46015), (43.99238, -86.46156), (43.99308, -86.46278), (43.99362, -86.46427), (43.99383, -86.46734), (43.99296, -86.47252), (43.99288, -86.47417), (43.99326, -86.47607), (43.99428, -86.47787), (43.99554, -86.47884), (43.99963, -86.48031), (44.00180, -86.48173), (44.01039, -86.48918), (44.01641, -86.49596), (44.01978, -86.49922), (44.02408, -86.50259), (44.02622, -86.50398), (44.02859, -86.50495), (44.03210, -86.50576), (44.03217, -86.50674), (44.03257, -86.50740)])
+    /// From the hospital to the wharf where the Dorothy Kane ties up, about four minutes.
+    static let wharf = way([(43.96738, -86.42990), (43.96425, -86.42993), (43.96334, -86.42930), (43.95951, -86.42921), (43.95932, -86.42866), (43.95907, -86.42849), (43.95766, -86.42849), (43.95695, -86.42934), (43.95610, -86.42935), (43.95603, -86.43411), (43.95569, -86.43650), (43.95565, -86.43940), (43.94300, -86.43917), (43.94291, -86.44111)])
     /// The whole of it takes about ten minutes.
     static let shoreMinutes = 9.9
     /// The way to the place on it nearest to `p`, and how many minutes that takes.
@@ -85,7 +87,7 @@ extension Game {
             // County sends two to the beach, as near as the road goes to where the ice was first reported.
             if let at = s?.staged, heard("staged"), let p = s?.known.first?.position { let b = Roads.beach(near: p); add(b.road, at + (5.5 + b.minutes) * 60, b.minutes, two: true, "At the beach") }
         } else if let due = s?.early {
-            if heard("medicYes", "staged") || s!.used.contains("noAmbulance") { add(Roads.ambulance[0], due, home.driveMinutes, home.name) }
+            if heard("medicYes", "staged") || s!.used.contains("noAmbulance") { let atWharf = state.kind == .tug; add(atWharf ? Roads.wharf : Roads.ambulance[0], due, home.driveMinutes, atWharf ? "At the wharf" : home.name) }
         } else if let q = state.queue.first(where: { $0.tag == "docked" }), heard("medicYes") {
             // 29500 is at the dock with the first ones found, waiting for it.
             add(Roads.ambulance[0], q.time - 120, home.driveMinutes, home.name)

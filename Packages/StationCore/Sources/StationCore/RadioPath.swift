@@ -39,7 +39,7 @@ enum RadioPath {
         // One weak call, and both answers to where it came from sound the same.
         case .unknown: 0.75
         case .skipper: max(quality(from: s.truth.position, height: 3, watts: 25, seed: s.seed), 0.66)
-        case .iceTeam: 0.95
+        case .iceTeam, .harbormaster: 0.95
         case .helo, .ferry: 0.9
         case .towboat, .tug, .charter: 0.85
         case .freighter, .windrose, .tugMaster, .goodBoat, .mate: 0.85

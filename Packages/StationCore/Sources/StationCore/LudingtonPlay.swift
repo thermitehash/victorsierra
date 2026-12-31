@@ -44,7 +44,7 @@ extension Game {
     }
     var newerInTouch: Bool {
         switch state.kind {
-        case .tug: story.found == nil && more.moored == nil
+        case .tug: story.found == nil && !tugIsIn
         case .pier: state.clock < more.phoneGone
         case .fire: more.inWater == nil && story.found == nil
         default: story.found == nil && state.handover == nil
@@ -88,6 +88,10 @@ extension Game {
         case "tgHere":
             guard newerInTouch else { return true }
             ask(say("tgHere"), [Reply(label: "Head for Ludington", line: "tgInTell", effect: .story, tag: "tgIn"), Reply(label: "Slow down, wind on the port bow", line: "tgWindTell", effect: .story, tag: "tgWind"), Reply(label: "Hold your course and speed", line: "tgKeepTell", effect: .story, tag: "tgKeep")])
+        case "tgHail": if more.course == "in", story.found == nil { say("tgHail"); later("tgShift", in: 7) }
+        case "tgShift": say("tgShift"); later("tgShiftRoger", in: 5)
+        case "tgShiftRoger": say("tgShiftRoger"); later("tgBerth", in: 100)
+        case "tgBerth": if more.course == "in", story.found == nil { if newerInTouch { offer(say("tgBerth")) } else { say("tgBerth") } }
         case "surgeon":
             more.advice = more.grave; say(more.grave ? "surgeonYes" : "surgeonNo"); offerRoger("rogerSurgeon", "Acknowledge")
             if more.grave, story.used.contains("heloAfterSurgeon") { later("helo", in: afterLast() + 6) }
@@ -206,13 +210,13 @@ extension Game {
             if !patientIsKnown { return (false, "Ask how the patient is first. The surgeon will want to know.") }
             return once("surgeon", "A doctor on call decides if a hoist is worth the risk.")
         case .meet:
-            if s.found != nil || more.moored != nil { return (false, "They don't need it any more.") }
+            if s.found != nil || tugIsIn { return (false, "They don't need it any more.") }
             if more.steady != nil { return (false, "The aircraft is talking to them.") }
             if state.queue.contains(where: { $0.tag == "tgHere" }) { return (false, "Calling them now.") }
             return (true, ["wind": "They're holding the wind on the port bow.", "in": "They're heading for Ludington.", "keep": "They're holding their course."][more.course ?? ""] ?? "Where the tug goes decides where the aircraft meets it.")
         case .forecast where state.kind == .tug: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "Low cloud can close an airport.")
         case .launch where state.kind == .tug: return (false, "Seas are too rough to pass a patient from a tug to 29500.")
-        case .helicopter where state.kind == .tug && (s.found != nil || more.moored != nil): return (false, "They don't need it any more.")
+        case .helicopter where state.kind == .tug && (s.found != nil || tugIsIn): return (false, "They don't need it any more.")
         case .ambulances: return s.staged == nil ? (true, state.kind == .fire ? "Smoke can hurt people hours later. Everyone gets checked." : "For when the tug comes in.") : (false, "On the way since \(Clock.text(s.staged!)).")
         case .manifest: return once("prManifest", "They know who went out this morning.")
         case .deputies where state.kind == .hoax: return once("hxLight", "The bearing runs right through it. It's a long walk out.")
@@ -292,11 +296,22 @@ extension Game {
     /// (helicopter evacuation checklist, nasdonline.org/1048). With the wind 30 degrees to port the heading is 30 degrees right of it.
     private func steer(_ how: String) {
         more.course = how
-        if how == "wind" { more.heading = normalizedDegrees(state.weather.windFrom(state.clock) + 30) }
-        if how == "in" { more.route = Router.route(from: state.truth.position, to: Place.harborEntrance) ?? [Place.harborEntrance] }
+        // She keeps the way she was going until she has come round. Through build 19 she slid sideways to Ludington, still pointing up the coast.
+        if how == "wind" { more.turnTo = normalizedDegrees(state.weather.windFrom(state.clock) + 30) } else { more.turnTo = nil }
+        if how == "in" {
+            more.route = Router.route(from: state.truth.position, to: Place.harborEntrance) ?? [Place.harborEntrance]; more.route += Harbor.wharfWay.dropFirst()
+            if !story.used.contains("tgHail") { story.used.append("tgHail"); later("tgHail", in: 150) }
+        }
     }
     private func patient(_ t: Double) -> Int { !more.grave || t < state.truth.exhaustion ? 0 : t < state.truth.death ? 1 : 2 }
     func tugOutcome(_ t: Double) -> Outcome { [.foundWell, .foundPoor, .foundDeceased][patient(t)] }
+    /// Inside the breakwaters there is no room to turn into the wind for a hoist, and the ambulance is minutes away.
+    var tugIsIn: Bool { more.moored != nil || Harbor.contains(state.truth.position) }
+    /// Her speed on the way in: slower inside the breakwaters, and slower still beside the wharf. The limit is sourced in `Harbor`.
+    var tugKnotsNow: Double {
+        let p = state.truth.position
+        return more.course != "in" ? Tuning.tugKnots : p.distance(to: Harbor.wharf) < 350 ? Tuning.tugBerthKnots : Harbor.speed(Tuning.tugKnots * Unit.knot, at: p, goingIn: true) / Unit.knot
+    }
     private func moveTug(_ dt: Double) {
         let t = state.clock
         guard story.found == nil else { return }
@@ -313,14 +328,22 @@ extension Game {
             return
         }
         if more.course == nil, t > state.opened + Tuning.tugOwnMind, helo == nil || helo!.phase == .gone { story.used.append("tgOwn"); say("tgOwn"); steer("in") }
-        var left = (more.course == "wind" ? Tuning.tugSlowKnots : Tuning.tugKnots) * Unit.knot * dt, p = state.truth.position
-        if more.course == "in" {
-            while let next = more.route.first {
+        var left = (more.course == "wind" ? Tuning.tugSlowKnots : tugKnotsNow) * Unit.knot * dt, p = state.truth.position
+        func turn(to way: Double) {
+            let off = angleDifference(way, more.heading), most = Tuning.tugTurn * dt
+            more.heading = normalizedDegrees(more.heading + min(max(off, -most), most))
+        }
+        func ahead() -> Bool { let q = p + Vec.polar(more.heading, left); guard SeaChart.now.contains(q), SeaChart.now.depth(q) > 12 else { return false }; p = q; return true }
+        if more.course == "in", let next = more.route.first {
+            // With sea room she turns in a curve, bow first. Close in she follows the way through the channel.
+            let way = p.bearing(to: next), isWide = p.distance(to: next) > 1500 && abs(angleDifference(way, more.heading)) > 8
+            turn(to: way); if isWide, ahead() { left = 0 }
+            while left > 0, let next = more.route.first {
                 let d = p.distance(to: next); if d > left { p += (next - p) * (left / d); break }
                 p = next; left -= d; more.route.removeFirst()
             }
-            if more.route.isEmpty { more.moored = t + 12 * 60 }
-        } else { let q = p + Vec.polar(more.heading, left); if SeaChart.now.contains(q), SeaChart.now.depth(q) > 12 { p = q } }
+            if more.route.isEmpty { more.moored = t + Tuning.tugMoorMinutes * 60 }
+        } else { if let w = more.turnTo { turn(to: w) }; _ = ahead() }
         state.truth.position = p; story.known = [.init(position: p, radius: 60, time: t)]
         if t.truncatingRemainder(dividingBy: 60) == 0 { rebuildBelief() }
     }
@@ -328,7 +351,7 @@ extension Game {
     func overTug(_ a: inout Asset) {
         let t = state.clock
         a.position = state.truth.position; a.speedKnots = 0
-        if story.found != nil || more.moored != nil { standBy(&a); return }
+        if story.found != nil || tugIsIn { standBy(&a); return }
         if more.steady == nil {
             takeBack { $0.replies.contains { $0.tag == "tgWind" } }
             if more.course == "wind" { more.steady = t + 60 } else { more.wasTurned = true; steer("wind"); more.steady = t + Tuning.turnMinutes * 60; say("tgTurn") }
@@ -569,7 +592,7 @@ extension Game {
     var newerLabel: (title: String, second: String) {
         let at = Clock.text(kayak.time)
         return switch state.kind {
-        case .tug: ("DOROTHY KANE \(at)", more.course == "wind" ? "Into the wind, slow" : more.course == "in" ? "Bound for Ludington" : "Under way")
+        case .tug: ("DOROTHY KANE \(at)", more.course == "wind" ? "Into the wind, slow" : more.moored != nil ? "Tied up at the wharf" : more.course == "in" ? "Bound for Ludington" : "Under way")
         case .pier: story.known.count > 1 ? ("HEARD \(at)", "Voices near here") : ("EARLY RISER \(at)", "Hit the breakwater here")
         case .floatie: ("RAFT \(at)", "Last seen near here")
         case .fire: more.inWater == nil ? ("STARDUST \(at)", "On fire") : ("IN THE WATER \(at)", "Left the boat here")
@@ -608,7 +631,7 @@ extension Game {
     public var tugOnChart: Passing? {
         guard state.kind == .tug, !isClosed else { return nil }
         let still = more.moored != nil
-        return Passing(id: -1, kind: .barge, name: "DOROTHY KANE", position: state.truth.position, heading: more.heading, speedKnots: still ? 0 : more.course == "wind" ? Tuning.tugSlowKnots : Tuning.tugKnots, note: "")
+        return Passing(id: -1, kind: .barge, name: "DOROTHY KANE", position: state.truth.position, heading: more.heading, speedKnots: still ? 0 : more.course == "wind" ? Tuning.tugSlowKnots : tugKnotsNow, note: "")
     }
     /// Which way the smoke blows, until everyone from the burning boat is aboard another one.
     public var smoke: Double? {

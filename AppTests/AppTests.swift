@@ -424,6 +424,8 @@ final class AppTests: XCTestCase {
         let order = g.state.messages.first { $0.line == "launch" }!
         XCTAssertGreaterThan(RadioVoice.alarm(for: order).count, 24_000)
         XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
+        // Every way Sector can say an aircraft is launching, at every station.
+        for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(for: Message(id: 1, time: 0, speaker: .sector, line: id, pieces: [], quality: 1, lost: [])).count, 80_000, id) }
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])
