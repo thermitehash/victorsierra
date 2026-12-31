@@ -11,7 +11,8 @@ enum Play: Codable, Equatable {
     case event(week: Int, isScored: Bool)
     /// A case at a station the tester doesn't command. It is saved like an event's practice, and never goes on the record.
     case trial
-    /// A case at the player's own station, played again after every one there was passed. It is saved like a trial, and never goes on the record.
+    /// A case at the player's own station, played again after every one there was passed. It is saved like a trial. It counts
+    /// toward the level on the station screen, and never goes on the record.
     case practice
 }
 /// A weekly case in progress, kept apart from the career's own case so both can wait.
@@ -68,7 +69,11 @@ extension GameModel {
         case .event(let week, let isScored):
             if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e }
             store.save(career); store.clearEvent(); sendScores()
-        case .trial, .practice: store.clearEvent()
+        case .practice:
+            let k = g.state.kind ?? .kayak, c = g.state.coast ?? .ludington
+            career.drills = (career.drills ?? []) + [Drill(kind: k, coast: c, score: r.score, after: career.past(at: c).filter { $0.kind == k }.count)]
+            store.save(career); store.clearEvent()
+        case .trial: store.clearEvent()
         }
     }
     /// Where to go once the review is put away. A scored event shows the flag it earned.
@@ -79,7 +84,7 @@ extension GameModel {
     /// Where a letter or the year of flags leads once it has been read: on to the station right after a case, and otherwise to the service record.
     var afterReading: Screen { .career(isBetweenCases ? .station : .service) }
     /// The cases at the player's station, each a mystery until it has been played.
-    var stationCases: [StationCase] { StationCase.all(past: career.past(at: coast), sentBack: service.sentBack, at: coast) }
+    var stationCases: [StationCase] { StationCase.all(past: career.past(at: coast), sentBack: service.sentBack, drills: career.drills ?? [], at: coast) }
     /// The latest play of a kind at this station, for its review and radio log.
     func latest(_ k: CaseKind) -> CaseRecord? { career.records.last { ($0.kind ?? .kayak) == k && ($0.coast ?? .ludington) == coast } }
     var thisYear: Int { EventLog.year(ofWeek: thisWeek) }
@@ -165,10 +170,10 @@ extension GameModel {
         case "promoted", "sealed": for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "station", "stationnew", "stationdone", "stationbay":        // between cases: some played, none, all, and Little Creek
-            let bay = name == "stationbay", kinds = CaseKind.all(at: bay ? .littlecreek : .ludington), n = name == "stationnew" ? 0 : name == "stationdone" ? kinds.count : bay ? 3 : 5
+            let bay = name == "stationbay", kinds = CaseKind.all(at: bay ? .littlecreek : .ludington), n = name == "stationnew" ? 0 : name == "stationdone" ? kinds.count : bay ? 3 : 6
             if bay { for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }; s.move(to: .byID(.chesapeake), isDone: true) } else { for _ in 0..<n { s.add(year(0.9, planning: 0.8)) } }
             career.service = s
-            career.records = kinds.prefix(n).enumerated().map { i, k in CaseRecord(seed: UInt64(i), edition: .phone, wasFirst: false, month: 7, day: 3 + i, opened: 50000, minutes: 80, outcome: .foundWell, score: name == "station" && i == n - 1 ? 58 : [94, 81, 88, 72, 90][i % 5], kind: k, coast: bay ? .littlecreek : nil) }
+            career.records = kinds.prefix(n).enumerated().map { i, k in CaseRecord(seed: UInt64(i), edition: .phone, wasFirst: false, month: 7, day: 3 + i, opened: 50000, minutes: 80, outcome: .foundWell, score: name == "station" && i >= n - 2 ? [58, 31][i - n + 2] : [94, 81, 88, 72, 90][i % 5], kind: k, coast: bay ? .littlecreek : nil) }
             screen = .career(.station); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false

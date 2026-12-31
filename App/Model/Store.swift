@@ -49,6 +49,8 @@ struct Career: Codable, Equatable {
     var heard: [String]?
     /// Rank, boards and posting, then the daily cases, then the board's letter still to be read. All came with ranks.
     var service: ServiceRecord?, events: EventLog?, unread: Int?
+    /// Practice at a finished station. It came with the levels on the station screen, and counts only there.
+    var drills: [Drill]?
     /// Some of the file could not be read. What could be is here, and `Store` keeps a copy of the file. Never saved.
     private(set) var missed = false
     /// The kinds of case played so far.
@@ -65,14 +67,15 @@ struct Career: Codable, Equatable {
     func best(_ k: CaseKind, at coast: Coast.ID = .ludington) -> Int? { past(at: coast).filter { $0.kind == k }.map(\.score).max() }
 
     /// Anything new here is read with `part` below, so that one bad part never costs the player the rest.
-    private enum CodingKeys: String, CodingKey { case records, heard, service, events, unread }
+    private enum CodingKeys: String, CodingKey { case records, heard, service, events, unread, drills }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self); var bad = false
         let all = c.part([Maybe<CaseRecord>].self, .records, &bad) ?? []
         records = all.compactMap(\.value); heard = c.part([String].self, .heard, &bad)
         service = c.part(ServiceRecord.self, .service, &bad); events = c.part(EventLog.self, .events, &bad); unread = c.part(Int.self, .unread, &bad)
-        missed = bad || records.count < all.count
+        let practice = c.part([Maybe<Drill>].self, .drills, &bad); drills = practice?.compactMap(\.value)
+        missed = bad || records.count < all.count || (drills?.count ?? 0) < (practice?.count ?? 0)
     }
     /// Puts back whatever another copy of the record has and this one does not.
     mutating func add(_ c: Career) {
@@ -81,6 +84,7 @@ struct Career: Codable, Equatable {
         // The service record that got further is the one that counts, with its letter.
         if let s = c.service, service.map({ ($0.rank, $0.marks.count) < (s.rank, s.marks.count) }) ?? true { service = s; unread = c.unread }
         if let e = c.events { events = events?.adding(e) ?? e }
+        let known = Set((drills ?? []).map(\.id)), old = (c.drills ?? []).filter { !known.contains($0.id) }; if !old.isEmpty { drills = old + (drills ?? []) }
     }
 }
 /// One item of a list, or nothing if it can't be read.

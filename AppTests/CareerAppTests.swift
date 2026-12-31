@@ -110,14 +110,20 @@ final class CareerAppTests: XCTestCase {
         for c in [Coast.ID.ludington, .littlecreek] { XCTAssertGreaterThan(StationPicture.picture(c).size.width, 1000) }
     }
     /// Heather, December 31: "Once all cases passed allow click any to replay." Practice changes nothing on the record.
-    func testEveryCaseCanBeReplayedOnceAllArePassed() {
+    func testEveryCaseCanBeReplayedOnceAllArePassed() throws {
         let s = store(), m = GameModel(store: s, arguments: []); m.replay(.ice); XCTAssertNil(m.game, "not before all are passed")
         for k in CaseKind.allCases { XCTAssertFalse(m.canReplay); m.newCase(k); m.file(.sample([(.planning, 40, 50), (.response, 22, 25), (.asking, 23, 25)]), m.game!); m.putAwayReview() }
         if let n = m.career.unread { m.readLetter(n) }
         XCTAssertTrue(m.canReplay); let before = m.career, sent = m.standings
         m.replay(.ice); XCTAssertTrue(m.isPractice); XCTAssertEqual(m.game?.state.kind, .ice); XCTAssertFalse(m.canReplay, "one at a time"); XCTAssertNil(m.eventWeek)
         let again = GameModel(store: s, arguments: []); XCTAssertTrue(again.isPractice, "it is still there after the app closes"); XCTAssertTrue(again.hasCase)
-        finish(m); XCTAssertEqual(m.screen, .career(.station)); XCTAssertEqual(m.career, before); XCTAssertEqual(m.standings, sent); XCTAssertNil(s.loadEvent()); XCTAssertTrue(m.canReplay)
+        _ = AutoPlay.run(m.game!)        // the ice has no search to suspend
+        finish(m); XCTAssertEqual(m.screen, .career(.station)); XCTAssertEqual(m.standings, sent)
+        // Only the level on the station screen takes it in, and that never falls below passing.
+        XCTAssertEqual(m.career.records, before.records); XCTAssertEqual(m.career.service, before.service); XCTAssertNil(before.drills)
+        let d = try XCTUnwrap(m.career.drills?.first); XCTAssertEqual(m.career.drills?.count, 1); XCTAssertEqual(d.kind, .ice); XCTAssertEqual(d.after, 1); XCTAssertEqual(GameModel(store: s, arguments: []).career.drills, [d])
+        let ice = try XCTUnwrap(m.stationCases.first { $0.kind == .ice }); XCTAssertEqual(ice.tries, 1); XCTAssertEqual(ice.best, 85); XCTAssertGreaterThanOrEqual(try XCTUnwrap(ice.mastery), .coxswain)
+        XCTAssertNil(s.loadEvent()); XCTAssertTrue(m.canReplay)
         // This week's one play keeps its place.
         m.playEvent(m.thisWeek); XCTAssertFalse(m.canReplay); m.replay(.kayak); XCTAssertEqual(m.eventWeek, m.thisWeek)
     }

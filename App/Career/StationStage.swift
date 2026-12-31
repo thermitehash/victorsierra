@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The station between cases: how far along it is, what each case scored, and the next call. Heather: "Don't go back to main menu between missions.
+/// The station between cases: how far along it is, how well each case is known, and the next call. Heather: "Don't go back to main menu between missions.
 /// Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery."
 struct StationStage: View {
     let size: CGSize, k: CGFloat
@@ -64,7 +64,7 @@ struct StationStage: View {
                         if let k = c.kind, model.canReplay { Button { model.replay(k) } label: { tile(c) }.buttonStyle(MenuPress()).accessibilityHint("Plays it again for practice") }
                         else if let k = c.kind, let r = model.latest(k) { Button { model.open(r) } label: { tile(c) }.buttonStyle(MenuPress()).accessibilityHint("Shows the review and the radio log") }
                         else { tile(c).accessibilityElement(children: .ignore) }
-                    }.accessibilityLabel(c.kind.map { "\($0.title). Best score \(c.best ?? 0) of 100. \(note(c))" } ?? "Case \(c.number). Not played yet").accessibilityIdentifier("tile-\(c.number)")
+                    }.accessibilityLabel(c.kind.map { "\($0.title). \(level(c)). \(note(c))" } ?? "Case \(c.number). Not played yet").accessibilityIdentifier("tile-\(c.number)")
                 }
             }.padding(8)
         }.scrollBounceBehavior(.basedOnSize).background(Glass()).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -74,16 +74,17 @@ struct StationStage: View {
         return HStack(spacing: 7) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(c.kind?.title ?? "Case \(c.number)").font(.radio(14, bold: true)).foregroundStyle(isPlayed ? .white : tone.dim).lineLimit(2).minimumScaleFactor(0.8)
-                Text(note(c)).font(.radio(11.5)).foregroundStyle(needsWork ? tone.amber : tone.dim).lineLimit(1).minimumScaleFactor(0.8)
+                Text(c.mastery.map { m in needsWork || c.tries > 1 ? "\(m.name). \(note(c))" : m.name } ?? note(c)).font(.radio(11.5)).foregroundStyle(c.mastery?.ink ?? tone.dim).lineLimit(1).minimumScaleFactor(0.8)
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 2)
             if model.canReplay, isPlayed { Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).accessibilityHidden(true) }
-            if let n = c.best { Text("\(n)").font(.radio(24, bold: true)).foregroundStyle(needsWork ? tone.amber : .white).fixedSize() } else { Text("?").font(.printed(28)).foregroundStyle(tone.dim.opacity(0.75)) }
+            if let m = c.mastery { MasteryMark(level: m) } else { Text("?").font(.printed(28)).foregroundStyle(tone.dim.opacity(0.75)) }
         }.padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 53)
             .background(RoundedRectangle(cornerRadius: 6).fill(tone.key.opacity(isPlayed ? 1 : 0.35)))
             .overlay { if !isPlayed { RoundedRectangle(cornerRadius: 6).strokeBorder(tone.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) } }
             .contentShape(Rectangle())
     }
+    private func level(_ c: StationCase) -> String { c.mastery.map { "\($0.name), level \($0.step) of \(Mastery.allCases.count)" } ?? "" }
     private func note(_ c: StationCase) -> String {
         guard c.kind != nil else { return "Not called in yet" }
         return (c.isSentBack ? "The board asks for it again" : c.isPassed ? "Passed" : "Not passed yet") + (c.tries > 1 && !c.isSentBack ? ", \(c.tries) tries" : "")

@@ -48,16 +48,19 @@ public struct StationCase: Equatable, Sendable, Identifiable {
     public var id: Int { number }
     /// Nil until it has been played.
     public let kind: CaseKind?
-    /// The best score, and how often it was played.
+    /// The best score, and how often it was played for the record.
     public let best: Int?, tries: Int
+    /// What the screen shows in place of a score. Practice counts here too.
+    public let mastery: Mastery?
     /// A promotion board asked to see it again.
     public let isSentBack: Bool
     public var isPassed: Bool { best.map(NextCase.isPassed) ?? false }
 
-    public static func all(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = [], at coast: Coast.ID = .ludington) -> [StationCase] {
+    public static func all(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = [], drills: [Drill] = [], at coast: Coast.ID = .ludington) -> [StationCase] {
         CaseKind.all(at: coast).enumerated().map { i, k in
             let scores = past.filter { $0.kind == k }.map(\.score)
-            return StationCase(number: i + 1, kind: scores.isEmpty ? nil : k, best: scores.max(), tries: scores.count, isSentBack: !scores.isEmpty && sentBack.contains(k))
+            let mastery = scores.max().flatMap { Mastery(tries: Drill.tries(record: scores, drills: drills.filter { $0.kind == k && $0.coast == coast }), isPassed: NextCase.isPassed($0)) }
+            return StationCase(number: i + 1, kind: scores.isEmpty ? nil : k, best: scores.max(), tries: scores.count, mastery: mastery, isSentBack: !scores.isEmpty && sentBack.contains(k))
         }
     }
 }

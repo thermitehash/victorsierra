@@ -56,9 +56,9 @@ final class CaseUITests: XCTestCase {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
         let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
         XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
-        // The station comes next, not the menu. The case just played has its name and score, and the others are a mystery.
+        // The station comes next, not the menu. The case just played has its name and level, and the others are a mystery.
         let first = app.buttons["tile-1"].firstMatch, second = app.descendants(matching: .any)["tile-2"].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEXT CASE"); XCTAssertTrue(first.label.hasPrefix("Empty kayak adrift. Best score"), first.label); XCTAssertEqual(second.label, "Case 2. Not played yet")
+        XCTAssertTrue(first.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEXT CASE"); XCTAssertTrue(first.label.hasPrefix("Empty kayak adrift. ") && first.label.contains(" of 4. "), first.label); XCTAssertEqual(second.label, "Case 2. Not played yet")
         first.tap(); XCTAssertTrue(app.buttons["pastCalls"].waitForExistence(timeout: 5)); app.buttons["back"].firstMatch.tap(); XCTAssertTrue(first.waitForExistence(timeout: 5))
         app.buttons["back"].firstMatch.tap()
         // The finished case opens from the record, with its radio log.

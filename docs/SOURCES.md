@@ -254,3 +254,13 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 
 - The paper's noise: the reference code for `feTurbulence` in the W3C's [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/#feTurbulenceElement).
 - Every light and name on a chart has its source beside it in `Packages/StationCore/Sources/StationCore/Resources/<place>-marks.json`.
+
+### Levels on the station screen
+
+| What | Source | Confirmed |
+|---|---|---|
+| Trainee, coxswain and surfman as boat crew roles, with a surfman above a coxswain | Boat Forces Operations Personnel Qualification Standard, M16114.30A, https://rdept.cgaux.org/documents/ManualsTemp/16114_30ABoat%20Force%20Operations.pdf | Yes. That a surfman is above a coxswain is read from the order of its tasks |
+| Boat crew member as a qualification | https://www.dcms.uscg.mil/Gear-Grit-Blog-View/Article/3817184/the-training-path-from-coxswain-to-conn/ | Yes |
+| 65% for the newest try and 35% for the result so far | The usual setting of school mastery software, https://community.canvaslms.com/t5/MasteryConnect-Admin/Proficiency-Calculations-Overview/ta-p/386970 | Yes |
+| Recent tries say more about skill than the whole history | Galyardt and Goldin, 2015, https://arxiv.org/abs/1501.02732 | Yes. It doesn't test the 65% itself |
+| The cutoffs at 40, 65 and 85 | None | Guess, the same as the words in the review |
