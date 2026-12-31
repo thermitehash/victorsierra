@@ -36,7 +36,7 @@ jobs:
           set +e
           # The result comes from xcodebuild itself, and the tests from the whole log, so a cut-off run can't pass for a good one.
           # Each line shows as it comes, so a run that is cut off still says how far it got.
-          xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build -skip-testing:VictorSierraTests/ChartBuilderTests 2>&1 | tee test.log | grep --line-buffered -E "error:|Test Case|TEST|Executed|RADIO"; R=${PIPESTATUS[0]}
+          xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build -skip-testing:AppTests/ChartBuilderTests 2>&1 | tee test.log | grep --line-buffered -E "error:|Test Case|TEST|Executed|RADIO"; R=${PIPESTATUS[0]}
           test $R -eq 0 && grep -q "testPlayTheOpening\]' passed" test.log && grep -q "TEST EXECUTE SUCCEEDED" test.log
   # Drawing whole charts takes long on a machine without a chip for it, so these run by themselves on Apple silicon, as in a phone.
   charts:
@@ -57,7 +57,7 @@ jobs:
         env: { TEST_RUNNER_SHOW_PAIRS: 1 }
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build -only-testing:VictorSierraTests/ChartBuilderTests 2>&1 | tee test.log | grep --line-buffered -E "error:|Test Case|TEST|Executed|^CHART|^SHOT"
+          xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build -only-testing:AppTests/ChartBuilderTests 2>&1 | tee test.log | grep --line-buffered -E "error:|Test Case|TEST|Executed|^CHART|^SHOT"
           grep -q "TEST EXECUTE SUCCEEDED" test.log
   # On its own machine, so that the tests don't wait for the pictures.
   pictures:
