@@ -32,7 +32,11 @@ def path(field, lev, pad, minlen=30, tol=.5, up=1):
         if len(c) < minlen: continue
         c = measure.approximate_polygon(c / up, tol / up if up > 1 else tol)
         if close:       # round the corners, which show from this near
-            for _ in range(2): p, q = c[:-1], c[1:]; c = np.stack([p * .75 + q * .25, p * .25 + q * .75], 1).reshape(-1, 2); c = np.vstack([c, c[:1]])
+            # Not where the chart ends: the water goes on there, and cutting a corner off would leave a wedge of the wrong color. pack_sea.py does the same.
+            end = lambda v: (v[:, 0] < 1.6) | (v[:, 1] < 1.6) | (v[:, 0] > field.shape[0] - .6) | (v[:, 1] > field.shape[1] - .6)
+            for _ in range(2):
+                p, q = c[:-1], c[1:]; a, b = end(p)[:, None], end(q)[:, None]
+                c = np.stack([np.where(a, p, p * .75 + q * .25), np.where(b, q, p * .25 + q * .75)], 1).reshape(-1, 2); c = np.vstack([c, c[:1]])
         if len(c) > 3: d.append(np.round(np.stack([(c[:, 1] - .5) * U + OX, (c[:, 0] - .5) * U + OY], 1), n))
     return [(q, q.min(0), q.max(0)) for q in d]
 def cut(rings, x, y, w, h):
@@ -185,6 +189,7 @@ if close:
     Q = 86        # lower smooths the paper away
     m = 2 / 6      # 2 pixels all round, so no seam shows
     todo = [(i, j) for i in range(math.ceil(CW / 192)) for j in range(math.ceil(CH / 192))]
+    if os.environ.get('ONLY') == 'edge': todo = [t for t in todo if t[0] == math.ceil(CW / 192) - 1 or t[1] == math.ceil(CH / 192) - 1]      # only the last column and row
     with ThreadPoolExecutor(4) as ex: list(ex.map(lambda t: shoot(f'close-{t[0]}-{t[1]}', sheet(t[0] * 192 - 4, t[1] * 192 - 4, 200, 200, .5), 200, 200, 6, False), todo))
     for i, j in todo: paler(f'close-{i}-{j}', 22).save(f'{out}/chart-3-{i}-{j}.webp', quality=Q, method=6)
     print(len(todo), 'close tiles'); sys.exit()
