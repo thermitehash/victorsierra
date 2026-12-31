@@ -70,14 +70,15 @@ struct StationStage: View {
         }.scrollBounceBehavior(.basedOnSize).background(Glass()).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     private func tile(_ c: StationCase) -> some View {
-        let tone = Tone.menu, isPlayed = c.kind != nil, needsWork = isPlayed && (!c.isPassed || c.isSentBack)
+        let tone = Tone.menu, isPlayed = c.kind != nil
         return HStack(spacing: 7) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(c.kind?.title ?? "Case \(c.number)").font(.radio(14, bold: true)).foregroundStyle(isPlayed ? .white : tone.dim).lineLimit(2).minimumScaleFactor(0.8)
-                Text(c.mastery.map { m in needsWork || c.tries > 1 ? "\(m.name). \(note(c))" : m.name } ?? note(c)).font(.radio(11.5)).foregroundStyle(c.mastery?.ink ?? tone.dim).lineLimit(1).minimumScaleFactor(0.8)
+                // A small phone has no room for the longer notes, so it gets a shorter one instead of a cut one. The level's name is in all of them.
+                let (long, short, name) = notes(c)
+                ViewThatFits(in: .horizontal) { Text(long).lineLimit(1).fixedSize(); Text(short).lineLimit(1).fixedSize(); Text(name).lineLimit(1).fixedSize() }.font(.radio(11.5)).foregroundStyle(c.mastery?.ink ?? tone.dim)
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 2)
-            if model.canReplay, isPlayed { Image(systemName: "arrow.counterclockwise").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).accessibilityHidden(true) }
             if let m = c.mastery { MasteryMark(level: m) } else { Text("?").font(.printed(28)).foregroundStyle(tone.dim.opacity(0.75)) }
         }.padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 53)
             .background(RoundedRectangle(cornerRadius: 6).fill(tone.key.opacity(isPlayed ? 1 : 0.35)))
@@ -85,6 +86,13 @@ struct StationStage: View {
             .contentShape(Rectangle())
     }
     private func level(_ c: StationCase) -> String { c.mastery.map { "\($0.name), level \($0.step) of \(Mastery.allCases.count)" } ?? "" }
+    /// What a tile says under the case's name, the longest first. Two may be the same, which a `ForEach` inside `ViewThatFits` would crash on.
+    private func notes(_ c: StationCase) -> (String, String, String) {
+        guard let m = c.mastery else { return (note(c), note(c), note(c)) }
+        let tries = c.tries > 1 ? ", \(c.tries) tries" : ""
+        if c.isSentBack { return ("\(m.name). The board asks for it again", "\(m.name), asked for again", m.name) }
+        return c.isPassed ? (m.name + tries, m.name, m.name) : ("\(m.name), not passed\(tries)", "\(m.name), not passed", m.name)
+    }
     private func note(_ c: StationCase) -> String {
         guard c.kind != nil else { return "Not called in yet" }
         return (c.isSentBack ? "The board asks for it again" : c.isPassed ? "Passed" : "Not passed yet") + (c.tries > 1 && !c.isSentBack ? ", \(c.tries) tries" : "")
