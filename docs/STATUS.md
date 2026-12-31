@@ -16,6 +16,7 @@
 | 12 | Ranks, a world map of postings, a promotion board, and weekly events at Marquette with their own leaderboards | commit [`bc62717`](https://github.com/thermitehash/victorsierra/tree/bc62717) |
 | 13 | Fixes from playing build 12: a menu at sea, a full-screen world map, a board that weighs failed tries, four kinds of weekly event, the chart runs past Muskegon with the tow boat's whole route, a weather page, each case played until it is passed and never again, a review that counts the order of decisions and time left idle, a station that releases its helicopter, positions said with degrees and minutes, and a radio that finds its voice again after an interruption | commit [`83563d3`](https://github.com/thermitehash/victorsierra/tree/83563d3) |
 | 14 | Station Little Creek at the mouth of Chesapeake Bay, with real tides and ten trial cases, each from a real rescue and with its own cast of voices, and six more Ludington cases, each from something that happened on Lake Michigan: a sick sailor on a tug, a charter boat on the pier in fog, children blown out on a raft, a boat on fire, a mayday with nobody there, and a crewman overboard from a ship at night. All voiced | branch `claude/project-thread-xf0von` |
+| 15 | Rank opens Station Little Creek, where cases now count, the first promotion board meets after eight passed cases, and rings on the world map show how far along each station is | branch `claude/project-thread-9w8cc9` |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 

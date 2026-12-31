@@ -79,10 +79,11 @@ private struct PostingPage: View {
     private func line(_ a: String, _ b: String) -> some View {
         HStack(alignment: .firstTextBaseline) { Text(a).foregroundStyle(tone.dim); Spacer(minLength: 8); Text(b).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
     }
+    private var isMastered: Bool { model.career.isMastered(posting) }
     private func says(_ status: Posting.Status, _ s: ServiceRecord) -> String {
         switch status {
-        case .here: "You command here."
-        case .open: s.mayMove ? "Open to you now." : "Open to you when this tour ends."
+        case .here: isMastered ? "You command here, and you have passed every case." : model.career.passed(posting).map { "You command here. \($0) of \(posting.cases.count) cases passed." } ?? "You command here."
+        case .open: model.mayMove ? (model.careerCaseWaits ? "Open to you. Finish your open case first." : "Open to you now.") : "Open to you when you have passed every case at your station, or are promoted."
         case .locked: "Locked. \(posting.isBuilt ? "" : "It also comes in a later version.")"
         case .later: "Your rank is enough. Coming later."
         }
@@ -173,7 +174,7 @@ extension GameModel {
         case .letter: return [back(.career(.service))]        // `BoardStage` has its own keys
         case .posting(let id):
             let x = Posting.byID(id)
-            return [back(.career(.map))] + (service.status(of: x) == .open ? [CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: service.mayMove) { self.move(to: x) }] : [])
+            return [back(.career(.map))] + (service.status(of: x) == .open ? [CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: mayMove && !careerCaseWaits) { self.move(to: x) }] : [])
         case .special: return [back(.career(.map))]
         case .year(let y): return [back(.career(y == thisYear ? .service : .year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
         case .flags(let y): return [back(.career(.year(y)))]

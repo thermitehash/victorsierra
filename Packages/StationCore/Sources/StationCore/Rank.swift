@@ -146,6 +146,9 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 
     /// Passed cases that make up a year of service: one of each kind. GUESS, to tune in playtests.
     public static let casesInYear = 6
+    /// Heather: "After passing 8 of 12." So Ludington's board first meets after eight, and that promotion opens the next station.
+    public static let firstBoard = 8
+    static func casesNeeded(for r: Rank) -> Int { r == .juniorLieutenant ? firstBoard : r.yearsBelow * casesInYear }
     /// The lowest score that passes a case, the same as "mostly sound decisions". Then the share under which the board names a skill as weak. GUESS.
     public static let passScore = Review.soundEnough
     static let passPlanning = 0.6
@@ -186,7 +189,8 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     public var casesToBoard: Int? {
         guard hasBoard, let next = rank.next else { return nil }
         if !sentBack.isEmpty { return sentBack.count }
-        return max(0, next.yearsBelow * Self.casesInYear - passed(since: promotedAt).count)
+        if let l = letters.last, !l.isPromoted, l.again != nil { return 0 }        // the letter said it would meet once these were passed
+        return max(0, Self.casesNeeded(for: next) - passed(since: promotedAt).count)
     }
 
     /// The kinds of case a board sent back after a no, easiest first, until each is passed again. With every case played once, a no without
@@ -211,8 +215,8 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         return f
     }
 
-    /// The passed cases the next board will read: the latest year.
-    var underReview: [Marks] { passed(since: promotedAt).suffix(Self.casesInYear) }
+    /// The passed cases the next board will read: the latest year, and for the first board all of them.
+    var underReview: [Marks] { passed(since: promotedAt).suffix(rank == .ensign ? max(Self.firstBoard, passed(since: promotedAt).count) : Self.casesInYear) }
     /// Share of the points earned in the latest year, for each skill that was tested. Until a case is passed it shows the latest tries.
     public var standing: [(skill: Skill, share: Double)] { standing(in: shown) }
     private var shown: [Marks] { let p = passed(since: 0); return !underReview.isEmpty ? underReview : Array((p.isEmpty ? marks : p).suffix(Self.casesInYear)) }
@@ -247,13 +251,13 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 
     // MARK: Postings
 
-    /// You may move when a tour ends or after a promotion, and may always stay.
-    public var mayMove: Bool { marks.count > arrivedAt && (promotedAt > arrivedAt || passed(since: arrivedAt).count >= Self.tourYears * Self.casesInYear) }
+    /// You may move when a tour ends, after a promotion, or when every case at the station is passed, and may always stay.
+    public func mayMove(isDone: Bool) -> Bool { isDone || marks.count > arrivedAt && (promotedAt > arrivedAt || passed(since: arrivedAt).count >= Self.tourYears * Self.casesInYear) }
     public func status(of p: Posting) -> Posting.Status {
         p.id == posting ? .here : rank < p.rank ? .locked : p.isBuilt ? .open : .later
     }
-    public mutating func move(to p: Posting) {
-        guard mayMove, status(of: p) == .open else { return }
+    public mutating func move(to p: Posting, isDone: Bool = false) {
+        guard mayMove(isDone: isDone), status(of: p) == .open else { return }
         posting = p.id; arrivedAt = marks.count
     }
 }

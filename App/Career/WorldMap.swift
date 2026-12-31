@@ -30,9 +30,9 @@ struct WorldView: Equatable {
         let k = scale(s), w = full.width / k, h = full.height / k
         return CGRect(x: middle.x - s.width / 2 / k, y: middle.y - s.height / 2 / k, width: w, height: h).insetBy(dx: -w * more, dy: -h * more).intersection(CGRect(origin: .zero, size: Self.art))
     }
-    /// Moves a place out from under the page beside the map, or back in from an edge.
-    mutating func show(_ p: CGPoint, _ s: CGSize) {
-        let q = point(p, s), left = 110.0, right = max(s.width - aside - 40, left + 1), top = 50.0, bottom = s.height - 50, k = scale(s)
+    /// Moves a place out from under the page beside the map, or back in from an edge. `room` is what its name needs on its right.
+    mutating func show(_ p: CGPoint, _ s: CGSize, room: Double = 40) {
+        let q = point(p, s), left = 110.0, right = max(s.width - aside - room, left + 1), top = 50.0, bottom = s.height - 50, k = scale(s)
         middle.x += (q.x - min(max(q.x, left), right)) / k; middle.y += (q.y - min(max(q.y, top), bottom)) / k; settle(s)
     }
     /// Keeps the picture covering the whole window.
@@ -110,6 +110,9 @@ enum WorldMark: CaseIterable {
 struct MapPlace: Equatable, Identifiable {
     let id: String, page: CareerPage, mark: WorldMark, spot: Spot, pixel: CGPoint, name: String, spoken: String
     var isHere = false, isPale = false, isLocked = false, isChosen = false
+    /// The share of its cases that are passed. Nil before the first is finished.
+    var share: Double?
+    var isMastered: Bool { share == 1 }
 }
 
 /// The world, with every posting and the week's event. It fills the screen, and a page about a place opens over its right side.
@@ -136,9 +139,9 @@ struct WorldMap: View {
                                 spoken: "Special event, \(x.name), \(x.place). \(note)", isPale: !isOpen, isChosen: page == .special(x.id)))
         }
         for p in Posting.all {
-            let s = service.status(of: p), note = switch s { case .here: "You are here"; case .open: "Open to you"; case .later: "Coming later"; case .locked: "Locked, needs \(p.rank.name)" }
+            let passed = model.career.passed(p), s = service.status(of: p), note = switch s { case .here: "You are here"; case .open: "Open to you"; case .later: "Coming later"; case .locked: "Locked, needs \(p.rank.name)" }
             all.append(MapPlace(id: "posting-\(p.id.rawValue)", page: .posting(p.id), mark: WorldMark(p), spot: .of(p.id), pixel: WorldView.pixel(latitude: p.latitude, longitude: p.longitude), name: p.mapName,
-                                spoken: "\(p.name), \(p.place). \(note)", isHere: s == .here, isPale: s == .locked, isLocked: s == .locked, isChosen: page == .posting(p.id)))
+                                spoken: "\(p.name), \(p.place). \(note)\(passed.map { $0 == p.cases.count ? ". Every case passed" : ". \($0) of \(p.cases.count) cases passed" } ?? "")", isHere: s == .here, isPale: s == .locked, isLocked: s == .locked, isChosen: page == .posting(p.id), share: passed.map { Double($0) / Double(p.cases.count) }))
         }
         return all
     }
@@ -209,7 +212,10 @@ private struct WorldStage: View {
 
     /// The page beside the map never covers the place it is about.
     private func showChosen(slowly: Bool = true) {
-        var v = view; v.aside = aside; v.settle(size); if let p = places.first(where: \.isChosen) { v.show(p.pixel, size) }
+        var v = view; v.aside = aside; v.settle(size); if let p = places.first(where: \.isChosen) {
+            let name = MapName.picture(p.name, p.mark).size.width
+            v.show(p.pixel, size, room: p.spot.isLeft ? 40 : max(40, p.spot.x + name))
+        }
         guard v != view else { return }
         withAnimation(slowly && !lessMotion ? .easeInOut(duration: 0.3) : nil) { view = v }
     }
@@ -265,8 +271,8 @@ private struct MapMarker: View, Equatable {
         ZStack(alignment: .topLeading) {
             Group {
                 if hasName, abs(s.x) > 14 || abs(s.y) > 14 { Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: s.x + (s.isLeft ? 2 : -2), y: s.y)) }.stroke(ink, lineWidth: 1) }
-                if place.isChosen { Circle().stroke(ink, lineWidth: 2).frame(width: 26, height: 26).offset(x: -13, y: -13) }
-                MapSymbol(mark: place.mark, isHere: place.isHere, isPale: place.isPale, isLocked: place.isLocked)
+                if place.isChosen { let d: CGFloat = place.share != nil ? 31 : 26; Circle().stroke(ink, lineWidth: 2).frame(width: d, height: d).offset(x: -d / 2, y: -d / 2) }
+                MapSymbol(mark: place.mark, isHere: place.isHere, isPale: place.isPale, isLocked: place.isLocked, share: place.share)
             }.allowsHitTesting(false).accessibilityHidden(true)
             if hasName {
                 // A frame of no size at the anchor, so the name grows away from its marker.
@@ -296,17 +302,28 @@ private struct MapMarker: View, Equatable {
     }
 }
 private struct MapSymbol: View {
-    let mark: WorldMark; var isHere = false, isPale = false, isLocked = false
+    let mark: WorldMark; var isHere = false, isPale = false, isLocked = false, share: Double?
+    /// Heather: "Change map symbol when all cases mastered", in gold, and "maybe another ring color for in progress". The blue one fills clockwise.
+    /// Blue and gold stay apart for color-blind players too.
+    static let gold = Color(red: 0.85, green: 0.635, blue: 0.105), goldEdge = Color(red: 0.43, green: 0.29, blue: 0)
+    static let sky = Color(red: 0.13, green: 0.56, blue: 0.87), skyEdge = Color(red: 0.06, green: 0.30, blue: 0.47), empty = Color(red: 0.875, green: 0.90, blue: 0.918)
     var body: some View {
         // A real frame round the anchor. In a frame of no size, SwiftUI draws none of it.
-        let side: CGFloat = 20, path = mark.path.offsetBy(dx: side / 2, dy: side / 2)
+        let side: CGFloat = 24, small = share != nil ? 0.82 : 1, path = mark.path.applying(CGAffineTransform(translationX: side / 2, y: side / 2).scaledBy(x: small, y: small))
         ZStack(alignment: .topLeading) {
+            if let share {
+                let edge = share < 1 ? Self.skyEdge : Self.goldEdge
+                let ring = { (r: CGFloat) in Path(ellipseIn: CGRect(x: side / 2 - r, y: side / 2 - r, width: 2 * r, height: 2 * r)) }
+                ring(10.6).fill(share < 1 ? Self.empty : Self.gold)
+                if share > 0, share < 1 { Path { $0.addArc(center: CGPoint(x: side / 2, y: side / 2), radius: 9.35, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * share), clockwise: false) }.stroke(Self.sky, lineWidth: 2.5) }
+                ring(10.6).stroke(edge, lineWidth: 0.9); ring(8.1).fill(WorldMark.paper); ring(8.1).stroke(edge, lineWidth: 0.7)
+            }
             path.fill(WorldMark.paper)
             path.fill(isHere ? WorldMark.here : mark.ink.opacity(isPale ? 0.32 : 1))
-            path.stroke(mark.ink, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            path.stroke(mark.ink, style: StrokeStyle(lineWidth: 1.5 * small, lineJoin: .round))
             if isLocked {
                 Image(systemName: "lock.fill").font(.system(size: 7.5, weight: .bold)).foregroundStyle(mark.ink)
-                    .frame(width: 10, height: 10).background(Circle().fill(WorldMark.paper)).offset(x: 11.5, y: 9.5)
+                    .frame(width: 10, height: 10).background(Circle().fill(WorldMark.paper)).offset(x: 13.5, y: 11.5)
             }
         }.frame(width: side, height: side, alignment: .topLeading).offset(x: -side / 2, y: -side / 2)
     }
@@ -315,14 +332,22 @@ private struct MapSymbol: View {
 private struct MapKey: View {
     let hasSpecial: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            row(MapSymbol(mark: .station, isHere: true), "You are here"); row(MapSymbol(mark: .station), "Station"); row(MapSymbol(mark: .ship), "Ship"); row(MapSymbol(mark: .final), "Final posting")
-            row(MapSymbol(mark: .event), "This week's event"); if hasSpecial { row(MapSymbol(mark: .special), "Special event") }; row(MapSymbol(mark: .station, isPale: true, isLocked: true), "Locked")
+        // Two columns, so that it hides as little of the west coast as it can when the map is close in.
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                row(MapSymbol(mark: .station, isHere: true), "You are here"); row(MapSymbol(mark: .station), "Station"); row(MapSymbol(mark: .ship), "Ship"); row(MapSymbol(mark: .final), "Final posting")
+                row(MapSymbol(mark: .station, isPale: true, isLocked: true), "Locked")
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                row(MapSymbol(mark: .station, share: 0.6).scaleEffect(0.72, anchor: .topLeading), "Cases in progress")
+                row(MapSymbol(mark: .station, share: 1).scaleEffect(0.72, anchor: .topLeading), "Every case passed")
+                row(MapSymbol(mark: .event), "This week's event"); if hasSpecial { row(MapSymbol(mark: .special), "Special event") }
+            }
         }
         .padding(.horizontal, 7).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: 4).fill(WorldMark.paper.opacity(0.88)))
         .padding(.leading, 92).padding(.bottom, 22).allowsHitTesting(false).accessibilityHidden(true)
     }
-    private func row(_ s: MapSymbol, _ text: String) -> some View {
+    private func row(_ s: some View, _ text: String) -> some View {
         HStack(spacing: 5) { s.offset(x: 8, y: 7).frame(width: 18, height: 14, alignment: .topLeading); Text(text).font(.plot(9.5, bold: true)).foregroundStyle(Color(red: 0.2, green: 0.18, blue: 0.15)) }
     }
 }

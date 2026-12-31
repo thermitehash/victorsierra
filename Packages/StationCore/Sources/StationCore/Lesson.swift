@@ -228,8 +228,8 @@ public struct Lesson: Identifiable, Sendable {
     /// What the instructor explains at the world map. Not recorded yet, so these are read.
     public static let career: [Lesson] = [
         career("boards", "How you get promoted", [
-            "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Six passed cases make a year of service, and then a board can meet.",
-            "The board reads your decisions, not luck or how a case ended. It looks at the whole year, failed cases too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
+            "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Once you have passed eight, the first promotion board meets.",
+            "The board reads your decisions, not luck or how a case ended. It looks at every case, failed ones too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
             "If the answer is no, its letter tells you why. It names one or two kinds of case to pass again, and then the board meets again.",
         ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
             if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
@@ -242,8 +242,9 @@ public struct Lesson: Identifiable, Sendable {
         ], ["Uniform Regulations COMDTINST M1020.6", "Navy Uniform Regulations article 4103"]) { r in "You wear \(r.rank == .lieutenant ? "" : "the ")\(r.rank.insignia.replacingOccurrences(of: "one ", with: "")): \(r.rank.name.lowercased())." },
         career("postings", "Choosing where you serve", [
             "Every symbol on the map is a place you could command. Tap one to see what it has and what it needs. The pale ones need a higher rank.",
-            "A tour lasts three years. When it ends, or when you are promoted, you can ask for any posting your rank opens. You can also stay.",
-        ], ["Posting.swift", "Tour length is a guess, marked in Rank.swift"]) { r in "You command \(Posting.byID(r.posting).name)." },
+            "When you are promoted, or have passed every case at your station, you can ask for any posting your rank opens. You can also stay.",
+            "A blue ring fills as you pass a station's cases. When every one is passed, it turns gold.",
+        ], ["Posting.swift", "When you may move is a choice, in Rank.swift"]) { r in "You command \(Posting.byID(r.posting).name)." },
         career("event", "The week's event", [
             "Each week there is an event somewhere you don't command. It is one case, and everyone gets the same one.",
             "You play it once. You can leave and come back to it until the week ends. After that, you can replay the case for practice.",

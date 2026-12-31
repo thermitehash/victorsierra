@@ -12,11 +12,16 @@ public struct Posting: Identifiable, Equatable, Sendable {
     public let isShip: Bool, rank: Rank
     /// What it has to work with, and the work it does.
     public let assets: String, work: String
-    public var isFinal = false, isBuilt = false
+    public var isFinal = false
+    /// The waters its cases are played on. Nil until the posting is built.
+    public var coast: Coast.ID?
+    public var isBuilt: Bool { coast != nil }
+    /// Its kinds of case, easiest first.
+    public var cases: [CaseKind] { coast.map(CaseKind.all(at:)) ?? [] }
 
     public static let all: [Posting] = [
-        .init(id: .ludington, name: "Station Ludington", place: "Lake Michigan", latitude: 43.95, longitude: -86.47, isShip: false, rank: .ensign, assets: "A 29-foot response boat", work: "Search and rescue", isBuilt: true),
-        .init(id: .chesapeake, name: "Chesapeake Bay", place: "Virginia", latitude: 36.93, longitude: -76.18, isShip: false, rank: .juniorLieutenant, assets: "Response boats", work: "Rescue, harbor security"),
+        .init(id: .ludington, name: "Station Ludington", place: "Lake Michigan", latitude: 43.95, longitude: -86.47, isShip: false, rank: .ensign, assets: "A 29-foot response boat", work: "Search and rescue", coast: .ludington),
+        .init(id: .chesapeake, name: "Station Little Creek", place: "Chesapeake Bay, Virginia", latitude: 36.93, longitude: -76.18, isShip: false, rank: .juniorLieutenant, assets: "A 45-foot response boat", work: "Rescue in strong tides", coast: .littlecreek),
         .init(id: .newEngland, name: "New England", place: "Massachusetts", latitude: 41.52, longitude: -70.67, isShip: false, rank: .juniorLieutenant, assets: "Response boats", work: "Rescue in cold water and fog"),
         .init(id: .florida, name: "Station Miami Beach", place: "Florida", latitude: 25.77, longitude: -80.14, isShip: false, rank: .lieutenant, assets: "Response boats", work: "Rescue, contraband"),
         .init(id: .pugetSound, name: "Station Seattle", place: "Puget Sound", latitude: 47.66, longitude: -122.40, isShip: false, rank: .lieutenant, assets: "Response boats", work: "Rescue, harbor security"),
@@ -30,5 +35,7 @@ public struct Posting: Identifiable, Equatable, Sendable {
         .init(id: .alabama, name: "Alabama Gulf Coast", place: "Sector Mobile", latitude: 30.25, longitude: -88.08, isShip: false, rank: .captain, assets: "Six boat stations", work: "Rescue, harbor security", isFinal: true),
         .init(id: .largeCutter, name: "418-foot cutter", place: "Alameda, California", latitude: 37.78, longitude: -122.30, isShip: true, rank: .captain, assets: "418 feet, crew up to 170", work: "Long patrols, Bering Sea"),
     ]
+    /// The posting whose cases are played on these waters. Marquette has only events.
+    public static func at(_ coast: Coast.ID) -> ID? { all.first { $0.coast == coast }?.id }
     public static func byID(_ id: ID) -> Posting { all.first { $0.id == id }! }
 }

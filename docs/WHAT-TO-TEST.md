@@ -245,3 +245,15 @@ Things to tell me:
 - Could you tell which way the tide would carry someone?
 - Which case was the most fun, and which was too easy or too long?
 - Is anything on the chart in the wrong place or hard to read?
+
+## Build 15, rank opens Little Creek
+
+1. Open the world map. A blue ring fills around Ludington as you pass its cases, and turns gold when every one is passed.
+2. Pass eight of Ludington's twelve cases and open the board's letter. If you already made Lieutenant (junior grade), your rank stays and Little Creek is open now.
+3. Finish any open case, tap Station Little Creek on the map, and tap REQUEST IT. NEW CASE then brings Little Creek's cases, and they count.
+
+Things to tell me:
+
+- Can you tell the blue ring from the gold one at a glance, zoomed all the way out?
+- Is eight cases about right for the first promotion?
+- Was it clear how to move, and that you can go back once Little Creek is done?

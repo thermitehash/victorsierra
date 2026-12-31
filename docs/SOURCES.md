@@ -121,7 +121,7 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | 270-foot cutter, a commander | `Posting.swift` | [Bear](https://www.news.uscg.mil/Press-Releases/Article/4533077/coast-guard-cutter-bear-returns-home-after-seizing-more-than-63-million-in-illi/) | Yes |
 | 418-foot cutter: crew up to 170, a captain | `Posting.swift` | [Waesche](https://www.news.uscg.mil/Press-Releases/Article/4540408/coast-guard-cutter-waesche-holds-change-of-command-ceremony/) | Yes |
 | Alabama Gulf Coast: a captain, six boat stations | `Posting.swift` | [Sector Mobile](https://www.atlanticarea.uscg.mil/Our-Organization/District-8/District-Units/Sector-Mobile/Units) | Yes |
-| Ranks for Chesapeake Bay, New England and Alaska | `Posting.swift` | No single unit chosen yet | Guess |
+| Ranks for Station Little Creek, New England and Alaska | `Posting.swift` | Little Creek's is set so that the first promotion opens it. The others have no single unit yet | Guess |
 | Event water temperature | The usual one for the time of year at Marquette | `Coast.swift`, see below | Not from the same week |
 | Marquette depths | 100 m grid | NOAA BlueTopo, 76 tiles at 4 m and 16 m, scheme of December 29, 2026 | Yes |
 | Marquette shoreline and hills | 50 m grid | Terrarium elevation tiles, zoom 12. Low specks under 2 m that the depth survey covers are treated as water, so some small rocks are not on the chart | Yes, by eye |

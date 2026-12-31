@@ -181,7 +181,7 @@ Heather approved building these on December 29, 2026, apart from build 10.
 
 | Choice | Why | Change it in |
 | --- | --- | --- |
-| A service year is six passed cases, which is 65 or more. The board meets as soon as six are passed. Each kind is played once, or until it is passed | Heather: "Should only play once. But have to replay if you fail until you pass sorted by difficulty." | `Rank.swift` |
+| A service year is six passed cases, which is 65 or more. The first board meets after eight (see Little Creek below). Until build 15 it met after six. Each kind is played once, or until it is passed | Heather: "Should only play once. But have to replay if you fail until you pass sorted by difficulty." | `Rank.swift` |
 | The board weighs failed tries. The first failed try of a kind is free, each later one of that kind counts one, and going wrong in the same part as in an earlier failed try counts one more. Four or more since the last board is a no. The letter then sends back the one or two kinds that cost the most, and the board meets again when they are passed. Tries saved before build 13 have no kind and are not held against anyone. GUESS for the numbers | Heather: "Board should take into account failed cases." Without the cases sent back, a no would leave nothing to improve on. It reads decisions only, never how a case ended | `Rank.swift` |
 | The board for lieutenant and later ones do not meet yet. Time in rank already counts | They need work the game does not have: inspections, a second posting, ships | `Rank.swift` |
 | Letters, reviews and the service record say how each part went in words: excellent, good, fair, needs work or missed, with a bar. Only the score of a whole case is a number. Letters from older versions are reworded when they are read | Heather: "Use the word points less if at all." The words are ours, and "fair" starts where the board's limit for search planning is | `Rank.swift`, `Pages.swift` |
@@ -277,7 +277,11 @@ Heather approved building these on December 29, 2026, apart from build 10.
 |---|---|---|
 | The real Station Little Creek, at the mouth of the bay | Heather's pick | `Coast.swift` |
 | Ten cases, each from a real rescue | Heather: "Yeah do 10" | `LittleCreek.swift` |
-| The posting stays closed on the world map. The cases are only under "Pick a case", as trials that never count | The rule for moving on from Ludington isn't settled, and most calls aren't recorded yet | `Posting.swift`, `CareerModel.swift` |
+| Lieutenant (junior grade) opens the posting, and Ludington's board first meets after eight of its twelve cases are passed | Heather: "After passing 8 of 12", and rank decides, as planned. A rank earned under the old count of six stays | `Rank.swift`, `Posting.swift` |
+| Passing every case at a station lets you ask to move at once, also back to a station with cases left | Ours. Ten cases can never fill a three-year tour, so without it the way back would be closed | `Rank.swift` |
+| An open case is finished before a move | Ours. It belongs to the station it began at | `CareerModel.swift` |
+| On the world map, a blue ring fills clockwise as a station's cases are passed, and turns gold when all are | Heather: "Change map symbol when all cases mastered" and "Maybe another ring color for in progress?", then picked both from drafts. Blue and gold also stay apart in color-blind views | `WorldMap.swift` |
+| Testers who don't command the station yet can still try its cases from "Pick a case". Those never count | It lets Heather test without playing eight cases first | `Pages.swift` |
 | The current differs from place to place and turns with the tide | It is the thing this station teaches | `Tide.swift` |
 | Tired sailors told to sail on end up in the channel again | A poor decision should have a cause and an effect, not a penalty out of nowhere | `LittleCreekPlay.swift` |
 | Local voices match the area's people, and no group is kept to one kind of role. The cruise ship is Norwegian and the coal ship Filipino | Rule 23 | `cast-littlecreek.json` in the recordings repository |
