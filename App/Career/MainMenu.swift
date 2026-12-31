@@ -95,7 +95,7 @@ struct MainMenu: View {
             : Entry(id: "menu-event", title: "THIS WEEK'S EVENT", note: note(model.status(of: model.thisWeek), e)) { model.openEvent() }
         let unread = model.career.unread
         return (eventIsOpen ? [event, station] : [station, event]) + [
-            Entry(id: "menu-map", title: "WORLD MAP", note: s.mayMove ? "Choose your next posting" : "Stations, ships and events") { model.screen = .career(.map) },
+            Entry(id: "menu-map", title: "WORLD MAP", note: model.mayMove && Posting.all.contains { s.status(of: $0) == .open } ? "Choose your next posting" : "Stations, ships and events") { model.screen = .career(.map) },
             Entry(id: "menu-service", title: "SERVICE RECORD", note: unread != nil ? "A letter from the promotion board" : s.rank.name, rank: unread != nil ? nil : s.rank, isNew: unread != nil) { model.screen = .career(unread.map { .letter($0) } ?? .service) },
             Entry(id: "menu-settings", title: "SETTINGS", note: "Chart light, voices, about") { model.screen = .settings }
         ]

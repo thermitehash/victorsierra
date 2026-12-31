@@ -9,14 +9,18 @@ struct CaseRecord: Codable, Identifiable, Equatable {
     let outcome: Outcome, score: Int
     /// Which kind of case it was. Optional, because every case before build 10 was the empty kayak.
     var kind: CaseKind?
+    /// Where it was played. Nil is Ludington, the only station before build 15.
+    var coast: Coast.ID?
     /// How many boats, aircraft and teams were sent. Optional, because it was not kept before build 13.
     var sent: Int?
 }
 extension CaseRecord {
+    /// What tells one case from another. Two stations can have the same kind.
+    var place: String { "\((coast ?? .ludington).rawValue) \((kind ?? .kayak).rawValue)" }
     init(game: Game, review: Review) {
         let s = game.state
         self.init(seed: s.seed, edition: s.edition, wasFirst: s.isFirst, month: s.weather.month, day: s.weather.day, opened: s.opened,
-                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind, sent: game.assetsSent)
+                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind, coast: s.coast, sent: game.assetsSent)
     }
     static let samples = [
         CaseRecord(seed: 0, edition: .kayak, wasFirst: true, month: 9, day: 12, opened: 50000, minutes: 65, outcome: .foundWell, score: 94),
@@ -49,7 +53,16 @@ struct Career: Codable, Equatable {
     private(set) var missed = false
     /// The kinds of case played so far.
     var played: Set<CaseKind> { Set(records.map { $0.kind ?? .kayak }) }
-    func best(_ k: CaseKind) -> Int? { records.filter { ($0.kind ?? .kayak) == k }.map(\.score).max() }
+    /// The cases finished at one station.
+    func past(at coast: Coast.ID) -> [(kind: CaseKind, score: Int)] { records.filter { ($0.coast ?? .ludington) == coast }.map { ($0.kind ?? .kayak, $0.score) } }
+    /// How many of a posting's cases are passed, and nil where none was ever finished.
+    func passed(_ p: Posting) -> Int? {
+        guard let c = p.coast else { return nil }; let all = past(at: c); guard !all.isEmpty else { return nil }
+        return p.cases.filter { k in all.contains { $0.kind == k && NextCase.isPassed($0.score) } }.count
+    }
+    /// Every case this posting has is passed. One that isn't built has none to pass.
+    func isMastered(_ p: Posting) -> Bool { p.coast.map { NextCase.kind(past: past(at: $0), at: $0) == nil } ?? false }
+    func best(_ k: CaseKind, at coast: Coast.ID = .ludington) -> Int? { past(at: coast).filter { $0.kind == k }.map(\.score).max() }
 
     /// Anything new here is read with `part` below, so that one bad part never costs the player the rest.
     private enum CodingKeys: String, CodingKey { case records, heard, service, events, unread }

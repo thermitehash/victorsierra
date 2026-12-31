@@ -223,19 +223,20 @@ final class GameModel {
     var hasCase: Bool { game != nil && review == nil }
     /// NEW CASE. The easiest kind that isn't passed yet. Once all are, there is nothing to start, and the past cases open instead.
     func nextCase() {
-        guard let g = NextCase.game(past: past(career), sentBack: service.sentBack, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max))) else { screen = .record; return }
+        guard let g = NextCase.game(past: career.past(at: coast), sentBack: service.sentBack, at: coast, edition: AppInfo.edition, seed: UInt64.random(in: 1...UInt64(UInt32.max))) else { screen = .record; return }
         play = .career; start(g)
     }
-    private func past(_ c: Career) -> [(kind: CaseKind, score: Int)] { c.records.map { ($0.kind ?? .kayak, $0.score) } }
+    /// The waters of the station the player commands.
+    var coast: Coast.ID { Posting.byID(service.posting).coast ?? .ludington }
     /// Every kind of case this station has is passed.
-    var stationIsDone: Bool { NextCase.kind(past: past(career), sentBack: service.sentBack) == nil }
+    var stationIsDone: Bool { NextCase.kind(past: career.past(at: coast), sentBack: service.sentBack, at: coast) == nil }
     /// Why a kind that was passed before comes in again. Nil when no board asked for it.
     var boardAsks: String? { service.sentBack.first.map { "The board wants to see “\($0.title)” again, so it comes in next." } }
     /// A chosen kind, for testers and pictures.
-    func newCase(_ kind: CaseKind = .kayak) {
-        let first = career.records.isEmpty && kind == .kayak
+    func newCase(_ kind: CaseKind = .kayak, at coast: Coast.ID = .ludington) {
+        let first = career.records.isEmpty && kind == .kayak && coast == .ludington
         play = .career
-        start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first, kind: kind))
+        start(Game(seed: first ? 0 : UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, isFirst: first, kind: kind, coast: coast))
     }
     private func start(_ g: Game) {
         radio.stop(); held = []; spoken = 0; game = g; facing = [:]; steps = [:]; placed = g.kayak.time; followed = nil; review = nil; draft = nil; screen = .log; rate = .live; beat += 1; lastCall = Date(); save()

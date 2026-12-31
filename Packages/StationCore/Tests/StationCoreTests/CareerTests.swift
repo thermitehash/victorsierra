@@ -11,37 +11,37 @@ final class CareerTests: XCTestCase {
         XCTAssertNil(Rank.captain.next); XCTAssertLessThan(Rank.ensign, .captain)
     }
     func testInsigniaAreShownOnlyOnceEarned() {
-        XCTAssertEqual(ServiceRecord().earned, [.ensign]); var s = ServiceRecord(); for _ in 0..<6 { s.add(Marks(score: 95)) }
+        XCTAssertEqual(ServiceRecord().earned, [.ensign]); var s = ServiceRecord(); for _ in 0..<8 { s.add(Marks(score: 95)) }
         XCTAssertEqual(s.earned, [.ensign, .juniorLieutenant]); XCTAssertEqual(s.rank.insignia, "one silver bar"); XCTAssertEqual(Set(Rank.allCases.map(\.insignia)).count, 6)
         for l in Lesson.career { XCTAssertFalse(l.note(s)!.isEmpty); XCTAssertTrue(Game(seed: 0, edition: .phone).lessons().allSatisfy { $0.id != l.id }, "never offered inside a case") }
         XCTAssertEqual(Lesson.byID("career-insignia")!.note(s), "You wear the silver bar: lieutenant (junior grade).")
         for l in Lesson.career { for i in l.steps.indices { XCTAssertFalse(Script.awaitingVoice.isDisjoint(with: Script.clips(.instructor, l.message(i).pieces[0])), "on the list to record") } }
     }
     func testAGoodFirstYearIsPromoted() {
-        var s = ServiceRecord(); XCTAssertEqual(s.casesToBoard, 6)
-        for i in 0..<5 { XCTAssertNil(s.add(marks(0.9))); XCTAssertEqual(s.casesToBoard, 5 - i) }
-        let l = s.add(marks(0.9)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertTrue(s.mayMove)
+        var s = ServiceRecord(); XCTAssertEqual(s.casesToBoard, 8)
+        for i in 0..<7 { XCTAssertNil(s.add(marks(0.9))); XCTAssertEqual(s.casesToBoard, 7 - i) }
+        let l = s.add(marks(0.9)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertTrue(s.mayMove(isDone: false))
         XCTAssertFalse(l!.helped.isEmpty); XCTAssertTrue(l!.heldBack.isEmpty)
         // No further board in this version, but time still counts.
-        XCTAssertNil(s.casesToBoard); for _ in 0..<12 { XCTAssertNil(s.add(marks(1))) }; XCTAssertEqual(s.yearsInRank, 2); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.monthsServed, 36)
+        XCTAssertNil(s.casesToBoard); for _ in 0..<12 { XCTAssertNil(s.add(marks(1))) }; XCTAssertEqual(s.yearsInRank, 2); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.monthsServed, 40)
     }
     func testFailedTriesCostTimeAndNothingElse() {
         var s = ServiceRecord(); var l: BoardLetter?
-        for _ in 0..<6 { l = s.add(marks(0.4)) }
-        XCTAssertNil(l, "failed tries are no time served"); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.casesToBoard, 6); XCTAssertEqual(s.monthsServed, 0); XCTAssertFalse(s.standing.isEmpty)
+        for _ in 0..<8 { l = s.add(marks(0.4)) }
+        XCTAssertNil(l, "failed tries are no time served"); XCTAssertEqual(s.rank, .ensign); XCTAssertEqual(s.casesToBoard, 8); XCTAssertEqual(s.monthsServed, 0); XCTAssertFalse(s.standing.isEmpty)
         // They are not held against the cases passed later, wherever they come.
-        for _ in 0..<5 { XCTAssertNil(s.add(marks(0.85))); XCTAssertNil(s.add(marks(0.3))) }
-        l = s.add(marks(0.85)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(l?.average, 85); XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.monthsServed, 12)
+        for _ in 0..<7 { XCTAssertNil(s.add(marks(0.85))); XCTAssertNil(s.add(marks(0.3))) }
+        l = s.add(marks(0.85)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(l?.average, 85); XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.monthsServed, 16)
     }
     func testAHighScoreDoesNotHidePoorSearchPlans() {
         var s = ServiceRecord(); var l: BoardLetter?
-        for _ in 0..<6 { l = s.add(marks(0.95, planning: 0.5)) }
+        for _ in 0..<8 { l = s.add(marks(0.95, planning: 0.5)) }
         XCTAssertGreaterThan(l!.average, ServiceRecord.passScore); XCTAssertEqual(l?.isPromoted, true, "there would be no case left to make up for it"); XCTAssertTrue(l!.heldBack.contains { $0.contains(Skill.planning.fault) })
     }
     func testEveryoneWhoPassesAYearIsPromotedWithAReason() {
         for a in stride(from: 0.0, through: 1, by: 0.05) { for b in stride(from: 0.0, through: 1, by: 0.05) {
             var s = ServiceRecord(); var l: BoardLetter?
-            for _ in 0..<6 { l = s.add(marks(a, planning: b)) }
+            for _ in 0..<8 { l = s.add(marks(a, planning: b)) }
             guard let l else { XCTAssertFalse(marks(a, planning: b).isPassed); continue }
             XCTAssertTrue(l.isPromoted); XCTAssertFalse(l.helped.isEmpty)
             for w in l.strengths + l.faults + l.advice { XCTAssertFalse(w.contains("point") || w.contains("%"), w) }
@@ -54,7 +54,7 @@ final class CareerTests: XCTestCase {
     }
     /// Heather: "Board should take into account failed cases."
     private func year(_ failed: [CaseKind: Int], planning: Double = 0.2) -> ServiceRecord {
-        var s = ServiceRecord(); for k in CaseKind.allCases.prefix(6) { for _ in 0..<(failed[k] ?? 0) { XCTAssertNil(s.add(marks(0.5, planning: planning, k))) }; s.add(marks(0.9, k)) }; return s
+        var s = ServiceRecord(); for k in CaseKind.allCases.prefix(8) { for _ in 0..<(failed[k] ?? 0) { XCTAssertNil(s.add(marks(0.5, planning: planning, k))) }; s.add(marks(0.9, k)) }; return s
     }
     func testAFewFailedTriesDoNotSinkAnyone() {
         for f in [[:], [.kayak: 1], [.kayak: 1, .ice: 1], [.kayak: 1, .sinking: 1, .ice: 1], [.breakwater: 2]] as [[CaseKind: Int]] { let s = year(f); XCTAssertEqual(s.rank, .juniorLieutenant, "\(f)"); XCTAssertEqual(s.letters.count, 1); XCTAssertTrue(s.sentBack.isEmpty) }
@@ -73,12 +73,12 @@ final class CareerTests: XCTestCase {
     }
     func testNobodyIsEverStuck() {
         // Someone who fails every kind five times before each pass still always has a case to play, and gets there once they fail less.
-        var s = year(Dictionary(uniqueKeysWithValues: CaseKind.allCases.prefix(6).map { ($0, 5) }))
+        var s = year(Dictionary(uniqueKeysWithValues: CaseKind.allCases.prefix(8).map { ($0, 5) }))
         for round in 0..<6 { XCTAssertEqual(s.rank, .ensign); let todo = s.sentBack; XCTAssertTrue((1...2).contains(todo.count)); for k in todo { for _ in 0..<(round < 5 ? 5 : 1) { s.add(marks(0.5, planning: 0.2, k)) }; s.add(marks(0.9, k)) } }
         XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.letters.count, 7); XCTAssertEqual(Set(s.letters.map(\.id)).count, 7)
     }
     func testEarlierCasesCount() {
-        let s = ServiceRecord(earlier: [94, 81, 70, 77, 90, 88, 60]); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 7); XCTAssertEqual(s.letters.count, 1)
+        let s = ServiceRecord(earlier: [94, 81, 70, 77, 90, 88, 60, 85, 79]); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 9); XCTAssertEqual(s.letters.count, 1)
         XCTAssertEqual(ServiceRecord(earlier: []).rank, .ensign)
         let back = try! JSONDecoder().decode(ServiceRecord.self, from: JSONEncoder().encode(s)); XCTAssertEqual(back, s)
     }
@@ -98,7 +98,7 @@ final class CareerTests: XCTestCase {
     private func open<T: Decodable>(_ t: T.Type, _ s: String) throws -> T { try JSONDecoder().decode(t, from: Data(s.utf8)) }
     func testAnUpdateKeepsRankAndEvents() throws {
         let s = try open(ServiceRecord.self, Self.record); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.marks.count, 8); XCTAssertEqual(s.promotedAt, 6)
-        XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.letters[0].strengths, ["You got the right help moving without delay."]); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove)
+        XCTAssertEqual(s.letters.count, 1); XCTAssertEqual(s.letters[0].strengths, ["You got the right help moving without delay."]); XCTAssertEqual(s.average, 91); XCTAssertEqual(s.marks[0].possible[.planning], 50); XCTAssertTrue(s.mayMove(isDone: false))
         let l = try open(EventLog.self, Self.tries); XCTAssertEqual(l[2974]?.score, 80); XCTAssertEqual(l[2974]?.isSent, true); XCTAssertEqual(l.status(of: 2975, now: 2975), .playing)
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys; XCTAssertEqual(String(decoding: try e.encode(l), as: UTF8.self), Self.tries)
     }
@@ -113,13 +113,34 @@ final class CareerTests: XCTestCase {
         XCTAssertThrowsError(try open(ServiceRecord.self, Self.record.replacingOccurrences(of: #","rank":1}"#, with: "}").replacingOccurrences(of: #""isPromoted":true,"rank":1"#, with: #""isPromoted":true"#)))
     }
     func testPostingsOpenWithRank() {
-        XCTAssertEqual(Set(Posting.all.map(\.id)), Set(Posting.ID.allCases)); XCTAssertEqual(Posting.all.filter(\.isBuilt).map(\.id), [.ludington])
+        XCTAssertEqual(Set(Posting.all.map(\.id)), Set(Posting.ID.allCases)); XCTAssertEqual(Posting.all.filter(\.isBuilt).map(\.id), [.ludington, .chesapeake])
         for r in Rank.allCases { XCTAssertTrue(Posting.all.contains { $0.rank == r }, r.name) }
         XCTAssertEqual(Set(Posting.all.filter(\.isFinal).map(\.id)), [.alaska, .alabama])
         var s = ServiceRecord(); XCTAssertEqual(s.status(of: .byID(.ludington)), .here); XCTAssertEqual(s.status(of: .byID(.chesapeake)), .locked)
-        for _ in 0..<6 { s.add(marks(0.9)) }
-        XCTAssertEqual(s.status(of: .byID(.chesapeake)), .later); XCTAssertEqual(s.status(of: .byID(.florida)), .locked)
-        s.move(to: .byID(.chesapeake)); XCTAssertEqual(s.posting, .ludington, "nobody is sent to a place that isn't built")
+        s.move(to: .byID(.chesapeake), isDone: true); XCTAssertEqual(s.posting, .ludington, "passing every case is not enough without the rank")
+        for _ in 0..<8 { s.add(marks(0.9)) }
+        XCTAssertEqual(s.status(of: .byID(.chesapeake)), .open); XCTAssertEqual(s.status(of: .byID(.newEngland)), .later); XCTAssertEqual(s.status(of: .byID(.florida)), .locked)
+        s.move(to: .byID(.newEngland)); XCTAssertEqual(s.posting, .ludington, "nobody is sent to a place that isn't built")
+        s.move(to: .byID(.chesapeake)); XCTAssertEqual(s.posting, .chesapeake); s.move(to: .byID(.ludington)); XCTAssertEqual(s.posting, .chesapeake, "the tour has just begun")
+        // Passing everything there is a way back to the cases left at Ludington, however few cases a station has.
+        s.move(to: .byID(.ludington), isDone: true); XCTAssertEqual(s.posting, .ludington)
+    }
+    /// Heather: "Make updates not clear progress." A rank earned when the board met after six cases stays, and so does a board's word about what is left to pass.
+    func testMovingTheBoardTakesNothingAway() throws {
+        var s = try open(ServiceRecord.self, Self.record); XCTAssertNil(s.meet()); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.status(of: .byID(.chesapeake)), .open)
+        // A no after six in build 13 said the board meets again after one more. It does, though eight are not passed yet.
+        let kinds = CaseKind.allCases.prefix(6).map(\.rawValue)
+        let marks = kinds.map { Self.mark.replacingOccurrences(of: #""score":91"#, with: #""kind":"\#($0)","score":91"#) }.joined(separator: ",")
+        s = try open(ServiceRecord.self, #"{"arrivedAt":0,"letters":[{"advice":[],"again":["ice"],"atCase":6,"average":91,"heldBack":[],"helped":[],"isPromoted":false,"rank":1}],"marks":[\#(marks)],"posting":"ludington","promotedAt":0,"rank":0}"#)
+        XCTAssertNil(s.meet()); XCTAssertEqual(s.casesToBoard, 1); XCTAssertEqual(s.add(self.marks(0.9, .ice))?.isPromoted, true)
+    }
+    func testEveryBuiltPostingHasItsOwnCases() {
+        for p in Posting.all { XCTAssertEqual(p.isBuilt, !p.cases.isEmpty); if let c = p.coast { XCTAssertEqual(Posting.at(c), p.id) } }
+        XCTAssertEqual(Posting.byID(.ludington).cases.count, 12); XCTAssertEqual(Posting.byID(.chesapeake).cases, CaseKind.littleCreek); XCTAssertNil(Posting.at(.marquette))
+        // The boat taking on water comes at both, and passing one doesn't pass the other.
+        XCTAssertEqual(NextCase.kind(past: [], at: .littlecreek), .crossing); let past = CaseKind.littleCreek.dropLast().map { (kind: $0, score: 80) }; XCTAssertEqual(NextCase.kind(past: past, at: .littlecreek), .offshore)
+        let g = NextCase.game(past: [], at: .littlecreek, edition: .phone, seed: 4)!; XCTAssertEqual(g.state.kind, .crossing); XCTAssertEqual(g.state.coast, .littlecreek); XCTAssertFalse(g.state.isFirst)
+        XCTAssertEqual(Standings.passes(by: [(kind: "a sinking", score: 80, value: 80), (kind: "b sinking", score: 90, value: 90)]), [80, 90])
     }
     func testNothingUsesTheProtectedNames() {
         let words = Posting.all.flatMap { [$0.name, $0.place, $0.assets, $0.work] } + Rank.allCases.map(\.name) + Skill.allCases.flatMap { [$0.name, $0.advice] } + [BoardLetter.closing]

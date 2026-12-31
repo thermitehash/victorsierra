@@ -9,7 +9,7 @@ enum Play: Codable, Equatable {
     case career
     /// The week's shared case. A replay is for practice and is never scored.
     case event(week: Int, isScored: Bool)
-    /// A case at a station that isn't open yet, for testers. It is saved like an event's practice, and never goes on the record.
+    /// A case at a station the tester doesn't command. It is saved like an event's practice, and never goes on the record.
     case trial
 }
 /// A weekly case in progress, kept apart from the career's own case so both can wait.
@@ -31,8 +31,11 @@ extension GameModel {
     func status(of week: Int) -> EventLog.Status { eventLog.status(of: week, now: thisWeek) }
     var isEvent: Bool { play != .career }
     var isTrial: Bool { play == .trial }
-    /// Little Creek is built but not open, so only testers can play it, one case at a time from the list. It takes the place that an event in progress would need.
+    /// Testers can try Little Creek's cases before their rank opens it, one at a time from the list. That takes the place that an event in progress would need.
     var canTry: Bool { AppInfo.isForTesting && !hasCase && canPractice }
+    /// Someone who commands the station plays them for the record.
+    func canPick(at c: Coast.ID) -> Bool { c == coast ? AppInfo.isForTesting : canTry }
+    func pick(_ kind: CaseKind, at c: Coast.ID) { c == coast ? newCase(kind, at: c) : tryCase(kind, at: c) }
     func tryCase(_ kind: CaseKind, at coast: Coast.ID) { guard canTry else { return }; begin(Game(seed: UInt64.random(in: 1...UInt64(UInt32.max)), edition: AppInfo.edition, kind: kind, coast: coast), as: .trial) }
     /// The week being played, if an event is open.
     var eventWeek: Int? { if case .event(let w, _) = play, game != nil { return w }; return nil }
@@ -52,7 +55,7 @@ extension GameModel {
     func file(_ r: Review, _ g: Game) {
         switch play {
         case .career:
-            var s = service; let letter = s.add(Marks(r, at: s.posting, kind: g.state.kind)); career.service = s
+            var s = service; let letter = s.add(Marks(r, at: Posting.at(g.state.coast ?? .ludington) ?? s.posting, kind: g.state.kind)); career.service = s
             if let letter { career.unread = letter.atCase }
             let record = CaseRecord(game: g, review: r)
             career.records.append(record); store.save(career); store.save(CaseReport(game: g, review: r), for: record.id); store.clearCase(); sendScores()
@@ -104,13 +107,15 @@ extension GameModel {
         save()
         if let s = store.loadCase() { open(Game(state: s), as: .career) } else { nextCase() }
     }
-    func move(to p: Posting) { var s = service; s.move(to: p); career.service = s; store.save(career); screen = .career(.map) }
+    /// Orders wait until the open case is finished, for it belongs to the station it began at.
+    var mayMove: Bool { service.mayMove(isDone: career.isMastered(.byID(service.posting))) }
+    func move(to p: Posting) { guard !careerCaseWaits else { return }; var s = service; s.move(to: p, isDone: career.isMastered(.byID(s.posting))); career.service = s; store.save(career); screen = .career(.map) }
     func readLetter(_ id: Int) { if career.unread == id { career.unread = nil; store.save(career) } }
 
     /// Where the player stands on the boards for the whole game. Only what has a value yet.
     var standings: [String: Int] {
         let r = career.records; var all: [String: Int] = [:]
-        let scores = Standings.passes(r.map { ($0.kind, $0.score, $0.score) }), lean = Standings.passes(r.map { c in (c.kind, c.score, c.sent.map { Standings.lean(score: c.score, sent: $0) }) })
+        let scores = Standings.passes(by: r.map { (kind: $0.place, score: $0.score, value: $0.score) }), lean = Standings.passes(by: r.map { c in (kind: c.place, score: c.score, value: c.sent.map { Standings.lean(score: c.score, sent: $0) }) })
         all[GameCenter.career] = Standings.career(rank: service.rank, scores: scores.compactMap { $0 }); all[GameCenter.bestYear] = Standings.bestYear(scores)
         all[GameCenter.madeItCount] = Standings.bestYear(lean)
         // Last year's too, in case its last score could not be sent before New Year.
@@ -141,18 +146,18 @@ extension GameModel {
         case "map", "mapnight", "mapclose", "mapnear", "mapcoast", "mapbench", "service", "posting", "event", "eventdone", "special", "year", "yearnight", "yearfull", "yearnew", "flags", "maplessons", "maplesson":
             for i in 0..<8 { s.add(year(0.9, planning: i < 6 ? 0.85 : 0.7)) }
         case "letter":
-            for k in CaseKind.allCases {
+            for k in CaseKind.allCases.prefix(ServiceRecord.firstBoard) {
                 for _ in 0..<(k == .breakwater ? 3 : k == .sinking ? 1 : 0) { s.add(year(0.6, planning: 0.3, k)) }
                 s.add(year(0.9, planning: 0.8, k))
             }
-        case "promoted", "sealed": for _ in 0..<6 { s.add(year(0.93, planning: 0.8)) }
+        case "promoted", "sealed": for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }
         case "newmap": break
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
         if name == "mapnight" || name == "yearnight" { settings.chart = .night }
-        if name == "sealed" { career.unread = 6 }
+        if name == "sealed" { career.unread = ServiceRecord.firstBoard }
         if name.hasPrefix("event") { var e = EventLog(); for (w, n) in [(thisWeek - 1, 78), (thisWeek, 91)] where w < thisWeek || name == "eventdone" { _ = e.start(w, now: w); e.finish(w, score: n, now: w) }; career.events = e }
         if name.hasPrefix("year") || name == "flags" {
             // Weeks of this year that a player might have taken part in.

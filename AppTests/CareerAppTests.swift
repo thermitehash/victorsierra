@@ -76,10 +76,10 @@ final class CareerAppTests: XCTestCase {
     }
     func testACaseCountsTowardTheBoard() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.newCase(); finish(m); XCTAssertEqual(m.screen, .home); XCTAssertEqual(m.service.marks.count, 1); XCTAssertEqual(m.service.casesToBoard, m.service.marks[0].isPassed ? 5 : 6); m.clearEverything()
-        for i in 1...6 { pass(m); XCTAssertEqual(m.service.marks.count, i); XCTAssertEqual(m.afterReview, i < 6 ? .home : .career(.letter(6))) }
+        m.newCase(); finish(m); XCTAssertEqual(m.screen, .home); XCTAssertEqual(m.service.marks.count, 1); XCTAssertEqual(m.service.casesToBoard, m.service.marks[0].isPassed ? 7 : 8); m.clearEverything()
+        for i in 1...8 { pass(m); XCTAssertEqual(m.service.marks.count, i); XCTAssertEqual(m.afterReview, i < 8 ? .home : .career(.letter(8))) }
         XCTAssertEqual(m.service.letters.count, 1)
-        XCTAssertEqual(GameModel(store: s, arguments: []).career.unread, 6, "an unread letter waits"); m.readLetter(6); XCTAssertNil(GameModel(store: s, arguments: []).career.unread)
+        XCTAssertEqual(GameModel(store: s, arguments: []).career.unread, 8, "an unread letter waits"); m.readLetter(8); XCTAssertNil(GameModel(store: s, arguments: []).career.unread)
         m.clearEverything(); XCTAssertEqual(m.service.rank, .ensign); XCTAssertTrue(m.service.marks.isEmpty)
     }
     func testAnOlderRecordOpensWithItsRank() throws {
@@ -87,7 +87,7 @@ final class CareerAppTests: XCTestCase {
         var c = Career(); c.records = (0..<3).flatMap { _ in CaseRecord.samples }
         var j = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c)) as! [String: Any]; for k in ["service", "events", "unread"] { j[k] = nil }
         try JSONSerialization.data(withJSONObject: j).write(to: s.folder.appending(path: "career.json"))
-        let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, c.records.count); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 6)
+        let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, c.records.count); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 8)
     }
     /// The week's case brings its own chart, and the station's chart comes back afterward.
     func testTheEventHasItsOwnChart() {
@@ -112,7 +112,7 @@ final class CareerAppTests: XCTestCase {
         }
         finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
     }
-    /// Little Creek isn't open yet. A tester can try its cases, and nothing of them goes on the record.
+    /// An ensign doesn't command Little Creek. A tester can try its cases, and nothing of them goes on the record.
     func testTryingALittleCreekCase() {
         Coast.goHome(); let s = store(), m = GameModel(store: s, arguments: [])
         for k in CaseKind.littleCreek {
@@ -123,6 +123,25 @@ final class CareerAppTests: XCTestCase {
         }
         XCTAssertTrue(m.career.records.isEmpty); XCTAssertTrue(m.service.marks.isEmpty); XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertNil(s.loadEvent())
         for x in 0..<13 { for y in 0..<14 { XCTAssertNotNil(Bundle.main.path(forResource: "littlecreek-chart-3-\(x)-\(y)", ofType: "webp"), "\(x) \(y)") } }
+    }
+    /// Heather: rank opens the next station, and "Change map symbol when all cases mastered."
+    func testPromotionOpensLittleCreek() throws {
+        Coast.goHome(); let s = store(), m = GameModel(store: s, arguments: []), bay = Posting.byID(.chesapeake), home = Posting.byID(.ludington)
+        func pass(_ k: CaseKind, at c: Coast.ID) { m.newCase(k, at: c); m.file(.sample([(.planning, 40, 50), (.response, 22, 25), (.asking, 23, 25)]), m.game!) }
+        for k in CaseKind.allCases.prefix(7) { pass(k, at: .ludington) }
+        m.putAwayReview(); m.move(to: bay); XCTAssertEqual(m.service.posting, .ludington, "still an ensign")
+        pass(CaseKind.allCases[7], at: .ludington); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertFalse(m.career.isMastered(home)); m.putAwayReview()
+        m.nextCase(); m.move(to: bay); XCTAssertEqual(m.service.posting, .ludington, "the open case comes first"); AutoPlay.run(m.game!); finish(m)
+        m.move(to: bay); XCTAssertEqual(m.service.posting, .chesapeake); XCTAssertFalse(m.mayMove)
+        // The calls are Little Creek's now, and they count.
+        m.nextCase(); XCTAssertEqual(m.game?.state.kind, .crossing); XCTAssertEqual(Coast.now.id, .littlecreek); XCTAssertFalse(m.isTrial); AutoPlay.run(m.game!); finish(m)
+        XCTAssertEqual(m.career.records.last?.coast, .littlecreek); XCTAssertEqual(m.career.past(at: .littlecreek).count, 1); XCTAssertNotNil(m.career.passed(bay)); XCTAssertGreaterThanOrEqual(m.career.passed(home)!, 8); XCTAssertNil(m.career.passed(.byID(.guam)))
+        // The boat taking on water was passed at Ludington, which says nothing about this station.
+        for k in CaseKind.littleCreek { XCTAssertLessThan(m.career.passed(bay)!, 10); XCTAssertFalse(m.career.isMastered(bay)); pass(k, at: .littlecreek) }
+        XCTAssertTrue(m.career.isMastered(bay)); XCTAssertTrue(m.stationIsDone); XCTAssertTrue(m.mayMove, "back to what is left at Ludington"); m.putAwayReview()
+        let again = GameModel(store: s, arguments: []); XCTAssertEqual(again.service.posting, .chesapeake); XCTAssertTrue(again.career.isMastered(bay)); XCTAssertFalse(again.career.isMastered(home))
+        m.move(to: home); XCTAssertEqual(m.service.posting, .ludington); m.nextCase(); XCTAssertTrue(CaseKind.allCases.dropFirst(8).contains(try XCTUnwrap(m.game?.state.kind))); XCTAssertEqual(Coast.now.id, .ludington)
+        XCTAssertFalse(m.career.isMastered(.byID(.guam)), "a place with no cases has nothing to pass")
     }
     func testTheEventIsKeptApart() {
         let s = store(), m = GameModel(store: s, arguments: []); m.newCase(); m.perform(.launch); let mine = m.game!.state.messages, d = m.thisWeek
@@ -169,17 +188,17 @@ final class CareerAppTests: XCTestCase {
     }
     /// Heather: "Make updates not clear progress." A file with one part this build can't read keeps the rest, and the file itself.
     func testRankAndEventsSurviveABadPart() throws {
-        let s = store(), m = GameModel(store: s, arguments: []); for _ in 1...6 { pass(m) }
-        m.readLetter(6); m.playEvent(m.thisWeek); finish(m); let d = m.thisWeek, file = s.folder.appending(path: "career.json"), whole = try String(contentsOf: file, encoding: .utf8)
+        let s = store(), m = GameModel(store: s, arguments: []); for _ in 1...8 { pass(m) }
+        m.readLetter(8); m.playEvent(m.thisWeek); finish(m); let d = m.thisWeek, file = s.folder.appending(path: "career.json"), whole = try String(contentsOf: file, encoding: .utf8)
         XCTAssertEqual(s.loadCareer(), m.career); guard case .done(let n) = m.status(of: d) else { return XCTFail("the week is scored") }
         // The tries can't be read, but the rank can.
         let bad = whole.replacingOccurrences(of: #""tries":["#, with: #""tries":[7,"#); XCTAssertNotEqual(bad, whole); try Data(bad.utf8).write(to: file)
-        let hurt = GameModel(store: s, arguments: []); XCTAssertEqual(hurt.service, m.service); XCTAssertEqual(hurt.career.records.count, 6)
+        let hurt = GameModel(store: s, arguments: []); XCTAssertEqual(hurt.service, m.service); XCTAssertEqual(hurt.career.records.count, 8)
         let kept = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: s.folder.path).first { $0.hasPrefix("unread-career-") })
-        hurt.newCase(); finish(hurt); XCTAssertEqual(hurt.service.marks.count, 7)
+        hurt.newCase(); finish(hurt); XCTAssertEqual(hurt.service.marks.count, 9)
         // A later build that can read the copy puts the tries back, and keeps what was played since.
         try Data(whole.utf8).write(to: s.folder.appending(path: kept)); let again = GameModel(store: s, arguments: [])
-        XCTAssertEqual(again.eventLog[d]?.score, n); XCTAssertEqual(again.service.marks.count, 7); XCTAssertNil(again.career.unread, "a letter that was read stays read")
+        XCTAssertEqual(again.eventLog[d]?.score, n); XCTAssertEqual(again.service.marks.count, 9); XCTAssertNil(again.career.unread, "a letter that was read stays read")
     }
     func testAnUnreadableEventIsSetAside() throws {
         let s = store(), m = GameModel(store: s, arguments: []); m.playEvent(m.thisWeek); m.perform(.launch); m.leave(); let calls = m.game!.state.messages, file = s.folder.appending(path: "event.json"), whole = try Data(contentsOf: file)

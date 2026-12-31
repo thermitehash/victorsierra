@@ -7,9 +7,11 @@ import Foundation
 public enum Standings {
     /// The best passing try of each kind of case, in the order the kinds were first passed. Failing often must not add up to anything.
     /// `value` is what a board counts of a case, and nil when an older version didn't keep it.
-    public static func passes(_ cases: [(kind: CaseKind?, score: Int, value: Int?)]) -> [Int?] {
-        var order: [CaseKind] = [], best: [CaseKind: Int] = [:]
-        for c in cases where c.score >= ServiceRecord.passScore { let k = c.kind ?? .kayak; if !order.contains(k) { order.append(k) }; if let v = c.value { best[k] = max(best[k] ?? 0, v) } }
+    public static func passes(_ cases: [(kind: CaseKind?, score: Int, value: Int?)]) -> [Int?] { passes(by: cases.map { (kind: $0.kind ?? .kayak, score: $0.score, value: $0.value) }) }
+    /// The same for anything that tells cases apart, for one kind can come at two stations.
+    public static func passes<K: Hashable>(by cases: [(kind: K, score: Int, value: Int?)]) -> [Int?] {
+        var order: [K] = [], best: [K: Int] = [:]
+        for c in cases where c.score >= ServiceRecord.passScore { let k = c.kind; if !order.contains(k) { order.append(k) }; if let v = c.value { best[k] = max(best[k] ?? 0, v) } }
         return order.map { best[$0] }
     }
     /// Rank comes first, then the scores added up. 200,512 is the second rank and 512 points.
