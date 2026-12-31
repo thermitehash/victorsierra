@@ -753,7 +753,7 @@ final class GameModel {
         case "turn", "channel", "wharf":     // the Dorothy Kane sent in: coming round, in the channel, and tied up
             var sent: Double?
             for _ in 0..<4000 where !g.isClosed {
-                if let p = g.state.prompt { let i = p.replies.firstIndex { $0.line == "tgInTell" }; if i != nil { sent = g.clock }; g.reply(i ?? 0) }
+                if let p = g.state.prompt { let i = p.replies.firstIndex { $0.label == "Head for Ludington" }; if i != nil { sent = g.clock }; g.reply(i ?? 0) }
                 if sent == nil, g.available(.meet).allowed { g.perform(.meet) }
                 g.advance(10); swing(g, 10)
                 if let at = sent, let t = g.tugOnChart, stage == "turn" ? g.clock > at + 150 : stage == "channel" ? t.speedKnots > 3.5 && t.speedKnots < 7.5 && g.clock > at + 600 : t.speedKnots == 0 { break }
