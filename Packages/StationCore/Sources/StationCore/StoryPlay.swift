@@ -653,7 +653,7 @@ extension Game {
         let t = state.clock, w = state.weather
         // Once somebody has said how the patient is, Sector gets the flight surgeon itself, and sends the aircraft if the doctor recommends it.
         // Build 18 only said no. SOURCE: the watch at Sector consults the duty flight surgeon and then sends help (news.uscg.mil, articles
-        // 3427378 and 3296133). The surgeon only recommends, and answers within five minutes (Aviation Medicine Manual, 5.D.2.h).
+        // 3427378). The surgeon only recommends, and answers within five minutes (Aviation Medicine Manual, 5.D.2.h).
         if state.kind == .tug, more.advice == nil, patientIsKnown { say("surgeonWait"); story.used += ["surgeon", "heloAfterSurgeon"]; later("surgeon", in: shuffled(Tuning.surgeonMinutes, "surgeonwait")); return }
         if let no = newerHeloNo { say(no); return }
         if state.kind == .disabled, w.windKnots(t) < 19, state.boat.phase != .returning { say("heloWait"); return }
