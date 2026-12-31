@@ -14,15 +14,17 @@ public struct Lesson: Identifiable, Sendable {
     let priority: @Sendable (Game, SearchPlan?) -> Int
     /// The same idea with this case's numbers, written but not spoken. It uses only what the player can already see.
     let here: @Sendable (Game, SearchPlan?) -> String?
+    /// For the talks at the world map, which belong to no case: the same idea with this officer's own record.
+    var mine: (@Sendable (ServiceRecord) -> String)? = nil
 
-    /// Written for build 10 and not recorded yet. Some of the steps are the same words as an older lesson, which are.
-    var isUnvoiced: Bool { false }
+    /// True until it is recorded. Until then it is read, not heard.
+    public var isUnvoiced = false
 
     /// One step as something the radio's speaker can say.
     public func message(_ step: Int) -> Message {
         Message(id: -1 - step, time: 0, speaker: .instructor, line: "lesson", pieces: [Piece(kind: .words, text: steps[step])], quality: 1, lost: [])
     }
-    public static func byID(_ id: String) -> Lesson? { all.first { $0.id == id } }
+    public static func byID(_ id: String) -> Lesson? { (all + career).first { $0.id == id } }
 
     private static func miles(_ m: Double) -> String { String(format: "%.1f", m / Unit.nm) }
 
@@ -32,7 +34,7 @@ public struct Lesson: Identifiable, Sendable {
     /// The talk about the chart's markings. The kayak's names the kayak; every other case has one of its own.
     public static func markings(for k: CaseKind?) -> String { (k ?? .kayak) == .kayak ? markings : "markings-other" }
     /// Cases with a search to plan. The other two are about who to send.
-    static let searches: Set<CaseKind> = [.kayak, .breakwater, .sinking, .overdue]
+    static let searches: Set<CaseKind> = [.kayak, .breakwater, .sinking, .overdue, .pier, .floatie, .hoax, .overboard]
     private static let others = searches.subtracting([.kayak])
     private static func about(_ k: PatternKind, _ steps: [String]) -> Lesson {
         Lesson(id: id(for: k), title: k.name, steps: steps, sources: ["SAR guide 070-11"], priority: { _, p in p == nil ? 30 : p!.kind == k ? 52 : 20 }, here: { _, _ in k.use })
@@ -124,6 +126,50 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["Search and Rescue Manual Addendum 4.9 and cold water notes"], kinds: [.ice], priority: { _, _ in 92 }, here: { g, _ in
             g.state.story.map { $0.remaining == 1 ? "One person is still on the ice." : "\($0.remaining) people are still on the ice." }
         }),
+        Lesson(id: "tug", title: "A doctor on the radio", steps: [
+            "Ask about the patient first. Age, what hurts, when it started, and whether they are awake. A flight surgeon needs all of it to decide.",
+            "A hoist is dangerous for a sick person. If the doctor says no, bring them in by water.",
+            "For a hoist, the tug slows down with the wind on the port bow. That holds the deck steady and gives the pilot a clear view.",
+            "Check the airport before you pick one. Low cloud can close it while they are in the air.",
+        ], sources: ["First District check sheet K-7", "Helicopter evacuation checklist, National Ag Safety Database"], kinds: [.tug], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.advice.map { $0 ? "The flight surgeon recommends a medevac." : "The flight surgeon doesn't want a hoist." } ?? "The flight surgeon hasn't been asked yet, or hasn't answered."
+        }),
+        Lesson(id: "pier", title: "Counting by name", steps: [
+            "People in the water count wrong. They are cold, it's dark, and they forget the crew. A number is only a guess until someone checks it.",
+            "Have them say every name out loud. Then ask the owner how many went out.",
+            "In thick fog, ears beat eyes. The crew stops the engines and listens. People on the breakwater can listen too.",
+        ], sources: ["First District check sheet K-14"], kinds: [.pier], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.countKnown ? "You know how many were aboard." : "Nobody has checked the count yet."
+        }),
+        Lesson(id: "floatie", title: "Rafts and offshore wind", steps: [
+            "A beach raft has nothing under the water to hold it. An offshore wind takes it straight out, faster than anyone can swim.",
+            "Near the beach the water looks flat, because the land blocks the wind. Farther out, the waves are bigger.",
+            "If they come off it, the raft leaves them behind. Then they are back along the way it came, upwind.",
+        ], sources: ["Leeway table"], kinds: [.floatie], priority: { _, _ in 92 }, here: { g, _ in
+            "The wind is \(g.conditions.wind). It blows from the land."
+        }),
+        Lesson(id: "fire", title: "Fire on a boat", steps: [
+            "Life jackets come first. They may have only a moment before they have to jump.",
+            "Ask where the fire is. If it is shut in below, the bow is safer than the water. If it is spreading, they should leave together, on the upwind side.",
+            "Another boat is often the closest help. Send the mayday relay early.",
+            "Smoke hurts people hours later. Everyone gets checked, even the ones who feel fine.",
+        ], sources: ["First District check sheet K-8", "Boating Magazine, boat fires"], kinds: [.fire], priority: { _, _ in 92 }, here: { g, _ in
+            g.more.inWater == nil ? "They are still aboard, as far as you know." : "They are in the water."
+        }),
+        Lesson(id: "hoax", title: "When a mayday goes quiet", steps: [
+            "One call, no name and no position. It could be a false call. It could also be all the radio had left. Treat it as real.",
+            "One bearing gives you a direction, not a distance. A radio on shore looks the same as a boat far out behind it.",
+            "So check both ends. Send a boat, play the call back, and ask County what is on shore along the line.",
+        ], sources: ["First District check sheet K-5", "Rescue 21 published accuracy"], kinds: [.hoax], priority: { _, _ in 92 }, here: { g, _ in
+            "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s"), all from one tower."
+        }),
+        Lesson(id: "overboard", title: "Searching a line", steps: [
+            "Nobody saw them fall. They could be anywhere the ship has been since they were last seen. That makes a line, not a circle.",
+            "Ask when they were last seen, and for the ship's track. The two together give you both ends of the line.",
+            "The ship is already there. Turn it back along its own track, with lookouts and lights. Then send what covers the most water.",
+        ], sources: ["First District check sheet K-11", "Search and Rescue Manual Addendum, trackline patterns"], kinds: [.overboard], priority: { _, _ in 92 }, here: { g, _ in
+            g.likelySize.map { "The likely area is about \(miles($0.long)) by \(miles($0.wide)) miles." }
+        }),
         Lesson(id: "datum", title: "What is a datum?", steps: [
             "Datum means the most likely place they are right now, after correcting for drift. On your chart, it is the small square.",
             "We start at the last place we trust, then add the drift since then. Wind and current keep moving them. So the datum keeps moving too.",
@@ -176,6 +222,36 @@ public struct Lesson: Identifiable, Sendable {
             "Every bearing is off by a few degrees. The farther out they are, the bigger that error is. A longer call gives a better line.",
         ], sources: ["Rescue 21 published accuracy"], priority: { g, _ in g.bearings.isEmpty ? 0 : 68 }, here: { g, _ in "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s")." }),
     ]
+    private static func career(_ id: String, _ title: String, _ steps: [String], _ sources: [String], _ mine: @escaping @Sendable (ServiceRecord) -> String) -> Lesson {
+        Lesson(id: "career-" + id, title: title, steps: steps, sources: sources, priority: { _, _ in 0 }, here: { _, _ in nil }, mine: mine, isUnvoiced: true)
+    }
+    /// What the instructor explains at the world map. Not recorded yet, so these are read.
+    public static let career: [Lesson] = [
+        career("boards", "How you get promoted", [
+            "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Once you have passed eight, the first promotion board meets.",
+            "The board reads your decisions, not luck or how a case ended. It looks at every case, failed ones too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
+            "If the answer is no, its letter tells you why. It names one or two kinds of case to pass again, and then the board meets again.",
+        ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
+            if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
+            return r.rank.next == nil ? "You hold the highest rank in the game." : "Your next board comes in a later version. Your time in rank already counts."
+        },
+        career("insignia", "Reading rank insignia", [
+            "One gold bar is an ensign. One silver bar is a lieutenant, junior grade. Two silver bars are a lieutenant.",
+            "A gold oak leaf is a lieutenant commander. A silver oak leaf is a commander. A silver eagle is a captain.",
+            "Notice that silver ranks above gold. It's true of the bars, and it's true of the oak leaves.",
+        ], ["Uniform Regulations COMDTINST M1020.6", "Navy Uniform Regulations article 4103"]) { r in "You wear \(r.rank == .lieutenant ? "" : "the ")\(r.rank.insignia.replacingOccurrences(of: "one ", with: "")): \(r.rank.name.lowercased())." },
+        career("postings", "Choosing where you serve", [
+            "Every symbol on the map is a place you could command. Tap one to see what it has and what it needs. The pale ones need a higher rank.",
+            "When you are promoted, or have passed every case at your station, you can ask for any posting your rank opens. You can also stay.",
+            "A blue ring fills as you pass a station's cases. When every one is passed, it turns gold.",
+        ], ["Posting.swift", "When you may move is a choice, in Rank.swift"]) { r in "You command \(Posting.byID(r.posting).name)." },
+        career("event", "The week's event", [
+            "Each week there is an event somewhere you don't command. It is one case, and everyone gets the same one.",
+            "You play it once. You can leave and come back to it until the week ends. After that, you can replay the case for practice.",
+            "Events don't count for promotion. They compare your decisions with other players on the same case, in the same weather.",
+        ], ["WeeklyEvent.swift"]) { _ in "This week's event is marked on the map in its own color." },
+    ]
+    public func note(_ r: ServiceRecord) -> String? { mine?(r) }
 }
 
 extension Game {

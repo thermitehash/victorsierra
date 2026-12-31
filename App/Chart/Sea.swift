@@ -85,9 +85,10 @@ extension GraphicsContext {
 /// Where there is water. It changes only when the chart moves, so the waves can run over it without drawing it again.
 private struct OpenWater: View, Equatable {
     let view: Viewport, size: CGSize, full: CGSize
+    var coast = Coast.now.id
     var body: some View {
         Canvas { c, _ in
-            let o = view.point(SeaChart.ludington.corner, size)
+            let o = view.point(SeaChart.now.corner, size)
             let window = CGRect(origin: .zero, size: full), z = view.zoom
             // Up close the shoreline comes from the same shapes as the chart, or the waves would wash over the breakwaters.
             if CloseShapes.shown(z) > 0.5 {
@@ -105,7 +106,7 @@ private struct OpenWater: View, Equatable {
 struct SeaLayer: View {
     let model: GameModel, view: Viewport, size: CGSize, full: CGSize, still: Bool
     /// Waves are counted from here, near where cases happen, so a change of wind hardly slides them.
-    private static let middle = Place.harborEntrance + Vec(-9000, 4000)
+    private static var middle: Vec { Place.harborEntrance + Vec(9000 * Coast.now.seaward, 4000) }
     var body: some View {
         _ = model.beat
         let fade = 1 - SeaLook.symbols(view.zoom), w = model.game?.state.weather, t = model.game?.clock ?? 0

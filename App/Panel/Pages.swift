@@ -1,34 +1,15 @@
 import SwiftUI
 import StationCore
 
-struct Home: View {
-    let tone: Tone
-    @Environment(GameModel.self) private var model
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("VICTOR SIERRA").font(.radio(30, bold: true)).foregroundStyle(tone.amber).accessibilityAddTraits(.isHeader)
-            Text("Station Ludington, Lake Michigan").font(.radio(15)).padding(.bottom, 6)
-            Rectangle().fill(tone.line).frame(height: 1).padding(.bottom, 6)
-            if model.hasCase, let g = model.game {
-                Text("CASE IN PROGRESS").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(g.headline). It's \(Clock.text(g.clock)) and the case is still open.").font(.radio(15))
-            } else if model.career.records.isEmpty {
-                Text("YOUR FIRST WATCH").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("You run the station. Work the radio, plan the search and send the crew.").font(.radio(15))
-            } else {
-                Text("READY FOR A CALL").font(.radio(13, bold: true)).foregroundStyle(tone.amber); Text("\(model.career.records.count) case\(model.career.records.count == 1 ? "" : "s") on your record.").font(.radio(15))
-            }
-            Spacer(minLength: 4)
-            Text("A game with simulated radio. It never transmits. Not for navigation or real emergencies.").font(.radio(11)).foregroundStyle(tone.dim)
-        }.padding(9).frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-/// The parts of a review, with their points.
+/// The parts of a review, each with a word for how well it went and a bar for how much of it was earned.
 struct Grades: View {
     let items: [Review.Item], tone: Tone
     var body: some View {
         ForEach(items, id: \.title) { i in
+            let share = Double(i.points) / Double(max(i.outOf, 1))
             VStack(alignment: .leading, spacing: 0) {
-                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text("\(i.points)/\(i.outOf)").font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                HStack { Text(i.title).font(.radio(14, bold: true)); Spacer(); Text(Verdict(share).rawValue).font(.radio(14, bold: true)).foregroundStyle(tone.amber) }
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(tone.line); Capsule().fill(tone.amber).frame(width: g.size.width * share) } }.frame(height: 3).padding(.vertical, 2).accessibilityHidden(true)
                 Text(i.note).font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -60,9 +41,10 @@ struct ReviewView: View {
                     Text(o.ending(g.state.kind)).font(.radio(15))
                     Accounts(all: r.accounts ?? [], tone: tone)
                     HStack(alignment: .firstTextBaseline) { Text("\(r.score)").font(.radio(30, bold: true)).foregroundStyle(tone.amber); Text("of 100. \(r.summary).").font(.radio(14, bold: true)) }
+                    if !model.isEvent { Text(NextCase.isPassed(r.score) ? model.boardAsks.map { "Passed. " + $0 } ?? (model.stationIsDone ? "Passed. That was the last case at this station." : r.verdict) : r.verdict).font(.radio(14)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("verdict") }
                     Text("Graded on your decisions, not on how it turned out.").font(.radio(12)).foregroundStyle(tone.dim)
                     Grades(items: r.items, tone: tone)
-                    if g.revealed != nil || g.state.kind == .overdue { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
+                    if g.revealed != nil || [.overdue, .hoax].contains(g.state.kind) { Text(g.endStory).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
                 }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             }
         }.accessibilityIdentifier("review")
@@ -78,6 +60,11 @@ struct CasesView: View {
             VStack(spacing: 4) {
                 ForEach(CaseKind.allCases, id: \.self) { k in
                     Row(title: k.title, note: k.about + (model.career.best(k).map { " Best so far: \($0)." } ?? ""), tone: tone, id: "case-\(k.rawValue)") { model.newCase(k) }
+                }
+                Text("STATION LITTLE CREEK, CHESAPEAKE BAY").font(.radio(13, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                Text(model.coast == .littlecreek ? "You command here, so these go on your record." : model.canPractice ? "You don't command here yet, so these are for trying out. Nothing goes on your record." : "Finish this week's event first.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(CaseKind.littleCreek, id: \.self) { k in
+                    Row(title: k.title, note: k.about + (model.career.best(k, at: .littlecreek).map { " Best so far: \($0)." } ?? ""), tone: tone, id: "bay-\(k.rawValue)", enabled: model.canPick(at: .littlecreek)) { model.pick(k, at: .littlecreek) }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -177,13 +164,15 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Version \(AppInfo.version)").foregroundStyle(tone.dim)
                 Text("Victor Sierra is a game. Its chart and advice are simplified and must never be used for navigation or in a real emergency. In an emergency on the water, call on VHF channel 16 or dial 911.")
-                Text("Station Ludington, its waters and its type of boat are real. The vessels, the people and the cases are fictional. The car ferry Wolverine is invented too, but keeps a real ferry's timetable. The real station has had no crew since 2022. This game is not affiliated with or endorsed by any government agency or ferry company.")
+                Text("Station Ludington, its waters and its type of boat are real. The vessels, the people and the cases are fictional. The car ferry Wolverine is invented too, but keeps a real ferry's timetable. The weekly events are played on the real waters off Station Marquette, on Lake Superior. The real station has had no crew since 2022. A new ensign would rarely be given a station, and this one lets you rise faster than real life. This game is not affiliated with or endorsed by any government agency or ferry company.")
                 if !AppInfo.hasVoices { Text("This copy has no voice recordings, so the radio is text only.").foregroundStyle(tone.amber) }
                 Text("Radio traffic is simulated. The app has no transmitter and sends nothing over the air.")
                 Text("DATA").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
-                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies.")
+                Text("Depths: NOAA Office of Coast Survey, BlueTopo. Roads: U.S. Geological Survey. Water temperature and currents: NOAA Lake Michigan-Huron forecast model, and NOAA daily sea surface temperature for Lake Superior. Terrain: Terrain Tiles, with data from USGS and others. Drift: A. Allen's leeway studies. World map: Natural Earth. Weather of the weekly events: NOAA Integrated Surface Database.")
                 Text("VOICES").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Computer voices made with ElevenLabs. No real person is speaking.")
+                Text("FLAGS").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
+                Text("National flags: flag-icons, MIT License, copyright 2013 Panayiotis Lipiridis. Signal flags: NGA Pub. 102.")
                 Text("TYPE").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
                 Text("Barlow, DINish and IM Fell, under the SIL Open Font License.")
             }.font(.radio(13.5)).padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)

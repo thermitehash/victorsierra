@@ -86,7 +86,8 @@ extension Game {
     /// Always there: at its dock here or in Manitowoc, under way between them, and laid up here out of season.
     public var ferry: Ferry? { isClosed ? nil : ferry(at: state.clock - Tuning.tick) }
 
-    private var movements: [(time: Double, inbound: Bool)] { F.movements(month: state.weather.month, day: state.weather.day) }
+    /// The Wolverine sails only from Ludington.
+    private var movements: [(time: Double, inbound: Bool)] { Coast.now.id != .ludington ? [] : F.movements(month: state.weather.month, day: state.weather.day) }
     /// Metres from its dock along its way, and whether it has stopped to wait.
     private func along(_ m: (time: Double, inbound: Bool), _ t: Double) -> (Double, Bool) {
         var t = t, waits = false
@@ -94,6 +95,7 @@ extension Game {
         return (F.along(m.inbound ? m.time - t - F.lead : t - m.time), waits)
     }
     private func ferry(at t: Double) -> Ferry? {
+        guard Coast.now.id == .ludington else { return nil }
         for m in movements {
             // The turn on its anchor.
             let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, u = t - (m.time + max(wait, 0) - F.dockingTime) + 1e-3
@@ -168,7 +170,7 @@ extension Game {
         let a = F.point(F.mouth).position, b = F.point(F.mouth + 3 * Unit.nm).position, ab = b - a, d = p - a
         let k = min(max((d.x * ab.x + d.y * ab.y) / (ab.length * ab.length), 0), 1); return (a + ab * k).distance(to: p) < 900
     }
-    private var personNear: Bool { [.kayak, .breakwater].contains(state.kind ?? .kayak) && state.handover == nil && !state.isRescued && (someoneNear(datum) || someoneNear(kayak.position)) }
+    private var personNear: Bool { (state.kind ?? .kayak).isOneSearch && state.handover == nil && !state.isRescued && (someoneNear(datum) || someoneNear(kayak.position)) }
     /// Whether 29500 will want the channel at the same time, or is working where the Wolverine has to pass.
     private func boatInTheWay(_ c: ClosedRange<Double>) -> Bool {
         let b = state.boat, near = (c.lowerBound - 180)...(c.upperBound + 60)
@@ -219,7 +221,7 @@ extension Game {
 
     /// Its lookouts see what any crew would, if they have been asked to watch, by you or by the broadcast.
     private func lookout() {
-        guard let f = state.ferry, f.saw == nil, f.lookout || state.log.broadcast != nil, [.kayak, .breakwater].contains(state.kind ?? .kayak), !state.isRescued, state.handover == nil else { return }
+        guard let f = state.ferry, f.saw == nil, f.lookout || state.log.broadcast != nil, (state.kind ?? .kayak).isOneSearch, !state.isRescued, state.handover == nil else { return }
         let t = state.clock, v = state.truth
         guard v.fate == .inWater, v.onSurface(t), let s = ferry(at: t), s.speedKnots > 0 else { return }
         let d = v.position - s.position, run = s.speedKnots * Unit.knot * Tuning.tick
@@ -231,7 +233,7 @@ extension Game {
         state.ferry!.saw = t
         state.contacts = contacts + [Contact(boat: 4, time: t, position: p, what: "a person in the water")]
         say("ferrySees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
+        if state.kind != nil { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
 

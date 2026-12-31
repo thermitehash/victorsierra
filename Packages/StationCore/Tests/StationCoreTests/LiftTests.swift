@@ -67,7 +67,7 @@ final class LiftTests: XCTestCase {
         print("both", both); XCTAssertGreaterThan(both, 0)
     }
     func testEveryCaseSaysWhatBecameOfTheBoat() {
-        let boats: [CaseKind: String] = [.disabled: "LAZY DAZE", .sinking: "SILVER LINING", .overdue: "WINDROSE", .kayak: "THE KAYAK"]
+        let boats: [CaseKind: String] = [.disabled: "LAZY DAZE", .sinking: "SILVER LINING", .overdue: "WINDROSE", .kayak: "THE KAYAK", .pier: "EARLY RISER", .fire: "STARDUST"]
         for k in CaseKind.allCases { for seed in 0..<5 as Range<UInt64> {
             let g = Game(seed: seed, edition: .phone, kind: k); _ = AutoPlay.run(g)
             let all = g.review()?.accounts ?? []

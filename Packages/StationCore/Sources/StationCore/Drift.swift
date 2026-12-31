@@ -13,7 +13,17 @@ struct Drifter: Codable, Equatable, Sendable {
         leeway = l; self.current = current
         downError = r.gaussian(0, l.downSpread); crossSign = r.chance(0.5) ? 1 : -1; crossError = r.gaussian(0, l.crossSpread)
     }
-    func displacement(_ w: Weather, _ a: Double, _ b: Double) -> Vec {
+    /// How far it goes between two times from `p`. On a coast with a tide the current depends on the place, so the way is followed step by step.
+    /// `b` may come before `a`, which runs the drift backward.
+    func displacement(_ w: Weather, _ a: Double, _ b: Double, from p: Vec, _ m: Tide.Moment? = nil) -> Vec {
+        guard isStill != true, let tide = Coast.now.tide else { return own(w, a, b) }
+        if let m { return own(w, a, b) + tide.current(p, m) * (b - a) }
+        return tide.carry(p, w, a, b) { own(w, $0, $1) }
+    }
+    /// Where it was at `a`, if it is at `p` at `b`.
+    func origin(of p: Vec, _ w: Weather, _ a: Double, _ b: Double) -> Vec { Coast.now.tide == nil ? p - own(w, a, b) : p + displacement(w, b, a, from: p) }
+    /// Everything but the tide.
+    private func own(_ w: Weather, _ a: Double, _ b: Double) -> Vec {
         if isStill == true { return .zero }
         let (wind, breeze) = w.run(a, b)
         let down = wind * leeway.downSlope + breeze * (leeway.downOffset + downError)
@@ -22,8 +32,22 @@ struct Drifter: Codable, Equatable, Sendable {
     }
     static func windCurrent(_ wind: Vec) -> Vec { wind.rotated(clockwise: Tuning.currentDegreesRight) * Tuning.currentShareOfWind }
     /// Average drift of a person: what a planner, or a datum marker buoy, would assume.
-    static func expectedPersonDrift(_ w: Weather, _ a: Double, _ b: Double) -> Vec { expectedDrift(.person, w, a, b) }
-    static func expectedDrift(_ target: Target, _ w: Weather, _ a: Double, _ b: Double) -> Vec {
+    static func expectedPersonDrift(_ w: Weather, _ a: Double, _ b: Double) -> Vec { expected(.person, w, a, b) }
+    static func expectedDrift(_ target: Target, _ w: Weather, _ a: Double, _ b: Double, from p: Vec, extra: Vec = .zero) -> Vec {
+        guard let tide = Coast.now.tide else { return expected(target, w, a, b) + extra * (b - a) }
+        return tide.carry(p, w, a, b) { expected(target, w, $0, $1) + extra * ($1 - $0) }
+    }
+    /// Where something expected at `p` at `b` should be at `a`.
+    static func expectedOrigin(_ target: Target, _ w: Weather, _ a: Double, _ b: Double, of p: Vec, extra: Vec = .zero) -> Vec {
+        Coast.now.tide == nil ? p - (expected(target, w, a, b) + extra * (b - a)) : p + expectedDrift(target, w, b, a, from: p, extra: extra)
+    }
+    /// What goes only with the water: the wind's share, and the tide's.
+    static func waterDrift(_ w: Weather, _ a: Double, _ b: Double, from p: Vec, extra: Vec = .zero) -> Vec {
+        func wind(_ a: Double, _ b: Double) -> Vec { windCurrent(w.run(a, b).wind) }
+        guard let tide = Coast.now.tide else { return wind(a, b) + extra * (b - a) }
+        return tide.carry(p, w, a, b) { wind($0, $1) + extra * ($1 - $0) }
+    }
+    private static func expected(_ target: Target, _ w: Weather, _ a: Double, _ b: Double) -> Vec {
         let (wind, breeze) = w.run(a, b), l = target.leeway
         return wind * l.downSlope + breeze * l.downOffset + windCurrent(wind)
     }

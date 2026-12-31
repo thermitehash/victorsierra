@@ -1,5 +1,5 @@
 """Render the game's art layers from the approved A1 scene (Blender as a module, `pip install bpy`).
-Usage: VS_FONTS=dir/ python render.py {panel|boat|kayak|station|light} {day|night} OUT_DIR [samples]
+Usage: VS_FONTS=dir/ python render.py {panel|boat|kayak|station|light|marquette-light|littlecreek-light} {day|night} OUT_DIR [samples]
 The boat is drawn at 24 headings so its light and shadow stay right as it turns."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -79,3 +79,23 @@ else:
         for i in range(3): cyl(x, y, 4.6 - i * .45, .02 + i * .14, .14, lb if i == 1 else wall, 0, r2=4.15 - i * .45)
         cyl(x, y, 4.1, .44, .012, lb, 0); cyl(x, y, 2.2, .452, .06, mat('#e8cf8c', .4, emit=8 if night else .3), 0); cyl(x, y, 2.7, .512, .045, lb, 0, r2=.4)
         lights(); shot(name('light'), 260, 160, 340, 240, clear=True)
+    elif what == 'littlecreek-light':
+        # SOURCE: Cape Henry Light, a tower of eight sides, "upper and lower half of each face alternately black and white" (Light List; Coast Pilot 3, chapter 9), 1881.
+        pale = worn('#dedbd0', .65, 0, .06, '#7d7566', .2, scale=18); dark = worn('#24272a', .65, 0, .1); x, y = cx, cy_
+        cyl(x, y, 7.4, .015, .02, worn('#9a968c', .85), .003, verts=8)
+        ring = lambda r, z: [(X(x + r * math.cos((k + .5) * math.pi / 4)), Y(y + r * math.sin((k + .5) * math.pi / 4)), z) for k in range(8)]
+        for lo, hi, z0, z1, odd in ((5.4, 4.5, .03, .27, 0), (4.5, 3.6, .27, .51, 1)):
+            p = ring(lo, z0) + ring(hi, z1)
+            for m_, w_ in ((pale, 0), (dark, 1)): mesh(p, [(k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k) for k in range(8) if (k + odd) % 2 == w_], m_)
+        cyl(x, y, 4.3, .51, .014, dark, 0, verts=8); cyl(x, y, 2.2, .524, .07, mat('#e8cf8c', .4, emit=8 if night else .3), 0, verts=8); cyl(x, y, 2.9, .594, .05, dark, 0, verts=8, r2=.4)
+        lights(); shot(name('littlecreek-light'), 260, 160, 340, 240, clear=True)
+    elif what == 'marquette-light':
+        # SOURCE: Marquette Harbor Light, a square red brick tower 40 feet tall with a white lantern, on a two-story dwelling (history.uscg.mil; Wikipedia).
+        # The gray roof and which side the tower stands on are guesses.
+        red = worn('#a5281f', .7, 0, .08, '#5a1c17', .25, scale=18); roof = worn('#4a4c4e', .75, 0, .1, dirtamt=.2); white = worn('#dedbd0', .65, 0, .05); x, y = cx, cy_; q = lambda a, b, z: (X(x + a), Y(y + b), z)
+        box(x - 15, y - 8, x + 3, y + 7, .015, .02, worn('#9a968c', .85), .003); box(x - 14, y - 7, x + 1, y + 6, .03, .20, red, .003); z = .23
+        mesh([q(-15, 7, z), q(2, 7, z), q(2, -8, z), q(-15, -8, z), q(-15, -.5, z + .09), q(2, -.5, z + .09)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], roof)
+        box(x - 10, y - 2, x - 7.4, y + .6, z + .05, .08, red, .002)
+        box(x - .5, y - 4.4, x + 7, y + 3.4, .03, .40, red, .003); box(x - 1.3, y - 5.2, x + 7.8, y + 4.2, .43, .018, white, .002); X0, Y0 = x + 3.25, y - .5
+        cyl(X0, Y0, 2.6, .448, .03, white, 0, verts=10); cyl(X0, Y0, 2.2, .478, .055, mat('#e8cf8c', .4, emit=8 if night else .3), 0, verts=10); cyl(X0, Y0, 2.8, .533, .045, white, 0, verts=10, r2=.4)
+        lights(); shot(name('marquette-light'), 260, 160, 340, 240, clear=True)

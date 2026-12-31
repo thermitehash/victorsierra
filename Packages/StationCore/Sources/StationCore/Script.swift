@@ -4,7 +4,13 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case station, rescue29, fishingBoat, sailboat, county, sector, paddler, caller, instructor, console, patrol, harborOne
     // The newer kinds of case
     case skipper, sinking, family, witness0, witness1, iceCaller, iceTeam, helo, towboat, tug, freighter, harborOffice, ferry, charter, windrose
-    public var name: String {
+    // Little Creek
+    case pilot, boater, bridgePolice, cruiseShip, sportFisher, cutter, coalShip
+    // Added in build 14
+    case tugMaster, passenger, parent, burning, goodBoat, unknown, mate
+    /// As the screen shows it, with the boats and crews of the coast being played.
+    public var name: String { Script.shown(title) }
+    private var title: String {
         switch self {
         case .station: "STATION"
         case .rescue29: "29500"
@@ -33,10 +39,24 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .ferry: "WOLVERINE"
         case .charter: "LUCKY COHO"
         case .windrose: "WINDROSE"
+        case .pilot: "MERIDIAN STAR"
+        case .boater: "CALLER ON THE BOAT"
+        case .bridgePolice: "BRIDGE POLICE"
+        case .cruiseShip: "OCEAN LARK"
+        case .sportFisher: "BLUE ERRAND"
+        case .cutter: "CUTTER PETREL"
+        case .coalShip: "IRON HARVEST"
+        case .tugMaster: "DOROTHY KANE"
+        case .passenger: "911 CALLER"
+        case .parent: "CALLER ON THE BEACH"
+        case .burning: "STARDUST"
+        case .goodBoat: "BLUE HERON"
+        case .unknown: "UNKNOWN CALLER"
+        case .mate: "THOMAS HARLAN"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
-    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice].contains(self) }
+    public var isPhone: Bool { [.county, .caller, .family, .witness0, .witness1, .iceCaller, .harborOffice, .passenger, .parent, .boater, .bridgePolice].contains(self) }
     public var isSilent: Bool { self == .console }
 }
 
@@ -55,7 +75,7 @@ public struct Piece: Codable, Equatable, Hashable, Sendable {
 
 public enum Script {
     // Word lists. Every entry is recorded for every speaker that uses the list.
-    public static let lists = baseLists.merging(storyLists) { a, _ in a }
+    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }
     private static let baseLists: [String: [String]] = [
         "count": (1...20).map(String.init),
         "seas": ["under 2 feet"] + (2...12).map { "\($0) feet" },
@@ -247,9 +267,9 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + storyLines + ferryLines + trafficLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
-    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? id }
+    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? (kind?.isBay == true ? byID[id + "@bay"]?.id : nil) ?? id }
 
     enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String), time(slot: String) }
     static func parts(_ template: String) -> [Part] {
@@ -267,11 +287,11 @@ public enum Script {
         guard let line = byID[id] else { preconditionFailure("No line called \(id)") }
         return (line.speaker, parts(line.template).map { p in
             switch p {
-            case .fixed(let s): return Piece(kind: .words, text: s)
+            case .fixed(let s): return Piece(kind: .words, text: local(s, Coast.now.id))
             case .digits(let slot): return Piece(kind: .digits, text: values[slot]!)
             case .time(let slot): return Piece(kind: .time, text: values[slot]!)
             case .list(let slot, let list):
-                precondition(lists[list]!.contains(values[slot]!), "\(values[slot]!) is not in the \(list) list")
+                precondition(Script.list(list).contains(values[slot]!), "\(values[slot]!) is not in the \(list) list")
                 return Piece(kind: .words, text: values[slot]!)
             }
         })
@@ -297,16 +317,23 @@ public enum Script {
     /// Speakers whose counts are already recorded as plain words, which their times can use.
     private static let counts = Set(lines.filter { $0.template.contains(":count}") }.map(\.speaker))
     /// File name for a recording. It depends only on the speaker and the words.
-    public static func clipName(_ speaker: Speaker, _ words: String) -> String {
+    public static func clipName(_ speaker: Speaker, _ words: String, on coast: Coast.ID = Coast.now.id) -> String {
         var h: UInt64 = 0xcbf2_9ce4_8422_2325
         for b in words.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
-        return "\(speaker.rawValue)-" + String(repeating: "0", count: max(0, 16 - String(h, radix: 16).count)) + String(h, radix: 16)
+        return "\(voice(speaker, coast))-" + String(repeating: "0", count: max(0, 16 - String(h, radix: 16).count)) + String(h, radix: 16)
+    }
+    /// A position is said with its units: "four three degrees, five eight decimal two minutes". SOURCE: "The words 'degrees,' 'minutes,' and
+    /// 'decimal' MUST be verbalized" (NENA-STA-048.1-2026, 4.3). A heading or a bearing is only its digits.
+    static func isPosition(_ s: String) -> Bool { s.contains(" ") && s.contains(".") }
+    static func figures(_ s: String) -> [String] {
+        let unit = isPosition(s)
+        return s.compactMap { digits.contains(String($0)) ? "digit " + String($0) : unit && $0 == " " ? "degrees" : nil } + (unit ? ["minutes"] : [])
     }
     /// The recordings needed to play a line, in order.
     public static func clips(_ speaker: Speaker, _ piece: Piece) -> [String] {
         switch piece.kind {
         case .words: return parts(speaker, spoken(piece.text)).map { clipName(speaker, $0) }
-        case .digits: return piece.text.filter { digits.contains(String($0)) }.map { clipName(speaker, "digit " + String($0)) }
+        case .digits: return figures(piece.text).map { clipName(speaker, $0) }
         case .time: return timeWords(speaker, piece.text).map { clipName(speaker, $0) }
         }
     }
@@ -314,48 +341,63 @@ public enum Script {
     static let openers: [Speaker: [String]] = [
         .station: ["Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break", "Two nine five zero zero, Station Ludington", "Sector Lake Michigan, Station Ludington", "Marine Patrol, this is Station Ludington",
                    "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
-                   "County, Station Ludington", "Five zero zero, Station Ludington"],
+                   "County, Station Ludington", "Five zero zero, Station Ludington",
+                   "Bridge police, Station Little Creek", "Meridian Star, Station Little Creek", "Ocean Lark, Station Little Creek", "Iron Harvest, Station Little Creek", "Blue Errand, Station Little Creek", "Petrel, Station Little Creek"],
         .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero three three, roger", "Station Ludington, Rescue six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
         .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
+        .pilot: ["Station Little Creek, Meridian Star"], .bridgePolice: ["Station Little Creek, bridge police"], .cruiseShip: ["Station Little Creek, Ocean Lark"], .coalShip: ["Station Little Creek, Iron Harvest"], .cutter: ["Station Little Creek, cutter Petrel"],
     ]
     /// Calls that carry real feeling are recorded in one breath, so their opening isn't borrowed from a calmer call.
-    private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking"]
+    private static let charged = ["CPR", "did not survive", "holding on to the pieces", "lost the phone", "getting bad", "has gone aground", "ice is cracking", "lost his grip", "We see him!", "He is gray", "We are afloat"]
     /// Lines recorded before openings were shared. They stay whole.
-    private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s)) }; return nil } })
+    private static let wholes = Set(lines.flatMap { l in parts(l.template).compactMap { if case .fixed(let s) = $0 { return clipName(l.speaker, spoken(s), on: .ludington) }; return nil } })
     /// The recordings that make up some words: usually one, or a shared opening and the rest.
     static func parts(_ speaker: Speaker, _ words: String) -> [String] {
         guard !words.isEmpty else { return [] }
-        guard let o = openers[speaker]?.first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words)) else { return [words] }
+        guard let o = openers[speaker]?.flatMap({ [$0, local($0, .marquette), local($0, .littlecreek)] }).first(where: { words.hasPrefix($0 + ". ") }), !charged.contains(where: words.contains), !wholes.contains(clipName(speaker, words, on: .ludington)) else { return [words] }
         return [o, spoken(String(words.dropFirst(o.count)))]
     }
-    /// Lines that wait for voices. Until they are recorded, the game shows them as text.
-    /// New lines go in `unrecorded` until the voice tool has recorded them.
+    /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
+    /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
     static let unrecorded: [Line] = []
+    static let marquetteIsRecorded = false, littleCreekIsRecorded = true
     public static let awaitingVoice: Set<String> = {
-        let new = Set(unrecorded.map(\.id)), old = names(of: all.filter { !new.contains($0.id) }, steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        let new = Set(unrecorded.map(\.id)), done = all.filter { !new.contains($0.id) }
+        var old = names(of: done, on: marquetteIsRecorded ? [.ludington, .marquette] : [.ludington], steps: Lesson.all.filter { !$0.isUnvoiced }.flatMap(\.steps))
+        if !marquetteIsRecorded { old += names(of: done.filter(wasHeard), on: [.marquette], steps: []).filter { !$0.name.hasPrefix("marquette") && !isNewAtMarquette($0.words) } }
+        if littleCreekIsRecorded { old += names(of: done, on: [.littlecreek], steps: []) }
         return Set(recordings.map(\.name)).subtracting(old.map(\.name))
     }()
     /// Every recording the game can ask for: (file name, speaker, words). The voice tool reads this.
-    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, steps: Lesson.all.flatMap(\.steps)) }
-    private static func names(of lines: [Line], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
-        var seen = Set<String>(), out: [(String, Speaker, String)] = []
+    public static var recordings: [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [.ludington, .marquette, .littlecreek], steps: (Lesson.all + Lesson.career).flatMap(\.steps)) }
+    /// The recordings one station needs, and its script as the voice tool reads it.
+    public static func recordings(at coast: Coast.ID) -> [(name: String, speaker: Speaker, words: String)] { names(of: all, on: [coast], steps: []) }
+    public static func source(at coast: Coast.ID) -> String {
+        var out = "static let lists\n"
+        for k in lists.keys.sorted() { let words = list(k, coast).map { "\"" + $0 + "\"" }; out += "    \"\(k)\": [" + words.joined(separator: ", ") + "],\n" }
+        out += "static let lines\n"
+        for l in all where isHeard(l, on: coast) && isPlayed(l, on: coast) { out += "    Line(\"\(l.id)\", .\(l.speaker.rawValue), \"" + local(l.template, coast) + "\"),\n" }
+        return out
+    }
+    private static func names(of lines: [Line], on coasts: [Coast.ID], steps: [String]) -> [(name: String, speaker: Speaker, words: String)] {
+        var seen = Set<String>(), out: [(String, Speaker, String)] = [], place = Coast.ID.ludington
         func add(_ s: Speaker, _ words: String) {
-            let n = clipName(s, words)
+            let n = clipName(s, words, on: place)
             if !words.isEmpty, seen.insert(n).inserted { out.append((n, s, words)) }
         }
-        for l in lines where !l.speaker.isSilent {
+        for coast in coasts { place = coast; for l in lines where !l.speaker.isSilent && isHeard(l, on: coast) && isPlayed(l, on: coast) {
             for p in parts(l.template) {
                 switch p {
-                case .fixed(let s): for w in Script.parts(l.speaker, spoken(s)) { add(l.speaker, w) }
-                case .list(_, let list): for w in lists[list]! { add(l.speaker, spoken(w)) }
-                case .digits: for d in digits { add(l.speaker, "digit " + d) }
+                case .fixed(let s): for w in Script.parts(l.speaker, spoken(local(s, coast))) { add(l.speaker, w) }
+                case .list(_, let list): for w in Script.list(list, coast) { add(l.speaker, spoken(w)) }
+                case .digits(let slot): for d in digits { add(l.speaker, "digit " + d) }; if ["lat", "lon"].contains(slot) { add(l.speaker, "degrees"); add(l.speaker, "minutes") }
                 case .time:
                     for d in digits { add(l.speaker, "digit " + d) }
                     for m in 0..<1440 { for w in timeWords(l.speaker, String(format: "%02d%02d", m / 60, m % 60)) { add(l.speaker, w) } }
                 }
             }
-        }
-        for s in steps { add(.instructor, spoken(s)) }
+        } }
+        place = .ludington; for s in steps { add(.instructor, spoken(s)) }
         return out
     }
 }
@@ -392,7 +434,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
                     letters.append((c, t))
                 } else if p.kind == .digits {
                     letters.append((c, digit < spans.count ? (digit < known.count ? known[digit] : nil) ?? spans[digit].0 : end))
-                    if Script.digits.contains(String(c)) { digit += 1 }
+                    if Script.digits.contains(String(c)) || c == " " && Script.isPosition(p.text) { digit += 1 }
                 } else if turn > 0 {
                     let s = k <= turn ? spans[0] : spans[1], share = k <= turn ? Double(k) / Double(turn + 1) : Double(k - turn - 1) / Double(max(text.count - turn - 1, 1))
                     letters.append((c, s.0 + (s.1 - s.0) * share))
@@ -440,11 +482,11 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         var new: [Piece] = []
         for (p, o) in zip(parts, old) {
             switch p {
-            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: s))
+            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: Script.local(s, Coast.now.id)))
             case .digits, .time: guard o.kind != .words else { return self }; new.append(o)
             case .list(_, let list):
                 let was = Script.formerLaunchSites.firstIndex(of: o.text)
-                new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.lists["launch"]![was!]) : o)
+                new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.list("launch")[was!]) : o)
             }
         }
         return Message(id: id, time: time, speaker: speaker, line: line, pieces: new, quality: quality, lost: gone)

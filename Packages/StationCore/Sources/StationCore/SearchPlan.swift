@@ -82,23 +82,52 @@ public struct SearchPlan: Codable, Equatable, Sendable {
 
 /// How the boat gets somewhere without crossing land.
 enum Router {
+    /// The same way with its corners rounded off, for a boat with a tow: it turns a little at a time. SOURCE: "Never make sharp turns when
+    /// towing! Turns should be made in slow and small increments" (Boat Crew Seamanship Manual M16114.5C, a warning on towing). How wide is a GUESS.
+    static func rounded(from a: Vec, _ way: [Vec], radius: Double = 250) -> [Vec] {
+        let p = [a] + way; guard p.count > 2 else { return way }
+        var out: [Vec] = []
+        for i in 1..<(p.count - 1) {
+            let q = p[i], back = p[i - 1] - q, on = p[i + 1] - q, l = back.length, m = on.length, r = min(radius, l * 0.45, m * 0.45)
+            guard r > 15 else { out.append(q); continue }
+            let s = q + back * (r / l), e = q + on * (r / m)
+            let arc = (0...6).map { k -> Vec in let t = Double(k) / 6; return s * ((1 - t) * (1 - t)) + q * (2 * t * (1 - t)) + e * (t * t) }
+            if zip(arc, arc.dropFirst()).allSatisfy({ SeaChart.now.isClear(from: $0, to: $1) }) { out += arc } else { out.append(q) }
+        }
+        return out + [p.last!]
+    }
     static func route(from a: Vec, to b: Vec) -> [Vec]? {
-        let c = SeaChart.ludington
+        let c = SeaChart.now
         if let r = Harbor.route(from: a, to: b) { return r }
         if c.isClear(from: a, to: b) { return [b] }
-        let v = [Place.harborEntrance, Place.offBigSable]
+        let v = Coast.now.waypoints
         for p in v where c.isClear(from: a, to: p) && c.isClear(from: p, to: b) { return [p, b] }
-        if c.isClear(from: a, to: v[0]), c.isClear(from: v[1], to: b) { return [v[0], v[1], b] }
-        if c.isClear(from: a, to: v[1]), c.isClear(from: v[0], to: b) { return [v[1], v[0], b] }
-        // In or out between the breakwaters.
-        let inside = Place.basin
-        if c.isClear(from: a, to: inside) {
-            if c.isClear(from: inside, to: b) { return [inside, b] }
-            if let rest = [[v[0]], [v[0], v[1]]].first(where: { c.isClear(from: $0.last!, to: b) }) { return [inside] + rest + [b] }
+        // In or out between Ludington's breakwaters.
+        if Coast.now.id == .ludington {
+            if c.isClear(from: a, to: v[0]), c.isClear(from: v[1], to: b) { return [v[0], v[1], b] }
+            if c.isClear(from: a, to: v[1]), c.isClear(from: v[0], to: b) { return [v[1], v[0], b] }
+            let inside = Place.basin
+            if c.isClear(from: a, to: inside) {
+                if c.isClear(from: inside, to: b) { return [inside, b] }
+                if let rest = [[v[0]], [v[0], v[1]]].first(where: { c.isClear(from: $0.last!, to: b) }) { return [inside] + rest + [b] }
+            }
+            if c.isClear(from: inside, to: b) {
+                if c.isClear(from: a, to: v[0]) { return [v[0], inside, b] }
+                if c.isClear(from: a, to: v[1]) { return [v[1], v[0], inside, b] }
+            }
+            return nil
         }
-        if c.isClear(from: inside, to: b) {
-            if c.isClear(from: a, to: v[0]) { return [v[0], inside, b] }
-            if c.isClear(from: a, to: v[1]) { return [v[1], v[0], inside, b] }
+        // Longer ways round, with the fewest turns first.
+        let near = v.indices.filter { c.isClear(from: a, to: v[$0]) }, ends = Set(v.indices.filter { c.isClear(from: v[$0], to: b) })
+        guard !ends.isEmpty else { return nil }
+        var ways = near.map { [$0] }, seen = Set(near)
+        while let w = ways.first {
+            ways.removeFirst()
+            for i in v.indices where !seen.contains(i) && Coast.now.joined[w.last!][i] {
+                if ends.contains(i) { return (w + [i]).map { v[$0] } + [b] }
+                seen.insert(i)
+                ways.append(w + [i])
+            }
         }
         return nil
     }

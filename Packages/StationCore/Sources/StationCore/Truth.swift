@@ -22,24 +22,20 @@ struct Truth: Codable, Equatable {
     /// Without a life jacket, a person slips under once exhausted, and a surface search can no longer find them.
     func onSurface(_ t: Double) -> Bool { fate == .inWater && ashoreAt == nil && (lifeJacket || t < death) }
 
-    static let sites = [
-        SeaChart.ludington.position(latitude: 44.0322, longitude: -86.5085),
-        SeaChart.ludington.position(latitude: 43.9600, longitude: -86.4640),
-        SeaChart.ludington.position(latitude: 43.9380, longitude: -86.4590),
-    ]
+    static var sites: [Vec] { Coast.now.sites }
 
     /// Work forward from the launch until a believable case appears.
     static func generate(_ r: inout SeededRandom, weather w: Weather, edition: Edition, first: Bool) -> Truth? {
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now, coast = Coast.now, isStraight = coast.id == .ludington
         for attempt in 0..<4000 {
-            let site = r.pick([0, 0, 1, 1, 2]), launch = first ? 11.4 * 3600 : r.uniform(8, 15) * 3600
+            let site = r.pick(coast.siteOdds), launch = first ? 11.4 * 3600 : r.uniform(8, 15) * 3600
             let neverLaunched = !first && edition != .kayak && r.chance(0.08)
-            let shoreHeading = r.pick([335.0, 180, 200, 270, 300, 240]), speed = r.uniform(2.2, 3.2) * Unit.knot
+            let shoreHeading = r.pick(coast.headings), speed = r.uniform(2.2, 3.2) * Unit.knot
             let paddled = r.uniform(0.4, 1.4) * 3600, sep = launch + paddled
             // Nobody paddles out in a gale, and the first call comes while the boat can still go.
             guard w.windKnots(launch) < 17, w.windKnots(sep) < 20, w.windKnots(sep + 2 * 3600) < 24, w.seasFeet(sep + 2 * 3600) < 4.8 else { continue }
             var start = sites[site]
-            for _ in 0..<20 where !chart.isWater(start) { start.x -= 100 }     // step off the beach
+            for _ in 0..<20 where !chart.isWater(start) { start += isStraight ? Vec(-100, 0) : Vec.polar(shoreHeading, 100) }     // step off the beach
             let turn = r.uniform(-30, 30)
             let mid = start + Vec.polar(shoreHeading, speed * paddled / 2), sepAt = mid + Vec.polar(shoreHeading + turn, speed * paddled / 2)
             guard chart.startsCases(sepAt), chart.depth(sepAt) > 3, chart.isClear(from: start, to: mid, minDepth: 0.1), chart.isClear(from: mid, to: sepAt, minDepth: 0.1) else { continue }
@@ -47,15 +43,15 @@ struct Truth: Codable, Equatable {
             let kayak = Drifter(.emptyKayak, current: current, &r)
             let delay = first ? r.uniform(65, 85) * 60 : r.uniform(40, 270) * 60, found = sep + delay
             var ok = true
-            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20); if chart.depth(p) < 4 || !chart.startsCases(p) { ok = false } }
-            let k = sepAt + kayak.displacement(w, sep, found)
-            guard ok, k.x > 4000, k.y > 3000, k.y < SeaChart.caseHeight - 3000, k.distance(to: Place.harborEntrance) > (first ? 5000 : 2500), k.distance(to: Place.harborEntrance) < 24000 else { continue }
+            for k in 1...20 { let p = sepAt + kayak.displacement(w, sep, sep + delay * Double(k) / 20, from: sepAt); if chart.depth(p) < 4 || !chart.startsCases(p) { ok = false } }
+            let k = sepAt + kayak.displacement(w, sep, found, from: sepAt)
+            guard ok, k.x > chart.cases.low.x + 4000, k.y > chart.cases.low.y + 3000, k.y < chart.cases.high.y - 3000, k.distance(to: Place.harborEntrance) > (first ? 5000 : 2500), k.distance(to: Place.harborEntrance) < 24000 else { continue }
             let clothing: Clothing = first ? .wetsuit : (r.chance(w.waterC < 15 ? 0.55 : 0.12) ? .wetsuit : .street)
             let jacket = first || r.chance(0.65)
             let person = Drifter(jacket ? .personInJacket : .person, current: current, &r)
             // How long until they reach shore, if they do.
             var p = sepAt, reach: Double? = nil, t = sep
-            while t < sep + 14 * 3600 { let n = p + person.displacement(w, t, t + 300); if !chart.isWater(n) { reach = t; break }; p = n; t += 300 }
+            while t < sep + 14 * 3600 { let n = p + person.displacement(w, t, t + 300, from: p); if !chart.isWater(n) { reach = t; break }; p = n; t += 300 }
             if edition == .kayak || first, let s = reach, s < found + 9 * 3600 { continue }
             if first, abs(p.x - sepAt.x) > 14000 { continue }
             let h = Survival.hours(waterC: w.waterC, clothing), u = first ? 0.75 : r.unit()
@@ -69,7 +65,7 @@ struct Truth: Codable, Equatable {
                          separated: sep, separation: sepAt, kayakFound: found, kayakPosition: k,
                          seenPoint: start + (mid - start) * 0.9, seenTime: launch + paddled * 0.45,
                          person: person, lifeJacket: jacket, clothing: clothing, hasRadio: edition == .radio && !first && r.chance(0.55) || device < Tuning.carriesRadio,
-                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found), ashoreAt: nil, kayak: kayak,
+                         exhaustion: ex, death: death, position: sepAt + person.displacement(w, sep, found, from: sepAt), ashoreAt: nil, kayak: kayak,
                          phoneUntil: device >= Tuning.carriesRadio && device < Tuning.carriesRadio + Tuning.phoneWorks ? found + lasts : nil)
         }
         return nil      // this wind blows everything ashore; the caller draws new weather

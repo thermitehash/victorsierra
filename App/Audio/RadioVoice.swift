@@ -7,8 +7,9 @@ struct Speaker {
     var othersPlay: () -> Bool
     /// Gets the speaker, alone (which pauses the others) or along with them.
     var open: (_ alone: Bool) throws -> Void
-    /// Lets go of it. With `tellOthers`, the app that was paused goes on by itself.
-    var close: (_ tellOthers: Bool) -> Void
+    /// Lets go of it. With `tellOthers`, the app that was paused goes on by itself. False when the phone wouldn't, as it can while the
+    /// last sound is still leaving the speaker.
+    var close: (_ tellOthers: Bool) -> Bool
 
     static let phone = Speaker(
         othersPlay: { AVAudioSession.sharedInstance().isOtherAudioPlaying },
@@ -18,7 +19,7 @@ struct Speaker {
             try s.setCategory(.playback, options: alone ? [] : .mixWithOthers); try s.setActive(true)
         },
         close: { tell in
-            do { try AVAudioSession.sharedInstance().setActive(false, options: tell ? .notifyOthersOnDeactivation : []) } catch { print("The speaker was not let go: \(error)") }
+            do { try AVAudioSession.sharedInstance().setActive(false, options: tell ? .notifyOthersOnDeactivation : []); return true } catch { print("The speaker was not let go: \(error)"); return false }
         })
 }
 
@@ -62,9 +63,11 @@ final class RadioVoice {
 
     private let load: @Sendable (String) -> [Float]?
     private let speaker: Speaker
+    /// Seconds between looks at whether the speaker is free again.
+    private let patience: Double
 
-    init(speaker: Speaker = .phone, load: @escaping @Sendable (String) -> [Float]? = { RadioVoice.recording($0) }) {
-        self.load = load; self.speaker = speaker
+    init(speaker: Speaker = .phone, patience: Double = 2, load: @escaping @Sendable (String) -> [Float]? = { RadioVoice.recording($0) }) {
+        self.load = load; self.speaker = speaker; self.patience = patience
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
             let type = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, reason = n.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
             MainActor.assumeIsolated { self?.interrupted(began: type == AVAudioSession.InterruptionType.began.rawValue, asleep: reason == 1) }
@@ -82,8 +85,23 @@ final class RadioVoice {
     /// Reason 1 is old news: the app was asleep, which `pause` has already dealt with.
     private func interrupted(began: Bool, asleep: Bool) {
         guard !(began && asleep) else { return }
-        if began { freeze(); isInterrupted = true } else if isInterrupted { isInterrupted = false; thaw() }
+        if began { freeze(); isInterrupted = true; isAlone = false; askAgain() } else if isInterrupted { isInterrupted = false; thaw() }
         tune()
+    }
+    private var asking = 0
+    /// The phone does not always say that an interruption is over: Siri, an alarm or another app's video can end without a word, and in
+    /// build 12 the radio then stayed silent until the player left the game and came back (Heather: "sounds pauses but not always
+    /// resumes"). So it asks for the speaker again every two seconds. During a telephone call the phone says no, and nothing happens.
+    private func askAgain() {
+        asking += 1; let mine = asking
+        Task { @MainActor [weak self, patience] in
+            while true {
+                try? await Task.sleep(for: .seconds(patience))
+                guard let self, self.asking == mine, self.isInterrupted else { return }
+                guard !self.isAway, (try? self.speaker.open(false)) != nil else { continue }
+                self.isInterrupted = false; self.thaw(); self.tune(); return
+            }
+        }
     }
     /// Holds the call where it is while another app is in front.
     func pause() { freeze(); isAway = true; tune(); giveBack() }
@@ -161,7 +179,15 @@ final class RadioVoice {
     /// Lets the other audio go on by itself.
     private func giveBack() {
         guard isAlone else { return }
-        rest(); isAlone = false; givenBack = Date(); speaker.close(true); tune()
+        rest(); isAlone = false; givenBack = Date(); letGo(5)
+    }
+    /// The other app only goes on once the speaker has really been let go, so this tries again while the phone says it is still in use.
+    private func letGo(_ tries: Int) {
+        if speaker.close(true) || tries == 0 { tune(); return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self, !self.isAlone, !self.isSpeaking else { return }; self.rest(); self.letGo(tries - 1)
+        }
     }
     /// Calls often come in twos and threes, so wait a moment before the music comes back.
     private func giveBackSoon() {
@@ -213,14 +239,29 @@ final class RadioVoice {
             let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times).map { (text: $0.text, start: $0.start + wait) }
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
-                guard let samples, self.start(voice: true), let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
+                guard let samples, let b = Self.buffer(samples, self.format) else { self.playing = nil; self.next(); return }
+                guard self.start(voice: true) else { self.tryAgain(m); return }
+                self.failures = 0
                 self.script = words; self.whole = b; self.clips = clips; self.sound(from: 0, mine)
                 if self.squelch != level { self.refit() }
             }
         }
     }
+    private var failures = 0
+    /// The speaker could not be had just now, which builds 10 to 12 answered by dropping the call. Keep it and try again, a few times.
+    private func tryAgain(_ m: Message) {
+        failures += 1
+        guard failures <= 5 else { failures = 0; playing = nil; next(); return }
+        turn += 1; let mine = turn
+        Task { @MainActor [weak self, patience] in
+            try? await Task.sleep(for: .seconds(patience / 2))
+            guard let self, self.turn == mine, self.playing?.id == m.id, !self.isPaused else { return }
+            self.queue.insert(m, at: 0); self.next()
+        }
+    }
     private func sound(from t: Double, _ mine: Int) {
-        guard start(voice: true), let whole, let b = t > 0 ? Self.rest(of: whole, from: t) : whole else { playing = nil; next(); return }
+        guard let whole, let b = t > 0 ? Self.rest(of: whole, from: t) : whole else { playing = nil; next(); return }
+        guard start(voice: true) else { if let m = playing { tryAgain(m) }; return }
         stoppedAt = nil; play(b, from: t, mine); watch(b, from: t, mine)
     }
     nonisolated static func rest(of b: AVAudioPCMBuffer, from t: Double) -> AVAudioPCMBuffer? {

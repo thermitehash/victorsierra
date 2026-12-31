@@ -181,3 +181,83 @@ Things to tell me:
 - Which radio words need explaining?
 - Does the phone get warm?
 
+
+## Ranks, the world map and weekly events (not in a build yet)
+
+1. Tap CAREER on the first page. The world map takes the chart's place, with colored symbols only. Can you tell them apart? Tap one and its name appears. Zoom in with a pinch: names come first, then ranks, then the work.
+2. Tap a few places. Is it clear which are open, locked, or coming later?
+3. Finish six cases. The board should write to you. Is the letter fair, and does it say what to do next?
+4. Open This week. It is at Marquette on Lake Superior. Play the week's case, leave the app halfway, and come back. You get one play. Does the chart look right, and does anyone on the radio still mention Ludington?
+5. Scroll down on the event page. **Replay last week's case** and **Test this week's case** can be played as often as you like. Neither should change your score, use up your one play or add a flag.
+6. Tap SCORES. Game Center should ask you to sign in only then.
+7. Does six cases to a service year feel right?
+8. Your insignia is beside your rank, and a promotion letter shows the new one. Are they clear at that size, by day and at night?
+9. Tap the graduation cap on the world map. The instructor explains promotion, insignia, postings and the event. BACK should return you to the same page.
+10. Tap **Your year**. Your ship should fly one flag for every weekly case you finished, whatever the score. Tap FLAGS to read what each one says at sea.
+11. Look at the top of the mast. It should fly the flag of the region set in the phone's Settings, under General, Language & Region. A region outside the United Nations, such as Puerto Rico, leaves it empty.
+12. Tap **Share your ship** and send the picture to yourself. Does it look right in Messages? Is there anything on it you would not want to share?
+13. The purple pennant by Lake Superior is the November storm. It is only in test copies and says it is still being made.
+
+## Build 13, passing cases and the new menu
+
+1. Play a station case to the end. The review says whether it is passed, with two new parts: "First things first" for the order of your decisions, and "Nobody left waiting" for time left idle. A case that isn't passed comes in again in another place.
+2. Play the overdue sailboat: answer late, leave the app and come back during a call, and release the helicopter.
+3. Open the world map and zoom in and out as fast as you can.
+4. Pass six cases, or have failed tries count against you, and open the board's sealed letter.
+5. Tap the weather under the radio. Scroll up in the radio log while calls come in.
+6. Play this week's event at Marquette. Its new calls are text only for now.
+
+Things to tell me:
+
+- Does the world map still stutter? Does the phone get warm, or does dragging the chart feel slower than in build 12?
+- Is the board too strict or too easy?
+- Is it clear from the menu where everything is?
+
+## Build 14, six more Ludington cases
+
+They come up once the first six are passed, easiest first.
+
+1. The sick sailor: ask about the patient, get the flight surgeon's advice, and check which airport is open before you send the aircraft there.
+2. The pier in fog: find out how many people were on the boat, and make sure of it before anyone goes home.
+3. The raft: keep eyes on it from the beach, and watch what happens to your plan if the raft turns up empty.
+4. The fire: decide whether they stay aboard or leave.
+5. The strange mayday: decide when you have checked enough to stop.
+6. The crewman overboard: search a line, not a circle.
+
+Things to tell me:
+
+- Did you know what to do next at every point?
+- Did any call feel wrong for what was happening?
+- Was the order of difficulty right?
+- Is the smoke on the chart clear, or in the way?
+
+## Build 14, Little Creek's ten cases
+
+Open PICK A CASE and look under STATION LITTLE CREEK. These are trials, so nothing counts toward your record.
+
+1. Watch the arrows on the water. The current turns with the tide, and it runs differently by the islands than by the beach.
+2. In the sailboat case, try letting them sail on.
+3. On the coal ship, ask when high water is before you let it try its engine.
+4. On the cruise ship, ask for a lee before your boat gets there.
+
+Things to tell me:
+
+- Could you tell which way the tide would carry someone?
+- Which case was the most fun, and which was too easy or too long?
+- Is anything on the chart in the wrong place or hard to read?
+
+## Build 15, rank opens Little Creek
+
+1. Open the world map. A blue ring fills around Ludington as you pass its cases, and turns gold when every one is passed.
+2. Pass eight of Ludington's twelve cases and open the board's letter. If you already made Lieutenant (junior grade), your rank stays and Little Creek is open now.
+3. Finish any open case, tap Station Little Creek on the map, and tap REQUEST IT. NEW CASE then brings Little Creek's cases, and they count.
+
+Things to tell me:
+
+- Can you tell the blue ring from the gold one at a glance, zoomed all the way out?
+- Is eight cases about right for the first promotion?
+- Was it clear how to move, and that you can go back once Little Creek is done?
+
+## Build 16, Morse and older radio
+
+Nothing new to look for. The game can now make Morse code and the sound of older radio, but no case uses them yet. A case that was open in build 15 should open where you left it.

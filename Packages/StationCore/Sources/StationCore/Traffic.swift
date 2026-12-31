@@ -16,6 +16,9 @@ import Foundation
 public struct Passing: Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case freighter, barge, charter, sail }
     public let id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String
+    public init(id: Int, kind: Kind, name: String, position: Vec, heading: Double, speedKnots: Double, note: String) {
+        (self.id, self.kind, self.name, self.position, self.heading, self.speedKnots, self.note) = (id, kind, name, position, heading, speedKnots, note)
+    }
     /// In metres, for the chart.
     public var length: Double { switch kind { case .freighter: 192; case .barge: 100; case .charter: 10; case .sail: 11 } }
     public var what: String {
@@ -38,11 +41,13 @@ struct Traffic {
     /// From the edge of the chart to the other. The ends run on, so a ship comes and goes at the edge.
     static let southbound = [at(44.691, -86.331), at(44.0583, -86.5667), at(43.6517, -86.5942), at(43.40, -86.5942)]
     static let northbound = [at(43.40, -86.752), at(43.6517, -86.6995), at(44.0583, -86.6117), at(44.691, -86.3867)]
-    private static let inbound = [at(43.40, -86.72), at(43.80, -86.62), at(43.9533, -86.50), Place.harborEntrance, Place.basin]
+    private static let inbound = [at(43.40, -86.72), at(43.80, -86.62), at(43.9533, -86.50), Coast.ludington.entrance, Place.basin]
     /// How busy the charter fleet is by month, against August.
     private static let charters = [0, 0, 0, 0.01, 0.03, 0.15, 0.6, 1, 0.3, 0.02, 0, 0]
 
     init(seed: UInt64, weather w: Weather, opened: Double) {
+        // The courses, harbor and boats below are Ludington's. Other coasts have none yet.
+        guard Coast.now.id == .ludington else { all = []; return }
         // Dice of its own, so a case is the same whatever passes.
         var r = SeededRandom(seed: seed ^ 0x5452_4146_4649_4321), list: [Vessel] = [], names = ["HURON RANGER", "SUPERIOR CREST", "NORTHERN GRAIN", "LADY OF ESCANABA", "IRON MERIDIAN", "STRAITS PIONEER", "KEWEENAW STAR", "BAY SETTLER"]
         func add(_ k: Passing.Kind, _ n: String, _ p: [Vec], _ t: Double, _ v: Double, _ f: (Vec, Vec, Double)? = nil) { list.append(Vessel(id: list.count, kind: k, name: n, path: p, start: t, knots: v, fish: f.map { ($0.0, $0.1, $0.2) })) }
@@ -117,18 +122,18 @@ extension Game {
             if let h = state.traffic?.helps.first(where: { $0.id == v.id }) {
                 return Passing(id: v.id, kind: v.kind, name: v.name, position: h.saw == nil && state.handover == nil ? h.position + Vec.polar(h.heading, (h.there == nil ? helpKnots(v.kind) : 5) * Unit.knot * t.truncatingRemainder(dividingBy: Tuning.tick)) : h.position, heading: h.heading, speedKnots: h.saw != nil ? 0 : h.there == nil ? helpKnots(v.kind) : 5, note: h.there == nil ? "Coming to help" : h.saw != nil ? "Standing by" : "Keeping a lookout")
             }
-            guard let p = Traffic.place(v, t), SeaChart.ludington.contains(p.position) else { return nil }
+            guard let p = Traffic.place(v, t), SeaChart.now.contains(p.position) else { return nil }
             return Passing(id: v.id, kind: v.kind, name: v.name, position: p.position, heading: p.heading, speedKnots: p.knots, note: p.note)
         }
     }
-    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
+    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, Tuning.smallKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
     private var helpGoal: Vec { datum ?? kayak.position }
 
     // MARK: Asking them
 
     /// After a broadcast. The two with a voice answer if they are near enough to matter. The rest hear it and say nothing.
     func trafficHears() {
-        guard state.kind != .ice else { return }
+        guard ![.ice, .disabled, .tug, .pier, .fire, .hoax].contains(state.kind), Coast.now.id == .ludington else { return }
         state.traffic = state.traffic ?? TrafficLog()
         later("shipAnswer", in: r("shipWait").uniform(50, 110)); later("charterAnswer", in: r("charterWait").uniform(130, 220))
     }
@@ -146,8 +151,8 @@ extension Game {
     private func answer(_ name: String, _ key: String) {
         guard !isClosed, state.handover == nil, let v = passing.first(where: { $0.name == name }) else { return }
         let goal = helpGoal, far = v.position.distance(to: goal)
-        guard far < 16 * Unit.nm, SeaChart.ludington.contains(goal) else { return }
-        let deep = stride(from: 0.0, through: 1, by: 0.05).allSatisfy { SeaChart.ludington.depth(v.position + (goal - v.position) * $0) > (v.kind == .freighter ? 13 : 2) } && !SeaChart.ludington.crossesBreakwater(v.position, goal)
+        guard far < 16 * Unit.nm, SeaChart.now.contains(goal) else { return }
+        let deep = stride(from: 0.0, through: 1, by: 0.05).allSatisfy { SeaChart.now.depth(v.position + (goal - v.position) * $0) > (v.kind == .freighter ? 13 : 2) } && !SeaChart.now.crossesBreakwater(v.position, goal)
         if state.kind == .overdue {
             // Nobody knows where to send them, so they watch the water they pass.
             say(key + "Watch"); state.traffic!.said.append("watch"); return
@@ -180,23 +185,23 @@ extension Game {
             if h.there == nil {
                 let d = h.position.distance(to: goal), step = knots * Unit.knot * dt
                 h.heading = h.position.bearing(to: goal)
-                if d <= max(step, 500) { h.there = t; say(key + "There") } else { let n = h.position + (goal - h.position) * (step / d); if SeaChart.ludington.isClear(from: h.position, to: n) { h.position = n } }
+                if d <= max(step, 500) { h.there = t; say(key + "There") } else { let n = h.position + (goal - h.position) * (step / d); if SeaChart.now.isClear(from: h.position, to: n) { h.position = n } }
             } else {
                 // Slowly round the place where they could be, looking.
                 let a = goal.bearing(to: h.position) + 5 * Unit.knot * dt / 700 * 180 / .pi, n = goal + Vec.polar(a, 700), d = h.position.distance(to: n), k = min(5 * Unit.knot * dt / max(d, 1), 1), p = h.position + (n - h.position) * k
-                if SeaChart.ludington.isClear(from: h.position, to: p), SeaChart.ludington.depth(p) > (v.kind == .freighter ? 11 : 1.5) { h.heading = h.position.bearing(to: p); h.position = p }
+                if SeaChart.now.isClear(from: h.position, to: p), SeaChart.now.depth(p) > (v.kind == .freighter ? 11 : 1.5) { h.heading = h.position.bearing(to: p); h.position = p }
             }
             state.traffic!.helps[i] = h
             guard h.there != nil else { continue }
             let run = 5 * Unit.knot * dt
             state.traffic!.sweeps.append(Sweep(time: t, position: h.position, run: run, width: Spotting.sweepWidth(w, t, state.sought, lifeJacket: 0.5), target: state.sought))
-            if state.kind == .sinking { takeAboard(i, key, run) } else if [.kayak, .breakwater].contains(state.kind ?? .kayak) { sees(i, key, run) }
+            if state.kind == .sinking { takeAboard(i, key, run) } else if (state.kind ?? .kayak).isOneSearch { sees(i, key, run) }
             if isClosed { return }
         }
     }
     private func sees(_ i: Int, _ key: String, _ run: Double) {
         let t = state.clock, v = state.truth, h = state.traffic!.helps[i]
-        guard v.fate == .inWater, v.onSurface(t), !SeaChart.ludington.crossesBreakwater(h.position, v.position) else { return }
+        guard v.fate == .inWater, v.onSurface(t), !SeaChart.now.crossesBreakwater(h.position, v.position) else { return }
         let d = v.position - h.position, odds = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(state.weather, t, lifeJacket: v.lifeJacket ? 1 : 0))
         var r = SeededRandom(seed: state.seed ^ 0x4C4F_4F4B &+ UInt64(t) &+ UInt64(h.id) << 32)
         guard odds > 0, r.chance(1 - exp(-odds)) else { return }
@@ -204,7 +209,7 @@ extension Game {
         state.traffic!.helps[i].saw = t
         state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : 6, time: t, position: p, what: "a person in the water")]
         say(key + "Sees", place(p))
-        if state.kind == .breakwater { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
+        if state.kind != nil { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
     }
     /// From the boat that went down: a vessel this close brings them aboard itself.

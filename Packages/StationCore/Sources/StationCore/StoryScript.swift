@@ -4,6 +4,20 @@ import Foundation
 // A name such as "launch@disabled" replaces the ordinary line in that kind of case.
 
 extension Script {
+    /// Heather, playing build 12: "Script at end of this case needs cleaned up depending on event order." Each of these says only what is new when
+    /// the boat, the ambulance and the orders come in another order than the plain one.
+    static let closingLines: [Line] = [
+        Line("boatToMedic", .station, "Two nine five zero zero, Station Ludington. Bring your survivor to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("dockNone", .rescue29, "Station, five zero zero. Moored at {landing:landing}. We need an ambulance here. Over."),
+        Line("patrolNone", .patrol, "Station Ludington, Marine Patrol. Moored at your dock. We need an ambulance here. Over."),
+        Line("harborNone", .harborOne, "Station Ludington, Harbor One. Moored at your dock. We need an ambulance here. Over."),
+        Line("handoverThen", .rescue29, "Station, five zero zero. The medics have the patient. Over."),
+        Line("patrolThen", .patrol, "Station Ludington, Marine Patrol. The medics have the patient. Over."),
+        Line("harborThen", .harborOne, "Station Ludington, Harbor One. The medics have the patient. Over."),
+        Line("handoverThen@sinking", .rescue29, "Station, five zero zero. The medics have everyone. Over."),
+        Line("skThen", .rescue29, "Station, five zero zero. The medics have the people we brought in. Over."),
+    ]
+
     /// Word lists only these lines use.
     static let storyLists: [String: [String]] = [
         "longEta": ["ten minutes", "twenty minutes", "thirty minutes", "forty-five minutes", "one hour", "ninety minutes", "two hours", "two and a half hours", "three hours"],
@@ -40,6 +54,9 @@ extension Script {
         Line("heloPersonPoor", .helo, "Station Ludington, Rescue six zero three three. We have them aboard. Semiconscious and breathing, signs of hypothermia. Where do you want them? Over."),
         Line("heloPersonLost", .helo, "Station Ludington, Rescue six zero three three. We have recovered them. Unresponsive, not breathing. CPR in progress. Where do you want them? Over."),
         Line("heloHome", .helo, "Station Ludington, Rescue six zero three three. Nothing more for us here. Returning to Traverse City. Over."),
+        // It never leaves on its own word (Heather). Only fuel sends it home, and it says so first.
+        Line("heloClear", .helo, "Station Ludington, Rescue six zero three three. Nothing further for us here. Request to be released. Over."),
+        Line("heloBingo", .helo, "Station Ludington, Rescue six zero three three. We're at bingo fuel and can't stay any longer. Departing scene for Traverse City. Over."),
         Line("heloFuel", .helo, "Station Ludington, Rescue six zero three three. We're at bingo fuel, nothing sighted. Returning to Traverse City. Over."),
         Line("sectorTakes", .sector, "Station Ludington, Sector. We are taking over this case and sending another station's crew. Stand down. Out."),
         Line("rogerShip", .station, "Lake Voyager, Station Ludington, roger, thank you. Station Ludington, out."),
@@ -61,8 +78,9 @@ extension Script {
         Line("dzAground", .county, "Station Ludington, County. The Lazy Daze has gone aground in the surf. Deputies are bringing everyone up the beach. An ambulance is there. Some of them are hurt."),
         Line("forecastStorm", .sector, "Station Ludington, Sector. A line of thunderstorms is crossing the lake. Expect it off Ludington at about {time:@}, with west winds above thirty knots and seas building past six feet. Over."),
         Line("forecastNow", .sector, "Station Ludington, Sector. The storm is on you now. West winds above thirty knots for the next several hours. Over."),
-        // The wording of this broadcast follows the Search and Rescue Manual Addendum.
-        Line("assist", .station, "Hello all stations. This is Station Ludington, relaying a marine assistance request. The motorboat Lazy Daze is disabled and adrift off Ludington. Any vessel able to assist, please respond with your time of arrival. Out."),
+        Line("broadcast@disabled", .station, "Pan-pan, pan-pan, pan-pan. All stations. This is Station Ludington. Break. The motorboat Lazy Daze is disabled and adrift off Ludington in worsening weather, and needs a tow now. Vessels able to assist, please call Station Ludington. Out."),
+        // The opening is Heather's wording. The rest follows the marine assistance request broadcast in the SAR Addendum (M16130.2D, 4.1.8).
+        Line("assist", .station, "All stations, Station Ludington, on channel one six. Request marine assistance for the motorboat Lazy Daze, disabled and adrift off Ludington. Any vessel able to assist, please respond with your time of arrival. Out."),
         Line("tugYes", .tug, "Station Ludington, this is the tug Lake Runner. We're in port at Ludington with no barge on. We can go get them. About {eta:longEta}. Over."),
         Line("noAnswerAssist", .console, "No one answered the request for a tow."),
         Line("askTowboat", .station, "Muskegon Tow, this is Station Ludington. We have a disabled motorboat off Ludington that needs a tow. Can you respond, and how soon? Over."),
@@ -194,6 +212,10 @@ extension Script {
         Line("offNow@sinking", .rescue29, "Station, five zero zero. The boat is becoming unstable. Taking everyone off now. Over."),
         Line("offDone@sinking", .rescue29, "Station, five zero zero. We have all {count:count} aboard. The boat is sinking. Heading in. Over."),
         Line("skLost", .console, "Silver Lining has gone silent. No answer on channel 16."),
+        // Only at Little Creek, where the tide can set a drifting boat against the bridge-tunnel. GUESS for the words; the real rescue behind the case is in docs/SOURCES.md.
+        Line("skBridge", .sinking, "Mayday, Silver Lining! The current has us up against the bridge! We're pinned on the pilings and it's getting worse. It says {lat:#} north, {lon:#} west. Please hurry!"),
+        Line("rogerBridge", .station, "Silver Lining, Station Ludington, roger, we have your position. Keep your hands and feet inside the boat, away from the pilings. Help is on the way. Over."),
+        Line("skBridgeSeen", .county, "Station Ludington, County. The bridge police have a boat pinned against the pilings, low in the water, at {lat:#} north, {lon:#} west. No one is answering their loudspeaker."),
         Line("skDebris", .sailboat, "Station Ludington, this is the sailing vessel Kestrel. We're passing seat cushions and an oil slick at {lat:#} north, {lon:#} west. Nobody in sight. Over."),
         Line("skAshore", .county, "Station Ludington, County. One of your people from the Silver Lining has come ashore, alive. The medics have them."),
         Line("raftFound", .rescue29, "Station, five zero zero. We have the raft. {count:count} people aboard, cold but alert. One is missing. They were parted when the boat went down. {vest:one}. Request a new search plan. Over."),
@@ -225,7 +247,7 @@ extension Script {
         Line("rogerOffice", .station, "Manitowoc harbor, Station Ludington. That's a big help. Thank you."),
         Line("askHarbors", .station, "County, Station Ludington. We have a sailboat overdue from Manitowoc, the Windrose. Please have someone check the docks at Ludington, Pentwater and Manistee."),
         Line("odOfficeWait", .harborOffice, "Station Ludington, Manitowoc harbor. Let me look at the dock camera. One moment."),
-        Line("odHarborsRoger", .county, "Station Ludington, County. We'll send someone to all three harbors. It'll take about twenty minutes. We'll call you back."),
+        Line("odHarborsRoger", .county, "Station Ludington, County. We'll send someone to all three harbors. It'll take about ten minutes. We'll call you back."),
         Line("odPhoneRoger", .county, "Station Ludington, County. We'll put the request in to the phone company now. That can take a while. We'll call you back."),
         Line("odHarborNone", .county, "Station Ludington, County. We've checked the docks at all three harbors. The Windrose isn't at any of them."),
         Line("odHarborFound", .county, "Station Ludington, County. Good news. The Windrose is tied up at {landing:landing}. They came in out of the wind, and the phone was dead. They're calling home now."),
@@ -261,7 +283,7 @@ extension Script {
         Line("heloSailFuel", .helo, "Station Ludington, Rescue six zero three three. We're at bingo fuel and have to leave them. They still have the radio. Returning to Traverse City. Over."),
         Line("divert", .rescue29, "Station, five zero zero. We heard the aircraft and have the position. Heading for the Windrose. On scene at about {time:@}. Over."),
         Line("divertNear", .rescue29, "Station, five zero zero. We heard the aircraft and have the position. Heading for the Windrose now. Over."),
-        Line("assist@overdue", .station, "Hello all stations. This is Station Ludington, relaying a marine assistance request. The sailboat Windrose is dismasted and adrift on Lake Michigan. Any vessel able to assist, please respond with your time of arrival. Out."),
+        Line("assist@overdue", .station, "All stations, Station Ludington, on channel one six. Request marine assistance for the sailboat Windrose, dismasted and adrift on Lake Michigan. Any vessel able to assist, please respond with your time of arrival. Out."),
         Line("askTowboat@overdue", .station, "Muskegon Tow, this is Station Ludington. We have a dismasted sailboat adrift on the lake, two persons on board. Can you tow, and how soon? Over."),
         Line("tugThere@overdue", .tug, "Station Ludington, Lake Runner. We're alongside the Windrose and passing a towline. Over."),
         Line("towboatThere@overdue", .towboat, "Station Ludington, Muskegon Tow. We're alongside the Windrose and hooking up. Over."),

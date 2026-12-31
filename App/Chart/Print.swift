@@ -9,7 +9,7 @@ struct Print: View {
 
     var body: some View {
         Canvas { c, _ in
-            let corner = view.point(SeaChart.ludington.corner, size), window = CGRect(origin: .zero, size: full).insetBy(dx: -20, dy: -20)
+            let corner = view.point(SeaChart.now.corner, size), window = CGRect(origin: .zero, size: full).insetBy(dx: -20, dy: -20)
             func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: corner.x + x * view.zoom, y: corner.y + y * view.zoom) }
             func number(_ t: String, _ size: CGFloat) -> GraphicsContext.ResolvedText { c.resolve(Text(t).font(.printed(size)).foregroundColor(Ink.print)) }
 
@@ -52,23 +52,26 @@ struct Print: View {
         c.fill(Path(ellipseIn: CGRect(x: q.x - 2, y: q.y - 2, width: 4, height: 4)), with: .color(Ink.print))
     }
     /// Where the lines of latitude and longitude cross the window.
-    static func rows(_ v: Viewport, _ s: CGSize) -> [Double] { latitudes.map { v.point($0.at, s).y }.filter { $0 > -50 && $0 < s.height + 50 } }
-    static func columns(_ v: Viewport, _ s: CGSize) -> [Double] { longitudes.map { v.point($0.at, s).x }.filter { $0 > -50 && $0 < s.width + 400 } }
+    @MainActor static func rows(_ v: Viewport, _ s: CGSize) -> [Double] { latitudes.map { v.point($0.at, s).y }.filter { $0 > -50 && $0 < s.height + 50 } }
+    @MainActor static func columns(_ v: Viewport, _ s: CGSize) -> [Double] { longitudes.map { v.point($0.at, s).x }.filter { $0 > -50 && $0 < s.width + 400 } }
     private struct Mark { let at: Vec, text: String, minute: Int }
     private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
-    private static let latitudes: [Mark] = stride(from: 38 * 60, through: 51 * 60, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.ludington.position(latitude: Double(m) / 60, longitude: -86.5), text: name(m), minute: m)
+    /// Every five minutes across the chart, and at Ludington across the wide one under it too. They are worked out once for each coast.
+    private struct Lines { let coast: Coast.ID, latitudes: [Mark], longitudes: [Mark] }
+    @MainActor private static var lines = make()
+    @MainActor private static var latitudes: [Mark] { if lines.coast != Coast.now.id { lines = make() }; return lines.latitudes }
+    @MainActor private static var longitudes: [Mark] { if lines.coast != Coast.now.id { lines = make() }; return lines.longitudes }
+    private static func make() -> Lines {
+        let c = SeaChart.now, isWide = Coast.now.id == .ludington, a = c.coordinate(c.corner), b = c.coordinate(c.corner + Vec(c.width, -c.height))
+        return Lines(coast: Coast.now.id,
+                     latitudes: five(isWide ? 38 : b.latitude, isWide ? 51 : a.latitude).map { Mark(at: c.position(latitude: Double($0) / 60, longitude: a.longitude), text: name($0), minute: $0) },
+                     longitudes: five(isWide ? 70 : -b.longitude, isWide ? 103 : -a.longitude).map { Mark(at: c.position(latitude: a.latitude, longitude: -Double($0) / 60), text: name($0), minute: $0) })
     }
-    private static let longitudes: [Mark] = stride(from: 70 * 60, through: 103 * 60, by: 5).map { (m: Int) -> Mark in
-        Mark(at: SeaChart.ludington.position(latitude: 44, longitude: -Double(m) / 60), text: name(m), minute: m)
-    }
+    private static func five(_ from: Double, _ to: Double) -> [Int] { Array(stride(from: Int((from * 12).rounded(.up)) * 5, through: Int((to * 12).rounded(.down)) * 5, by: 5)) }
 }
 
 /// One printed depth, in chart points, and the zoom from which there is room for it.
 struct Sounding {
     let x: Double, y: Double, fathoms: Int, feet: Int, zoom: Double
-    static let all: [Sounding] = {
-        guard let u = Bundle.main.url(forResource: "soundings", withExtension: "json"), let d = try? Data(contentsOf: u), let rows = try? JSONDecoder().decode([[Double]].self, from: d) else { assertionFailure("Missing soundings"); return [] }
-        return rows.map { Sounding(x: $0[0], y: $0[1], fathoms: Int($0[2]), feet: Int($0[3]), zoom: $0[4]) }
-    }()
+    @MainActor static var all: [Sounding] { Art.ground.soundings }
 }

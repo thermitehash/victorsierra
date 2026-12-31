@@ -41,22 +41,31 @@ public enum Unit {
 /// places. The chart now reaches past that corner, so x and y can be negative.
 public final class SeaChart: @unchecked Sendable {
     struct Header: Codable { let width: Int, height: Int, cellMetres: Double, originX: Double, originY: Double }
-    public static let ludington = SeaChart()
+    public static let ludington = SeaChart("ludington-depth", west: -86.92, north: 44.17, height: 41100, middle: (43.80 + 44.17) / 2, cases: (.zero, Vec(44800, 41100)))
+    /// Cases there begin between Big Bay and Laughing Whitefish Point.
+    public static let marquette = SeaChart("marquette-depth", west: -88, north: 47.05, height: 72200, middle: 46.725, cases: (Vec(27000, 5500), Vec(80000, 47000)))
+    /// Cases there begin between Hampton Roads and ten miles outside the capes.
+    public static let littlecreek = SeaChart("littlecreek-depth", west: -76.45, north: 37.45, height: 100000, middle: 37, cases: (Vec(13300, 27800), Vec(56800, 74400)))
+    /// The chart of the coast in play.
+    public static var now: SeaChart { Coast.now.chart }
 
     public let width: Double, height: Double
     /// The north-west corner, where the printed chart starts.
     public let corner: Vec
-    /// The first chart, where cases begin. The water beyond it is there to search and drift into.
-    static let caseWidth = 44800.0, caseHeight = 41100.0, caseWest = -86.92, caseNorth = 44.17
+    /// Where cases begin, as its south-west and north-east corners. The water beyond is there to search and drift into.
+    let cases: (low: Vec, high: Vec)
+    /// The longitude where x is 0, and a latitude with its y.
+    private let west: Double, north: Double, northY: Double
     private let header: Header
     private let cells: [Int16]
     private let metresPerDegreeLongitude: Double
     private let metresPerDegreeLatitude = 60 * Unit.nm
 
-    private init() {
+    private init(_ name: String, west: Double, north: Double, height northY: Double, middle: Double, cases: (Vec, Vec)) {
+        self.west = west; self.north = north; self.northY = northY; self.cases = cases
         func load(_ ext: String) -> Data {
-            guard let url = Bundle.module.url(forResource: "ludington-depth", withExtension: ext), let d = try? Data(contentsOf: url)
-            else { fatalError("The Ludington depth grid is missing from the app") }
+            guard let url = Bundle.module.url(forResource: name, withExtension: ext), let d = try? Data(contentsOf: url)
+            else { fatalError("The depth grid \(name) is missing from the app") }
             return d
         }
         header = try! JSONDecoder().decode(Header.self, from: load("json"))
@@ -67,14 +76,14 @@ public final class SeaChart: @unchecked Sendable {
         corner = Vec(-header.originX, height - header.originY)
         shoreline = Self.findShore(header, cells, width - header.originX)
         // Matches tools/chart/make_grid.py, which uses the middle of its latitude range.
-        metresPerDegreeLongitude = 60 * Unit.nm * cos((43.80 + 44.17) / 2 * .pi / 180)
+        metresPerDegreeLongitude = 60 * Unit.nm * cos(middle * .pi / 180)
     }
 
     public func position(latitude: Double, longitude: Double) -> Vec {
-        Vec((longitude - Self.caseWest) * metresPerDegreeLongitude, Self.caseHeight - (Self.caseNorth - latitude) * metresPerDegreeLatitude)
+        Vec((longitude - west) * metresPerDegreeLongitude, northY - (north - latitude) * metresPerDegreeLatitude)
     }
     public func coordinate(_ p: Vec) -> (latitude: Double, longitude: Double) {
-        (Self.caseNorth - (Self.caseHeight - p.y) / metresPerDegreeLatitude, Self.caseWest + p.x / metresPerDegreeLongitude)
+        (north - (northY - p.y) / metresPerDegreeLatitude, west + p.x / metresPerDegreeLongitude)
     }
     /// Where the lake meets the Michigan shore, going east along one latitude from the middle of the lake.
     func shoreX(_ y: Double) -> Double { shoreline[min(max(Int(((corner.y - y) / header.cellMetres).rounded(.down)), 0), header.height - 1)] }
@@ -90,12 +99,30 @@ public final class SeaChart: @unchecked Sendable {
     } }
     public func contains(_ p: Vec) -> Bool { p.x >= corner.x && p.y >= corner.y - height && p.x < corner.x + width && p.y < corner.y }
     /// Inside the part of the chart where cases begin.
-    func startsCases(_ p: Vec) -> Bool { p.x >= 0 && p.y >= 0 && p.x < Self.caseWidth && p.y < Self.caseHeight }
+    func startsCases(_ p: Vec) -> Bool { p.x >= cases.low.x && p.y >= cases.low.y && p.x < cases.high.x && p.y < cases.high.y }
     /// Depth in metres; 0 on land. Off the chart to the north and south, the last row carries on.
     public func depth(_ p: Vec) -> Double {
         let i = Int(((p.x - corner.x) / header.cellMetres).rounded(.down)), j = Int(((corner.y - p.y) / header.cellMetres).rounded(.down))
         guard (0..<header.width).contains(i) else { return 0 }
         return Double(cells[min(max(j, 0), header.height - 1) * header.width + i]) / 10
+    }
+    /// Metres to the nearest land, counted cell by cell, so a few percent rough. For coasts that bend; Ludington's runs nearly straight and has `shoreX`.
+    func toLand(_ p: Vec) -> Double {
+        let i = Int(((p.x - corner.x) / header.cellMetres).rounded(.down)), j = Int(((corner.y - p.y) / header.cellMetres).rounded(.down))
+        return Double(landDistance[min(max(j, 0), header.height - 1) * header.width + min(max(i, 0), header.width - 1)]) * header.cellMetres
+    }
+    private lazy var landDistance: [Float] = {
+        let w = header.width, h = header.height, d = Float(2).squareRoot()
+        var a = cells.map { $0 > 0 ? Float(1e6) : 0 }
+        func pull(_ k: Int, _ i: Int, _ j: Int, _ by: Float) { if i >= 0, i < w, j >= 0, j < h { a[k] = min(a[k], a[j * w + i] + by) } }
+        for j in 0..<h { for i in 0..<w { let k = j * w + i; pull(k, i - 1, j, 1); pull(k, i, j - 1, 1); pull(k, i - 1, j - 1, d); pull(k, i + 1, j - 1, d) } }
+        for j in (0..<h).reversed() { for i in (0..<w).reversed() { let k = j * w + i; pull(k, i + 1, j, 1); pull(k, i, j + 1, 1); pull(k, i + 1, j + 1, d); pull(k, i - 1, j + 1, d) } }
+        return a
+    }()
+    /// The way that leads off the land, as a true bearing.
+    func offshore(_ p: Vec) -> Double {
+        let e = 2 * header.cellMetres
+        return Vec.zero.bearing(to: Vec(toLand(p + Vec(e, 0)) - toLand(p - Vec(e, 0)), toLand(p + Vec(0, e)) - toLand(p - Vec(0, e))))
     }
     public func isWater(_ p: Vec) -> Bool { depth(p) > 0 }
     /// True when a straight run stays in at least `minDepth` metres of water.
@@ -104,51 +131,60 @@ public final class SeaChart: @unchecked Sendable {
         for k in 0...n where depth(a + (b - a) * (Double(k) / Double(n))) < minDepth { return false }
         return !crossesBreakwater(a, b)
     }
-    /// True when a straight run would cross one of the Ludington breakwaters, which are far thinner than the squares of the depth grid.
+    /// True when a straight run would cross a breakwater. They are far thinner than the squares of the depth grid.
     public func crossesBreakwater(_ a: Vec, _ b: Vec) -> Bool {
-        guard min(a.x, b.x) < Place.wallEast, max(a.x, b.x) > Place.wallWest, min(a.y, b.y) < Place.wallNorth, max(a.y, b.y) > Place.wallSouth else { return false }
+        let k = self === SeaChart.ludington ? Place.ludingtonWalls : self === SeaChart.marquette ? Place.marquetteWalls : nil
+        guard let k, min(a.x, b.x) < k.east, max(a.x, b.x) > k.west, min(a.y, b.y) < k.north, max(a.y, b.y) > k.south else { return false }
         func side(_ p: Vec, _ q: Vec, _ r: Vec) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
-        return Place.breakwaters.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
+        return k.lines.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
     }
 }
 
-/// Real places near Ludington. The station itself is fictional.
+/// Real places on the coast in play.
 public enum Place {
+    /// Ludington's own chart, for the cases that only happen there.
     static let c = SeaChart.ludington
     /// The car ferry's two docks, in Ludington and Manitowoc.
     public static let ferryDocks = [FerryTimes.dock, FerryTimes.manitowoc]
-    /// Just outside the Ludington breakwaters, where a boat clears the harbor.
-    public static let harborEntrance = c.position(latitude: 43.9528, longitude: -86.4740)
-    /// Where 29500 ties up, on the north side of the channel (see `Harbor`).
-    public static let dock = Harbor.stationDock
-    public static let station = c.position(latitude: 43.9528, longitude: -86.4620)
-    /// Air Station Traverse City, at Cherry Capital Airport, which covers Lake Michigan.
-    public static let airStation = c.position(latitude: 44.7406, longitude: -85.5822)
+    /// Just outside the breakwaters, where a boat clears the harbor.
+    public static var harborEntrance: Vec { Coast.now.entrance }
+    /// Where 29500 ties up, inside the harbor (see `Harbor`).
+    public static var dock: Vec { Harbor.dock }
+    public static var station: Vec { Coast.now.station }
+    /// Where the rescue aircraft is kept.
+    /// SOURCE for Little Creek: Air Station Elizabeth City flies the same aircraft, from 36.2606 north, 76.1746 west (airnav.com/airport/KECG).
+    /// Air Station Traverse City, at Cherry Capital Airport. It covers Lake Michigan and Lake Superior, and stands about 130 miles from Marquette.
+    public static var airStation: Vec { switch Coast.now.id { case .ludington: homeStation; case .marquette: awayStation; case .littlecreek: elizabethCity } }
+    private static let elizabethCity = SeaChart.littlecreek.position(latitude: 36.2606, longitude: -76.1746)
+    private static let homeStation = c.position(latitude: 44.7406, longitude: -85.5822), awayStation = SeaChart.marquette.position(latitude: 44.7406, longitude: -85.5822)
     /// In nautical miles. SOURCE: SAR Addendum M16130.2D, table 5-6, page 5-17: radius of action of the H-60, which flies from there.
     public static let aircraftRadius = 300
-    public static let bigSablePoint = c.position(latitude: 44.0577, longitude: -86.5144)
-    /// The light at the end of the north breakwater.
-    public static let breakwaterLight = c.position(latitude: 43.95355, longitude: -86.46955)
-    /// The two breakwaters, each from its light to the shore. SOURCE: USACE topobathy lidar of 2019, 1 metre grid, from NOAA's
+    /// The light that shows farthest along the coast.
+    public static var farLight: Vec { Coast.now.farLight }
+    /// The light at the end of the harbor's breakwater.
+    public static var breakwaterLight: Vec { Coast.now.breakwaterLight }
+    /// Ludington's two breakwaters, each from its light to the shore. SOURCE: USACE topobathy lidar of 2019, 1 metre grid, from NOAA's
     /// public bucket (`tools/chart/make_harbor.py`). The chart draws them from the same survey.
     public static let breakwaters = [
         [(43.95355, -86.46955), (43.95674, -86.46444), (43.95667, -86.46183)],
         [(43.95193, -86.46920), (43.94864, -86.46522), (43.94837, -86.46016)]
     ].map { $0.map { c.position(latitude: $0.0, longitude: $0.1) } }
-    static let wallWest = breakwaters.joined().map(\.x).min()!, wallEast = breakwaters.joined().map(\.x).max()!
-    static let wallSouth = breakwaters.joined().map(\.y).min()!, wallNorth = breakwaters.joined().map(\.y).max()!
-    /// Sheltered water just inside the entrance, where a boat turns once it is past the lights.
+    struct Walls {
+        let lines: [[Vec]], west: Double, east: Double, south: Double, north: Double
+        init(_ l: [[Vec]]) { let x = l.joined().map(\.x), y = l.joined().map(\.y); lines = l; west = x.min()!; east = x.max()!; south = y.min()!; north = y.max()! }
+    }
+    static let ludingtonWalls = Walls(breakwaters)
+    /// Marquette's lower harbor breakwater and the one at Presque Isle, as the chart draws them (`tools/chart/make_chart.py`). The lights at their
+    /// ends are from Coast Pilot 6, chapter 13. The bend and the shore ends are roughly placed.
+    static let marquetteWalls = Walls([
+        [(46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)],
+        [(46.5800, -87.3835), (46.57444, -87.37444)]
+    ].map { $0.map { SeaChart.marquette.position(latitude: $0.0, longitude: $0.1) } })
+    /// Sheltered water just inside Ludington's entrance, where a boat turns once it is past the lights.
     static let basin = c.position(latitude: 43.9528, longitude: -86.4667)
-    /// The lights printed on the chart. SOURCE for the last three: their Wikipedia pages, read December 29, 2026.
-    public static let lights = [bigSablePoint, breakwaterLight,
-                                c.position(latitude: 43.65167, longitude: -86.53889),      // Little Sable Point
-                                c.position(latitude: 44.2517, longitude: -86.3464),        // Manistee North Pierhead
-                                c.position(latitude: 44.09275, longitude: -87.64359)]      // Manitowoc Breakwater
-    /// Open water west of Big Sable Point, used to route boats around it.
-    static let offBigSable = c.position(latitude: 44.0610, longitude: -86.5480)
-    /// Where the high bluffs south of Ludington begin. Roughly placed.
-    static let bluffsNorth = c.position(latitude: 43.900, longitude: -86.450)
-    /// Radio towers with direction finding. Positions are invented for the game.
-    public static let southTower = c.position(latitude: 43.9560, longitude: -86.4400)
-    public static let northTower = c.position(latitude: 44.1450, longitude: -86.4050)
+    /// The lights printed on the chart.
+    public static var lights: [Vec] { Coast.now.lights }
+    /// Radio towers with direction finding.
+    public static var southTower: Vec { Coast.now.towers[0] }
+    public static var northTower: Vec { Coast.now.towers[1] }
 }

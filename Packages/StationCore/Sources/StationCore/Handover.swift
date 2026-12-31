@@ -5,15 +5,15 @@ import Foundation
 /// Pentwater and Manistee as other choices, and five minutes for a crew to set off, are GUESSES.
 public enum Landing: Int, Codable, CaseIterable, Sendable {
     case ludington, pentwater, manistee
-    public var name: String { ["Station Ludington", "Pentwater", "Manistee"][rawValue] }
+    public var name: String { let all = switch Coast.now.id { case .ludington: ["Station Ludington", "Pentwater", "Manistee"]; case .marquette: ["Station Marquette", "Presque Isle Harbor", "Big Bay"]; case .littlecreek: ["Station Little Creek", "Lynnhaven Inlet", "Cape Charles"] }; return all[rawValue] }
     /// The way it is said on the radio.
-    var spoken: String { Script.lists["landing"]![rawValue] }
+    var spoken: String { Script.list("landing")[rawValue] }
     /// The station's own dock, or the entrance of the other harbors.
-    public var position: Vec { [Place.dock, Place.c.position(latitude: 43.7822, longitude: -86.4475), Place.c.position(latitude: 44.2516, longitude: -86.3510)][rawValue] }
+    public var position: Vec { self == .ludington ? Place.dock : Coast.now.landings[rawValue] }
     /// From County's call until it is at the dock.
     var ambulanceMinutes: Double { 5 + driveMinutes }
     /// By the roads in `Roads`, at an ordinary speed for each class of road.
-    var driveMinutes: Double { [4, 12, 5][rawValue] }
+    var driveMinutes: Double { Coast.now.driveMinutes[rawValue] }
 }
 
 /// From the moment someone is aboard until the medics have them.
@@ -31,6 +31,8 @@ public struct Handover: Codable, Equatable, Sendable {
     /// When the player called County, and when the ambulance gets to the dock.
     public internal(set) var asked: Double?, ambulance: Double?
     var isThere = false, moored: Double?
+    /// 29500 knows that an ambulance is coming, and has said that it is at the dock without one. Added in build 13.
+    var told: Bool?, waited: Bool?
     /// When the medics took over, if the case is still open because of others. Added in build 11.
     var given: Double?
     /// The fastest meeting the player could have picked, and the one they did pick, as clock times.
@@ -74,7 +76,7 @@ extension Game {
     }
     private func runIn(to l: Landing) -> Double? {
         guard let h = state.handover else { return nil }
-        let from = position(of: h.boat), speed = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+        let from = position(of: h.boat), seas = state.weather.seasFeet(state.clock), speed = (h.boat == 0 ? Tuning.transitKnots(seasFeet: seas) : Tuning.smallKnots(seasFeet: seas)) * Unit.knot
         guard let r = Router.route(from: from, to: l.position) else { return nil }
         return max(state.clock, h.found + Self.aboard) + Router.time(from: from, r, speed: speed)
     }
@@ -109,7 +111,11 @@ extension Game {
     }
     func boatReply(_ r: Reply) {
         guard let h = state.handover, h.course == nil, let l = Landing(rawValue: Int(String(r.tag!.last!)) ?? 0) else { return }
-        say("boatTo", ["landing": l.spoken]); state.handover!.ordered = state.clock; head(for: l); later("boatToRoger", in: answerTime()); askLanding()
+        // Orders given together get one answer (Heather). County's yes goes out with the order when it is already in, and an answer still owed is part of this one.
+        let coming = h.landing != nil && h.asked != nil && h.told != true && state.messages.contains { $0.line == "medicYes" && $0.time >= h.asked! }
+        if coming { state.queue.removeAll { $0.event == .medicTell }; state.handover!.told = true }
+        state.queue.removeAll { $0.event == .medicRoger }
+        say(coming ? "boatToMedic" : "boatTo", ["landing": l.spoken]); state.handover!.ordered = state.clock; head(for: l); later("boatToRoger", in: answerTime()); askLanding()
     }
     private func head(for l: Landing) {
         state.handover!.course = l; state.boat.route = Router.route(from: state.boat.position, to: l.position) ?? [l.position]
@@ -122,19 +128,23 @@ extension Game {
         h.landing = l; h.asked = t; h.ambulance = t + l.ambulanceMinutes * 60 + 30
         h.best = choices.map(meets).min(); h.picked = boat.map(meets)
         state.handover = h
-        say("medicAsk", ["landing": l.spoken, "state": Script.lists["state"]![h.condition], "eta": Self.eta((boat?.arrives ?? t) - t)])
+        say("medicAsk", ["landing": l.spoken, "state": Script.list("state")[h.condition], "eta": Self.eta((boat?.arrives ?? t) - t)])
         schedule(.medicYes, in: answerTime()); askLanding()
     }
     /// The nearest thing a watchstander would say.
     static func eta(_ seconds: Double) -> String {
         let m = [5.0, 10, 20, 30, 45, 60, 90], i = m.indices.min { abs(m[$0] - seconds / 60) < abs(m[$1] - seconds / 60) }!
-        return Script.lists["eta"]![i]
+        return Script.list("eta")[i]
     }
     func handleMedic(_ e: Scheduled.Event) {
         guard let h = state.handover, let l = h.landing else { return }
         switch e {
         case .medicYes: say("medicYes", ["landing": l.spoken]); schedule(.medicTell, in: 8)
-        case .medicTell: say(["medicTell", "patrolMedic", "harborMedic"][h.boat], h.boat == 0 ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
+        case .medicTell:
+            guard h.told != true, h.given == nil else { return }
+            // One order at a time: 29500 answers the last one first.
+            if h.boat == 0, state.queue.contains(where: { $0.tag == "boatToRoger" }) { schedule(.medicTell, in: 5); return }
+            state.handover!.told = true; say(["medicTell", "patrolMedic", "harborMedic"][h.boat], h.boat == 0 ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
         default: say("medicHeard")
         }
     }
@@ -142,7 +152,10 @@ extension Game {
     func moveHandover(_ dt: Double) {
         guard var h = state.handover else { return }
         let t = state.clock
-        if let at = h.ambulance, t >= at, !h.isThere { h.isThere = true; state.handover = h; say("medicThere", ["landing": h.landing!.spoken]) }
+        if let at = h.ambulance, t >= at, !h.isThere {
+            // Once the boat is alongside, its crew sees the ambulance for itself and County has nothing new to say.
+            h.isThere = true; state.handover = h; if h.moored == nil { say("medicThere", ["landing": h.landing!.spoken]) }
+        }
         guard t >= h.found + Self.aboard else { return }
         if h.course == nil {
             // Told nothing, the crew takes them to the ambulance, or home.
@@ -150,22 +163,26 @@ extension Game {
             let l = h.landing ?? .ludington; say("boatGoes", ["landing": l.spoken]); head(for: l); h = state.handover!; askLanding()
         }
         if h.moored == nil, sail(h, dt) {
-            h.moored = t; state.handover = h
-            if h.ambulance == nil || h.ambulance! > t + 60 { say(["dockWaits", "patrolWaits", "harborWaits"][h.boat], h.boat == 0 ? ["landing": h.course!.spoken] : [:]) }
+            h.moored = t
+            if h.ambulance == nil || h.ambulance! > t + 60 {
+                h.waited = true; say((h.ambulance == nil ? ["dockNone", "patrolNone", "harborNone"] : ["dockWaits", "patrolWaits", "harborWaits"])[h.boat], h.boat == 0 ? ["landing": h.course!.spoken] : [:])
+            }
+            state.handover = h
         }
         // Nobody called County, so the crew does it from the dock.
         if let m = h.moored, h.ambulance == nil, t >= m + Self.dockPatience {
             h.landing = h.course ?? .ludington; h.ambulance = t + h.landing!.ambulanceMinutes * 60; state.handover = h
-            takeBack { $0.replies.contains { $0.line == "medicAsk" } }
+            takeBack { $0.replies.contains { $0.line == "medicAsk" } }; say("medicYes", ["landing": h.landing!.spoken])
         }
         guard h.given == nil, let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
-        say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:])
-        let o: Outcome = state.kind == .sinking ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
+        // A boat that has said it is moored doesn't say so again.
+        if h.waited == true { say(["handoverThen", "patrolThen", "harborThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:]) }
+        let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind?.hasTwoSearches == true || state.kind == .fire || state.kind == .hoax ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
         state.handover!.given = t; finish(o)
     }
     /// One step toward the landing. True once it is there.
     private func sail(_ h: Handover, _ dt: Double) -> Bool {
-        let goal = (h.course ?? h.landing ?? .ludington).position, open = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+        let goal = (h.course ?? h.landing ?? .ludington).position, open = Tuning.smallKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
         if h.boat == 0 {
             if state.boat.route.isEmpty { state.boat.route = Router.route(from: state.boat.position, to: goal) ?? [goal] }
             guard follow(open * dt, speed: open) else { return false }
@@ -176,7 +193,7 @@ extension Game {
         let speed = Harbor.speed(open, at: p.position, goingIn: true)
         let way = Router.route(from: p.position, to: goal)?.first ?? goal, d = p.position.distance(to: way), step = speed * dt
         if d > 1 { p.heading = p.position.bearing(to: way) }
-        p.speedKnots = speed / Unit.knot; p.gallons -= dt / 3600 * Tuning.gallonsPerHour(p.speedKnots)
+        p.speedKnots = speed / Unit.knot; p.gallons -= dt / 3600 * Tuning.patrolGallonsPerHour(p.speedKnots)
         p.position = d <= step ? way : p.position + (way - p.position) * (step / d)
         let there = p.position.distance(to: goal) < 1; if there { p.speedKnots = 0 }
         state[keyPath: place] = p; return there

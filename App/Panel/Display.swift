@@ -9,11 +9,9 @@ struct Display: View {
     var body: some View {
         VStack(spacing: 0) {
             switch model.screen {
-            case .home: Home(tone: tone)
-            case .cases: title("PICK A CASE, FOR TESTING"); CasesView(tone: tone)
-            case .past: title("FINISHED CASE"); PastView(tone: tone)
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
+            case .weather: title("WEATHER"); WeatherPage(tone: tone)
             case .reply: title("REPLY"); replies
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
@@ -21,10 +19,7 @@ struct Display: View {
             case .lessons: title("YOUR INSTRUCTOR"); LessonList(tone: tone)
             case .lesson: LessonView(tone: tone)
             case .review: title("CASE REVIEW"); ReviewView(tone: tone)
-            case .record: title("CASE RECORD"); RecordView(tone: tone)
-            case .settings: title("SETTINGS"); SettingsView(tone: tone)
-            case .about: title("ABOUT"); AboutView(tone: tone)
-            case .confirmClear: title("CLEAR ALL PROGRESS?"); paragraph("This erases your case record and any case in progress, and starts your career over. It can't be undone.")
+            default: EmptyView()        // the menu's pages are in `MenuStage`
             }
             Spacer(minLength: 0)
             SoftKeys(tone: tone)
@@ -68,9 +63,11 @@ struct Display: View {
             rule
             HStack(spacing: 0) {
                 Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
-                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); cell("WATER", "\(Int(w.waterF.rounded()))°F")
-            }.padding(.horizontal, 9)
-        }.padding(.bottom, 4).accessibilityElement(children: .combine)
+                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); if let tide = g.tide { cell("TIDE", tide.text) } else { cell("WATER", "\(Int(w.waterF.rounded()))°F") }
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).padding(.leading, 7)
+            }.padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4)
+        }.padding(.bottom, 4).contentShape(Rectangle()).onTapGesture { model.screen = .weather }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Opens the weather and the forecast").accessibilityIdentifier("conditions")
     }
     private var speeds: some View {
         HStack(spacing: 1) {
@@ -87,7 +84,7 @@ struct Display: View {
             ScrollView {
                 VStack(spacing: 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
@@ -95,7 +92,11 @@ struct Display: View {
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }
-        } else { paragraph("Nobody is waiting for an answer.") ; Spacer() }
+        } else {
+            paragraph("Nobody is waiting for an answer.")
+            if let back = model.game?.callingBack, !back.isEmpty { paragraph("CALLING BACK\n" + back.joined(separator: "\n")).accessibilityIdentifier("callingBack") }
+            Spacer()
+        }
     }
     @ViewBuilder private var suspendText: some View {
         if let g = model.game {
@@ -103,6 +104,7 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Active searching stops and the case closes.")
                 Text(g.state.track.isEmpty ? "The boat hasn't searched any water yet." : "The blue lines on the chart show where the boat has searched.").foregroundStyle(tone.amber)
+                if g.state.kind == .hoax { Text("You may never learn if anyone was there. What counts is what you have checked, and how much of the likely water has been searched.") }
                 if g.state.kind == .overdue { Text("They should still be aboard the boat, so what counts most is how much of the likely water has been searched.") }
                 else { Text("In the water: \(hours(w.hoursInWater)). Published survival at \(Int(g.state.weather.waterF.rounded()))°F: \(hours(w.survival)).") }
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
@@ -122,31 +124,31 @@ func hours(_ r: ClosedRange<Double>) -> String {
 struct SoftKeys: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
-    private struct Soft: Identifiable { let id: String, title: String; var main = false, enabled = true; let act: () -> Void }
+    struct Soft: Identifiable { let id: String, title: String; var main = false, enabled = true; let act: () -> Void }
     var body: some View {
-        let keys = self.keys
+        let keys = Self.keys(model)
         if !keys.isEmpty {
             HStack(spacing: 5) {
                 ForEach(keys) { k in
                     Button(action: k.act) {
                         Text(k.title).font(.radio(14, bold: true)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 32)
-                            .background(RoundedRectangle(cornerRadius: 4).fill(k.main ? tone.amber : tone.key)).foregroundStyle(k.main ? tone.back : tone.text).contentShape(Rectangle())
+                            .background(RoundedRectangle(cornerRadius: 4).fill(k.main ? (tone.isMenu ? MenuInk.orange : tone.amber) : tone.key)).foregroundStyle(k.main && !tone.isMenu ? tone.back : tone.text).contentShape(Rectangle())
                     }.buttonStyle(.plain).disabled(!k.enabled).opacity(k.enabled ? 1 : 0.4).accessibilityIdentifier(k.id)
                 }
             }.padding(.horizontal, 7).padding(.vertical, 4)
         }
     }
-    private var keys: [Soft] {
+    static func keys(_ model: GameModel) -> [Soft] {
         func back(_ t: String = "BACK", _ act: @escaping () -> Void) -> Soft { Soft(id: "back", title: t, act: act) }
         func go(_ t: String, enabled: Bool = true, _ act: @escaping () -> Void) -> Soft { Soft(id: "go", title: t, main: true, enabled: enabled, act: act) }
         switch model.screen {
-        case .home:
-            return [back("SETTINGS") { model.screen = .settings }] + (model.career.records.isEmpty ? [] : [Soft(id: "record", title: "RECORD") { model.screen = .record }])
-                + [model.hasCase ? go("CONTINUE") { model.continueCase() } : go("NEW CASE") { model.nextCase() }]
+        case .home: return []
+        case .career(let p): return model.careerKeys(p).map { Soft(id: $0.id, title: $0.title, main: $0.main, enabled: $0.enabled, act: $0.act) }
         case .cases: return [back { model.screen = .settings }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
         case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
+        case .weather: return [back { model.screen = .log }]
         case .reply: return [back { model.pressReply() }]
         case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
         case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]
@@ -154,7 +156,7 @@ struct SoftKeys: View {
         case .lessons: return [back { model.closeLessons() }]
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
-        case .record: return [back { model.screen = .home }]
+        case .record: return [back { model.screen = .career(.service) }]
         case .past: return [back { model.closePast() }]
         case .about: return [back { model.screen = .settings }]
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
@@ -213,10 +215,37 @@ struct Spoken: View {
     }
 }
 
+/// Tells whether the player's own finger has left a list at its end. Scrolling that the game does by itself is not reported.
+struct ScrollWatch: UIViewRepresentable {
+    let moved: (Bool) -> Void
+    func makeUIView(context: Context) -> Watcher { let w = Watcher(); w.isUserInteractionEnabled = false; w.moved = moved; return w }
+    func updateUIView(_ w: Watcher, context: Context) { w.moved = moved }
+    final class Watcher: UIView {
+        var moved: (Bool) -> Void = { _ in }
+        private var watch: NSKeyValueObservation?
+        override func didMoveToWindow() {
+            super.didMoveToWindow(); watch = nil
+            guard window != nil else { return }
+            var v = superview; while let u = v, !(u is UIScrollView) { v = u.superview }
+            watch = (v as? UIScrollView)?.observe(\.contentOffset) { [weak self] s, _ in
+                MainActor.assumeIsolated {
+                    guard s.isTracking || s.isDragging || s.isDecelerating else { return }
+                    let left = s.contentSize.height + s.adjustedContentInset.bottom - s.bounds.height - s.contentOffset.y
+                    self?.moved(left < 24)
+                }
+            }
+        }
+    }
+}
+
 /// The radio log, newest at the bottom.
 struct LogView: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
+    /// New calls pull the log down only while the player is at the end of it. Heather: "It keeps knocking me back down."
+    @State private var follows = true
+    /// How many calls there were when the player scrolled away.
+    @State private var seen = 0
     var body: some View {
         let _ = model.beat
         let all = model.game?.state.messages ?? [], shown = all.suffix(60).filter { !model.waiting.contains($0.id) }
@@ -240,13 +269,24 @@ struct LogView: View {
                         }.id("end").frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("closed")
                     }
                 }.padding(.horizontal, 9).padding(.vertical, 4)
+                .background(ScrollWatch { end in if follows, !end { seen = all.count }; if follows != end { follows = end } })
+            }
+            .accessibilityIdentifier("log")         // on the list itself, or the key below it is called "log" too
+            .overlay(alignment: .bottom) {
+                if !follows {
+                    let new = all.count - seen
+                    Button { follows = true; withAnimation { r.scrollTo(model.review == nil ? AnyHashable(all.last?.id) : AnyHashable("end"), anchor: .bottom) } } label: {
+                        Label(new > 0 ? "\(new) NEW CALL\(new == 1 ? "" : "S")" : "LATEST", systemImage: "arrow.down").font(.radio(12.5, bold: true)).foregroundStyle(new > 0 ? tone.back : tone.text)
+                            .padding(.horizontal, 10).frame(height: 24).background(Capsule().fill(new > 0 ? tone.amber : tone.key)).overlay(Capsule().strokeBorder(tone.line, lineWidth: 1)).frame(minWidth: 90, minHeight: 36).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("newCalls")
+                }
             }
             .onAppear { r.scrollTo(all.last?.id, anchor: .bottom); if model.review != nil { r.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: all.count) { if model.onAir == nil { withAnimation { r.scrollTo(all.last?.id, anchor: .bottom) } } }
-            .onChange(of: model.wordsSaid) { if model.onAir != nil { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } }
-            .onChange(of: model.onAir?.id) { if model.onAir == nil, !model.isReplay { r.scrollTo(model.review == nil ? AnyHashable(all.last?.id) : AnyHashable("end"), anchor: .bottom) } }
-            .onChange(of: model.review) { r.scrollTo("end", anchor: .bottom) }
-        }.accessibilityIdentifier("log")
+            .onChange(of: all.count) { if follows, model.onAir == nil { withAnimation { r.scrollTo(all.last?.id, anchor: .bottom) } } }
+            .onChange(of: model.wordsSaid) { if follows, model.onAir != nil { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } }
+            .onChange(of: model.onAir?.id) { if follows, model.onAir == nil, !model.isReplay { r.scrollTo(model.review == nil ? AnyHashable(all.last?.id) : AnyHashable("end"), anchor: .bottom) } }
+            .onChange(of: model.review) { follows = true; r.scrollTo("end", anchor: .bottom) }
+        }
     }
 }
 
@@ -274,7 +314,7 @@ struct LessonList: View {
         ScrollView {
             VStack(spacing: 4) {
                 ForEach(model.lessonList) { l in
-                    Row(title: l.title, note: model.heard.contains(l.id) ? "Heard. Tap to hear it again." : model.game?.note(l, for: model.draft), tone: tone, id: "lesson-\(l.id)") { model.open(l) }
+                    Row(title: l.title, note: model.heard.contains(l.id) ? "Heard. Tap to hear it again." : model.note(l), tone: tone, id: "lesson-\(l.id)") { model.open(l) }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -293,10 +333,10 @@ struct LessonView: View {
                 ScrollViewReader { r in ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         Spoken(text: l.steps[model.step], said: model.onAir?.speaker == .instructor ? model.wordsSaid : nil, ahead: tone.dim.opacity(0.7)).font(.radio(15.5)).lineSpacing(1).accessibilityIdentifier("lessonText")
-                        if let n = model.game?.note(l, for: model.draft) {
-                            VStack(alignment: .leading, spacing: 0) { Text("THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
+                        if let n = model.note(l) {
+                            VStack(alignment: .leading, spacing: 0) { Text(model.careerPage != nil ? "YOUR CAREER" : "THIS CASE").font(.radio(11, bold: true)).foregroundStyle(tone.dim); Text(n).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true) }
                         }
-                        if model.hasVoices { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
+                        if model.hasVoices, !l.isUnvoiced { Button { model.repeatStep() } label: { Label("Hear it again", systemImage: "speaker.wave.2.fill") }.font(.radio(13, bold: true)).foregroundStyle(tone.text).buttonStyle(.plain) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }.padding(.horizontal, 9)
@@ -334,7 +374,7 @@ struct Planner: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         PatternPicker(tone: tone, kind: d.kind).frame(width: 232)
-                        if SeaChart.ludington.contains(g.kayak.position) { word("On \(g.sceneName)", "center-kayak") { model.movePlan(to: g.kayak.position) } }
+                        if SeaChart.now.contains(g.kayak.position) { word("On \(g.sceneName)", "center-kayak") { model.movePlan(to: g.kayak.position) } }
                         if let c = g.datum { word("On datum", "center-datum") { model.movePlan(to: c) } }
                         if model.advice != nil { word("Advice", "bar-advice") { model.useAdvice() } }
                         Button { model.dropPlan() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.text).frame(width: 40, height: 40).background(tone.key, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityLabel("Drop this plan")
@@ -373,7 +413,7 @@ struct Planner: View {
             switch d.kind {
             case .victorSierra: Stepper2(name: "RADIUS", text: miles(d.spacing), tone: tone) { step(\.spacing, r.step * $0, r.step, max(3 * Unit.nm, r.radius * 2)) }; turn(d)
             case .expandingSquare: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "SIZE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
-            case .parallelTrack: Stepper2(name: "LANES", text: miles(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "LONG", text: miles(d.length), tone: tone) { step(\.length, r.step * $0, 2 * r.least, r.long) }; Stepper2(name: "WIDE", text: miles(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
+            case .parallelTrack: Stepper2(name: "LANES", text: short(d.spacing), tone: tone) { step(\.spacing, r.laneStep * $0, r.leastLane, max(Unit.nm, 3 * r.lane)) }; Stepper2(name: "LONG", text: short(d.length), tone: tone) { step(\.length, r.step * $0, 2 * r.least, r.long) }; Stepper2(name: "WIDE", text: short(d.width), tone: tone) { step(\.width, r.step * $0, r.least, r.wide) }
             }
         }
         if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) }.frame(maxWidth: isBar ? 105 : .infinity) }
@@ -385,6 +425,8 @@ struct Planner: View {
         if m >= 9.95 * Unit.nm { return String(format: "%.1f", m / Unit.nm).replacingOccurrences(of: ".0", with: "") + " nm" }       // short enough for its box
         return String(format: "%.2f", m / Unit.nm).replacingOccurrences(of: #"0$"#, with: "", options: .regularExpression) + " nm"
     }
+    /// Three boxes share a row, so a number with two decimals goes without its unit there.
+    private func short(_ m: Double) -> String { let t = miles(m); return t.count > 6 ? t.replacingOccurrences(of: " nm", with: "") : t }
     private func step(_ k: WritableKeyPath<SearchPlan, Double>, _ by: Double, _ low: Double, _ high: Double) { guard var d = model.draft else { return }; d[keyPath: k] = min(max(d[keyPath: k] + by, low), high); model.draft = d }
 }
 struct PatternPicker: View {
@@ -409,7 +451,7 @@ struct Stepper2: View {
         HStack(spacing: 0) {
             key("minus", -1); VStack(spacing: -1) { Text(name).font(.radio(8.5)).foregroundStyle(tone.dim); Text(text).font(.radio(12, bold: true)).minimumScaleFactor(0.7).lineLimit(1) }.frame(maxWidth: .infinity); key("plus", 1)
         }.frame(height: height).background(tone.key, ignoresSafeAreaEdges: [])
-        .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
+        .accessibilityElement().accessibilityIdentifier("step-\(name)").accessibilityLabel(name.capitalized).accessibilityValue(text.contains(".") && !text.contains("nm") ? text + " nm" : text).accessibilityAdjustableAction { change($0 == .increment ? 1 : -1) }
     }
     private func key(_ s: String, _ v: Double) -> some View { Button { change(v) } label: { Image(systemName: s).font(.system(size: 10, weight: .bold)).foregroundStyle(tone.amber).frame(width: height > 30 ? 30 : 21, height: height).contentShape(Rectangle()) }.buttonStyle(.plain).buttonRepeatBehavior(.enabled) }
 }

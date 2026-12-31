@@ -46,7 +46,7 @@ struct Belief {
     /// `sweeps` is every ten seconds of searching so far.
     static func build(kayak: Vec, found: Double, now: Double, weather: Weather, evidence: [Evidence], sweeps: [Sweep], others: [[Sweep]] = [], seed: UInt64) -> Belief {
         var r = SeededRandom(seed: seed), b = Belief()
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
         var early = found - 5 * 3600, late = found - 600, jacket: Bool? = nil
         for e in evidence {
             switch e {
@@ -65,7 +65,7 @@ struct Belief {
             let sep = r.uniform(early, late)
             let current = Vec(r.gaussian(0, Tuning.currentResidual), r.gaussian(0, Tuning.currentResidual))
             let k = Drifter(.emptyKayak, current: current, &r)
-            let start = kayak - k.displacement(weather, sep, found)
+            let start = k.origin(of: kayak, weather, sep, found)
             guard chart.isWater(start) else { continue }
             var keep = 1.0
             for e in evidence {
@@ -118,7 +118,9 @@ struct Belief {
 
     /// `sweeps` holds one list for each boat.
     mutating func step(from t: Double, to next: Double, weather: Weather, sweeps: [[Sweep]]) {
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
+        // The tide of this minute, once for all the guesses.
+        let flow = Coast.now.tide?.moment((t + next) / 2, weather)
         var before = 0.0, after = 0.0
         let boats = sweeps.compactMap { s in s.first.map { (first: $0.position, far: 6 * (s.map(\.width).max()! / Spotting.shape) + 900, sweeps: s) } }
         for i in guesses.indices {
@@ -126,7 +128,7 @@ struct Belief {
             before += g.weight
             defer { guesses[i] = g; after += g.weight }
             guard !g.ashore, next > g.separated else { continue }
-            let old = g.position, new = old + g.drifter.displacement(weather, max(t, g.separated), next)
+            let old = g.position, new = old + g.drifter.displacement(weather, max(t, g.separated), next, from: old, flow)
             if chart.crossesBreakwater(old, new) { } else if chart.isWater(new) { g.position = new } else { g.ashore = true }
             for b in boats where abs(b.first.x - old.x) < b.far && abs(b.first.y - old.y) < b.far {
                 var h = 0.0
@@ -170,7 +172,7 @@ struct Belief {
         var sums: [Double] = [], total = 0.0
         for g in from { let d = g.position.distance(to: p) / wide; total += g.weight * max(exp(-d * d / 2), 1e-6); sums.append(total) }
         guard total > 0 else { return }
-        let chart = SeaChart.ludington
+        let chart = SeaChart.now
         guesses = (0..<guesses.count).map { _ in
             let u = r.unit() * total; var low = 0, high = sums.count - 1
             while low < high { let m = (low + high) / 2; if sums[m] < u { low = m + 1 } else { high = m } }

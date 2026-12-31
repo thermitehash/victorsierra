@@ -5,7 +5,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertFalse(primary.isEnabled); go.tap()          // NEW CASE
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
@@ -44,7 +44,9 @@ final class CaseUITests: XCTestCase {
         app.buttons["radio"].tap(); app.buttons["recenter"].tap()
         // Asking whether a key past the edge can be tapped is itself an error, so look at where it is.
         XCTAssertTrue(!secondary.exists || secondary.frame.minX >= app.frame.maxX, "the radio is off the screen")
-        app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5)); sleep(1); XCTAssertTrue(secondary.isHittable)
+        app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5))
+        // It slides in, and a busy Mac can take longer than a second to finish that.
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: secondary)], timeout: 10), .completed, "ORDERS can be tapped again")
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
@@ -55,15 +57,23 @@ final class CaseUITests: XCTestCase {
         let go = app.buttons["go"].firstMatch, primary = app.buttons["primary"], secondary = app.buttons["secondary"]
         XCTAssertTrue(go.waitForExistence(timeout: 60)); XCTAssertEqual(go.label, "FINISH"); go.tap()
         // The finished case opens from the record, with its radio log.
-        let back = app.buttons["back"].firstMatch, record = app.buttons["record"].firstMatch
-        XCTAssertEqual(go.label, "NEW CASE"); record.tap()
+        let back = app.buttons["back"].firstMatch, service = app.buttons["menu-service"], map = app.buttons["menu-map"], past = app.buttons["cases"]
+        XCTAssertTrue(map.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEW CASE")
+        // The world map has the whole screen, with the instructor in its corner. A place opens beside it, and every BACK leads to the menu.
+        map.tap(); XCTAssertTrue(app.buttons["world-instructor"].firstMatch.waitForExistence(timeout: 5)); XCTAssertFalse(primary.exists)
+        app.buttons["posting-ludington"].firstMatch.tap(); XCTAssertTrue(app.descendants(matching: .any)["posting-says"].firstMatch.waitForExistence(timeout: 5)); back.tap()
+        XCTAssertTrue(app.buttons["world-instructor"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(service.waitForExistence(timeout: 5))
+        // Finished cases are in the service record.
+        service.tap(); XCTAssertTrue(past.waitForExistence(timeout: 5)); for _ in 0..<6 where !past.isHittable { app.swipeUp() }
+        past.tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'past-'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
         let calls = app.buttons["pastCalls"]; XCTAssertTrue(calls.waitForExistence(timeout: 5))
         for _ in 0..<6 where !calls.isHittable { app.swipeUp() }
         calls.tap(); back.tap(); XCTAssertTrue(row.waitForExistence(timeout: 5)); back.tap()
-        // Testers can pick a kind in SETTINGS. BACK on the home page is the SETTINGS key.
-        XCTAssertEqual(back.label, "SETTINGS"); back.tap()
+        XCTAssertTrue(past.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(service.waitForExistence(timeout: 5))
+        // Testers can pick a kind in SETTINGS.
+        app.buttons["menu-settings"].tap()
         let pick = app.buttons["pickCase"]; XCTAssertTrue(pick.waitForExistence(timeout: 5)); pick.tap()
         XCTAssertTrue(app.buttons["case-disabled"].waitForExistence(timeout: 5)); app.buttons["case-disabled"].tap()
         XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
@@ -84,7 +94,9 @@ final class CaseUITests: XCTestCase {
     }
     /// Heather, December 29: "Clicking the volume and squelch knobs on radio should do something."
     @MainActor func testTheKnobsAnswerATap() {
-        let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-slowknob"]        // the setting stays 20 seconds, not 4, because a slow machine needs longer than 4 to read it
+        app.launch()
+        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // the radio is only in a case
         let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
         for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
             let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch
@@ -92,8 +104,29 @@ final class CaseUITests: XCTestCase {
             XCTAssertTrue(readout.waitForExistence(timeout: 3)); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(first), "\(String(describing: readout.value))")
             app.buttons["knob-plus"].tap(); XCTAssertTrue((readout.value as? String ?? "").hasPrefix(plus), "\(String(describing: readout.value))")
         }
-        XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "it goes away by itself")
+        XCTAssertTrue(readout.waitForNonExistence(timeout: 40), "it goes away by itself")
         let knob = app.descendants(matching: .any)["knob-volume"].firstMatch
-        knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 2), "a second tap puts it away")
+        knob.tap(); XCTAssertTrue(readout.waitForExistence(timeout: 3)); knob.tap(); XCTAssertTrue(readout.waitForNonExistence(timeout: 8), "a second tap puts it away")
+    }
+    /// Heather, December 30: "It keeps knocking me back down." New calls leave the log alone while the player reads further up.
+    @MainActor func testNewCallsLeaveTheLogWhereItIs() throws {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "transit"]; app.launch()        // paused, with the boat about to arrive
+        let log = app.scrollViews["log"].firstMatch, key = app.buttons["newCalls"], pause = app.buttons["time0"], fast = app.buttons["time2"]
+        XCTAssertTrue(log.waitForExistence(timeout: 60)); XCTAssertFalse(key.exists, "at the end there is nothing to go to")
+        func isInSight(_ e: XCUIElement) -> Bool { e.exists && log.frame.insetBy(dx: 0, dy: 5).intersects(e.frame) }
+        func drag(from a: Double, to b: Double) { log.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: log.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: .default, thenHoldForDuration: 0.2) }
+        // A drag starts above the key, which would take the touch. How far it glides differs, so the call to watch is whichever one is in sight.
+        func readUp() throws -> XCUIElement {
+            for _ in 0..<3 { drag(from: 0.2, to: 0.85) }; sleep(1); XCTAssertTrue(key.exists)
+            let call = try XCTUnwrap(log.staticTexts.allElementsBoundByIndex.first { isInSight($0) }).label
+            return log.staticTexts.matching(NSPredicate(format: "label == %@", call)).firstMatch
+        }
+        let old = try readUp(), y = old.frame.minY; XCTAssertEqual(key.label, "LATEST")
+        fast.tap(); let new = expectation(for: NSPredicate(format: "label CONTAINS 'NEW CALL'"), evaluatedWith: key); wait(for: [new], timeout: 180)
+        sleep(6); pause.tap(); XCTAssertEqual(old.frame.minY, y, accuracy: 1, "the log moved")
+        // The key goes to the end, and so does a finger. Either way the log follows the calls again.
+        key.tap(); XCTAssertTrue(key.waitForNonExistence(timeout: 5)); sleep(1); XCTAssertFalse(isInSight(old))
+        let again = try readUp(); for _ in 0..<30 where key.exists { drag(from: 0.6, to: 0.05) }
+        XCTAssertFalse(key.exists); XCTAssertFalse(isInSight(again))
     }
 }
