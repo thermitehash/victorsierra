@@ -1,6 +1,7 @@
 """Draw the engraved chart of Lake Michigan off Ludington (App/Resources/Art), or of the place that WORK_DIR/grid.json names. Only what belongs to the ground is in the pictures:
 shoreline, hills, depth lines, grid. They are tiles, chart-LEVEL-COLUMN-ROW.webp, sharper at each level, so only what is on the screen loads. Everything that should stay one size on the screen comes out separately:
-soundings.json (where each depth is printed, and from what zoom), one picture per place name, and the compass rose.
+soundings.json (where each depth is printed, and from what zoom) and the compass rose. Afterwards pack_sea.py keeps only the tiles with a shore, as HEIC,
+and packs what the phone needs to draw the others itself. OUT_DIR is therefore a folder of its own, not App/Resources/Art.
 Real shoreline and depths. Style follows the approved look "A1" (chart table).
 Usage: make_chart.py WORK_DIR FONT_DIR OUT_DIR [close]
 Ludington's pictures cover more than the grid of the rules: WORK_DIR then holds the grid of extend_grid.py. All places are still counted from the
@@ -139,10 +140,7 @@ fell = [('Fell', 'imfellenglish_IMFeENrm28P.ttf'), ('FellI', 'imfellenglish_IMFe
 css = ''.join(f"@font-face{{font-family:'{n}';src:url(data:font/ttf;base64,{base64.b64encode(open(f'{fonts}/{f}','rb').read()).decode()})}}" for n, f in fell)
 full = f'width="{CW:.1f}" height="{CH:.1f}"'; frame = f'M{SX:.1f} {SY:.1f}H{SX + SW:.1f}V{SY + SH:.1f}H{SX:.1f}Z'
 folds = ''.join(f'M{HW*k/10:.0f} {SY:.0f}V{SY + SH:.0f}' for k in range(-30, 30) if SX < HW * k / 10 < SX + SW and (WIDE or 0 < k < 10)) + ''.join(f'M{SX:.0f} {HH*k/8:.0f}H{SX + SW:.0f}' for k in range(-30, 30) if SY < HH * k / 8 < SY + SH and (WIDE or 0 < k < 8))
-# The three trestles of the Chesapeake Bay Bridge-Tunnel. Between them the road runs under the two ship channels, and the water is open.
-# SOURCE: USGS National Transportation Dataset, Virginia (public domain). The islands at the tunnel ends are in place_grid.py.
-TRESTLES = [((36.9190, -76.1297), (36.9447, -76.1214), (36.9592, -76.1161), (36.9648, -76.1132)), ((36.9837, -76.1054), (36.9885, -76.1043), (37.0001, -76.0995), (37.0277, -76.0881), (37.0304, -76.0862)),
-            ((37.0474, -76.0608), (37.0567, -76.0488), (37.0820, -76.0110), (37.0877, -75.9997), (37.0924, -75.9750))]
+from trestles import TRESTLES
 def piers(f):
     if HOME: return f'<path d="{walls}" stroke-linejoin="round" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>'
     # ends at the lights; where each one leaves the shore is read off the depth grid, and so is approximate
@@ -176,33 +174,15 @@ def flat(name, ink=(0x23, 0x1d, 0x18)):      # one ink colour, so 16 levels of a
     a = np.asarray(Image.open(f'{work}/{name}.png').convert('RGBA'))[..., 3]
     p = Image.fromarray((a / 17).round().astype('u1'), 'P'); p.putpalette(list(ink) * 256)
     p.save(f'{out}/{name}.png', bits=4, transparency=bytes(i * 17 for i in range(16)))
-# place names: text drawn round its anchor, which is the point that stays put on the chart
-C, E = 'text-anchor="middle"', 'text-anchor="end"'
-def town(lat, lon, text, side):      # inland of its harbor
-    w = 14 + 8.2 * len(text); return (*xy(lat, lon), *((0, 28, w, 2) if side > 0 else (w, 28, 0, 2)), T(10 * side, -10, text, 15, 'FellSC', '' if side > 0 else E), .15)
-# x, y, room left, above, right and below the anchor, the lettering, and the zoom from which it shows
-names = {
-    'big-sable': (*bs, 2, 20, 112, 10, T(22, -2, 'Big Sable Pt.', 14, 'FellI'), .3),
-    'little-sable': (*xy(43.65167, -86.53889), 2, 20, 122, 10, T(22, -2, 'Little Sable Pt.', 14, 'FellI'), .3),
-    'hamlin-lake': (*hm, 32, 14, 32, 20, T(0, 0, 'Hamlin', 12, 'FellI', C) + T(0, 12, 'Lake', 12, 'FellI', C), .55),
-    'ludington': town(43.9553, -86.4526, 'Ludington', 1), 'pentwater': town(43.7817, -86.4331, 'Pentwater', 1), 'manistee': town(44.2444, -86.3243, 'Manistee', 1),
-    'manitowoc': town(44.0886, -87.6576, 'Manitowoc', -1), 'two-rivers': town(44.1539, -87.5692, 'Two Rivers', -1), 'kewaunee': town(44.4583, -87.5031, 'Kewaunee', -1), 'sheboygan': town(43.7508, -87.7145, 'Sheboygan', -1)}
-if WIDE: names |= {
-    'muskegon': town(43.2340, -86.2750, 'Muskegon', 1), 'grand-haven': town(43.0631, -86.2284, 'Grand Haven', 1), 'whitehall': town(43.4100, -86.3487, 'Whitehall', 1), 'holland': town(42.7876, -86.1300, 'Holland', 1),
-    'frankfort': town(44.6336, -86.2200, 'Frankfort', 1), 'leland': town(45.0231, -85.7500, 'Leland', 1), 'traverse-city': town(44.7631, -85.6206, 'Traverse City', -1),
-    'milwaukee': town(43.0389, -87.9065, 'Milwaukee', -1), 'port-washington': town(43.3872, -87.8756, 'Port Washington', -1), 'algoma': town(44.6089, -87.4326, 'Algoma', -1), 'sturgeon-bay': town(44.8342, -87.3770, 'Sturgeon Bay', 1), 'green-bay': town(44.5133, -88.0133, 'Green Bay', -1),
-    'point-betsie': (*xy(44.69139, -86.25528), 2, 20, 96, 10, T(12, -4, 'Pt. Betsie', 14, 'FellI'), .3), 'sleeping-bear': (*xy(44.9083, -86.0500), 2, 20, 128, 10, T(12, -4, 'Sleeping Bear Pt.', 14, 'FellI'), .3),
-    'south-manitou': (*xy(45.012, -86.118), 60, 8, 60, 20, T(0, 0, 'S. Manitou', 12, 'FellI', C) + T(0, 12, 'Island', 12, 'FellI', C), .4)}
-def cape(p, text, z=.3): return (*xy(*p), 2, 20, 16 + round(7 * len(text)), 10, T(12, -4, text, 14, 'FellI'), z)
-if PLACE == 'marquette':
-    names = {'marquette': town(46.5330, -87.4000, 'Marquette', -1), 'munising': town(46.4111, -86.6479, 'Munising', 1), 'big-bay': town(46.8180, -87.7300, 'Big Bay', -1),
-             'granite-island': cape((46.72083, -87.41139), 'Granite I.'), 'big-bay-point': cape((46.84333, -87.68333), 'Big Bay Pt.'),
-             'presque-isle': cape((46.59333, -87.38), 'Presque Isle Pt.', .4), 'grand-island': cape((46.55972, -86.68), 'Grand I.')}
-if PLACE == 'littlecreek':
-    names = {'cape-henry': cape((36.9290, -76.0072), 'Cape Henry'), 'cape-charles': cape((37.1230, -75.9700), 'Cape Charles', .3), 'virginia-beach': town(36.8450, -75.9760, 'Virginia Beach', -1),
-             'little-creek': town(36.9130, -76.1780, 'Little Creek', -1), 'lynnhaven': town(36.9000, -76.0930, 'Lynnhaven', 1), 'norfolk': town(36.8800, -76.2900, 'Norfolk', 1), 'hampton': town(37.0300, -76.3400, 'Hampton', -1),
-             'thimble-shoal': cape((37.01444, -76.23972), 'Thimble Shoal', .4), 'first-island': cape((36.9650, -76.1131), 'First Island', .6), 'second-island': cape((36.9825, -76.1058), 'Second Island', .6),
-             'third-island': cape((37.0315, -76.0850), 'Third Island', .6), 'fourth-island': cape((37.0465, -76.0621), 'Fourth Island', .6), 'fishermans-island': cape((37.0900, -75.9650), "Fisherman's I.", .4)}
+# Lights and names are data, not pictures: <place>-marks.json of the rules. The app sets the names in type. Here they only keep the printed depths out of
+# their way: x, y, and the room left, above, right and below, as in Art.Name.
+MARKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'../../Packages/StationCore/Sources/StationCore/Resources/{PLACE}-marks.json')))['marks']
+def room(m):
+    n = max(map(len, m['label'].split('\n'))); left = m.get('side') == 'left'
+    if m['kind'] == 'town': w = 14 + 8.2 * n; return (w, 28, 0, 2) if left else (0, 28, w, 2)
+    if m['kind'] == 'point': return 2, 20, m.get('offset', [12])[0] + 2 + 7 * n, 10
+    return 6 * n, 14, 6 * n, 20
+names = {m['id']: (*xy(m['latitude'], m['longitude']), *room(m)) for m in MARKS if 'label' in m}
 KEEP = [n[:6] for n in names.values()] + [(*l, 22, 12, 8, 12) for l in LIGHTS]
 from concurrent.futures import ThreadPoolExecutor
 def paler(name, m):        # as in the approved picture
@@ -220,8 +200,6 @@ PART, MARGIN = 768, 4       # drawn in parts, each with a margin that hides the 
 parts = [(i, j) for j in range(math.floor(SY / PART), math.ceil((SY + SH) / PART)) for i in range(math.floor(SX / PART), math.ceil((SX + SW) / PART))]
 jobs = [(f'part-{i}-{j}', sheet(i * PART - MARGIN, j * PART - MARGIN, PART + 2 * MARGIN, PART + 2 * MARGIN), PART + 2 * MARGIN, PART + 2 * MARGIN, PX, False) for i, j in parts]
 jobs += [('rose', f'<svg width="96" height="96" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" style="display:block">{compass}</svg>', 96, 96, 6, True)]
-for n_, (x, y, l, u, r, d, body, _) in names.items():
-    jobs.append((f'name-{n_}', f'<svg width="{l+r}" height="{u+d}" viewBox="{-l} {-u} {l+r} {u+d}" xmlns="http://www.w3.org/2000/svg" style="display:block"><g fill="{ink}">{body}</g></svg>', l + r, u + d, 6, True))
 with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: shoot(*j), jobs))
 for f in os.listdir(out):
     if f.startswith('chart-') and not f.startswith('chart-3'): os.remove(f'{out}/{f}')
@@ -251,11 +229,8 @@ with ThreadPoolExecutor(4) as ex: count += sum(ex.map(save, todo))
 print(count, 'tiles', whole.size, SW, SH)
 flat('rose', (0x8c, 0x1f, 0x3a)); before = [q for q in json.load(open(f'{out}/soundings.json')) if 0 <= q[0] < HW and 0 <= q[1] < HH] if WIDE else []
 q = sorted(before + soundings(z1=1.5, kept=before), key=lambda q: q[4]) if WIDE else soundings(); json.dump(q, open(f'{out}/soundings.json', 'w'), separators=(',', ':')); print(len(q), 'soundings')
-for n_ in names: flat(f'name-{n_}')
-json.dump(dict(x=SX, y=SY, width=SW, height=SH, note='Chart points: 48.5 to a nautical mile, origin at the north-west corner. The picture sits with its anchor on (x, y).',
-    names=[dict(file=f'name-{n_}', x=round(x, 1), y=round(y, 1), width=round(l + r, 1), height=u + d, anchorX=round(l, 1), anchorY=u, zoom=z) for n_, (x, y, l, u, r, d, _, z) in names.items()]), open(f'{out}/names.json', 'w'), indent=1)
 # water mask at 1 pixel per point: white is open water, black is land and inland lakes
 g_ = nd.gaussian_filter(lake.astype('f4'), .8); I, J = [(np.arange(round(n)) + .5 + a - b) / U - .5 for n, a, b in ((SH, SY, OY), (SW, SX, OX))]
 m = np.concatenate([nd.map_coordinates(g_, np.meshgrid(k, J, indexing='ij'), order=1, mode='nearest') for k in np.array_split(I, 16)]); m = np.clip((m - .5) * 4, 0, 1)
-if WIDE: j = json.load(open(f'{out}/names.json')); j['water'] = pack_water((m * 255).astype('u1'), SX, SY, out); json.dump(j, open(f'{out}/names.json', 'w'), separators=(',', ':'))
+if WIDE: json.dump(dict(note='The open water, in squares: x, y, and which square of the picture, or -1 for all water. Chart points.', squares=pack_water((m * 255).astype('u1'), SX, SY, out)), open(f'{out}/water-squares.json', 'w'), separators=(',', ':'))
 else: Image.fromarray((m * 255).astype('u1')).save(f'{out}/water-mask.png')

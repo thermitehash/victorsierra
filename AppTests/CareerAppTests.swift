@@ -111,10 +111,10 @@ final class CareerAppTests: XCTestCase {
             let feet = near.min { abs($0 - printed) < abs($1 - printed) }!
             XCTAssertEqual(printed, feet, accuracy: max(8, feet * 0.12))
         }
-        for (level, type) in [(1, "jpg"), (2, "jpg"), (3, "webp")] {
+        for level in [0, 1, 2, 3] {
             let a = Tile.across[level]!
             for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
-                let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: type), t.name)
+                let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertTrue(t.isDrawn != (Bundle.main.path(forResource: t.name, ofType: "heic") != nil), t.name)
             } }
         }
         finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
@@ -129,7 +129,7 @@ final class CareerAppTests: XCTestCase {
             _ = AutoPlay.run(m.game!); m.suspend(); XCTAssertNotNil(m.review, "\(k)"); m.putAwayReview(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .home); XCTAssertEqual(Coast.now.id, .ludington)
         }
         XCTAssertTrue(m.career.records.isEmpty); XCTAssertTrue(m.service.marks.isEmpty); XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertNil(s.loadEvent())
-        for x in 0..<13 { for y in 0..<14 { XCTAssertNotNil(Bundle.main.path(forResource: "littlecreek-chart-3-\(x)-\(y)", ofType: "webp"), "\(x) \(y)") } }
+        for x in 0..<13 { for y in 0..<14 { XCTAssertTrue(Tile(coast: .littlecreek, level: 3, column: x, row: y).isThere, "\(x) \(y)") } }
     }
     /// Heather: rank opens the next station, and "Change map symbol when all cases mastered."
     func testPromotionOpensLittleCreek() throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The lettering and marks printed on the chart. They stay one size at every zoom, while the shoreline and depth lines grow.
+/// The lettering and marks printed on the chart (`ChartMark`). They stay one size at every zoom, while the shoreline and depth lines grow.
 /// More depths fill in as there is room for them. `tools/chart/make_chart.py` chooses where they go.
 /// Latitude and longitude run along the edge of the window, and no depth is printed under them.
 struct Print: View {

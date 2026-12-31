@@ -32,11 +32,12 @@ jobs:
         run: |
           set -o pipefail; xcodebuild build-for-testing -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O 2>&1 | grep -E "error:|warning: |BUILD|\*\*" | sort -u | head -80
       - name: Test
+        env: { TEST_RUNNER_SHOW_PAIRS: 1 }
         run: |
           set +e
           # The result comes from xcodebuild itself, and the tests from the whole log, so a cut-off run can't pass for a good one.
           xcodebuild test-without-building -project VictorSierra.xcodeproj -scheme VictorSierra -destination "id=$SIM" -derivedDataPath build > test.log 2>&1; R=$?
-          grep -E "error:|Test Case|TEST|Executed|RADIO" test.log | tail -80
+          grep -E "error:|Test Case|TEST|Executed|RADIO|^CHART" test.log | tail -140; grep "^SHOT" test.log
           test $R -eq 0 && grep -q "testPlayTheOpening\]' passed" test.log && grep -q "TEST EXECUTE SUCCEEDED" test.log
   # On its own machine, so that the tests don't wait for the pictures.
   pictures:

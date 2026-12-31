@@ -1,0 +1,20 @@
+{
+ "note": "Everything printed on the chart but the ground and the depths. A new kind of mark needs a kind in ChartMarks.swift and a drawing in Print.swift. looks and feet (above the water) are for telling the player about a mark. zoom: from where a name shows.",
+ "marks": [
+  {"id": "cape-henry-light", "kind": "light", "name": "Cape Henry Light", "latitude": 36.92639, "longitude": -76.00722, "feet": 164, "looks": "A tall eight-sided tower, its sides black and white by turns.", "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "thimble-shoal-light", "kind": "light", "name": "Thimble Shoal Light", "latitude": 37.01444, "longitude": -76.23972, "feet": 55, "looks": "A brown cone-shaped tower on a cylinder, standing in the water.", "source": "United States Coast Pilot 3, chapter 9; height from the Light List, through its Wikipedia page"},
+  {"id": "cape-henry", "kind": "point", "name": "Cape Henry", "label": "Cape Henry", "latitude": 36.929, "longitude": -76.0072, "zoom": 0.3, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "cape-charles", "kind": "point", "name": "Cape Charles", "label": "Cape Charles", "latitude": 37.123, "longitude": -75.97, "zoom": 0.3, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "virginia-beach", "kind": "town", "name": "Virginia Beach", "label": "Virginia Beach", "latitude": 36.845, "longitude": -75.976, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "little-creek", "kind": "town", "name": "Little Creek", "label": "Little Creek", "latitude": 36.913, "longitude": -76.178, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "lynnhaven", "kind": "town", "name": "Lynnhaven", "label": "Lynnhaven", "latitude": 36.9, "longitude": -76.093, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "norfolk", "kind": "town", "name": "Norfolk", "label": "Norfolk", "latitude": 36.88, "longitude": -76.29, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "hampton", "kind": "town", "name": "Hampton", "label": "Hampton", "latitude": 37.03, "longitude": -76.34, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "thimble-shoal", "kind": "point", "name": "Thimble Shoal", "label": "Thimble Shoal", "latitude": 37.01444, "longitude": -76.23972, "zoom": 0.4, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "first-island", "kind": "point", "name": "First Island of the bridge-tunnel", "label": "First Island", "latitude": 36.965, "longitude": -76.1131, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "second-island", "kind": "point", "name": "Second Island of the bridge-tunnel", "label": "Second Island", "latitude": 36.9825, "longitude": -76.1058, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "third-island", "kind": "point", "name": "Third Island of the bridge-tunnel", "label": "Third Island", "latitude": 37.0315, "longitude": -76.085, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "fourth-island", "kind": "point", "name": "Fourth Island of the bridge-tunnel", "label": "Fourth Island", "latitude": 37.0465, "longitude": -76.0621, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
+  {"id": "fishermans-island", "kind": "point", "name": "Fisherman's Island", "label": "Fisherman's I.", "latitude": 37.09, "longitude": -75.965, "zoom": 0.4, "source": "Placed from memory, for lettering only (GUESS)"}
+ ]
+}

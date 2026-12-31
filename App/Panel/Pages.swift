@@ -150,10 +150,22 @@ struct SettingsView: View {
                 Row(title: "Vibration", note: model.settings.haptics ? "On for calls" : "Off", tone: tone, id: "haptics") { model.settings.haptics.toggle() }
                 if AppInfo.isForTesting {
                     Row(title: "Pick a case", note: model.hasCase ? "Finish the open case first" : "For testing. Not in the App Store version", tone: tone, id: "pickCase", enabled: !model.hasCase) { model.screen = .cases }
+                    ChartTimer(tone: tone)
                 }
                 Row(title: "Clear all progress", note: "Start your career over", tone: tone, id: "clear") { model.screen = .confirmClear }
             }.padding(.horizontal, 9).padding(.vertical, 6)
         }
+    }
+}
+
+/// For testers: draws the chart again and says how long it took on this phone.
+private struct ChartTimer: View {
+    let tone: Tone
+    @State private var isDrawing = false, last: ChartBuilder.Report?
+    var body: some View {
+        Row(title: "Draw the chart again", note: isDrawing ? "Drawing" : last.map { "\($0.squares) squares took \(String(format: "%.1f", $0.seconds)) seconds" } ?? "For testing. Shows how long this phone takes", tone: tone, id: "redraw", enabled: !isDrawing) {
+            isDrawing = true; Task { await ChartBuilder.shared.redraw(); last = await ChartBuilder.shared.reports.last; isDrawing = false }
+        }.task { last = await ChartBuilder.shared.reports.last }
     }
 }
 

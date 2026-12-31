@@ -1,0 +1,18 @@
+{
+ "note": "Everything printed on the chart but the ground and the depths. A new kind of mark needs a kind in ChartMarks.swift and a drawing in Print.swift. looks and feet (above the water) are for telling the player about a mark. zoom: from where a name shows.",
+ "marks": [
+  {"id": "marquette-light", "kind": "light", "name": "Marquette Harbor Light", "latitude": 46.54667, "longitude": -87.37611, "feet": 77, "looks": "A red square brick tower on a dwelling.", "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "marquette-breakwater-light", "kind": "light", "name": "Marquette Breakwater Light", "latitude": 46.53389, "longitude": -87.37472, "feet": 36, "looks": "A white tower at the end of the breakwater.", "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "presque-isle-light", "kind": "light", "name": "Presque Isle Harbor Breakwater Light", "latitude": 46.57444, "longitude": -87.37444, "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "big-bay-point-light", "kind": "light", "name": "Big Bay Point Light", "latitude": 46.84333, "longitude": -87.68333, "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "granite-island-light", "kind": "light", "name": "Granite Island Light", "latitude": 46.72083, "longitude": -87.41139, "source": "The island in the elevation tiles"},
+  {"id": "grand-island-light", "kind": "light", "name": "Grand Island Light", "latitude": 46.55972, "longitude": -86.68, "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "marquette", "kind": "town", "name": "Marquette", "label": "Marquette", "latitude": 46.533, "longitude": -87.4, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "munising", "kind": "town", "name": "Munising", "label": "Munising", "latitude": 46.4111, "longitude": -86.6479, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "big-bay", "kind": "town", "name": "Big Bay", "label": "Big Bay", "latitude": 46.818, "longitude": -87.73, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "granite-island", "kind": "point", "name": "Granite Island", "label": "Granite I.", "latitude": 46.72083, "longitude": -87.41139, "zoom": 0.3, "source": "The island in the elevation tiles"},
+  {"id": "big-bay-point", "kind": "point", "name": "Big Bay Point", "label": "Big Bay Pt.", "latitude": 46.84333, "longitude": -87.68333, "zoom": 0.3, "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "presque-isle", "kind": "point", "name": "Presque Isle Point", "label": "Presque Isle Pt.", "latitude": 46.59333, "longitude": -87.38, "zoom": 0.4, "source": "United States Coast Pilot 6, chapter 13"},
+  {"id": "grand-island", "kind": "point", "name": "Grand Island", "label": "Grand I.", "latitude": 46.55972, "longitude": -86.68, "zoom": 0.3, "source": "United States Coast Pilot 6, chapter 13"}
+ ]
+}

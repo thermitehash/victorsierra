@@ -10,8 +10,8 @@ final class AppTests: XCTestCase {
     func testArtAndTypeAreInTheApp() {
         for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 25)
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
-        XCTAssertEqual(Art.load("chart-whole", "jpg").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
-        for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
+        XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
+        for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
     func testChartArtLinesUpWithTheRules() {
         // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
@@ -30,7 +30,7 @@ final class AppTests: XCTestCase {
             let a = Tile.across[level]!, tiles = Tile.needed({ var v = Viewport(); v.zoom = [0.16, 0.3, 0.7][level]; return v }(), CGSize(width: 500, height: 393), CGSize(width: 852, height: 393))
             XCTAssertFalse(tiles.isEmpty); XCTAssertLessThan(tiles.count, 20); XCTAssertTrue(tiles.allSatisfy { $0.level == level })
             for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
-                let t = Tile(level: level, column: x, row: y); if level == 2, !t.isThere { soft += 1 } else { XCTAssertNotNil(Bundle.main.path(forResource: t.name, ofType: "webp"), t.name) }
+                let t = Tile(level: level, column: x, row: y); if level == 2, !t.isThere { soft += 1 } else { XCTAssertTrue(t.isDrawn != (Bundle.main.path(forResource: t.name, ofType: "heic") != nil), "\(t.name) is a picture or drawn, never both") }
             } }
         }
         // The sharpest ones are left out only deep inland. There the next softer one takes their place, once.
@@ -113,8 +113,10 @@ final class AppTests: XCTestCase {
     }
     func testTheChartHasFinePicturesCloseIn() {
         // Everywhere the chart goes, not only near Ludington.
+        Coast.goHome()
         for x in 0..<20 { for y in 0..<17 {
-            guard let p = Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "webp"), let i = UIImage(contentsOfFile: p) else { XCTFail("chart-3-\(x)-\(y)"); continue }
+            if Tile(level: 3, column: x, row: y).isDrawn { continue }
+            guard let p = Bundle.main.path(forResource: "chart-3-\(x)-\(y)", ofType: "heic"), let i = UIImage(contentsOfFile: p) else { XCTFail("chart-3-\(x)-\(y)"); continue }
             XCTAssertEqual(i.size.width, 1156)
         } }
         var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)

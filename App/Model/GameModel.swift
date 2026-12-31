@@ -11,7 +11,7 @@ enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen, contact
 
 @Observable @MainActor
 final class GameModel {
-    private(set) var game: Game? { didSet { if game == nil { Coast.goHome() } } }
+    private(set) var game: Game? { didSet { if game == nil { Coast.goHome() }; wantCharts() } }
     /// Bumped whenever the case moves, so views redraw.
     private(set) var beat = 0
     /// Bumped on every screen refresh while the case moves. Only the boats read it, so they can glide without redrawing the rest as often.
@@ -61,12 +61,15 @@ final class GameModel {
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored let store: Store
+    /// Draws the charts. Tests of other things run without it.
+    @ObservationIgnored let charts: ChartBuilder?
+    @ObservationIgnored private var chartTurn = 0
     @ObservationIgnored private let radio = RadioVoice()
     /// How much of the log has been read aloud, or was there before the case was opened.
     @ObservationIgnored private var spoken = 0
 
-    init(store: Store = Store(), arguments: [String] = ProcessInfo.processInfo.arguments) {
-        self.store = store
+    init(store: Store = Store(), arguments: [String] = ProcessInfo.processInfo.arguments, charts: ChartBuilder? = NSClassFromString("XCTestCase") == nil ? .shared : nil) {
+        self.store = store; self.charts = charts
         if arguments.contains("-fresh") { store.clearAll(); UserDefaults.standard.removeObject(forKey: "settings") }
         career = store.loadCareer(); settings = Settings.load()
         openSavedCase()
@@ -83,6 +86,7 @@ final class GameModel {
         center.openEvent = { [weak self] in self?.openThisWeek() }
         if !arguments.contains("-fresh"), !arguments.contains("-scene"), NSClassFromString("XCTestCase") == nil { center.start { [weak self] in self?.sendScores() } }
         metronome = Metronome { [weak self] in self?.tick() }
+        wantCharts()
     }
 
     private func openSavedCase() {
@@ -95,7 +99,13 @@ final class GameModel {
         guard game == nil, review == nil, career.records.isEmpty, career.heard == nil, career.service == nil, career.events == nil else { return }
         career = store.loadCareer(); openService(); if screen == .home { openSavedCase() }
         let s = Settings.load(); if s != settings { settings = s }
-        beat += 1
+        beat += 1; wantCharts()
+    }
+    /// The station's chart, and the chart of the open case if that is somewhere else. Called whenever either may have changed.
+    func wantCharts() {
+        guard let charts else { return }
+        let home = coast, away = game.map { $0.state.coast ?? .ludington }; chartTurn += 1; let turn = chartTurn
+        Task { await charts.want(station: home, playing: away, turn: turn) }
     }
 
     /// Red lamp: on for a moment after the station speaks.
