@@ -351,3 +351,15 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Once she is inside the breakwaters the aircraft is no longer offered | There is no room to turn into the wind, and the ambulance is minutes away | `LudingtonPlay.swift` (`tugIsIn`) |
 | The station keeps to its real place at every zoom, and turns into a small house when its model would cover the harbor. The house is ours, not a printed chart symbol | Heather: "Station Ludington building moves on map on zoom. Should convert to symbol like ships when zoomed out" | `Plot.swift`, `Sea.swift` (`landmarks`) |
 | Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |
+
+## Weather on the chart
+
+| Choice | Why | Change it in |
+|---|---|---|
+| A cloud key on the chart's edge opens RADAR and CLOUDS, and both can be on together. The weather page has the same two switches | Heather, December 31, 2026: "You should be able to trigger Doppler and cloud overlay on map with airport metar info" | `ChartKeys.swift`, `WeatherPage.swift` |
+| Everything is worked out on the phone from the case's own weather, date and dice. Nothing is downloaded or stored, and it is the same whenever it is looked at | Heather: "Should all be programmatically generated" | `Sky.swift` |
+| The radar is the real one nearest the station. Its picture is two to seven minutes old, coarser far away, and blind to rain under its beam | Rule 4: every source has real range, error and failure | `RadarSite`, `SkyView.echo` |
+| The satellite sees by daylight, and by heat at night, when fog and low cloud hardly show | The same | `SkyView.picture` |
+| An airport's dot is green, blue, red or deep pink for how good the weather is to fly in. Pilots know the last as magenta | Violet belongs to the aircraft | `Metar.Category.color` |
+| The layers don't show anything about the people, and looking at them changes neither the case nor the score. Asking Sector for the forecast still counts | Rules 3 and 14 | `Game.skyView` |
+| The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |

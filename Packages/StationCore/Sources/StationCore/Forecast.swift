@@ -74,6 +74,8 @@ extension Game {
             s += "."
             let likely = storm.map { $0 > issued && $0 / 3600 > from - 2 && $0 / 3600 < to + 2 } ?? false
             if likely { stormy = true; s += " Thunderstorms likely. Some storms may be strong." }
+            // The rain and the fog that the radar, the clouds and the airports show. GUESS: only the first period names them.
+            if n == 0, !likely { switch sky.scene { case .showers: s += " Chance of showers."; case .lowCloud: s += " Rain likely."; case .fog: s += " Areas of dense fog."; default: break } }
             if state.kind == .ice { return s + " Waves omitted because of ice cover." }
             func feet(_ h: Double) -> (Int, String) { h < 1.25 ? (0, "1 foot or less") : h < 2.5 ? (1, "1 to 2 feet") : (Int(h.rounded(.down)), "\(Int(h.rounded(.down))) to \(Int(h.rounded(.down)) + 2) feet") }
             let f = feet(a.feet), g = feet(b.feet)

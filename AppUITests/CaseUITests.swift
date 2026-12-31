@@ -51,6 +51,19 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
+    /// The radar, the clouds and the airports, from the key on the chart to the report itself.
+    @MainActor func testWeatherOnTheChart() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "case-disabled"]; app.launch()
+        let key = app.buttons["weather-layers"], radar = app.buttons["radar"], clouds = app.buttons["clouds"], legend = app.descendants(matching: .any)["weather-legend"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 20)); XCTAssertFalse(radar.exists); key.tap()
+        XCTAssertTrue(radar.waitForExistence(timeout: 5)); XCTAssertFalse(legend.exists)
+        radar.tap(); XCTAssertTrue(legend.waitForExistence(timeout: 5)); XCTAssertTrue(radar.isSelected); clouds.tap(); XCTAssertTrue(clouds.isSelected)
+        radar.tap(); clouds.tap(); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
+        key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
+        app.descendants(matching: .any)["conditions"].firstMatch.tap()
+        let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
+    }
     /// Finish a case, look it up in the record, start another kind, and answer its first call.
     @MainActor func testPickAnotherKindOfCase() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()

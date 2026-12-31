@@ -279,3 +279,20 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | How far off a floe can be made out from the beach by day, two miles | None | Guess |
 | The watch at Sector consults the duty flight surgeon, who recommends, and then sends help | https://www.news.uscg.mil/Press-Releases/Article/3427378/ | Yes |
 | The flight surgeon only recommends, and tries to answer by telephone within five minutes | Aviation Medicine Manual, 5.D.2.h, https://www.omao.noaa.gov/sites/default/files/documents/Coast%20Guard%20Aviation%20Medicine%20Manual.pdf | Yes |
+
+### Weather on the chart
+
+| What | Source | Confirmed |
+|---|---|---|
+| Places and heights of the three radars | https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt | Yes |
+| Beam 0.925 degrees wide, lowest scan at half a degree, a scan every 4.3 to 6 minutes in rain and 7 to 11 without | https://roc.noaa.gov/public-documents/wsr88d/NEXRAD-Technical-Information.pdf | Yes. The 5 and 7 minutes used, and two minutes until the picture is out, are guesses |
+| What the steps of reflectivity stand for | https://www.noaa.gov/jetstream/reflectivity | Yes. The colors are from memory |
+| A beam that passes over shallow snow or rain | https://courses.ems.psu.edu/meteo101/node/1975 | Yes |
+| The satellite takes the United States every five minutes | https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/abi-scan-mode-information-and-channel-summary | Yes. Five more minutes until it arrives is a guess |
+| Fog is hard to see by heat | https://cimss.ssec.wisc.edu/satellite-blog/archives/250 | Yes |
+| The form of a METAR, its steps and when a special report goes out | Federal Meteorological Handbook No. 1, 2019, https://www.sheppardair.com/download/FCM-H1_2019.pdf | Yes |
+| AO2, and what an automated station can't tell | FAA Order JO 7900.5E, Change 1 | Yes |
+| Mason County's and Manistee's stations | https://www.airnav.com/airport/KLDM | Yes |
+| The minutes each airport reports at | One day's reports for Mason County, https://www.flightaware.com/resources/airport/KLDM/weather, and one report each for Manistee, Sawyer and Norfolk | Partly. Sawyer's three an hour is a guess |
+| VFR, MVFR, IFR and LIFR | https://www.weather.gov/zme/safety_cigvis | Yes. The dot's colors are from memory |
+| Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |

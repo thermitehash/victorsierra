@@ -84,6 +84,9 @@ final class GameModel {
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
         if arguments.contains("-slowknob") { knobStays = 20 }                       // for tests on slow machines
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
+        if arguments.contains("-radar") { showsRadar = true; weatherKeysOpen = true }
+        if arguments.contains("-clouds") { showsClouds = true; weatherKeysOpen = true }
+        if arguments.contains("-airports") { showAirports() }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         openService()
@@ -320,6 +323,33 @@ final class GameModel {
     var isFollowing = false
     /// The rings around the aircraft's base: a tap on it brings them out, another puts them away.
     var showsRange = false
+
+    // MARK: Weather on the chart
+
+    /// The layers over the chart, and whether their two keys are out.
+    var showsRadar = false, showsClouds = false, weatherKeysOpen = false
+    var showsWeather: Bool { showsRadar || showsClouds }
+    let sky = SkyPictures()
+    /// Which pictures the chart needs now: one square of sky for each layer that is on, as new as a real one would be.
+    func skyWanted(around p: Vec, across: Double) -> [SkyPicture.Layer: SkyPictures.Ask] {
+        guard showsWeather, let g = game else { return [:] }
+        let v = g.skyView, a = SkyPicture.Area(around: p, across: across)
+        return Dictionary(uniqueKeysWithValues: SkyPicture.Layer.allCases.filter { $0 == .radar ? showsRadar : showsClouds }.map { ($0, .init(layer: $0, area: a, time: v.time($0, at: g.clock), seed: g.state.seed)) })
+    }
+    /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
+    var metars: [Metar] {
+        guard let g = game else { return [] }
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(Int(g.clock / 60))"
+        if reports.key != key { reports = (key, g.metars) }
+        return reports.list
+    }
+    @ObservationIgnored private var reports: (key: String, list: [Metar]) = ("", [])
+    /// Set by a tap on an airport, so that the weather page opens at the airports.
+    var startsAtAirports = false
+    func showAirports() {
+        guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
+        startsAtAirports = true; radioAway = false; screen = .weather
+    }
     /// The page to go back to: the plan being drawn, the boat being looked at, or the log.
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.

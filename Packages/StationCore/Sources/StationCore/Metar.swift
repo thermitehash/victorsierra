@@ -110,7 +110,7 @@ struct Air {
     private var step: (Double, String) { Self.steps.last { $0.0 <= miles + 0.01 } ?? (0, "M1/4") }
     var ceiling: Int? { layers.first { ["BKN", "OVC", "VV"].contains($0.cover) }?.feet }
 
-    /// SOURCE: the flight categories of the Aviation Weather Center.
+    /// SOURCE: weather.gov/zme/safety_cigvis.
     var category: Metar.Category {
         let c = ceiling ?? 99_999, m = step.0
         return c < 500 || m < 1 ? .lifr : c < 1000 || m < 3 ? .ifr : c <= 3000 || m <= 5 ? .mvfr : .vfr

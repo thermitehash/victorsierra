@@ -176,14 +176,14 @@ public struct SkyView: Sendable {
     var scan: Double { sky.scene == .fair || sky.scene == .fog ? 420 : 300 }
     /// When the newest picture was taken.
     public func time(_ l: SkyPicture.Layer, at clock: Double) -> Double {
-        let (every, late) = l == .radar ? (scan, 120.0) : (300, 300.0)      // GUESS: the satellite's picture takes five minutes to arrive
+        let (every, late) = l == .radar ? (scan, 120.0) : (300, 300.0)      // SOURCE: NESDIS, ABI scan modes: the United States every five minutes. GUESS: five more until it arrives
         return ((clock - late) / every).rounded(.down) * every
     }
     /// The satellite sees by sunlight, and by warmth when there is none.
     public func isByWarmth(_ t: Double) -> Bool { let d = t - (t / 86400).rounded(.down) * 86400, sun = sky.weather.daylight; return d < sun.lowerBound + 1800 || d > sun.upperBound - 1800 }
     /// Whether the newest radar picture has any rain within this many metres of the harbor.
-    public func hasRain(at clock: Double, within r: Double = 185_200) -> Bool {
-        let t = time(.radar, at: clock)
+    public func hasRain(at clock: Double, within r: Double = 185_200) -> Bool { hasRain(taken: time(.radar, at: clock), within: r) }
+    public func hasRain(taken t: Double, within r: Double = 185_200) -> Bool {
         return stride(from: -r, through: r, by: r / 24).contains { x in stride(from: -r, through: r, by: r / 24).contains { y in x * x + y * y < r * r && echo(sky.harbor + Vec(x, y), t) >= Self.least } }
     }
 
@@ -205,8 +205,10 @@ public struct SkyView: Sendable {
     public static let colors: [(from: Double, red: UInt8, green: UInt8, blue: UInt8)] = [
         (10, 1, 159, 244), (15, 3, 0, 244), (20, 2, 253, 2), (25, 1, 197, 1), (30, 0, 142, 0), (35, 253, 248, 2), (40, 229, 188, 0), (45, 253, 149, 0), (50, 253, 0, 0), (55, 212, 0, 0), (60, 188, 0, 0)]
 
-    public func picture(_ l: SkyPicture.Layer, _ a: SkyPicture.Area, at clock: Double) -> SkyPicture {
-        let n = SkyPicture.pixels, cell = a.side / Double(n), t = time(l, at: clock), warm = isByWarmth(t), corner = a.middle + Vec(-a.side / 2, a.side / 2)
+    public func picture(_ l: SkyPicture.Layer, _ a: SkyPicture.Area, at clock: Double) -> SkyPicture { picture(l, a, taken: time(l, at: clock)) }
+    /// The picture that was taken at this time.
+    public func picture(_ l: SkyPicture.Layer, _ a: SkyPicture.Area, taken t: Double) -> SkyPicture {
+        let n = SkyPicture.pixels, cell = a.side / Double(n), warm = isByWarmth(t), corner = a.middle + Vec(-a.side / 2, a.side / 2)
         var out = [UInt8](repeating: 0, count: n * n * 4)
         func put(_ k: Int, _ r: Double, _ g: Double, _ b: Double, _ alpha: Double) { out[k] = UInt8(r * alpha); out[k + 1] = UInt8(g * alpha); out[k + 2] = UInt8(b * alpha); out[k + 3] = UInt8(255 * alpha) }
         var before = [Double](repeating: 0, count: n)       // the row to the north, for the light on the clouds

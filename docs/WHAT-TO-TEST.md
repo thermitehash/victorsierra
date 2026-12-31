@@ -306,3 +306,15 @@ Things to tell me:
 
 - Does the tug come in the way a real one would?
 - Does the small house read as the station?
+
+## Weather on the chart
+
+1. Tap the cloud key on the chart's right edge, then RADAR and CLOUDS. Tap them again to take the layers off.
+2. Play the engine dead with a storm coming. Does the line of rain on the radar come in when Sector says the storm will?
+3. With a layer on, look at the two airports on the chart. Tap one for its full report, with the METAR as pilots read it.
+4. Try both layers at night, with the radio away, and while boats and lights are under them.
+
+Things to tell me:
+
+- Can you still read the chart under the clouds?
+- Was the cloud key easy to find?
