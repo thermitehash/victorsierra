@@ -160,8 +160,8 @@ extension Game {
     var bayLabel: (title: String, second: String) {
         let at = Clock.text(kayak.time)
         return switch state.kind! {
-        case .crossing: ("WAYWARD TERN \(at)", "Last seen by the ship")
-        case .squall: ("SMALL BOAT \(at)", story.holds ? "At anchor" : "Six aboard, drifting")
+        case .crossing: ("WAYWARD TERN \(at)", story.found != nil ? "Boat alongside" : story.used.contains("letgo") ? "Sailing on" : "Last seen by the ship")
+        case .squall: ("SMALL BOAT \(at)", story.found != nil ? "Boat alongside" : story.holds ? "At anchor" : "Six aboard, drifting")
         case .rocks: story.used.contains("offRocks") || story.known.count > 1 ? ("CAPSIZED \(at)", story.used.contains("offRocks") ? "Four people picked up" : "Four on the rocks, one missing") : ("SECOND ISLAND \(at)", "Four people on the rocks")
         case .cruise: ("OCEAN LARK \(at)", "Position from the ship")
         case .truck: story.isLocated ? ("DRIVER \(at)", "Holding on to a piling") : story.used.contains("lctWhere") ? ("TRUCK \(at)", "Went through the rail here") : ("TRUCK \(at)", "Rough position")
@@ -169,6 +169,22 @@ extension Game {
         case .offshore: ("BLUE ERRAND \(at)", story.isLocated ? "Raft reported here" : "Last position given")
         case .swimmers: ("SWIMMER \(at)", story.known.count > 1 ? "Seen here" : "Rough position")
         default: ("IRON HARVEST \(at)", bay.afloat == nil ? "Aground" : "Afloat")
+        }
+    }
+    /// The boat in trouble already has its name and place on the chart, so finding it adds no second label.
+    public var isNamed: Bool { [.crossing, .squall, .cruise, .collier].contains(state.kind) }
+    /// A ship sends out AIS, so the chart follows it while the case is open.
+    /// SOURCE: 33 CFR 164.46, self-propelled commercial vessels of 65 feet or more.
+    public var shipOnChart: Passing? {
+        guard !isClosed else { return nil }
+        let v = state.truth.position
+        switch state.kind {
+        case .cruise:
+            let (way, knots) = cruiseCourse
+            return Passing(id: -4, kind: .freighter, name: "OCEAN LARK", position: v, heading: way ?? 270, speedKnots: story.found == nil && state.handover == nil ? knots : 4, note: "")
+        // GUESS: outward bound when it ran aground, bow to the southeast.
+        case .collier: return Passing(id: -5, kind: .freighter, name: "IRON HARVEST", position: v, heading: 140, speedKnots: 0, note: "")
+        default: return nil
         }
     }
     var baySceneName: String { switch state.kind! { case .crossing: "sailboat"; case .squall: "boat"; case .rocks: "island"; case .cruise, .collier: "ship"; case .truck: "bridge"; case .lynnhaven: "inlet"; case .offshore: "raft"; default: "swimmer" } }

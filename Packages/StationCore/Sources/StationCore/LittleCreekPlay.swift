@@ -275,9 +275,7 @@ extension Game {
         case .cruise:
             if state.handover == nil, story.found == nil {
                 // Outward bound at first. Once asked, she comes back toward the cape and slows down to meet the boat.
-                let toBoat = state.boat.isOut && state.boat.position.distance(to: state.truth.position) < 3 * Unit.nm, back = bay.held.map { t > $0 + 300 } ?? false
-                let knots = toBoat || bay.busy != nil ? 4.0 : back ? 13.0 : 15.0, home = Vec(SeaChart.littlecreek.position(latitude: 36.93, longitude: -75.95).x, state.truth.separation.y)
-                let way = back ? state.truth.position.distance(to: home) > 900 ? state.truth.position.bearing(to: home) : nil : Optional(bay.course)
+                let (way, knots) = cruiseCourse
                 if let way { let n = state.truth.position + Vec.polar(way, knots * Unit.knot * dt); if SeaChart.now.depth(n) > 8, SeaChart.now.contains(n + Vec(3000, 0)) { state.truth.position = n } }
                 if everyMinute { story.known = [.init(position: state.truth.position, radius: 60, time: t)]; if state.boat.phase == .standingBy { headForKayak() } }
                 if t >= bay.end, !story.used.contains("worse") { story.used.append("worse"); say("lccWorse") }
@@ -292,6 +290,12 @@ extension Game {
         case .collier: moveCollier(w)
         default: break
         }
+    }
+    /// Which way the cruise ship is steaming, nil once it waits off the cape, and how fast.
+    var cruiseCourse: (way: Double?, knots: Double) {
+        let toBoat = state.boat.isOut && state.boat.position.distance(to: state.truth.position) < 3 * Unit.nm, back = bay.held.map { state.clock > $0 + 300 } ?? false
+        let home = Vec(SeaChart.littlecreek.position(latitude: 36.93, longitude: -75.95).x, state.truth.separation.y)
+        return (back ? state.truth.position.distance(to: home) > 900 ? state.truth.position.bearing(to: home) : nil : bay.course, toBoat || bay.busy != nil ? 4 : back ? 13 : 15)
     }
     private func moveBeachCrew() {
         guard let due = story.deputiesDue, state.clock >= due, story.found == nil, state.handover == nil, !state.isRescued, state.truth.ashoreAt == nil else { return }

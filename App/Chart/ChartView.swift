@@ -179,7 +179,7 @@ struct ChartView: View {
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
-        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning, model.radioIsAway { showPlan() }; keepInSight(); zoomForPictures() }
+        .onAppear { look(at: model.focus, slowly: false); if model.isPlanning { showPlan() }; keepInSight(); zoomForPictures() }
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }

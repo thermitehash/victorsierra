@@ -9,7 +9,7 @@ extension Plot {
         if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: p.heading, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) } }
         guard symbols < 1 else { return }
         // Larger than life until the chart is close enough to show them at their own size.
-        let long = max([.freighter: 88.0, .barge: 58, .charter: 24, .sail: 24][p.kind]!, p.length * view.scale), hullColor = p.kind == .freighter ? Color(red: 0.36, green: 0.15, blue: 0.11) : p.kind == .barge ? Color(white: 0.2) : Color(white: 0.93)
+        let long = max([.freighter: 88.0, .barge: 58, .charter: 24, .sail: 24][p.kind]!, p.length * view.scale), isLiner = p.id == -4, hullColor = isLiner ? Color(white: 0.93) : p.kind == .freighter ? Color(red: 0.36, green: 0.15, blue: 0.11) : p.kind == .barge ? Color(white: 0.2) : Color(white: 0.93)
         let wide = long * [.freighter: 0.108, .barge: 0.25, .charter: 0.34, .sail: 0.3][p.kind]!
         c.drawLayer { l in
             l.opacity = 1 - symbols; l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(p.heading))
@@ -28,6 +28,11 @@ extension Plot {
             l.fill(body, with: .color(hullColor)); l.stroke(body, with: .color(.black.opacity(0.5)), lineWidth: 0.6)
             func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) { let b = Path(roundedRect: CGRect(x: x - w / 2, y: y, width: w, height: h), cornerRadius: min(w, h) * 0.18); l.fill(b, with: .color(color)); l.stroke(b, with: .color(.black.opacity(0.35)), lineWidth: 0.4) }
             switch p.kind {
+            case .freighter where isLiner:
+                // Decks nearly from bow to stern, two pools and the funnel.
+                box(0, top + long * 0.14, wide * 0.84, long * 0.8, Color(white: 0.84)); box(0, top + long * 0.2, wide * 0.6, long * 0.12, Color(white: 0.97))
+                for y in [0.4, 0.55] { box(0, top + long * y, wide * 0.4, long * 0.07, Color(red: 0.35, green: 0.62, blue: 0.72)) }
+                box(0, top + long * 0.72, wide * 0.4, long * 0.08, Color(red: 0.16, green: 0.24, blue: 0.4))
             case .freighter:
                 // Hatches along the deck, the unloading boom over them, and the house at the stern.
                 for i in 0..<14 { box(0, top + long * (0.13 + 0.046 * Double(i)), wide * 0.72, long * 0.03, Color(red: 0.55, green: 0.33, blue: 0.27)) }

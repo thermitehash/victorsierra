@@ -988,8 +988,8 @@ extension Game {
         }
         return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "")
     }
-    /// The boat in trouble has been reached, so nobody needs an estimate of where it is.
-    public var isReached: Bool { state.story?.isSecured == true || !isLooking || state.kind == .fire && more.inWater == nil }
+    /// The boat in trouble has been reached, or keeps giving its position, so nobody needs an estimate of where it is.
+    public var isReached: Bool { isNamed || state.story?.isSecured == true || !isLooking || state.kind == .fire && more.inWater == nil }
     /// What the red circle on the chart is.
     public var sceneLabel: (title: String, second: String) { let l = plainSceneLabel; return (Script.shown(l.title), Script.shown(l.second)) }
     private var plainSceneLabel: (title: String, second: String) {
