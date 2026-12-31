@@ -15,12 +15,15 @@ actor ChartBuilder {
     private var station: Coast.ID?, event: Coast.ID?
     private var folders: [Coast.ID: URL] = [:]
     private var inks: [Coast.ID: Task<ChartInk?, Never>] = [:]
-    private var making: [Tile: Task<Made, Never>] = [:]
+    /// The squares being drawn just now. The picture is there first. Whether it could be kept is known a little later.
+    private var making: [Tile: Making] = [:]
     private var filling: Task<Void, Never>?
     private(set) var reports: [Report] = []
     private var lastTurn = 0
+    /// Goes up whenever the folders change. A square begun before that may have lost its folder, so the new round doesn't count on it.
+    private var round = 0
+    private struct Making { let round: Int, drawn: Task<Picture?, Never>, kept: Task<Bool, Never> }
     /// `CGImage` never changes once it is made.
-    private struct Made: @unchecked Sendable { let image: CGImage?, isKept: Bool }
     struct Picture: @unchecked Sendable { let image: CGImage }
 
     init(root: URL) { shelf = ChartShelf(root: root) }
@@ -35,7 +38,7 @@ actor ChartBuilder {
         // The event's chart stays after the event, because its page may well be opened again. Another place takes its room.
         if isSame, filling != nil || folders[new] != nil { return }
         station = new; if let away { event = away }; if event == new { event = nil }
-        folders = [:]
+        folders = [:]; round += 1
         for (c, use) in [(station, ChartShelf.Use.station), (event, .event)] { if let c, let s = Ground.sheets[c] { folders[c] = try? shelf.open(Ground.name(c), version: "\(s.version)-\(ChartInk.version)", use: use) } }
         fill([away, new].compactMap { $0 })
     }
@@ -56,7 +59,7 @@ actor ChartBuilder {
         let hands = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 3
         let done = await withTaskGroup(of: Bool.self) { g in
             var next = 0, isFine = true
-            func more() { if next < todo.count, isFine, !Task.isCancelled { let t = Tile(coast: c, square: todo[next]); next += 1; g.addTask(priority: .medium) { await Self.cool(); return await self.make(t).isKept } } }
+            func more() { if next < todo.count, isFine, !Task.isCancelled { let t = Tile(coast: c, square: todo[next]); next += 1; g.addTask(priority: .medium) { await Self.cool(); return await self.make(t, .medium).kept.value } } }
             for _ in 0..<hands { more() }
             // When a square can't be kept, the phone is full. The window still gets its squares, and the rest waits for the next start.
             for await kept in g { if !kept { isFine = false }; more() }
@@ -85,25 +88,26 @@ actor ChartBuilder {
     func picture(_ t: Tile) async -> Picture? {
         if let f = folders[t.coast] {
             let u = ChartShelf.file(t.square, in: f)
-            if making[t] == nil, FileManager.default.fileExists(atPath: u.path) {
+            if FileManager.default.fileExists(atPath: u.path) {
                 if let i = await Task.detached(priority: .userInitiated, operation: { ChartInk.picture(u).map(Picture.init) }).value, i.image.width == ChartSquare.pixels { return i }
                 try? FileManager.default.removeItem(at: u)        // it can't be read, so it is drawn again
             }
         }
-        return await make(t, isNow: true).image.map(Picture.init)
+        return await make(t, .userInitiated).drawn.value        // the window doesn't wait for the file
     }
     /// Draws a square and keeps it, once, however many ask for it.
-    private func make(_ t: Tile, isNow: Bool = false) async -> Made {
-        if let m = making[t] { return await m.value }
-        let ink = ink(t.coast), folder = folders[t.coast], priority: TaskPriority = isNow ? .userInitiated : .medium
-        let m = Task.detached(priority: priority) { () -> Made in
-            guard let ink = await ink.value, let i = autoreleasepool(invoking: { ink.draw(t.square) }) else { return Made(image: nil, isKept: false) }
-            guard let folder, let d = autoreleasepool(invoking: { ChartInk.packed(i) }), (try? ChartShelf.save(d, as: t.square, in: folder)) != nil else { return Made(image: i, isKept: false) }
-            return Made(image: i, isKept: true)
+    private func make(_ t: Tile, _ priority: TaskPriority) -> Making {
+        if let m = making[t], m.round == round { return m }
+        let ink = ink(t.coast), round = round, folder = folders[t.coast]
+        let drawn = Task.detached(priority: priority) { () -> Picture? in guard let ink = await ink.value else { return nil }; return autoreleasepool { ink.draw(t.square).map(Picture.init) } }
+        let kept = Task.detached(priority: priority) { () -> Bool in
+            let i = await drawn.value; var isKept = false
+            if let i, let folder, let d = autoreleasepool(invoking: { ChartInk.packed(i.image) }) { isKept = (try? ChartShelf.save(d, as: t.square, in: folder)) != nil }
+            await self.done(t, round); return isKept
         }
-        making[t] = m; let r = await m.value; making[t] = nil
-        return r
+        let m = Making(round: round, drawn: drawn, kept: kept); making[t] = m; return m
     }
+    private func done(_ t: Tile, _ r: Int) { if making[t]?.round == r { making[t] = nil } }
     private func ink(_ c: Coast.ID) -> Task<ChartInk?, Never> {
         if let i = inks[c] { return i }
         let i = Task.detached(priority: .userInitiated) { () -> ChartInk? in

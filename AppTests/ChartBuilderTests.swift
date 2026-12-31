@@ -98,11 +98,37 @@ final class ChartBuilderTests: XCTestCase {
         let b = ChartBuilder(root: root); await b.want(station: .littlecreek); await b.stop()
         let t = Tile(coast: .littlecreek, level: 3, column: 8, row: 10), one = await b.picture(t); XCTAssertEqual(one?.image.width, ChartSquare.pixels)
         let f = try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: root.appending(path: "station"), includingPropertiesForKeys: nil).first), u = ChartShelf.file(t.square, in: f)
+        try await size(of: u, over: 10000)
         for bad in [Data(), Data([1, 2, 3]), try Data(contentsOf: u).prefix(2000)] {
-            try bad.write(to: u); let i = await b.picture(t); XCTAssertEqual(i?.image.width, ChartSquare.pixels); XCTAssertGreaterThan(try Data(contentsOf: u).count, 10000)
+            try bad.write(to: u); let i = await b.picture(t); XCTAssertEqual(i?.image.width, ChartSquare.pixels); try await size(of: u, over: 10000)
         }
         // Cleared away while the app runs: the window still gets its square.
         try FileManager.default.removeItem(at: root); let i = await b.picture(t); XCTAssertEqual(i?.image.width, ChartSquare.pixels)
+    }
+    /// The picture comes before its file, so the file may need a moment.
+    private func size(of u: URL, over n: Int) async throws {
+        for _ in 0..<200 { if let d = try? Data(contentsOf: u), d.count > n { try await Task.sleep(for: .milliseconds(60)); return }; try await Task.sleep(for: .milliseconds(25)) }; XCTFail("\(u.lastPathComponent) was not kept")
+    }
+    /// An app with another chart starts over the files of the last one, whole or not. Only the new chart is left.
+    func testAnUpdatedAppClearsTheOldChart() async throws {
+        let old = try ChartShelf(root: root).open("littlecreek", version: "before-0", use: .station), square = Ground.sheets[.littlecreek]!.drawn.keys.first!
+        try ChartShelf.save(Data([1, 2, 3]), as: square, in: old)
+        let b = ChartBuilder(root: root); await b.want(station: .littlecreek); await b.finish()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path)); XCTAssertEqual(saved("station"), ["littlecreek": count(.littlecreek)])
+        let r = await b.reports; XCTAssertEqual(r.map(\.squares), [count(.littlecreek)])
+        var bytes = 0; for f in FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey])! { bytes += (try? (f as! URL).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
+        print("CHART littlecreek takes \(bytes / 1_000_000) MB on the phone"); XCTAssertLessThan(bytes, 40_000_000)
+    }
+    /// The phone fills up in the middle. What was kept stays, the window is still served, and the next start with room goes on.
+    func testThePhoneFillsUpHalfway() async throws {
+        let b = ChartBuilder(root: root); await b.want(station: .littlecreek)
+        while (saved("station")["littlecreek"] ?? 0) < 8 { try await Task.sleep(for: .milliseconds(30)) }
+        let f = try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: root.appending(path: "station"), includingPropertiesForKeys: nil).first)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: f.path); await b.finish(); let half = saved("station")["littlecreek"]!
+        XCTAssertLessThan(half, count(.littlecreek)); let r = await b.reports; XCTAssertTrue(r.isEmpty)
+        let missing = try XCTUnwrap(ChartShelf.missing(Array(Ground.sheets[.littlecreek]!.drawn.keys), in: f).first), i = await b.picture(Tile(coast: .littlecreek, square: missing)); XCTAssertEqual(i?.image.width, ChartSquare.pixels)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.path)
+        let next = ChartBuilder(root: root); await next.want(station: .littlecreek); await next.finish(); XCTAssertEqual(saved("station"), ["littlecreek": count(.littlecreek)])
     }
     /// Nothing can be saved, as on a full phone: the window is still served, and the rest isn't drawn for nothing.
     func testAFullPhoneStillShowsTheChart() async throws {
@@ -116,6 +142,16 @@ final class ChartBuilderTests: XCTestCase {
         for (n, c) in [Coast.ID.ludington, .marquette, .littlecreek, .ludington, .marquette].enumerated() { await b.want(station: c, turn: n + 1) }
         await b.want(station: .ludington, turn: 2); try await Task.sleep(for: .milliseconds(300)); await b.want(station: .littlecreek, turn: 6); await b.finish()
         XCTAssertEqual(saved("station"), ["littlecreek": count(.littlecreek)]); XCTAssertEqual(saved("event"), [:])
+    }
+    /// Away and straight back while squares are being drawn, and a move to the place of an event that isn't drawn yet. A square that lost its folder on the way must not look like a full phone.
+    func testThereAndBackInTheMiddle() async throws {
+        let b = ChartBuilder(root: root)
+        for wait in [40, 90, 150, 260] {
+            await b.want(station: .littlecreek); try await Task.sleep(for: .milliseconds(wait)); await b.want(station: .marquette); try await Task.sleep(for: .milliseconds(wait / 3))
+        }
+        await b.want(station: .littlecreek); await b.finish(); XCTAssertEqual(saved("station"), ["littlecreek": count(.littlecreek)])
+        await b.want(station: .littlecreek, playing: .marquette); while (saved("event")["marquette"] ?? 0) < 6 { try await Task.sleep(for: .milliseconds(20)) }
+        await b.want(station: .marquette); await b.finish(); XCTAssertEqual(saved("station"), ["marquette": count(.marquette)]); XCTAssertEqual(saved("event"), [:])
     }
     /// The game asks for the right charts: the event's when it opens, and the new station's after a move.
     func testTheGameAsksForItsCharts() async throws {
