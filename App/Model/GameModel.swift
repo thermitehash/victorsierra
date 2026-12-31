@@ -778,6 +778,17 @@ final class GameModel {
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+        case "launch":     // the aircraft getting ready, with its countdown and orders
+            play { g.assetCountdowns.contains { $0.kind == .helicopter } }; screen = .orders
+        case "turn", "channel", "wharf":     // the Dorothy Kane sent in: coming round, in the channel, and tied up
+            var sent: Double?
+            for _ in 0..<4000 where !g.isClosed {
+                if let p = g.state.prompt { let i = p.replies.firstIndex { $0.label == "Head for Ludington" }; if i != nil { sent = g.clock }; g.reply(i ?? 0) }
+                if sent == nil, g.available(.meet).allowed { g.perform(.meet) }
+                g.advance(10); swing(g, 10)
+                if let at = sent, let t = g.tugOnChart, stage == "turn" ? g.clock > at + 150 : stage == "channel" ? t.speedKnots > 3.5 && t.speedKnots < 7.5 && g.clock > at + 600 : t.speedKnots == 0 { break }
+            }
+            screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }
