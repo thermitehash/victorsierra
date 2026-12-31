@@ -258,6 +258,10 @@ Things to tell me:
 - Is eight cases about right for the first promotion?
 - Was it clear how to move, and that you can go back once Little Creek is done?
 
+## Build 16, Morse and older radio
+
+Nothing new to look for. The game can now make Morse code and the sound of older radio, but no case uses them yet. A case that was open in build 15 should open where you left it.
+
 ## Charts drawn on the phone
 
 1. Open the app and slide the chart far out over the lake, then zoom in and out. The first time, sharper squares appear one after the other. Is it ever blank, and does it feel slow?
