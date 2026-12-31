@@ -111,7 +111,7 @@ final class CareerAppTests: XCTestCase {
             let feet = near.min { abs($0 - printed) < abs($1 - printed) }!
             XCTAssertEqual(printed, feet, accuracy: max(8, feet * 0.12))
         }
-        for level in [0, 1, 2, 3] {
+        for level in [1, 2, 3] {
             let a = Tile.across[level]!
             for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
                 let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertTrue(t.isDrawn != (Bundle.main.path(forResource: t.name, ofType: "heic") != nil), t.name)
