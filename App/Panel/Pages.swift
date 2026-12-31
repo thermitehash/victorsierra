@@ -78,11 +78,10 @@ extension CaseRecord {
     var length: String { let m = Int(minutes.rounded()), h = m / 60; return h == 0 ? "\(m) min" : "\(h) h \(m % 60) min" }
 }
 
-/// One finished case from the record: how it ended, the review and every call. A case from before build 11 has only the first part.
+/// One finished case from the record: how it ended and the review. A case from before build 11 has only the first part.
 struct PastView: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
-    @State private var showsCalls = false
     var body: some View {
         ScrollView {
             if let (r, report) = model.past {
@@ -98,17 +97,8 @@ struct PastView: View {
                         Grades(items: report.items, tone: tone)
                         if let story = report.story, let end = story.range(of: " The red line") { Text(story[..<end.lowerBound]).font(.radio(13)).fixedSize(horizontal: false, vertical: true) }
                         Accounts(all: report.accounts ?? [], tone: tone)
-                        Row(title: showsCalls ? "Hide the radio log" : "Show the radio log", note: "\(report.calls.count) entries", tone: tone, id: "pastCalls") { showsCalls.toggle() }
-                        if showsCalls {
-                            ForEach(Array(report.calls.enumerated()), id: \.offset) { _, c in
-                                VStack(alignment: .leading, spacing: 0) {
-                                    HStack { Text(c.name); Spacer(); Text(Clock.text(c.time)) }.font(.radio(12, bold: true)).foregroundStyle(c.isOurs ? tone.dim : tone.amber)
-                                    Text(c.text).font(.radio(14)).fixedSize(horizontal: false, vertical: true)
-                                }.accessibilityElement(children: .combine)
-                            }
-                        }
                     } else {
-                        Text("Only this much was saved for this case. Cases you finish from now on keep their review and radio log.").font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("pastShort")
+                        Text("Only this much was saved for this case. Cases you finish from now on keep their review.").font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("pastShort")
                     }
                 }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
             }

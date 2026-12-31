@@ -62,7 +62,7 @@ struct StationStage: View {
                 ForEach(cases) { c in
                     Group {
                         if let k = c.kind, model.canReplay { Button { model.replay(k) } label: { tile(c) }.buttonStyle(MenuPress()).accessibilityHint("Plays it again for practice") }
-                        else if let k = c.kind, let r = model.latest(k) { Button { model.open(r) } label: { tile(c) }.buttonStyle(MenuPress()).accessibilityHint("Shows the review and the radio log") }
+                        else if let k = c.kind, let r = model.latest(k) { Button { model.open(r) } label: { tile(c) }.buttonStyle(MenuPress()).accessibilityHint("Shows the review") }
                         else { tile(c).accessibilityElement(children: .ignore) }
                     }.accessibilityLabel(c.kind.map { "\($0.title). \(level(c)). \(note(c))" } ?? "Case \(c.number). Not played yet").accessibilityIdentifier("tile-\(c.number)")
                 }

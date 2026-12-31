@@ -364,9 +364,14 @@ final class AppTests: XCTestCase {
         m.career.records = CaseKind.allCases.map(passed); XCTAssertTrue(m.stationIsDone); m.nextCase(); XCTAssertNil(m.game); XCTAssertEqual(m.screen, .record)
     }
     func testAFinishedCaseOpensFromTheRecord() throws {
-        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); let calls = m.game!.state.messages.count; m.suspend(); let items = m.review!.items; m.putAwayReview()
+        let s = store(), m = GameModel(store: s, arguments: []); m.nextCase(); m.suspend(); let items = m.review!.items; m.putAwayReview()
         let n = GameModel(store: s, arguments: []); n.screen = .record; n.open(n.career.records[0])
-        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items); XCTAssertGreaterThanOrEqual(try XCTUnwrap(n.past?.report).calls.count, calls)
+        XCTAssertEqual(n.screen, .past); XCTAssertEqual(n.past?.report?.items, items)
+        // The radio log isn't kept with it. Heather: "Don't save case radio log." A file from builds 11 to 18 has one, and still opens.
+        let id = n.career.records[0].id, file = s.folder.appending(path: "report-\(id.uuidString).json")
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]); XCTAssertNil(saved["calls"])
+        saved["calls"] = [["time": 50000, "name": "Station Ludington", "text": "Over.", "isOurs": true]]; try JSONSerialization.data(withJSONObject: saved).write(to: file)
+        XCTAssertEqual(s.loadReport(id)?.items, items); XCTAssertEqual(n.career.records.count, 1)
         n.closePast(); XCTAssertEqual(n.screen, .record); XCTAssertNil(n.past)
         // One from before build 11 has no details, and still opens.
         n.open(CaseRecord.samples[0]); XCTAssertEqual(n.screen, .past); XCTAssertNil(n.past?.report)

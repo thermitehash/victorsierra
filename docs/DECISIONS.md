@@ -65,6 +65,7 @@ Heather asked for and approved these on December 28, 2026.
 | No chance of success on screen during a case. The game still works it out, and the review shows it | Heather: "Shouldn't have a live probability of finding percentage" and "Can know in background" | `Display.swift`, `Review.swift` |
 | A plan turns by any corner, with the angle by the finger, and catches on the kayak or the datum. With the radio away, its controls sit along the bottom of the chart | Heather, after build 5 | `ChartView.swift`, `Display.swift` |
 | The instructor explains the chart markings and each pattern the first time they appear, with a skip | Heather: "Instructor should explain each on first load" | `Lesson.swift`, `GameModel.swift` |
+| A finished case keeps its result and review, not its radio log. An open case still saves its log, so it can be put down and taken up again. Logs saved by builds 11 to 18 are no longer shown, and their files are left alone until CLEAR ALL | Heather, December 31: "Don't save case radio log." | `CaseReport` in `Store.swift`, `PastView` in `Pages.swift` |
 | The radio log follows new calls only while the player is at its end. After scrolling up it stays put, and a small key says how many calls are new | Heather, playing build 12: "Need to be able to scroll text event when live text is coming in. It keeps knocking me back down." | `Display.swift` |
 | The instructor has their own key beside ORDERS, which turns into REPLY while someone waits, and a key on the chart | Heather: "Asking instructor shouldn't be under orders but it's own top menu" | `RadioPanel.swift`, `ChartKeys.swift` |
 | County says when it will call back | Heather: "County doesn't reply when asked to search beaches" | `Script.swift` |
@@ -319,7 +320,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Choice | Why | Change it in |
 |---|---|---|
 | A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
-| Each case that was played has its name, its level and whether it is passed. A tap opens the latest review and radio log. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| Each case that was played has its name, its level and whether it is passed. A tap opens the latest review. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
 | The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
 | When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
 | The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |

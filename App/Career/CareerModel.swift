@@ -85,7 +85,7 @@ extension GameModel {
     var afterReading: Screen { .career(isBetweenCases ? .station : .service) }
     /// The cases at the player's station, each a mystery until it has been played.
     var stationCases: [StationCase] { StationCase.all(past: career.past(at: coast), sentBack: service.sentBack, drills: career.drills ?? [], at: coast) }
-    /// The latest play of a kind at this station, for its review and radio log.
+    /// The latest play of a kind at this station, for its review.
     func latest(_ k: CaseKind) -> CaseRecord? { career.records.last { ($0.kind ?? .kayak) == k && ($0.coast ?? .ludington) == coast } }
     var thisYear: Int { EventLog.year(ofWeek: thisWeek) }
     /// The year of flags on the screen, if a yearly page is open.
