@@ -15,7 +15,7 @@ struct ShipView: View {
                     else if let p = picture(c) { p.resizable().scaledToFit().padding(c.ship == .kayak || c.ship == .ours ? 4 : 0).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         // A call coming in needs the room below, so what kind of boat it is steps aside.
-                        if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(heat == nil ? 1 : 2).minimumScaleFactor(0.75) }
+                        if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(2).minimumScaleFactor(0.75) }
                         Text(c.state).font(.radio(15, bold: true)).lineLimit(2).minimumScaleFactor(0.8)
                     }.fixedSize(horizontal: false, vertical: true)
                 }

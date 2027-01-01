@@ -346,7 +346,7 @@ struct ChartView: View {
                 }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
-            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil; model.aircraftHeld = nil }
+            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil; if let p = model.aircraftHeld { model.aircraftLeft = p; model.aircraftHeld = nil } }
     }
     private var pinch: some Gesture {
         MagnifyGesture()

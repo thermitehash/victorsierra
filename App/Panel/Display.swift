@@ -81,8 +81,8 @@ struct Display: View {
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
                         Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply, isSnug: isSnug) { model.reply(i) }
                     }
-                }.padding(.horizontal, 9).padding(.top, 5)
-            }.scrollIndicatorsFlash(onAppear: true)        // longer lists go on below
+                }.padding(.horizontal, 9).padding(.top, 5).modifier(GoesOn.Foot())
+            }.modifier(GoesOn(tone: tone))
         } else {
             paragraph("Nobody is waiting for an answer.")
             if let back = model.game?.callingBack, !back.isEmpty { paragraph("CALLING BACK\n" + back.joined(separator: "\n")).accessibilityIdentifier("callingBack") }
@@ -101,6 +101,24 @@ struct Display: View {
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
             }.font(.radio(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8)
         }
+    }
+}
+
+/// A strip that says MORE while a list of answers goes on below the screen. `Foot` goes on what scrolls.
+struct GoesOn: ViewModifier {
+    struct End: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) } }
+    struct Foot: ViewModifier { func body(content: Content) -> some View { content.background(GeometryReader { g in Color.clear.preference(key: End.self, value: g.frame(in: .named("answers")).maxY) }) } }
+    let tone: Tone
+    @State private var end: CGFloat = 0
+    func body(content: Content) -> some View {
+        content.coordinateSpace(.named("answers")).scrollIndicatorsFlash(onAppear: true).onPreferenceChange(End.self) { end = $0 }
+            .overlay { GeometryReader { g in
+                if end > g.size.height + 8 {
+                    HStack(spacing: 5) { Text("MORE"); Image(systemName: "chevron.down") }.font(.radio(11, bold: true)).foregroundStyle(tone.amber)
+                        .frame(maxWidth: .infinity).frame(height: 19).background(tone.back, ignoresSafeAreaEdges: []).padding(.bottom, -2)        // on the screen only, down to BACK
+                        .frame(maxHeight: .infinity, alignment: .bottom).accessibilityHidden(true)
+                }
+            }.allowsHitTesting(false) }
     }
 }
 

@@ -722,6 +722,14 @@ final class AppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: ["-scene", "case-hoax-split"]); XCTAssertEqual(m.screen, .plan); XCTAssertNotNil(m.draft?.around)
         let lanes = m.aircraftDraft; XCTAssertGreaterThan(lanes.count, 3)
         m.moveAircraft(to: Vec(4000, 0)); XCTAssertEqual(m.draft?.around, Vec(4000, 0)); XCTAssertNotEqual(m.aircraftDraft, lanes)
+        // Let go of, the ring stays where the finger left it, on a lane.
+        let s = CGSize(width: 571, height: 402), now = m.aircraftDraft; var v = Viewport(); v.show([m.draft!.center] + now, least: 700, in: s)
+        for (a, b) in zip(now, now.dropFirst()).prefix(3) {
+            let p = a + (b - a) * 0.4, q = v.point(p, s); m.aircraftHeld = p; XCTAssertEqual(m.aircraftRing(v, s), q); m.aircraftHeld = nil; m.aircraftLeft = p
+            let isClear = CGRect(origin: .zero, size: s).insetBy(dx: 60, dy: 60).contains(q) && !m.glass(s).contains { $0.insetBy(dx: -24, dy: -24).contains(q) }
+            if isClear, let r = m.aircraftRing(v, s), hypot(v.point(m.draft!.center, s).x - q.x, v.point(m.draft!.center, s).y - q.y) > 200 { XCTAssertLessThan(hypot(r.x - q.x, r.y - q.y), 2) }
+        }
+        m.aircraftLeft = nil
         m.setKind(.expandingSquare); XCTAssertNotNil(m.draft?.around, "another pattern keeps the split")
         m.toggleSplit(); XCTAssertNil(m.draft?.around); XCTAssertTrue(m.aircraftDraft.isEmpty); m.useAdvice(); if m.draft?.around == nil { m.toggleSplit() }; m.sendPlan(); XCTAssertNotNil(m.game?.state.plan?.around)
         let n = GameModel(store: store(), arguments: ["-scene", "case-overboard-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
