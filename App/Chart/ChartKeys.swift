@@ -55,7 +55,7 @@ struct ChartKeys: View {
         Button { model.toggleRadio() } label: {
             VStack(alignment: .trailing, spacing: 0) {
                 Text("CALL").font(.radio(11, bold: true)).foregroundStyle(tone.amber)
-                Text(who).font(.radio(14, bold: true)).foregroundStyle(tone.legend).lineLimit(1)
+                Text(who).font(.radio(14, bold: true)).foregroundStyle(who == Speaker.helo.name ? Ink.air : tone.legend).lineLimit(1)
             }
             .padding(.horizontal, 10).frame(height: 40)
         }

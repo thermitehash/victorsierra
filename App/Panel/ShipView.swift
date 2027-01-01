@@ -8,7 +8,7 @@ struct ShipView: View {
     var body: some View {
         if let c = model.card {
             VStack(alignment: .leading, spacing: 5) {
-                HStack { Text(c.name).foregroundStyle(tone.amber).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
+                HStack { Text(c.name).foregroundStyle(tone.name(c.name)).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
                 rule
                 HStack(spacing: 8) {
                     if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
@@ -36,9 +36,9 @@ struct ShipView: View {
     /// The words follow the voice, as in the log.
     private func call(_ m: Message) -> some View {
         HStack(alignment: .top, spacing: 7) {
-            Rectangle().fill(tone.amber).frame(width: 3)
+            Rectangle().fill(tone.name(m.speaker.name)).frame(width: 3)
             VStack(alignment: .leading, spacing: 0) {
-                Text(m.speaker.name).font(.radio(12.5, bold: true)).foregroundStyle(tone.amber)
+                Text(m.speaker.name).font(.radio(12.5, bold: true)).foregroundStyle(tone.name(m.speaker.name))
                 ScrollViewReader { r in ScrollView { Spoken(text: m.text, said: model.onAir?.id == m.id ? model.wordsSaid : nil, ahead: .clear).font(.radio(13)) }
                     .onChange(of: model.wordsSaid) { if model.wordsSaid > 0 { withAnimation(.linear(duration: 0.15)) { r.scrollTo(Spoken.here, anchor: .bottom) } } } }
             }
