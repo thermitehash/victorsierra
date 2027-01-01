@@ -703,6 +703,8 @@ final class GameModel {
     func toggleSplit() { guard var d = draft else { return }; d.around = d.around == nil ? .zero : nil; draft = d }
     /// The aircraft's part of the draft, moved this far from where the station would put it.
     func moveAircraft(to shift: Vec) { guard var d = draft, d.around != nil else { return }; d.around = shift; draft = d }
+    /// Where the finger is while it drags the aircraft's part.
+    var aircraftHeld: Vec?
     /// The aircraft's lanes around the draft, worked out again only when the plan changes or ten seconds have gone by.
     var aircraftDraft: [Vec] {
         guard let game, let d = draft, d.around != nil else { return [] }
@@ -937,7 +939,7 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : kind == .overdue ? 2 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" || stage == "lead" && kind == .sinking ? 2 : stage == "next" ? 8 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : kind == .overdue ? 2 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }

@@ -697,8 +697,8 @@ final class AppTests: XCTestCase {
         let lanes = m.aircraftDraft; XCTAssertGreaterThan(lanes.count, 3)
         m.moveAircraft(to: Vec(4000, 0)); XCTAssertEqual(m.draft?.around, Vec(4000, 0)); XCTAssertNotEqual(m.aircraftDraft, lanes)
         m.setKind(.expandingSquare); XCTAssertNotNil(m.draft?.around, "another pattern keeps the split")
-        m.toggleSplit(); XCTAssertNil(m.draft?.around); XCTAssertTrue(m.aircraftDraft.isEmpty); m.toggleSplit(); m.sendPlan(); XCTAssertNotNil(m.game?.state.plan?.around)
-        let n = GameModel(store: store(), arguments: ["-scene", "case-overdue-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
+        m.toggleSplit(); XCTAssertNil(m.draft?.around); XCTAssertTrue(m.aircraftDraft.isEmpty); m.useAdvice(); if m.draft?.around == nil { m.toggleSplit() }; m.sendPlan(); XCTAssertNotNil(m.game?.state.plan?.around)
+        let n = GameModel(store: store(), arguments: ["-scene", "case-overboard-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
         n.reply(i, early: true); XCTAssertEqual(n.screen, .plan); XCTAssertNotNil(n.draft)
         XCTAssertNotNil(GameModel(store: store(), arguments: ["-scene", "case-overboard-lead"]).game?.lead)
     }

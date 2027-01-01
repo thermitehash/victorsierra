@@ -87,7 +87,7 @@ extension Game {
         return all > 0 && 1 - inside.reduce(0) { $0 + $1.1 } / all >= Tuning.splitOutside && doesItsShare(p, sample: inside, at: t)
     }
     /// The aircraft only stays out of the likeliest water if 29500 looks it over as well as the aircraft would. A boat's crew often sees a person's head only from
-    /// close by, and then the aircraft has to go there too. Without this rule, 300 practice cases of a person overboard had 202 found well, and with it 225, as before the split.
+    /// close by, and then the aircraft has to go there too. Without this rule, 300 practice cases of a person overboard had 202 found well, and with it 222. Before the split it was 224.
     private func doesItsShare(_ p: SearchPlan, sample: [(Vec, Double)], at t: Double) -> Bool {
         guard !sample.isEmpty, let b = briefing(nil) else { return false }
         let whole = heloArea(b, at: b.center), f = frame(whole, t)
@@ -220,6 +220,6 @@ extension Script {
         Line("leadSeen", .rescue29, "Rescue six zero three three, five zero zero. We have them in sight. Over."),
         Line("nearTell", .station, "Five zero zero, Station Ludington. Rescue six zero three three is still searching. Stand by near them. Over."),
         Line("nearRoger", .rescue29, "Station, five zero zero, roger. Standing by near the aircraft. Over."),
-        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero three three has finished here. Ready for a new search plan. Over."),
+        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero three three has left the search area. Ready for a new search plan. Over."),
     ]
 }

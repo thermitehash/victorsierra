@@ -335,7 +335,7 @@ struct ChartView: View {
                 guard let d = dragStart, pinchStart == nil else { return }
                 switch grab {
                 case .plan: moveDraft(to: view.position(g.location, size)); return
-                case .aircraft(let from, let was): model.moveAircraft(to: was + view.position(g.location, size) - from); return
+                case .aircraft(let from, let was): let p = view.position(g.location, size); model.aircraftHeld = p; model.moveAircraft(to: was + p - from); return
                 case .corner(let c, let from, let heading):
                     let before = model.draft?.heading ?? 0
                     model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
@@ -345,12 +345,12 @@ struct ChartView: View {
                 }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
-            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil }
+            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil; model.aircraftHeld = nil }
     }
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { g in
-                if pinchStart == nil { pinchStart = view; model.centered = false; turningAt = nil }
+                if pinchStart == nil { pinchStart = view; model.centered = false; turningAt = nil; model.aircraftHeld = nil }
                 guard let p = pinchStart else { return }
                 let fixed = p.position(g.startLocation, size)
                 view.zoom = p.zoom * g.magnification; view.settle(size)
@@ -366,7 +366,7 @@ struct ChartView: View {
         guard model.screen == .plan, let d = model.draft, let track = model.game?.groundTrack(d) else { return .chart }
         func far(_ p: Vec) -> CGFloat { let a = view.point(p, size); return hypot(a.x - q.x, a.y - q.y) }
         let ring = far(d.center), near = d.corners.min { far(track.points[$0]) < far(track.points[$1]) }
-        let air = model.aircraftDraft.first.map(far) ?? .infinity
+        let air = model.aircraftRing(view, size).map { hypot($0.x - q.x, $0.y - q.y) } ?? .infinity
         if let was = d.around, air < 40, air < ring, air < (near.map { far(track.points[$0]) } ?? .infinity) { return .aircraft(from: view.position(q, size), was: was) }
         // Turn about the middle as it will be when the boat reaches that corner.
         if let k = near, far(track.points[k]) < 32, far(track.points[k]) < ring { let c = track.centers[k]; return .corner(about: c, from: c.bearing(to: view.position(q, size)), heading: d.heading) }
