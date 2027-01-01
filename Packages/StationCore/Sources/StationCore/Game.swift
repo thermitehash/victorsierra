@@ -57,6 +57,8 @@ public enum Order: String, CaseIterable, Sendable {
     case surgeon, meet, manifest, lookout, fireBoat, replay, retrace
     // Added in build 22
     case resume, relieve, standBy, warn
+    /// Boats from nearby stations. Added in build 23.
+    case nearby, nearbyJob
     /// Orders about the rescue aircraft, which are shown in its own color.
     public var isForAircraft: Bool { self == .helicopter || self == .updateHelo }
     public var title: String {
@@ -97,6 +99,8 @@ public enum Order: String, CaseIterable, Sendable {
         case .fireBoat: "Send Harbor One to the fire"
         case .replay: "Have the call played back"
         case .retrace: "Send the ship back along its track"
+        case .nearby: "Ask Sector for another boat"
+        case .nearbyJob: "Give the other boat new orders"
         }
     }
 }
@@ -105,7 +109,7 @@ public enum Order: String, CaseIterable, Sendable {
 /// the distance are the crew's own, and until they have looked, it says only that there is something there.
 public struct Contact: Codable, Equatable, Sendable {
     /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the aircraft, 4 the Wolverine, 5 the Lake Voyager, 6 the Lucky Coho, 7 the Thomas Harlan,
-    /// 8 the Petrel, 9 the sailing vessel, 10 the Third Coast Lady.
+    /// 8 the Petrel, 9 the sailing vessel, 10 the Third Coast Lady, 11 the boat from Manistee, 12 the one from Muskegon.
     public let boat: Int
     public internal(set) var time: Double, position: Vec
     /// What it turned out to be, in the crew's words. Nil until they have looked.
@@ -115,7 +119,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
     /// Whether another vessel only reported it, and none of the crews has looked.
     public var isHearsay: Bool { boat == 9 }
-    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady"][min(boat, 10)]) }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady", "47284", "the Muskegon boat"][min(boat, 12)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -172,8 +176,10 @@ public struct GameState: Codable, Equatable {
     var sailer: Sailer?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
+    /// Boats that Sector sent from nearby stations. Added in build 23, so optional.
+    public internal(set) var neighbors: [Neighbor]?
     /// One of the boats has the paddler.
-    var isRescued: Bool { boat.phase == .recovering || patrol?.phase == .recovering || harborOne?.phase == .recovering || flight?.found != nil }
+    var isRescued: Bool { boat.phase == .recovering || patrol?.phase == .recovering || harborOne?.phase == .recovering || neighbors?.contains { $0.phase == .recovering } == true || flight?.found != nil }
     /// What is being searched for. In older cases, always a person.
     var sought: Target { story.map { $0.seeking ?? $0.target } ?? .person }
 }
@@ -467,7 +473,7 @@ public final class Game {
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
             }
         }
-        moveFerry(); moveTraffic(dt); moveSailer(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
+        moveFerry(); moveTraffic(dt); moveSailer(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city); moveNeighbors(dt); if isClosed { return }
         moveHandover(dt); if isClosed { return }
         moveStory(dt); if isClosed { return }
         noteIdle(dt)
@@ -542,7 +548,7 @@ public final class Game {
         zip(state.trails ?? [], positions).enumerated().compactMap { i, t in
             let line = t.0 + (t.1.map { [$0] } ?? [])
             return line.count > 1 ? (i == 0, line) : nil
-        }
+        } + neighborTracks.filter { $0.count > 1 }.map { (false, $0) }
     }
 
     private func moveBoat(_ dt: Double) {
@@ -798,6 +804,8 @@ public final class Game {
         let b = state.boat
         if isClosed { return (false, "The case is closed.") }
         if Self.onlyLudington.contains(o), Coast.now.id != .ludington { return (false, "Not at this harbor yet.") }
+        if o == .nearby { return nearbyAvailable() }
+        if o == .nearbyJob { return jobAvailable() }
         if let a = storyAvailable(o) { return a }
         switch o {
         case .resume: return resumeAvailable()
@@ -816,7 +824,7 @@ public final class Game {
         case .patrol: return patrolAvailable(.sheriff)
         case .harborOne: return patrolAvailable(.city)
         case .locate: return linkAvailable()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn: return (false, "")
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob: return (false, "")
         case .recall where state.handover != nil: return bringInAvailable()
         case .recall:
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
@@ -835,6 +843,8 @@ public final class Game {
     private func carryOut(_ o: Order) {
         defer { stamp(o) }
         let t = state.clock
+        if o == .nearby { askNearby(); return }
+        if o == .nearbyJob { giveJob(); return }
         if storyPerform(o) { return }
         switch o {
         case .medic: askLanding(boat: false)
@@ -858,7 +868,7 @@ public final class Game {
         case .patrol: callPatrol(.sheriff)
         case .harborOne: callPatrol(.city)
         case .locate: askForLink()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn: break
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob: break
         case .recall where state.handover != nil: askLanding(medic: false)
         case .recall:
             say("recall"); schedule(.returning, in: 5); goHome()
@@ -923,6 +933,7 @@ public final class Game {
         if r.tag == "charterAgain" { say(r.line); later("charterAgain", in: answerTime() + 3); return }
         if r.tag == "resume" { resumeSearch(); return }
         if r.tag == "resumeNew" { say(r.line); return }
+        if r.tag?.hasPrefix("nearby") == true { nearbyReply(r); return }
         if r.effect == .story { storyReply(r); return }
         if r.line != "medicAsk" { say(r.line) }        // that one needs its words filled in
         switch r.effect {
@@ -953,6 +964,7 @@ public final class Game {
     private func midTime(_ p: SearchPlan) -> Double { let t = timing(p); return state.clock + t.transit + t.search / 2 }
 
     /// A few hundred guesses carried forward to a time, relative to the average drift.
+    func likely(at t: Double) -> [(Vec, Double)] { sample(at: t) }
     private func sample(at t: Double) -> [(Vec, Double)] {
         let a = belief.afloat, step = max(1, a.count / 400)
         return stride(from: 0, to: a.count, by: step).map { i in
@@ -1099,6 +1111,7 @@ public final class Game {
         case .mayday, .counting, .see, .repeatCall: handleRadio(s)
         case .patrolAnswer, .patrolStatus: handlePatrol(s.event, s.value)
         case .medicYes, .medicTell, .medicRoger: handleMedic(s.event)
+        case .story where s.tag?.hasPrefix("nearby") == true: nearbyEvent(s.tag!)
         case .story: if let g = s.tag, ["shipAnswer", "charterAnswer", "ladyAnswer", "charterAgain"].contains(g) { trafficEvent(g) } else { storyEvent(s.tag ?? "") }
         default: handlePhone(s)
         }

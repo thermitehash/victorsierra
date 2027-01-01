@@ -278,6 +278,9 @@ extension Game {
             if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
         }
+        for n in neighbors where n.wasSent {
+            add(n.home.name, state.handover?.boat == n.home.carrier && state.handover?.moored != nil ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : n.phase == .towing ? "Brought the Windrose in to Ludington." : n.phase == .home ? "Back at \(n.home.station)." : "Released, and returning to \(n.home.station).")
+        }
         if state.log.launched != nil { add("29500", state.handover?.moored != nil && state.handover?.boat == 0 ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : state.boat.isOut && state.boat.phase != .returning ? "Released, and returning to the station." : state.boat.isOut ? "On its way back to the station." : "At its dock.") }
         return all
     }

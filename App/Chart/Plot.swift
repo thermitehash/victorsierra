@@ -377,7 +377,7 @@ struct Plot {
         for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray, p.owner == .sheriff ? .sheriff : .city, Place.harborEntrance)) }
         for a in g.assetCountdowns {
             if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air, .helicopter, a.position), at: 0) }
-            else if [.towboat, .tug].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
+            else if [.towboat, .tug, .lifeboat47, .response45].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
             else { harbor.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
         }
         let all = harbor + away; guard !all.isEmpty else { if draws { model.countdownSpots = [] }; return [] }
@@ -462,7 +462,7 @@ struct Plot {
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
-        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
+        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter, .lifeboat47, .response45], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double, look: Fleet.Look)
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0, look: Fleet.look($0)) }
         for a in assets where onWater.contains(a.kind) { if let look = Fleet.look(a) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5, look: look)) } }

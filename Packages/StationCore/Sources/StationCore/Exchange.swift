@@ -54,7 +54,7 @@ extension Script {
         ("Two nine five zero zero", .rescue29), ("Five zero zero", .rescue29), ("Four five seven nine one", .rescue29), ("Seven nine one", .rescue29), ("Marine Patrol", .patrol), ("Harbor One", .harborOne), ("Fire Boat", .harborOne),
         ("County", .county), ("Dispatch", .county), ("Sector", .sector), ("Rescue six zero three three", .helo), ("Dorothy Kane", .tugMaster), ("Silver Lining", .sinking), ("Windrose", .windrose), ("Stardust", .burning), ("Thomas Harlan", .mate),
         ("Lazy Daze", .skipper), ("Blue Heron", .goodBoat), ("Wolverine", .ferry), ("Lucky Coho", .charter), ("Lake Voyager", .freighter), ("Third Coast Lady", .lady), ("Second Wind", .fishingBoat), ("Kestrel", .sailboat), ("Petrel", .cutter), ("Cutter Petrel", .cutter),
-        ("Muskegon Tow", .towboat), ("Wolverine", .ferry), ("Ice team", .iceTeam), ("Manitowoc harbor", .harborOffice), ("Bridge police", .bridgePolice), ("Iron Harvest", .coalShip), ("Meridian Star", .pilot), ("Ocean Lark", .cruiseShip), ("Blue Errand", .sportFisher),
+        ("Muskegon Tow", .towboat), ("Wolverine", .ferry), ("Ice team", .iceTeam), ("Four seven two eight four", .manisteeBoat), ("Muskegon boat", .muskegonBoat), ("Manitowoc harbor", .harborOffice), ("Bridge police", .bridgePolice), ("Iron Harvest", .coalShip), ("Meridian Star", .pilot), ("Ocean Lark", .cruiseShip), ("Blue Errand", .sportFisher),
         ("Pan-pan", .station), ("Mayday relay", .station), ("Securite", .station), ("All stations", .station)]
     private static let addressees: [String: Speaker] = byID.values.reduce(into: [:]) { all, l in
         if l.speaker == .station, let who = calledFirst.first(where: { l.template.hasPrefix($0.0) }) { all[l.id] = who.1 }
@@ -73,6 +73,7 @@ extension Game {
         case .patrol, .sheriffTow: .patrol
         case .harborOne, .fireBoat: .harborOne
         case .updateHelo: .helo
+        case .nearbyJob: jobBoat?.home.speaker
         case .towboat: .towboat
         case .meet: .tugMaster
         case .retrace: .mate
@@ -99,7 +100,7 @@ extension Game {
         switch o {
         case .launch: .rescue29
         case .county, .medic, .deputies, .phoneCompany, .airboat, .ambulances, .lookout: .county
-        case .helicopter, .locate, .surgeon, .forecast, .replay: .sector
+        case .helicopter, .locate, .surgeon, .forecast, .replay, .nearby: .sector
         case .harborOffice: .harborOffice
         default: radioParty(o) ?? ([.search, .recall, .resume].contains(o) ? .rescue29 : nil)
         }

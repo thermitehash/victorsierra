@@ -12,6 +12,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case harbormaster
     // Added in build 22
     case lady
+    // Added in build 23
+    case manisteeBoat, muskegonBoat
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -59,6 +61,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .mate: "THOMAS HARLAN"
         case .harbormaster: "HARBORMASTER"
         case .lady: "THIRD COAST LADY"
+        case .manisteeBoat: Neighbor.Home.manistee.name
+        case .muskegonBoat: Neighbor.Home.muskegon.name
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -81,7 +85,7 @@ public struct Piece: Codable, Equatable, Hashable, Sendable {
 
 public enum Script {
     // Word lists. Every entry is recorded for every speaker that uses the list.
-    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }
+    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }.merging(nearbyLists) { a, _ in a }
     private static let baseLists: [String: [String]] = [
         "count": (1...20).map(String.init),
         "seas": ["under 2 feet"] + (2...12).map { "\($0) feet" },
@@ -279,7 +283,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
@@ -374,7 +378,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = []
+    static let unrecorded: [Line] = nearbyLines
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

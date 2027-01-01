@@ -73,7 +73,7 @@ extension Game {
         // Standing by a burned boat or a tug is an order, and so is one that waits for the radio.
         let isAtWork = wreck != nil || state.kind == .tug || airHasThem || heldOrders.contains { $0.to == .rescue29 }
         if b.phase == .standingBy && b.route.isEmpty && state.handover == nil && !isAtWork && (isLooking || state.story == nil) && (available(.search).allowed || available(.recall).allowed)
-            || b.phase == .moored && state.log.launched != nil && isLooking && available(.launch).allowed { all.append("boat") }
+            || b.phase == .moored && state.log.launched != nil && isLooking && available(.launch).allowed && !(story.used.contains("relieved") && neighbors.contains(where: \.isFree)) { all.append("boat") }
         if story.release.map({ $0.asked != nil && $0.freed == nil }) ?? sailIsDone { all.append("aircraft") }
         // Questions with a choice are judged by "On the radio". This is for an order that somebody is standing there waiting for.
         if let p = state.prompt, pressing != nil, !isDecision(p), !p.replies.contains(where: { ["airRelease", "wrRelease"].contains($0.tag) }) { all.append("answer") }
