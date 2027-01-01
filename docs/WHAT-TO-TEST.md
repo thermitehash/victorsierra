@@ -339,7 +339,7 @@ Things to tell me:
 - Was the cloud key easy to find?
 - Could you work out when the storm would come, or did you need more help?
 
-## Next build, fixes from playing build 20
+## Build 21, fixes from playing build 20
 
 1. With a weather layer on, tap SEAS. The wave heights have the same lettering as the depths, and only the panel says feet.
 2. Tap WIND. The marks are smaller and lighter than in build 20.
