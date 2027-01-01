@@ -1,12 +1,17 @@
 import XCTest
 
 final class CaseUITests: XCTestCase {
+    /// REPLY stays dark until the caller has said everything.
+    @MainActor private func waitUntilTheyFinish(_ reply: XCUIElement) {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: reply)
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 60), .completed, "REPLY comes on after the call")
+    }
     /// Play the opening the way a person would: take the call, launch, plan, send.
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
-        primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
+        waitUntilTheyFinish(primary); primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
@@ -96,7 +101,7 @@ final class CaseUITests: XCTestCase {
         app.buttons["menu-settings"].tap()
         let pick = app.buttons["pickCase"]; XCTAssertTrue(pick.waitForExistence(timeout: 5)); pick.tap()
         XCTAssertTrue(app.buttons["case-disabled"].waitForExistence(timeout: 5)); app.buttons["case-disabled"].tap()
-        XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5)); waitUntilTheyFinish(primary); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
         XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
         app.buttons["time0"].tap(); secondary.tap()
         XCTAssertTrue(app.buttons["order-towboat"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["order-forecast"].exists); app.buttons["order-towboat"].tap(); XCTAssertEqual(app.state, .runningForeground)

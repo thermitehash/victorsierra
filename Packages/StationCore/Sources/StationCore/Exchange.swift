@@ -40,6 +40,7 @@ public struct HeldOrder: Codable, Equatable, Sendable {
     let order: String, plan: SearchPlan?, since: Double
     public let to: Speaker
     public var isPlan: Bool { plan != nil }
+    public func isFor(_ o: Order) -> Bool { order == o.rawValue }
     var kind: Order { Order(rawValue: order) ?? .search }
 }
 

@@ -139,6 +139,7 @@ extension Game {
             guard story.found == nil || wreckIsOpen else { return true }
             guard r("fireBoat").chance(Tuning.fireBoatOdds), v.position.distance(to: Place.harborEntrance) < Tuning.fireBoatReach * Unit.nm else { say("frHarborNo"); return true }
             story.assets.append(Asset(.fireBoat, at: Harbor.marina, until: t + 9 * 60)); say("frHarborYes")
+        case "closeRoger": say(tag)
         case "frFree": askTask()
         case "frRelieveRoger", "frGuardRoger": if state.boat.isOut { say(tag) }
         case "frBreathed": more.knowsSmoke = true; say((more.smoky ? "frSmokeYes" : "frSmokeNo") + holderKey); bringIn()
@@ -416,7 +417,7 @@ extension Game {
     }
     private func movePier() {
         let t = state.clock
-        if t >= more.phoneGone, !story.used.contains("prGone") { story.used.append("prGone"); takeBack(from: .passenger); say("prGone") }
+        if t >= more.phoneGone, !story.used.contains("prGone") { story.used.append("prGone"); takeBack(from: .passenger); takeBack { $0.replies.contains { ["prSee", "prHold", "prCount"].contains($0.tag ?? "") } }; say("prGone") }
         guard let due = story.deputiesDue, t >= due, state.handover == nil else { return }
         story.deputiesDue = t < state.opened + 50 * 60 ? t + 9 * 60 : nil
         let who: Target = story.raftFound == nil ? .raft : .person
@@ -515,9 +516,9 @@ extension Game {
             if story.early == nil { story.used.append("noAmbulance"); story.early = t + (2 + Landing.ludington.ambulanceMinutes) * 60; say(mine == "goodBoat" ? "frDockBoat" : "frDockHarbor") }
             a.until = max(t, story.early!) + 180
         case .waiting:
-            guard more.holder == mine, t >= a.until else { return }
+            guard more.holder == mine, t >= a.until, wreck?.ending == nil else { return }
             let back = a.kind == .fireBoat && wreckIsOpen && wreck?.isBurning == true
-            say(mine == "goodBoat" ? "frDoneBoat" : back ? "frDoneBack" : "frDoneHarbor"); a.phase = back ? .coming : .gone; close(story.worst == 2 ? .someLost : .allFound)
+            say(mine == "goodBoat" ? "frDoneBoat" : back ? "frDoneBack" : "frDoneHarbor"); if back { a.phase = .coming }; close(story.worst == 2 ? .someLost : .allFound)
         default: break
         }
     }
