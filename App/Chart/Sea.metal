@@ -7,9 +7,11 @@ using namespace metal;
 //   origin : chart point under the middle of the window (48.5 to a nautical mile), y down
 //   zoom   : the chart's zoom; the waves are locked to the chart and grow with it
 //   fine   : 0 = waves of length lambda, 1 = a finer set half as long, for close in
-//   toward : unit vector the wind blows toward, y down
-//   lambda : main wavelength, points
-//   gain   : wave strength; t : real seconds; caps : whitecaps 0...1; fade : 1 close in, 0 zoomed out
+//   grid   : chart point of the field's first place, points from one place to the next, places in a row
+//   field  : three for each place: the wind in knots, x and y down, and the waves in feet
+//   t      : real seconds; fade : 1 close in, 0 zoomed out
+// Waves run in one of 24 directions and one of 7 lengths (lambda, points). Where the wind turns or the sea grows, one set fades into the next.
+// So no set is ever bent or stretched, and none slides when the weather changes.
 static float2 waves(float2 chart, float2 toward, float lambda, float gain, float t, float caps, float mask, texture2d<half> tile) {
     constexpr sampler s(filter::linear, address::repeat, coord::normalized);
     float2 q = chart / lambda * 32.0;                                              // tile pixels, 32 to a wave
@@ -28,14 +30,42 @@ static float2 waves(float2 chart, float2 toward, float lambda, float gain, float
     return float2(v, cap);
 }
 
-[[ stitchable ]] half4 sea(float2 p, half4 color, float2 halfSize, float2 origin, float zoom, float fine, float2 toward,
-                           float lambda, float gain, float t, float caps, float fade, texture2d<half> tile) {
+// Mostly one set, with a short stretch between two.
+static float between(float x) { return smoothstep(0.3, 0.7, x); }
+
+static float2 sets(float2 chart, float turn, float size, float gain, float t, float caps, float mask, float scale, texture2d<half> tile) {
+    float d = floor(turn), l = floor(size), dk = between(turn - d), lk = between(size - l), all = 0.0;
+    float2 sum = float2(0);
+    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+        float w = (i ? dk : 1.0 - dk) * (j ? lk : 1.0 - lk);
+        if (w < 0.01) continue;
+        float a = (d + i) * M_PI_F / 12.0, lambda = 7.5 + 0.75 * (l + j);
+        float2 one = waves(chart, float2(cos(a), sin(a)), lambda * scale, gain, scale < 1.0 ? t * 0.7071 : t, caps, mask, tile);      // the same beat as the long waves
+        sum += w * one; all += w * w;
+    }
+    return float2(sum.x / sqrt(max(all, 0.01)), sum.y);                            // two sets at half strength look flatter than one
+}
+
+[[ stitchable ]] half4 sea(float2 p, half4 color, float2 halfSize, float2 origin, float zoom, float fine, float4 grid, device const float *field, int count,
+                           float t, float fade, texture2d<half> tile) {
     float mask = color.r * fade;
     if (mask < 0.004) return half4(0);
-    float2 chart = (p - halfSize) / zoom + origin, wave = float2(0);
-    if (fine < 1.0) wave += (1.0 - fine) * waves(chart, toward, lambda, gain, t, caps, mask, tile);
-    if (fine > 0.0) wave += fine * waves(chart, toward, lambda * 0.5, gain, t * 0.7071, caps, mask, tile);     // the same beat as the long waves
-    float v = wave.x, cap = wave.y, dark = max(-v, 0.0) * 1.3;
+    float2 chart = (p - halfSize) / zoom + origin;
+    int across = max(int(grid.w), 2), down = max(count / 3 / across, 2);
+    float2 at = clamp((chart - grid.xy) / grid.z, float2(0), float2(across - 1.001, down - 1.001));
+    int2 c = int2(at); float2 k = at - float2(c);
+    float3 here = float3(0);
+    for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+        int n = min(((c.y + j) * across + c.x + i) * 3, count - 3);
+        here += (i ? k.x : 1.0 - k.x) * (j ? k.y : 1.0 - k.y) * float3(field[n], field[n + 1], field[n + 2]);
+    }
+    // Weather. Tuned by eye at 3 ft and 15 kt (GUESS).
+    float feet = here.z, turn = length(here.xy) < 0.01 ? 0.0 : fract(atan2(here.y, here.x) / (2.0 * M_PI_F) + 1.0) * 24.0;
+    float size = clamp(0.5 * feet, 0.0, 4.5) / 0.75, gain = min(0.25 + 0.25 * feet, 1.6), caps = smoothstep(11.0, 25.0, length(here.xy));
+    float2 wave = float2(0);
+    if (fine < 1.0) wave += (1.0 - fine) * sets(chart, turn, size, gain, t, caps, mask, 1.0, tile);
+    if (fine > 0.0) wave += fine * sets(chart, turn, size, gain, t, caps, mask, 0.5, tile);
+    float v = clamp(wave.x, -0.19, 0.17), cap = wave.y, dark = max(-v, 0.0) * 1.3;
     float3 rgb = float3(0, 0.20, 0.35) * dark + float3(0.90, 0.87, 0.76) * max(v, 0.0);
     return half4(half3(mix(rgb, float3(0.985, 0.985, 0.975), cap)), half(mix(dark, 1.0, cap)));
 }

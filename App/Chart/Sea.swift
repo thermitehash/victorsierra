@@ -16,9 +16,7 @@ enum SeaLook {
     static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
 
     // Weather. Tuned by eye at 3 ft and 15 kt (GUESS); the direction and heights come from the rules.
-    static func wavelength(_ feet: Double) -> Double { min(max(7.5 + 0.5 * feet, 7.5), 12) }
-    static func gain(_ feet: Double) -> Double { min(0.25 + 0.25 * feet, 1.6) }
-    static func caps(_ knots: Double) -> Double { smooth(11, 25, knots) }
+    // How long and how strong the waves are, and when they have white caps, is in `Sea.metal`.
 
     /// Roll in degrees, never past 4 for the boat. `beam` is the angle between the wind and the heading.
     static func roll(_ t: Double, feet: Double, beam: Double, phase: Double = 0, gain: Double = 1) -> Double {
@@ -26,8 +24,9 @@ enum SeaLook {
         return gain * size * (0.7 * sin(2 * .pi * t / 3.6 + phase) + 0.3 * sin(2 * .pi * t / 2.3 + phase * 2.1))
     }
     /// How far the boat and kayak rock now, and nothing at all when the phone asks for less motion.
-    static func roll(_ w: Weather, clock: Double, heading: Double, at t: Double?, phase: Double = 0, gain: Double = 1) -> Double {
-        t.map { roll($0, feet: w.seasFeet(clock), beam: w.windFrom(clock) - heading, phase: phase, gain: gain) } ?? 0
+    static func roll(_ w: Water?, _ p: Vec, heading: Double, at t: Double?, phase: Double = 0, gain: Double = 1) -> Double {
+        guard let t, let sea = w?.at(p) else { return 0 }
+        return roll(t, feet: sea.feet, beam: Vec.zero.bearing(to: sea.wind) + 180 - heading, phase: phase, gain: gain)
     }
     /// The wake shortens and fades as the boat slows, and is gone when it stops.
     static func wake(_ knots: Double) -> (length: Double, opacity: Double) { (0.6 + 0.4 * smooth(4, 20, knots), 0.9 * smooth(2, 9, knots)) }
@@ -113,22 +112,48 @@ private struct OpenWater: View, Equatable {
     }
 }
 
+/// The wind and the waves at a few places across the window, for the shader to blend between. The places are fixed on the chart, so nothing swims when it is slid.
+struct SeaField {
+    struct Frame: Equatable {
+        /// Metres between places.
+        static let step = 5000.0
+        let column: Int, row: Int, columns: Int, rows: Int
+        /// Row 0 is the northernmost.
+        init(from a: Vec, to b: Vec) {
+            column = Int((min(a.x, b.x) / Self.step).rounded(.down)); row = Int((max(a.y, b.y) / Self.step).rounded(.up))
+            columns = Int((max(a.x, b.x) / Self.step).rounded(.up)) - column + 1; rows = row - Int((min(a.y, b.y) / Self.step).rounded(.down)) + 1
+        }
+        var corner: Vec { Vec(Double(column), Double(row)) * Self.step }
+    }
+    let frame: Frame
+    /// Three for each place: the wind to the east and to the south in knots, and the waves in feet.
+    let values: [Float]
+    init(frame f: Frame, water: Water?) {
+        frame = f
+        values = (0..<f.rows).flatMap { j in (0..<f.columns).flatMap { i -> [Float] in
+            guard let s = water?.at(f.corner + Vec(Double(i), -Double(j)) * Frame.step) else { return [6.9, -4, 1.5] }
+            return [Float(s.wind.x), Float(-s.wind.y), Float(s.feet)]
+        } }
+    }
+}
+
 /// The moving water, between the chart picture and the ink. The mask is the open water, placed exactly like the chart picture.
+/// Every part of it runs with the wind there and is as rough as the waves there, see `Water`.
 struct SeaLayer: View {
     let model: GameModel, view: Viewport, size: CGSize, full: CGSize, still: Bool
-    /// Waves are counted from here, near where cases happen, so a change of wind hardly slides them.
+    /// Waves are counted from here, near where cases happen.
     private static var middle: Vec { Place.harborEntrance + Vec(9000 * Coast.now.seaward, 4000) }
     var body: some View {
         _ = model.beat
-        let fade = 1 - SeaLook.symbols(view.zoom), w = model.game?.state.weather, t = model.game?.clock ?? 0
-        let feet = w?.seasFeet(t) ?? 1.5, knots = w?.windKnots(t) ?? 8, a = ((w?.windFrom(t) ?? 240) + 180) * .pi / 180
-        let from = view.center - Self.middle, origin = CGPoint(x: from.x * Viewport.base, y: -from.y * Viewport.base)
+        let fade = 1 - SeaLook.symbols(view.zoom)
+        func chart(_ p: Vec) -> CGPoint { let d = p - Self.middle; return CGPoint(x: d.x * Viewport.base, y: -d.y * Viewport.base) }
         return Group {
             if fade > 0 {
+                let f = model.seaField(from: view.position(.zero, size), to: view.position(CGPoint(x: full.width, y: full.height), size)), corner = chart(f.frame.corner)
                 OpenWater(view: view, size: size, full: full).equatable()
-                .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(origin), .float(view.zoom), .float(SeaLook.fine(view.zoom)),
-                                               .float2(sin(a), -cos(a)), .float(SeaLook.wavelength(feet)), .float(SeaLook.gain(feet)),
-                                               .float(still ? 0 : model.waterTime), .float(SeaLook.caps(knots)), .float(fade), .image(Art.sea)))
+                .colorEffect(ShaderLibrary.sea(.float2(size.width / 2, size.height / 2), .float2(chart(view.center)), .float(view.zoom), .float(SeaLook.fine(view.zoom)),
+                                               .float4(Double(corner.x), Double(corner.y), SeaField.Frame.step * Viewport.base, Double(f.frame.columns)), .floatArray(f.values),
+                                               .float(still ? 0 : model.waterTime), .float(fade), .image(Art.sea)))
             }
         }.allowsHitTesting(false)
     }

@@ -387,6 +387,22 @@ final class GameModel {
         let time = showsSeas ? back.map { v.seasTime(by: $0, at: g.clock) } ?? v.seasTime(at: g.clock) : back.map { v.windTime(by: $0, at: g.clock) } ?? v.windTime(at: g.clock)
         return Winds(time: time, sky: v, isSeas: showsSeas)
     }
+    /// The wind and the waves the chart's water is drawn with. They follow the time slider too.
+    var water: Water? {
+        guard let g = game else { return nil }
+        let back = skyBack > 0 && !skyTimes.isEmpty ? skyTimes[min(skyBack, skyTimes.count - 1)] : nil
+        // Worked out every ten seconds of the case. The chart asks many times a second.
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(g.state.opened) \(Int((g.clock / 10).rounded(.down))) \(back ?? 0)"
+        if let k = keptWater, k.key == key { return k.water }
+        let w = g.skyView.water(at: g.clock, back: back); keptWater = (key, w); keptField = nil; return w
+    }
+    @ObservationIgnored private var keptWater: (key: String, water: Water)?
+    @ObservationIgnored private var keptField: SeaField?
+    /// The same for every part of the window.
+    func seaField(from a: Vec, to b: Vec) -> SeaField {
+        let w = water, f = SeaField.Frame(from: a, to: b); if let k = keptField, k.frame == f, w != nil { return k }
+        let n = SeaField(frame: f, water: w); keptField = n; return n
+    }
     /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
     var metars: [Metar] { game.map { reports(by: $0.clock) } ?? [] }
     /// The reports there were at the time on the slider.

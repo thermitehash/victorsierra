@@ -105,6 +105,22 @@ final class SkyTests: XCTestCase {
             XCTAssertGreaterThan(mean(110_000), mean(0) + 4, "seed \(s)")
         }
     }
+    /// The water has the station's own readings at the harbor and the maps' farther out, and it changes little by little.
+    func testTheWaterFollowsTheMaps() {
+        every(0..<2) { g in
+            let v = g.skyView, h = g.sky.harbor, w = g.state.weather, a = v.water(at: g.clock), here = a.at(h), far = h + Vec(-60_000, 9000)
+            XCTAssertEqual(here.wind.length, w.windKnots(g.clock), accuracy: 0.01); XCTAssertEqual(here.feet, w.seasFeet(g.clock), accuracy: 0.01)
+            // Far out it is the map and nothing newer.
+            let old = v.water(at: g.clock, back: g.clock - 3600).at(far); XCTAssertEqual(old.feet, max(v.feet(at: far, taken: v.seasTime(by: g.clock - 3600, at: g.clock)), 0.3), accuracy: 0.001)
+            var last = a.at(far), lastHome = here
+            for i in 1...400 { let b = v.water(at: g.clock + Double(i) * 10), x = b.at(far), y = b.at(h); XCTAssertLessThan((x.wind - last.wind).length, 2.5); XCTAssertLessThan(abs(x.feet - last.feet), 0.6); XCTAssertLessThan((y.wind - lastHome.wind).length, 1); last = x; lastHome = y }
+        }
+        // Before the storm the water it has reached is rougher than the harbor's.
+        for s in 0..<6 as Range<UInt64> {
+            let g = Game(seed: s, edition: .phone, kind: .disabled), sky = g.sky, a = g.skyView.water(at: g.state.story!.stormAt - 3600), back = sky.steer * (-1 / sky.steer.length)
+            XCTAssertGreaterThan(a.at(sky.harbor + back * 120_000).wind.length, a.at(sky.harbor).wind.length + 4, "seed \(s)")
+        }
+    }
     /// Looking changes nothing, a picture is a few minutes old, and the same moment always gives the same one.
     func testLookingCostsNothing() {
         every(0..<2) { g in

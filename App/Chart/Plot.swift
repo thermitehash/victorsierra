@@ -448,25 +448,25 @@ struct Plot {
         if sym < 1 {
             c.drawLayer { l in
                 l.opacity = 1 - sym
-                let roll = SeaLook.roll(w, clock: clock, heading: 315, at: time, phase: 1, gain: 1.2)
+                let roll = SeaLook.roll(sea, g.kayak.position, heading: 315, at: time, phase: 1, gain: 1.2)
                 // The other cases have only a ring there: what was reported may be gone by now.
                 if isKayak { float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) }) }
                 // Someone else's boat is the same model in gray, so the orange one is always 29500.
                 for p in helpers {
-                    let faces = p.faces, o = view.point(p.position, s), rock = SeaLook.roll(w, clock: clock, heading: faces, at: time, phase: p.phase)
+                    let faces = p.faces, o = view.point(p.position, s), rock = SeaLook.roll(sea, p.position, heading: faces, at: time, phase: p.phase)
                     float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0) }, piece: { b, at in
                         b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: at, size: SeaLook.boatFrame) }
                     })
                 }
                 if let f = g.finder, g.revealed == nil {
-                    let rock = SeaLook.roll(w, clock: clock, heading: 250, at: time, phase: 4)
+                    let rock = SeaLook.roll(sea, g.kayak.position, heading: 250, at: time, phase: 4)
                     l.drawLayer { k in
                         k.opacity = f.strength
                         float(&k, at: beside(g, s), piece: { b, at in b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: 250, roll: rock, at: at, size: SeaLook.boatFrame) } })
                     }
                 }
                 guard boat.isOut else { return }
-                let rock = SeaLook.roll(w, clock: clock, heading: faces, at: time)
+                let rock = SeaLook.roll(sea, boat.position, heading: faces, at: time)
                 float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: $1, size: SeaLook.boatFrame) })
             }
         }
@@ -534,7 +534,7 @@ struct Plot {
     }
     /// The boat in tow and its line, at every zoom. Far out it becomes the plotter's symbol like the rest.
     private func tow(_ c: inout GraphicsContext, _ s: CGSize, _ t: Tow, _ sym: Double, _ g: Game, _ time: Double?) {
-        let p = towed(t, s), rock = SeaLook.roll(g.state.weather, clock: g.clock, heading: p.faces, at: time, phase: 1.5, gain: 1.2)
+        let p = towed(t, s), rock = SeaLook.roll(model.water, g.shownBoat.position, heading: p.faces, at: time, phase: 1.5, gain: 1.2)
         let line = Path { $0.move(to: p.stern); $0.addLine(to: p.bow) }
         c.stroke(line, with: .color(Ink.black.opacity(0.55)), lineWidth: 2); c.stroke(line, with: .color(Color(red: 0.96, green: 0.9, blue: 0.7)), lineWidth: 1)
         if sym < 1 { c.drawLayer { l in l.opacity = 1 - sym; float(&l, at: p.at, piece: { $0.floating((t.isSail ? Art.windrose : Art.lazyDaze)[night]!, headings: 24, across: 4, heading: p.faces, roll: rock, at: $1, size: SeaLook.boatFrame) }) } }
