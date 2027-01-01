@@ -348,3 +348,15 @@ Things to tell me:
 
 - Can you still read the wind marks over clouds and rain?
 - Do you ever take a wave height for a depth?
+
+## Real buoys
+
+1. At Ludington, zoom in on Pere Marquette Lake in a summer case. Its four buoys turn from printed symbols into floating ones. In an ice case they are gone.
+2. In PICK A CASE, open one at Little Creek and look at Thimble Shoal Channel, where there are many. Compare a calm case with a rough one.
+3. Zoom in on lighted buoys after dark. Each keeps its real color and rhythm.
+
+Things to tell me:
+
+- Do they move enough, or too much?
+- Are they the right size beside the boats?
+- Is the chart too crowded anywhere?

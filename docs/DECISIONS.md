@@ -389,3 +389,14 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The boat with the dead engine may be called in an urgency broadcast once the storm is within an hour, without saying so | The station used to learn that from Sector. Now the radar shows it. An hour is a GUESS | `isUrgentNow` |
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |
+
+## Real buoys
+
+| Decision | Why | Where |
+|---|---|---|
+| Buoys are printed symbols when zoomed out. They turn into the buoys themselves at the zoom where the lighthouses do, and bob with the waves there | Heather, January 1, 2027: "Can you also plot real buoys? Marker out and then actual buoy bobbing to wave conditions when zoomed in?" | `Buoys.swift` |
+| Each is in the water only on its real dates. Some give way to a plain can or nun in winter | The Light List has the dates, so an ice case has an emptier harbor than July | `Buoy.seen` |
+| Waves are smaller for a buoy close under the land or inside a harbor | The chart's waves don't know about shelter that small | `Buoy.waves` |
+| A crowded channel fills in as you zoom, lighted buoys first | 290 symbols at once would hide the chart | `zoom` in `<coast>-buoys.json` |
+| No rule, route or score looks at a buoy | They were asked for as something to see | `Buoy.swift` |
+| The Light List's own file is read by a tool, never by hand | It comes out every week, so a new one takes a minute to bring in | `tools/chart/make_buoys.py` |

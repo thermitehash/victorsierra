@@ -15,7 +15,7 @@ enum Tower {
         let i = Image(uiImage: Art.load(name, "png")); kept[name] = i; return i
     }
     static func color(_ l: StationCore.Lamp.Color) -> Color {
-        switch l { case .white, .whiteAndRed: Color(red: 1, green: 0.93, blue: 0.78); case .red: Color(red: 1, green: 0.24, blue: 0.18); case .green: Color(red: 0.27, green: 0.90, blue: 0.55) }
+        switch l { case .white, .whiteAndRed: Color(red: 1, green: 0.93, blue: 0.78); case .red: Color(red: 1, green: 0.24, blue: 0.18); case .green: Color(red: 0.27, green: 0.90, blue: 0.55); case .yellow: Color(red: 1, green: 0.80, blue: 0.22) }
     }
 }
 

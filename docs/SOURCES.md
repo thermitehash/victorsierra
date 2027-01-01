@@ -307,6 +307,19 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
 | How far apart in height the models are, roofs, doors and which way houses face | GUESS |
 
+## Buoys
+
+| What | Source |
+|---|---|
+| Every buoy's place, name, color, shape, light, sound and winter dates | Light List, volumes 7 and 2, corrected to December 30, 2026, the same two files as for the lighthouses. Each buoy's number is its `id` in `<coast>-buoys.json`. A few private ones in rivers too narrow for the chart are left out; `tools/chart/make_buoys.py` names them |
+| Which color and shape mean what, and which rhythm goes with which buoy | 33 CFR 62.25 to 62.45, https://www.law.cornell.edu/cfr/text/33/62.45 |
+| The printed symbol: a small circle at the place, a diamond leaning 25 degrees toward the lettering, a magenta disc under a lighted one, red printed in magenta, and lettering such as R "22" Fl R 4s BELL | NOAA Nautical Chart Manual, volume 1, 5.4.1 and 5.4.2, https://ocsdata.ncd.noaa.gov/mcs/05_ncm_vol1_pt2.pdf. N and C for nun and can: U.S. Chart No. 1, section Q |
+| How long each flash lasts | GUESS. The Light List gives only the period. Morse A is taken to repeat every 8 seconds |
+| The few whose entry names no color or shape | GUESS from the number and the purpose, by the same rules: odd is green, even is red, research is yellow |
+| Buoys replaced "when endangered by ice" stay as in summer | The list gives no dates for those |
+| How high waves get in sheltered water | Shore Protection Manual (1984), the height a wind builds over a distance. GUESS: half the waves of open water still reach a buoy that lies open to it some other way |
+| How far and how fast a buoy rises and leans, and how it leans with the tide | GUESS, tuned by eye. They are drawn far larger than life, like the boats |
+
 ## Weather on the chart
 
 | What | Source | Confirmed |
