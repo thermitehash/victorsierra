@@ -390,3 +390,15 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The boat with the dead engine may be called in an urgency broadcast once the storm is within an hour, without saying so | The station used to learn that from Sector. Now the radar shows it. An hour is a GUESS | `isUrgentNow` |
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |
+
+## A pump from the aircraft
+
+Heather approved this on January 1, 2027.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Nobody has to ask for the pump before the aircraft launches | The published gear list has one aboard | `AirPump.swift` |
+| Over the boat, the crew asks: lower the pump, or hoist everyone off. After 75 seconds without an answer it hoists them | People come before the boat | `AirPump.swift` |
+| A running pump keeps the boat up, and the aircraft holds over it until 29500 is there to tow | The aircraft can't tow | `AirPump.swift` |
+| With 29500 alongside, waiting for the aircraft's pump is a third choice, in any seas | 29500 can't pass its own in seas over four feet | `AirPump.swift` |
+| The score doesn't favor the pump or the hoist | Both are sound, and which one works is partly luck | `StoryReview.swift` |
