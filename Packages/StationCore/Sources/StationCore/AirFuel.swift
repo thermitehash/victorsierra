@@ -102,7 +102,7 @@ extension Game {
         guard let first = near.first else { return }
         guard let f = near.first(where: { canFuel($0, a, wait: Tuning.fuelNotice) }) else { say("fuelNone", ["airport": first.spoken]); return }
         let id = say("fuelAsk", ["airport": f.spoken])
-        ask(id, [fuelReply(f, a, from: a.position), Reply(label: "Search on, then go home to \(Airfield.traverse.name)", line: "fuelHome", effect: .story, tag: "fuelHome")]); holdOpen(id)
+        ask(id, [fuelReply(f, a, from: a.position), Reply(label: "Search on, then go home", line: "fuelHome", effect: .story, tag: "fuelHome")]); holdOpen(id)
     }
     private func takeBackFuel() { takeBack { $0.replies.contains { $0.tag?.hasPrefix("fuel") == true } && !$0.replies.contains { $0.tag == "airRelease" } } }
     /// It has to go now.
