@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
+enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, howTo, testers, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -21,9 +21,12 @@ final class GameModel {
     @ObservationIgnored private var facing: [Int: Double] = [:]
     /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
     @ObservationIgnored private(set) var waterTime = 0.0
-    var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false } } }
+    var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false }; if screen == .orders, oldValue != .orders { askedBefore = game?.question?.messageID } } }
     /// Where the career pages lead back to: the menu, or the station between cases. Heather: "Don't go back to main menu between missions."
     var hub = Screen.home
+    /// What the page about the controls leads to, and where it came from. See `HowTo.swift`.
+    @ObservationIgnored var afterHow: (() -> Void)?
+    @ObservationIgnored var howFrom = Screen.home
     /// From the end of a case until the station's screen is up.
     @ObservationIgnored private(set) var isBetweenCases = false
     /// The speed the player has set. It stays theirs: a call only slows the case down while it lasts.
@@ -245,11 +248,13 @@ final class GameModel {
     private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
     private func release() { let calls = held; held = []; if !calls.isEmpty { radio.say(calls) } }
 
-    private func callArrived() {
+    func callArrived() {
         lastCall = Date()
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
         // An answer being picked stays on the screen while the question is still the same one.
-        if screen == .orders || screen == .reply && game?.question?.messageID != answering { screen = base }
+        // ORDERS stays open through a plain report, or it would close under a finger. A new question still puts it away.
+        let asks = game?.question?.messageID
+        if screen == .orders && asks != nil && asks != askedBefore || screen == .reply && asks != answering { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
@@ -615,6 +620,8 @@ final class GameModel {
     func pressReply() { if screen == .reply { screen = base } else { showQuestion() } }
     /// The call whose answers are on the screen.
     @ObservationIgnored private var answering: Int?
+    /// The question that was already waiting when ORDERS was opened.
+    @ObservationIgnored private var askedBefore: Int?
     private func showQuestion() { answering = game?.question?.messageID; screen = .reply }
     /// ORDERS opens the list, and a second press goes back.
     func pressOrders() { if screen == .orders { screen = base } else { draft = nil; screen = .orders } }
@@ -786,6 +793,8 @@ final class GameModel {
         if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "settings" { screen = .settings; return }
+        if name == "howto" { showHowFirst { self.playCareer() }; return }
+        if name == "testers" { screen = .testers; return }
         if name == "about" { screen = .about; return }
         if name == "cases" { screen = .cases; return }
         if name.hasPrefix("past") {        // "past" is a case with its details, "past-old" one from before they were saved
@@ -962,6 +971,8 @@ enum AppInfo {
     static let storeName = "Victor Sierra: Adrift"
     /// THE ONE PLACE FOR THE GAME'S LINK, sent along with a shared picture. Leave it nil until the App Store page exists.
     static let gameLink: URL? = nil
+    /// Apple asks for the policy inside the app too.
+    static let privacy = URL(string: "https://github.com/thermitehash/victorsierra/blob/main/docs/PRIVACY.md")!
     /// A copy from TestFlight or Xcode, where a tester may pick the kind of case. Never true in the App Store version.
     static let isForTesting: Bool = {
         #if DEBUG

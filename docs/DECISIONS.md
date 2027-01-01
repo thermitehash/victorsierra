@@ -50,6 +50,7 @@ Heather asked for and approved these on December 28, 2026.
 | An event shows only what the station was told, such as the whole phone circle | Rule 3 | `GameModel.swift` |
 | No title on the chart. The compass shows only while planning a search or while a bearing is news | Heather: "Map doesn't need title or permanent compass" | `Print.swift`, `GameModel.swift` |
 | The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
+| ORDERS stays open when someone makes a report, and closes only for a new question | Claude, January 1, 2027, for new testers: the page closed by itself about a second after a plan was sent. Easy to change back | `callArrived` in `GameModel.swift` |
 | The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 | Its log takes today's names, so one case never mixes two stations | Heather, December 29, 2026: "Mix of station sable and ludington in first mission" | `Script.swift` |
@@ -407,6 +408,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | A find stops the search, and the player may resume where it stopped or send a new plan | Heather: "should pickup where it left off or option for new plan" | `Order.resume` |
 | Marine Patrol, Harbor One and nearby boats can be asked in the fog off the breakwater | Heather: "Why is harbor and marine boats not options in this case?" | `LudingtonPlay.swift` |
 | An event frames only what it concerns and never pulls the player out of a closer view. Whoever calls from out of view is shown, or marked at the edge | Heather: "Zoom keep zooming me out too far on this case with events." and "Maybe when they call auto zoom to show them" | `ChartView.swift` |
+| The signs at the edge stand clear of every key, the weather legend, the countdowns, the radio and, where there is room, the boats in view. Lettering on the chart goes round them. One with no clear place is left out | Heather: "Those direction markers and floating under buttons. Seems wrong." They were laid out from the middle of a sheet that runs on under the radio, so they stood too far right |
 | Boats, lighthouses and the station turn into symbols at one zoom | Heather: "Why are these boats not converting to symbols on zoom out?" | `SeaLook.symbols` |
 | Orange and the other bright marks soften at night | Heather: "Orange count down should dull slightly at night. Same with similar." | `Plot.dusk` |
 | The weather row is gone from the radio. FORECAST is under the chart's weather key, and the tide stands by the channel number where there is one | Heather: "Don’t need weather row with new weather overlays. That’s gives more space." | `ChartKeys.swift` |
