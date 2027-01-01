@@ -36,7 +36,7 @@ final class FirstTimeTests: XCTestCase {
     func testOrdersStayOpenThroughAReportButNotAQuestion() throws {
         let m = GameModel(store: store(), arguments: []); m.newCase(); let g = m.game!
         XCTAssertNotNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "that question was there before")
-        m.reply(0); for _ in 0..<2000 where g.question != nil { g.advance(1) }
+        m.reply(0, early: true); for _ in 0..<2000 where g.question != nil { g.advance(1) }
         XCTAssertNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "a report asks nothing")
         // Whichever kind of case asks something more after a quiet moment.
         var closed = false
