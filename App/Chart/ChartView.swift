@@ -219,18 +219,39 @@ struct ChartView: View {
     /// Where the followed boat was when the chart last slid.
     @State private var slidFor: Vec?
 
+    // In four parts: the compiler gives up on one chain this long.
     var body: some View {
+        watchingTheCase
+        .accessibilityElement()
+        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
+        .accessibilityValue(spokenSummary)
+        .accessibilityIdentifier("chart")
+    }
+    private var touched: some View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
         .overlay(alignment: .topLeading) { if let q = turningAt, let d = model.draft { angle(d, q) } }
         .contentShape(Rectangle())
         .overlay { EdgeMarks(view: view, size: size, night: model.isNight(system: scheme == .dark)) { p in move { $0.center = p; $0.settle(size) }; model.centered = false } }
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if WeatherStation.all(Coast.now.id).contains(where: { $0.position.distance(to: view.position(q, size)) < 26 / view.scale }) { model.showAirports() } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
+        .onTapGesture { q in tap(q) }
+    }
+    private func tap(_ q: CGPoint) {
+        if model.screen == .plan { moveDraft(to: view.position(q, size)) }
+        else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) }
+        else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) }
+        else if WeatherStation.all(Coast.now.id).contains(where: { $0.position.distance(to: view.position(q, size)) < 26 / view.scale }) { model.showAirports() }
+        else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() }
+    }
+    private var watchingTheView: some View {
+        touched
         .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
         .onChange(of: hornsInSight, initial: true) { _, new in model.hornsInSight = new }
         .onAppear { look(at: model.focus, slowly: false); if model.isPlanning { showPlan() }; keepInSight(); zoomForPictures() }
+    }
+    private var watchingTheCase: some View {
+        watchingTheView
         .onChange(of: model.game?.state.seed) { look(at: model.focus, slowly: false) }
         .onChange(of: model.review) { look(at: .search) }
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
@@ -243,10 +264,6 @@ struct ChartView: View {
         // The chart stays put on the table while the radio slides over it.
         .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
         .onChange(of: model.isFollowing) { keepInSight() }
-        .accessibilityElement()
-        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
-        .accessibilityValue(spokenSummary)
-        .accessibilityIdentifier("chart")
     }
 
     /// The chart slides under the boat, so it stays where it was on the screen. It moves a whole pixel at a time,
