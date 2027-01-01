@@ -23,9 +23,9 @@ extension Game {
     func standBy(_ a: inout Asset, down: Bool = false) {
         a.phase = .waiting; a.speedKnots = 0; a.plan = nil; a.sighted = nil
         story.release = .init(asked: state.clock, isDown: down ? true : nil)
-        askRelease(say("heloClear"))
+        askRelease(say(deckFuel == nil ? "heloClear" : "fuelDeck"))
     }
-    private func askRelease(_ id: Int) { ask(id, [Reply(label: "Release them to Traverse City", line: "tellRelease", effect: .story, tag: "airRelease")]); holdOpen(id) }
+    private func askRelease(_ id: Int) { ask(id, (deckFuel.map { [$0] } ?? []) + [Reply(label: "Release them to Traverse City", line: "tellRelease", effect: .story, tag: "airRelease")]); holdOpen(id) }
     /// One tick of waiting for the word. It leaves by itself only when it is out of fuel, and says so.
     func moveWaiting(_ a: inout Asset) {
         guard var r = story.release else { return }
@@ -43,7 +43,7 @@ extension Game {
     /// Nothing on the case needs it any more, wherever it is.
     var canRelease: Bool {
         guard !isClosed, let s = state.flight, s.lift == nil, s.release?.freed == nil, let a = s.assets.last(where: { $0.kind == .helicopter }) else { return false }
-        return a.phase == .waiting || !isLooking && ([.coming, .searching].contains(a.phase) || sailIsDone)
+        return a.phase == .waiting && !(isAwayForFuel && isLooking) || !isLooking && ([.coming, .searching].contains(a.phase) || sailIsDone)
     }
     /// Overhead the sailboat with someone alongside it.
     var sailIsDone: Bool { state.flight?.sail?.freed != nil && state.flight?.sail?.cleared == nil && state.flight?.assets.contains { $0.kind == .helicopter && $0.phase == .working && $0.sighted == .sailboat } == true }
@@ -57,7 +57,7 @@ extension Game {
     func released() { if let i = helo, story.release?.freed != nil, story.assets[i].phase != .leaving { var a = story.assets[i]; leave(&a); story.assets[i] = a } }
     /// The case is over, so the station lets it go with its last calls.
     func releaseAtTheEnd() {
-        guard let a = state.flight?.assets.last(where: { $0.kind == .helicopter }), [.coming, .searching, .working, .waiting].contains(a.phase) else { return }
+        guard let a = state.flight?.assets.last(where: { $0.kind == .helicopter }), [.coming, .searching, .working, .waiting].contains(a.phase) || isAwayForFuel else { return }
         if story.release?.freed == nil { say("tellRelease") }; say("heloFreed")
     }
 

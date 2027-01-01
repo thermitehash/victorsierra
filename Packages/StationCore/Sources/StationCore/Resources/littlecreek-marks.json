@@ -26,6 +26,7 @@
   {"id": "second-island", "kind": "point", "name": "Second Island of the bridge-tunnel", "label": "Second Island", "latitude": 36.9825, "longitude": -76.1058, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
   {"id": "third-island", "kind": "point", "name": "Third Island of the bridge-tunnel", "label": "Third Island", "latitude": 37.0315, "longitude": -76.085, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
   {"id": "fourth-island", "kind": "point", "name": "Fourth Island of the bridge-tunnel", "label": "Fourth Island", "latitude": 37.0465, "longitude": -76.0621, "zoom": 0.6, "source": "United States Coast Pilot 3, chapter 9"},
-  {"id": "fishermans-island", "kind": "point", "name": "Fisherman's Island", "label": "Fisherman's I.", "latitude": 37.09, "longitude": -75.965, "zoom": 0.4, "source": "Placed from memory, for lettering only (GUESS)"}
+  {"id": "fishermans-island", "kind": "point", "name": "Fisherman's Island", "label": "Fisherman's I.", "latitude": 37.09, "longitude": -75.965, "zoom": 0.4, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "norfolk-airport", "kind": "airport", "name": "Norfolk International Airport", "label": "Norfolk\nAirport", "latitude": 36.8946, "longitude": -76.2012, "zoom": 0.7, "source": "airnav.com/airport/KORF"}
  ]
 }

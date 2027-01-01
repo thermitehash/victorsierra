@@ -453,3 +453,14 @@ Things to tell me:
 
 - Is the wait for each rank about right?
 - Is it plain that the later ranks can't be reached yet?
+
+## Closer airports
+
+1. Ask for the aircraft in a long search, by day, and leave it searching for over three hours. About 15 minutes before it has to leave, it asks whether to refuel nearby and come back.
+2. Try it in the evening too. It says that nobody can fuel it nearby, and goes home.
+3. When it picks someone up far from Ludington, the nearest airport may be Manistee, Manitowoc or Muskegon.
+
+Things to tell me:
+
+- Was the question clear, and did it come at a good time?
+- Is half an hour on the ground too long?

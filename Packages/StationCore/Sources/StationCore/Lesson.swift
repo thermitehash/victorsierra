@@ -245,6 +245,7 @@ public struct Lesson: Identifiable, Sendable {
             "Two towers give you two lines. Start where they cross.",
             "Every bearing is off by a few degrees. The farther out they are, the bigger that error is. A longer call gives a better line.",
         ], sources: ["Rescue 21 published accuracy"], priority: { g, _ in g.bearings.isEmpty ? 0 : 68 }, here: { g, _ in "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s")." }),
+        .fuel,
     ]
     private static func career(_ id: String, _ title: String, _ steps: [String], _ sources: [String], _ mine: @escaping @Sendable (ServiceRecord) -> String) -> Lesson {
         Lesson(id: "career-" + id, title: title, steps: steps, sources: sources, priority: { _, _ in 0 }, here: { _, _ in nil }, mine: mine, isUnvoiced: true)
