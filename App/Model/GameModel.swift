@@ -7,7 +7,7 @@ enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, pl
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
 /// What the chart was last moved to show. Every one is drawn only from what the station has been told.
-enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen, contact, landing }
+enum Focus: Equatable { case search, kayak, boat, phone, bearings, seen, contact, landing, assigned }
 
 @Observable @MainActor
 final class GameModel {
@@ -491,35 +491,47 @@ final class GameModel {
         ambulances = sent
         if let f { focus = f; events += 1 }
     }
-    /// The places to fit on the screen, and the least distance to show across it.
+    /// The places to fit on the screen, and the least distance to show across it. Only what the event is about, as close in as that allows.
+    /// Heather: "Zoom keep zooming me out too far on this case with events." Through build 21 every call from 29500 showed at least five miles.
     func places(_ f: Focus) -> (points: [Vec], least: Double)? {
         guard let g = game else { return nil }
         let boat = g.state.boat, near = g.state.kind?.isClose == true
         // An overdue boat's last known place is across the lake, off this chart. Until it is seen, look at where it could be.
         let kayak = SeaChart.now.contains(g.kayak.position) ? g.kayak.position : g.datum ?? Place.harborEntrance
+        // Beside the harbor a few hundred yards is a long way, whatever the case. Out on the lake there is nothing close by to show. GUESSES, set by eye.
+        func fit(_ p: [Vec]) -> (points: [Vec], least: Double) { (p, near || p.allSatisfy { $0.distance(to: Place.harborEntrance) < 2800 } ? 700 : 3000) }
         switch f {
         case .kayak:
             if !g.expectedRoute.isEmpty { return places(.search) }
-            return (near ? [kayak] : [kayak, Place.harborEntrance], near ? 700 : 6000)
-        case .boat: return ([boat.position] + (boat.phase == .searching ? g.planPath : []), 6000)
+            return fit(near ? [kayak] : [kayak, Place.harborEntrance])
+        case .boat:
+            // Where it is, and where it is going if that is close enough to belong in the same view.
+            let here = boat.isOut ? boat.position : Plot.stationHouse, goal = [.searching, .transit, .investigating].contains(boat.phase) ? g.planPath : [.standingBy, .preparing].contains(boat.phase) ? [kayak] : []
+            return fit([here] + (boat.phase == .searching || goal.allSatisfy { $0.distance(to: here) < 5000 } ? goal : []))
+        // Heather: "Show full search and boat current position or timer if at station". As close in as that allows.
+        case .assigned:
+            guard !g.planPath.isEmpty else { return places(.search) }
+            return (g.planPath + [boat.isOut ? boat.position : Plot.stationHouse], 500)
         case .contact: return ([g.contacts.last?.position, boat.isOut ? boat.position : nil].compactMap { $0 } + (g.contacts.isEmpty ? [kayak] : []), 700)        // as near as the crew's report allows
-        case .landing: return ([g.state.handover?.landing?.position, g.rescuer].compactMap { $0 } + (g.state.handover == nil ? g.landVehicles.filter { $0.kind == .ambulance }.flatMap { [$0.position] + $0.road.suffix(1) } : []) + (g.state.handover == nil ? [kayak] : []), 4000)
-        case .seen: return ([g.lastSeen?.position, kayak].compactMap { $0 }, near ? 700 : 6000)
+        case .landing:
+            let ends = [g.state.handover?.landing?.position, g.rescuer].compactMap { $0 } + (g.state.handover == nil ? g.landVehicles.filter { $0.kind == .ambulance }.flatMap { [$0.position] + $0.road.suffix(1) } : [])
+            return fit(ends.isEmpty ? [kayak] : ends)
+        case .seen: return fit([g.lastSeen?.position, kayak].compactMap { $0 })
         case .phone:
             guard let a = g.phoneAreas.last else { return places(.search) }
             var angles: [Double] = Array(stride(from: 0.0, through: 350.0, by: 10.0)), points: [Vec] = []
             if let d = a.toward { angles = Array(stride(from: d - Tuning.cellHalfWidth, through: d + Tuning.cellHalfWidth, by: 10.0)); points = [a.center] }
             points += angles.map { a.center + Vec.polar($0, a.radius) }
-            return (points, 6000)
+            return fit(points)
         case .bearings:
             guard let t = g.bearings.last?.time else { return places(.search) }
-            return (g.bearings.filter { t - $0.time < 120 }.flatMap { [$0.from, $0.from + Vec.polar($0.degrees, 15000)] }, 6000)
+            return fit(g.bearings.filter { t - $0.time < 120 }.flatMap { [$0.from, $0.from + Vec.polar($0.degrees, near ? $0.from.distance(to: kayak) + 500 : 15000)] })
         case .search:
             var p = near && boat.position.distance(to: kayak) > 4000 ? [kayak] : [kayak, boat.position]
             if let a = g.probabilityMap?.area90.joined() { p += a }
             if let r = g.revealed { p += r.track + r.kayakTrack }
             p += g.shownAssets.filter { [.searching, .working].contains($0.phase) }.map(\.position)
-            return (p, near ? 700 : 3000)
+            return fit(p)
         }
     }
     /// Directions matter while a search is being planned and while a bearing is news.
@@ -711,7 +723,7 @@ final class GameModel {
     }
     func sendPlan() {
         guard let p = draft, let game else { return }
-        game.order(p); wake(); draft = nil; screen = .log; beat += 1; save()
+        game.order(p); wake(); draft = nil; screen = .log; beat += 1; focus = .assigned; events += 1; save()
     }
 
     /// Night chart after dark in the case, unless the player picks a side.
@@ -787,7 +799,7 @@ final class GameModel {
         }
         rate = .paused; draft = nil
         // County has called back about the car.
-        if name == "deputy" { for _ in 0..<400 where !g.isClosed && !g.landVehicles.contains(where: { $0.kind == .deputy }) { g.advance(10); if g.state.prompt != nil { g.reply(0) } }; return }
+        if name == "deputy" { for _ in 0..<400 where !g.isClosed && !g.landVehicles.contains(where: { $0.kind == .officers && $0.road.isEmpty }) { g.advance(10); if g.state.prompt != nil { g.reply(0) } }; return }
         if name == "orders" { screen = .orders; return }
         if name == "ship" { g.advance(300); show(.ours); return }
         if name == "plan" || name == "intro" { openPlanner(); return }

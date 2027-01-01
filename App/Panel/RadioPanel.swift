@@ -21,6 +21,8 @@ struct Tone {
     var isMenu = false
     var back: Color { isMenu ? Color(red: 0.012, green: 0.075, blue: 0.115) : night ? Color(red: 0.027, green: 0.024, blue: 0.02) : Color(red: 0.055, green: 0.075, blue: 0.09) }
     var text: Color { isMenu ? Color(red: 1, green: 1, blue: 1) : night ? Color(red: 0.88, green: 0.82, blue: 0.73) : Color(red: 0.92, green: 0.93, blue: 0.92) }
+    /// White by day on the small dark panels that lie on the chart, and softer at night.
+    var onChart: Color { night ? text : Color(red: 1, green: 1, blue: 1) }
     var dim: Color { isMenu ? Color(red: 0.70, green: 0.79, blue: 0.83) : night ? Color(red: 0.64, green: 0.56, blue: 0.47) : Color(red: 0.64, green: 0.69, blue: 0.71) }
     var amber: Color { isMenu ? Color(red: 1, green: 0.76, blue: 0.52) : night ? Color(red: 0.94, green: 0.62, blue: 0.35) : Color(red: 0.96, green: 0.73, blue: 0.45) }
     var line: Color { isMenu ? Color(red: 0.25, green: 0.36, blue: 0.42) : night ? Color(red: 0.25, green: 0.21, blue: 0.17) : Color(red: 0.23, green: 0.29, blue: 0.32) }

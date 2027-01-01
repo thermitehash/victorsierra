@@ -3,7 +3,8 @@ import Foundation
 /// What a lighthouse shows, in its real rhythm.
 public struct Lamp: Decodable, Sendable, Equatable {
     public enum Color: String, Decodable, Sendable { case white = "W", red = "R", green = "G", whiteAndRed = "WR" }
-    /// How a chart names the rhythm: F is steady, Fl flashes, Oc is mostly lit, Iso is lit and dark in equal parts. SOURCE: U.S. Chart No. 1, section P.
+    /// How a chart names the rhythm: F is steady, Fl flashes, Oc is mostly lit, Iso is lit and dark in equal parts, and Q flashes about once a second, so its time isn't printed.
+    /// SOURCE: U.S. Chart No. 1, section P.
     public let kind: String, color: Color
     /// The color of each time it is lit, for a light that takes turns.
     public let colors: [Color]?
@@ -11,7 +12,7 @@ public struct Lamp: Decodable, Sendable, Equatable {
     public let period: Double?, lit: [[Double]]?
 
     /// A chart leaves out the W of a light that is only white. SOURCE: U.S. Chart No. 1, P 11.1.
-    public var short: String { [kind, color == .white ? nil : color.rawValue, period.map { "\($0.formatted(.number.locale(Locale(identifier: "en_US"))))s" }].compactMap { $0 }.joined(separator: " ") }
+    public var short: String { [kind, color == .white ? nil : color.rawValue, kind == "Q" ? nil : period.map { "\($0.formatted(.number.locale(Locale(identifier: "en_US"))))s" }].compactMap { $0 }.joined(separator: " ") }
     /// The color it shows now. One with a red sector is drawn white: which of the two is seen depends on where from.
     public func color(at t: Double?) -> Color {
         guard let t, let period, let lit, let colors else { return colors?.first ?? color }

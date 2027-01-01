@@ -6,9 +6,15 @@ enum SeaLook {
     static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double { let q = min(max((x - a) / (b - a), 0), 1); return q * q * (3 - 2 * q) }
 
     // Zoom (Viewport.zoom, 48.5 pt per nautical mile at 1)
-    static func symbols(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }          // 0 = floating boats and water, 1 = plotter symbols
-    /// For what stands on land: 0 = the model, 1 = a small symbol. Sooner than the boats, because a model at its real place would hide the harbor.
-    static func landmarks(_ zoom: Double) -> Double { smooth(3, 2.4, zoom) }
+    /// 0 = models, 1 = a plotter's symbols. Everything turns together: boats, buoys, the station and the lights. Through build 21 the boats waited until 0.76 to 0.64
+    /// (Heather: "Why are these boats not converting to symbols on zoom out?"). A model at its real place would hide the harbor any farther out.
+    static func symbols(_ zoom: Double) -> Double { smooth(3, 2.4, zoom) }
+    /// The same, for what stands on land.
+    static func landmarks(_ zoom: Double) -> Double { symbols(zoom) }
+    /// 1 = the moving water is gone. It stays much longer than the models.
+    static func flat(_ zoom: Double) -> Double { smooth(0.76, 0.64, zoom) }
+    /// How long a symbol's speed line is, in points: six minutes of travel. Close in, where that would cross the whole screen, it stops growing.
+    static func vector(_ knots: Double, _ zoom: Double) -> Double { knots * 0.1 * 48.5 * min(zoom, 0.76) }
     /// Waves are locked to the chart and zoom with it. Past this point a finer set of waves, half as long, takes over.
     static func fine(_ zoom: Double) -> Double { smooth(1.4, 2.4, zoom) }
 
@@ -145,7 +151,7 @@ struct SeaLayer: View {
     private static var middle: Vec { Place.harborEntrance + Vec(9000 * Coast.now.seaward, 4000) }
     var body: some View {
         _ = model.beat
-        let fade = 1 - SeaLook.symbols(view.zoom)
+        let fade = 1 - SeaLook.flat(view.zoom)
         func chart(_ p: Vec) -> CGPoint { let d = p - Self.middle; return CGPoint(x: d.x * Viewport.base, y: -d.y * Viewport.base) }
         return Group {
             if fade > 0 {

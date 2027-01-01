@@ -153,9 +153,19 @@ struct Viewport: Equatable {
     mutating func show(_ p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) {
         let x = p.map(\.x), y = p.map(\.y); guard let l = x.min(), let r = x.max(), let b = y.min(), let t = y.max() else { return }
         center = Vec((l + r) / 2, (b + t) / 2)
-        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), least < 2000 ? 26 : 1.9)
+        zoom = min(max(min(s.width / (max(r - l, least) * 1.35), (s.height - top - bottom) / (max(t - b, least) * (top > 0 ? 1.2 : 1.4))) / Self.base, 0.3), 26)
         center.y += Double(top - bottom) / (2 * scale)
         settle(s)
+    }
+    /// True when all of these are on the screen already, clear of its edges and of a bar along the top.
+    func holds(_ p: [Vec], in s: CGSize, top: CGFloat = 0) -> Bool {
+        let window = CGRect(x: 24, y: 24 + top, width: max(s.width - 48, 1), height: max(s.height - 48 - top, 1))
+        return p.allSatisfy { window.contains(point($0, s)) }
+    }
+    /// An event brings its places into view. It never pulls the player out of a closer view that already shows them.
+    mutating func turn(to p: [Vec], least: Double, in s: CGSize, top: CGFloat = 0) {
+        var v = self; v.show(p, least: least, in: s, top: top)
+        if v.zoom > zoom || !holds(p, in: s, top: top) { self = v }
     }
     /// Keep paper under the whole window.
     mutating func settle(_ s: CGSize) {
@@ -182,6 +192,8 @@ enum Ink {
     /// The ring around whatever was tapped.
     static let chosen = Color(red: 1, green: 0.82, blue: 0.25)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
+    /// What bright marks are multiplied by at night (Heather: "Orange count down should dull slightly at night"). Black on the orange keeps a contrast above 4.5 to 1.
+    static let dusk = Color(red: 0.86, green: 0.85, blue: 0.83)
 }
 extension Font {
     static func plot(_ size: CGFloat, bold: Bool = false) -> Font { .custom(bold ? "DINishVS-SemiBold" : "DINishVS-Medium", fixedSize: size) }
@@ -258,7 +270,8 @@ struct ChartView: View {
     }
     private func look(at f: Focus, slowly: Bool = true, tapped: Bool = false) {
         guard let (p, least) = model.places(f) else { if model.game == nil { move(slowly: slowly) { $0 = Viewport(); $0.settle(size) } }; return }
-        move(slowly: slowly) { $0.show(p, least: least, in: size) }
+        let top: CGFloat = f == .assigned && model.game?.launchCountdown != nil ? 46 : 0        // a countdown stands above the station
+        move(slowly: slowly) { if slowly, !tapped { $0.turn(to: p, least: least, in: size, top: top) } else { $0.show(p, least: least, in: size, top: top) } }
         model.centered = f == model.focus
     }
     /// A tap on a countdown goes to the crew getting ready: to its boat and page if it has them, or else to where it will leave from.
@@ -342,7 +355,7 @@ struct ChartView: View {
         if let f = g.finder { s += Script.shown(f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard)).") }
         if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) \(k.isHearsay ? "reported" : "found") \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
         for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
-        if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
+        for v in g.landVehicles where v.kind != .ambulance { s += " \(v.title.capitalized): \(v.second.lowercased())." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
         if let h = Art.ground.lights.first(where: { model.hornsInSight[$0.mark.id] != nil }) { s += " Fog horn sounding at \(h.mark.name)." }

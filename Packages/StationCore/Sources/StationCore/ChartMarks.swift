@@ -11,7 +11,7 @@ public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
     /// What the chart says, if anything. It can have two lines.
     public let label: String?
     public let latitude: Double, longitude: Double
-    /// The zoom from which a name shows.
+    /// The zoom from which a name shows, or the lettering of a small light.
     public let zoom: Double?
     /// "left" when the name ends at the place, not begins there.
     public let side: String?
@@ -25,7 +25,12 @@ public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
     public let isAway: Bool?
     /// True where a point's own name is printed at the same spot, so only what the light shows is added.
     public let isNamed: Bool?
+    /// The picture a small light on a breakwater, pier or jetty shares with others that look like it.
+    public let tower: String?
     public let source: String
+
+    /// A small light stands close to others, so it glows less, and its flare and lettering come in closer. SOURCE: most are seen from 4 to 7 nautical miles (Light List).
+    public var isSmall: Bool { tower != nil }
 
     /// The lettering beside the mark, and the zoom from which it shows. A light's is its name and what it shows, in the short form of a printed chart.
     public var lettering: String? {
@@ -33,7 +38,7 @@ public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
         let lines = [isNamed == true ? nil : name.hasSuffix(" Light") ? String(name.dropLast(6)) : name, short].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
-    public var showsFrom: Double? { kind == .light ? 2.5 : zoom }
+    public var showsFrom: Double? { kind == .light && !isSmall ? 2.5 : zoom }
     /// "Iso G 6s 55ft HORN". Nil when the tower is dark.
     public var short: String? { lamp.map { l in [l.short, feet.map { "\(Int($0))ft" }, horn == nil ? nil : "HORN"].compactMap { $0 }.joined(separator: " ") } }
 

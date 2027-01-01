@@ -8,7 +8,7 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21)        // and what 21 of the lights show
+        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
@@ -136,7 +136,9 @@ final class AppTests: XCTestCase {
         for q in pts { XCTAssertTrue(CGRect(origin: .zero, size: s).contains(v.point(q, s))) }
     }
     func testBoatsTurnIntoSymbolsWhenZoomedOut() {
-        XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
+        for z in [0.3, 0.7, 1, 2.4, 2.6, 2.8, 3, 9] { XCTAssertEqual(SeaLook.symbols(z), SeaLook.landmarks(z), "everything turns together") }
+        XCTAssertEqual(SeaLook.symbols(3), 0); XCTAssertEqual(SeaLook.symbols(2.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(2.3), 1)
+        XCTAssertEqual(SeaLook.flat(1), 0); XCTAssertEqual(SeaLook.flat(0.5), 1); XCTAssertEqual(SeaLook.vector(16, 0.5), 38.8, accuracy: 0.01); XCTAssertLessThan(SeaLook.vector(20, 9), 80)
         XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
     }
     func testTheChartHasFinePicturesCloseIn() {
@@ -162,6 +164,42 @@ final class AppTests: XCTestCase {
             if let l = last { XCTAssertLessThan(hypot(at.harbor[0].midX - l.midX, at.harbor[0].midY - l.midY), 1.6, "no jump at \(i)") }
             last = at.harbor[0]
         }
+    }
+    /// Heather, playing build 21: "After assigning search zooms way to far out", and "Show full search and boat current position or timer if at station".
+    /// Heather: "Zoom keep zooming me out too far on this case with events."
+    func testEventsStayCloseWhenTheyAreCloseToTheHarbor() {
+        let s = CGSize(width: 500, height: 393)
+        for k in [CaseKind.pier, .breakwater] {
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch)
+            for _ in 0..<150 where !g.isClosed && g.state.handover == nil {
+                g.advance(10)
+                for f in [Focus.kayak, .boat, .search, .seen, .contact] { var v = Viewport(); let (p, least) = m.places(f)!; v.show(p, least: least, in: s); XCTAssertGreaterThan(v.zoom, 2.5, "\(k) \(f) \(g.state.boat.phase)") }
+            }
+        }
+        // A closer view that already shows it is left alone. One that doesn't show it moves.
+        var v = Viewport(); v.center = Place.harborEntrance; v.zoom = 20; let was = v; let p = Place.harborEntrance
+        v.turn(to: [p], least: 3000, in: s); XCTAssertEqual(v.zoom, was.zoom); XCTAssertEqual(v.center, was.center)
+        v.turn(to: [p + Vec(-9000, 0)], least: 3000, in: s); XCTAssertLessThan(v.zoom, 20); XCTAssertTrue(v.holds([p + Vec(-9000, 0)], in: s))
+    }
+    func testASearchThatWasSentFillsTheChartWithItsBoat() {
+        for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
+            for _ in 0..<6 where g.state.prompt != nil { m.reply(0) }
+            m.perform(.search); guard m.draft != nil else { XCTFail("\(k): no plan to send"); continue }; let before = m.events; m.sendPlan()
+            XCTAssertEqual(m.focus, .assigned); XCTAssertGreaterThan(m.events, before); let (p, least) = m.places(.assigned)!; XCTAssertGreaterThan(g.planPath.count, 3)
+            for s in [CGSize(width: 500, height: 393), CGSize(width: 852, height: 393), CGSize(width: 400, height: 320)] {
+                var v = Viewport(); v.show(p, least: least, in: s, top: 46); let q = v.point(Plot.stationHouse, s), plan = g.planPath.map { v.point($0, s) }
+                for a in plan + [q] { XCTAssertTrue(CGRect(origin: .zero, size: s).insetBy(dx: 12, dy: 8).contains(a), "\(k) \(a) in \(s)") }
+                // Nothing closer would hold it: it fills more than half the window one way or the other.
+                let x = (plan + [q]).map(\.x), y = (plan + [q]).map(\.y); XCTAssertTrue(x.max()! - x.min()! > s.width * 0.5 || y.max()! - y.min()! > (s.height - 46) * 0.5, "\(k) is too small in \(s)")
+            }
+        }
+    }
+    func testACountdownStepsOffTheSearch() {
+        let s = CGSize(width: 600, height: 393), q = CGPoint(x: 330, y: 230), plan = CGRect(x: 250, y: 120, width: 60, height: 80)
+        let r = Countdowns.place(station: q, lift: 30, in: s, top: 8, bottom: 12, harbor: [134, 150], away: [160], clear: plan)
+        for b in r.harbor { XCTAssertFalse(b.intersects(plan)); XCTAssertTrue(CGRect(origin: .zero, size: s).contains(b)); XCTAssertFalse(b.intersects(r.away[0])) }; XCTAssertFalse(r.harbor[0].intersects(r.harbor[1]))
+        let far = CGRect(x: 20, y: 300, width: 50, height: 50); XCTAssertEqual(Countdowns.place(station: q, lift: 30, in: s, top: 8, bottom: 12, harbor: [134], away: [], clear: far).harbor[0].maxY, 200)
     }
     func testDepthsNeverCrowdAndMatchTheRules() {
         XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())

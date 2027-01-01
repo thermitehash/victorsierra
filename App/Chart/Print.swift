@@ -53,13 +53,15 @@ struct Print: View {
             for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
             // Close in, the towers themselves stand there (`Lights.swift`). A dark one never had a flare.
             if view.zoom > 0.15 {
-                c.drawLayer { k in k.opacity = SeaLook.landmarks(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true { light(k, view.point(l.at, size)) } } }
+                c.drawLayer { k in k.opacity = SeaLook.landmarks(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true && (!l.mark.isSmall || view.zoom > Self.smallLights) { light(k, view.point(l.at, size)) } } }
                 for l in Art.ground.lights where l.mark.isAway == true { light(c, view.point(l.at, size)) }
             }
             // The compass comes out only while there are directions to read.
             if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)
     }
+    /// The zoom from which the small lights of a harbor have flares. Farther out, they would lie on top of each other.
+    private static let smallLights = 1.0
     /// The magenta flare that marks a light.
     private func light(_ c: GraphicsContext, _ q: CGPoint) {
         c.fill(Path { p in

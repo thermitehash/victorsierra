@@ -83,6 +83,10 @@ public enum Tuning {
     static let lowWarningMinutes = 30.0     // GUESS: how long before turning back the crew says so
     static let turnaroundMinutes = 45.0     // GUESS
 
+    /// A deputy past every launch site: what County says it takes. By the roads alone it is 24 to 29 minutes at Ludington and Little Creek, and 21 at Marquette, with guessed speeds.
+    static let beachesMinutes = 20.0
+    /// The ambulance to Ocean View, by the roads in `Roads`.
+    static let oceanViewMinutes = 13.0
     // MARK: The sheriff's Marine Patrol, and the city's Harbor One
     // SOURCE: Mason County Press, June 13 and July 5, 2025, and May 11, 2026: a 25-foot boat for Lake Michigan, one full-time and
     // five seasonal deputies, two aboard on a patrol, June to August busiest, and a night rescue. No published hours, limits, tank or call sign.
