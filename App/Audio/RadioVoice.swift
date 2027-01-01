@@ -322,8 +322,9 @@ final class RadioVoice {
     /// The alarm that sounds in the building as a crew is sent out: the station's own before the order to launch, and the air station's
     /// as Sector says the aircraft is launching. The sounds are made by `tools/sound/alarms.py`. Hearing the second one over the
     /// telephone line is for the game: nobody at the station would.
-    nonisolated static func alarm(for m: Message) -> [Float] {
-        let isBoat = m.speaker == .station && m.line.split(separator: "@").first == "launch", isAir = m.speaker == .sector && m.line.split(separator: "@").first == "heloYes"
+    nonisolated static func alarm(for m: Message) -> [Float] { alarm(m.speaker, m.line) }
+    nonisolated static func alarm(_ speaker: Speaker, _ line: String) -> [Float] {
+        let isBoat = speaker == .station && line.split(separator: "@").first == "launch", isAir = speaker == .sector && Script.launchesAircraft.contains(line)
         guard isBoat || isAir, let s = Bundle.main.url(forResource: isBoat ? "alarm-boat" : "alarm-air", withExtension: "m4a").flatMap({ samples($0) }) else { return [] }
         let level: Float = isBoat ? 0.4 : 1        // the boat's is the louder recording. By ear against a voice, so a GUESS.
         return s.map { $0 * level } + [Float](repeating: 0, count: Int(0.3 * RadioSound.sampleRate))
