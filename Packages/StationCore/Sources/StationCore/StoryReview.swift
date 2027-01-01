@@ -118,8 +118,8 @@ extension Game {
         case .pier:
             asked([("prCount", "ask how many were aboard"), ("prHold", "tell them to stay together"), ("prSee", "ask what they could see or hear")], "Finding out more", "You got what you needed before the phone died.", 14, by: 2, 9)
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 1, 10, 20), 20)
-            let foot = g.after("order deputies", s.deputiesAt != nil), relay = when("broadcast")
-            add("Help close by", (foot != nil && relay != nil ? "You sent deputies along the breakwater and called every boat nearby." : foot != nil ? "You sent deputies, but never called the boats nearby." : relay != nil ? "You called the boats nearby, but sent nobody out along the breakwater to listen." : "You didn't ask for the help nearby."), fade(foot, 4, 25, 8) + fade(relay, 4, 25, 8), 16)
+            let foot = g.after("order deputies", s.deputiesAt != nil), relay = [when("broadcast"), g.after("order patrol", state.patrol != nil), g.after("order harborOne", state.harborOne != nil)].compactMap { $0 }.min()
+            add("Help close by", (foot != nil && relay != nil ? "You sent deputies along the breakwater and called the boats nearby." : foot != nil ? "You sent deputies, but never called the boats nearby." : relay != nil ? "You called the boats nearby, but sent nobody out along the breakwater to listen." : "You didn't ask for the help nearby."), fade(foot, 4, 25, 8) + fade(relay, 4, 25, 8), 16)
             let m = more, checked = s.used.contains("prCount") || s.used.contains("prNames") || state.messages.contains { $0.line == "prManifest" }
             if s.raftFound != nil, m.trap || checked || s.used.contains("crewCounted") {
                 add("Deciding alongside", m.trap ? "You took a number that nobody had checked, and brought them in with one person still in the water. Count by name, crew included." : s.used.contains("crewCounted") ? "You didn't answer, so the crew counted again on its own and found one missing." : "You made sure of the count before anyone went home.", m.trap ? 0 : s.used.contains("crewCounted") ? 5 : 18, 18)
