@@ -55,6 +55,7 @@ struct Plot {
         }
         if !model.isPlanning { for v in g.landVehicles { vehicle(&c, s, v) } }
         for k in g.contacts where !(g.isClosed && k.what == nil) { sighting(&c, view.point(k.position, s), k) }
+        for w in waits(g) { waited(&c, view.point(w.at, s)) }
         if let seen = g.lastSeen {
             let q = view.point(seen.position, s)
             c.stroke(Path { $0.move(to: CGPoint(x: q.x - 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x + 5, y: q.y + 5)); $0.move(to: CGPoint(x: q.x + 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x - 5, y: q.y + 5)) }, with: .color(Ink.red), lineWidth: 1.5)
@@ -100,6 +101,21 @@ struct Plot {
         c.fill(Path(ellipseIn: r.insetBy(dx: -1.5, dy: -1.5)), with: .color(Ink.paper.opacity(0.9)))
         c.stroke(Path(ellipseIn: r), with: .color(ink), lineWidth: k.what == nil ? 1.8 : 1.3)
         if k.what == nil { c.draw(Text("?").font(.plot(13, bold: true)).foregroundColor(ink), at: q) } else { c.fill(Path(ellipseIn: CGRect(x: q.x - 2.2, y: q.y - 2.2, width: 4.4, height: 4.4)), with: .color(ink)) }
+    }
+    /// Where 29500 was left without orders, once the case is over. Waits in one place share a mark.
+    private func waits(_ g: Game) -> [(at: Vec, times: String)] {
+        var all: [(at: Vec, times: String)] = []
+        for w in g.boatWaits {
+            let t = "\(Clock.text(w.from)) to \(Clock.text(w.to))"
+            if let i = all.firstIndex(where: { $0.at.distance(to: w.at) < 300 }) { all[i].times += ", " + t } else { all.append((w.at, t)) }
+        }
+        return all
+    }
+    /// A small clock face.
+    private func waited(_ c: inout GraphicsContext, _ q: CGPoint) {
+        let r = CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16)
+        c.fill(Path(ellipseIn: r.insetBy(dx: -1.5, dy: -1.5)), with: .color(Ink.paper.opacity(0.9))); c.stroke(Path(ellipseIn: r), with: .color(Ink.black), lineWidth: 1.5)
+        c.stroke(Path { $0.move(to: CGPoint(x: q.x, y: q.y - 5)); $0.addLine(to: q); $0.addLine(to: CGPoint(x: q.x + 4, y: q.y + 2)) }, with: .color(Ink.black), lineWidth: 1.5)
     }
     /// A land vehicle where it should be by now, on the road it takes. A plain letter in a box: medical emblems are protected.
     private func vehicle(_ c: inout GraphicsContext, _ s: CGSize, _ v: LandVehicle) {
@@ -287,6 +303,7 @@ struct Plot {
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         // Once the case is closed, "At the end" marks the same place as where they were found.
         for k in g.contacts where !(k.isPaddler && (g.revealed != nil || g.isNamed)) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isHearsay ? "Reported by \(k.by)" : k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
+        for w in waits(g) { list.append(Label(at: view.point(w.at, s), gap: 11, title: Script.shown("29500") + " WAITED", second: w.times, color: Ink.black)) }
         for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: g.state.kind == .overdue ? "By a ship passing it" : "Paddling", color: Ink.red)) }
 
@@ -318,6 +335,13 @@ struct Plot {
         for a in g.shownAssets where a.kind == .helicopter { block(model.position(of: a), 42, 42) }
         if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
+        // and of the dashed lines to where the boats are going.
+        if !model.isPlanning {
+            for way in [g.courseAhead] + g.shownAssets.map({ g.courseAhead($0) }) {
+                let q = way.map { view.point($0, s) }
+                for (a, b) in zip(q, q.dropFirst()) { if let (a, b) = Self.inside(a, b, CGRect(origin: .zero, size: s)) { taken += Self.along(a, b).map { CGRect(x: $0.x - 2.5, y: $0.y - 2.5, width: 5, height: 5) } } }
+            }
+        }
         // A small plan stays in the clear: the lettering goes round it, with a line to its mark.
         // A place farther off only wins when nothing nearer is clear, because the reach itself counts against it.
         var reaches: [CGFloat] = [0, 16, 34, 56, 80, 110, 140]
@@ -365,6 +389,14 @@ struct Plot {
     private static func along(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
         let n = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1); return (0...n).map { let k = CGFloat($0) / CGFloat(n); return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
     }
+    /// The part of a line that lies in `r`.
+    static func inside(_ a: CGPoint, _ b: CGPoint, _ r: CGRect) -> (CGPoint, CGPoint)? {
+        var from: CGFloat = 0, to: CGFloat = 1; let d = CGPoint(x: b.x - a.x, y: b.y - a.y)
+        for (p, q) in [(-d.x, a.x - r.minX), (d.x, r.maxX - a.x), (-d.y, a.y - r.minY), (d.y, r.maxY - a.y)] as [(CGFloat, CGFloat)] {
+            if p == 0 { if q < 0 { return nil } } else if p < 0 { from = max(from, q / p) } else { to = min(to, q / p) }
+        }
+        return from < to ? (CGPoint(x: a.x + d.x * from, y: a.y + d.y * from), CGPoint(x: a.x + d.x * to, y: a.y + d.y * to)) : nil
+    }
     func printedNames(_ s: CGSize) -> [CGRect] {
         let o = view.point(SeaChart.now.corner, s)
         return Art.names.filter { $0.zoom <= view.zoom }.map { n in CGRect(x: o.x + n.at.x * view.zoom - n.anchor.x, y: o.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height) }
@@ -384,7 +416,16 @@ struct Plot {
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
-        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width), clear: searchBox(g, s), beside: model.radioIsAway && model.missedCall != nil ? 214 : 76), rects = at.harbor + at.away
+        let top: CGFloat = barred ? Planner.topBar : 8, bottom: CGFloat = barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12
+        let beside: CGFloat = model.radioIsAway && model.missedCall != nil ? 214 : 76
+        func place(_ away: [Item]) -> (harbor: [CGRect], away: [CGRect]) { Countdowns.place(station: q, lift: lift, in: s, top: top, bottom: bottom, harbor: harbor.map(width), away: away.map(width), clear: searchBox(g, s), beside: beside) }
+        // The aircraft stands first among those from elsewhere.
+        var at = place(away), base: CGPoint?
+        if let a = away.first, a.ship == .helicopter {
+            let p = view.point(a.at, s), rest = place(Array(away.dropFirst()))
+            if let r = Countdowns.over(base: p, width: width(a), in: s, top: top, bottom: bottom, not: rest.harbor + rest.away + model.glass(s)) { at = (rest.harbor, [r] + rest.away); base = p }
+        }
+        let rects = at.harbor + at.away
         guard draws else { return rects }
         let c = dusk(c)
         model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
@@ -393,6 +434,10 @@ struct Plot {
         } else if let r = at.harbor.first, CGRect(origin: .zero, size: s).contains(q), !r.insetBy(dx: -14, dy: -14).contains(q) {
             // Moved off a search, it keeps a line to the station.
             c.stroke(Path { $0.move(to: CGPoint(x: min(max(q.x, r.minX + 4), r.maxX - 4), y: min(max(q.y, r.minY + 4), r.maxY - 4))); $0.addLine(to: q) }, with: .color(harbor[0].color), lineWidth: 2)
+        }
+        if let base, let r = at.away.first {
+            let edge = r.midY < base.y ? r.maxY - 1 : r.minY + 1, x = min(max(base.x, r.minX + 8), r.maxX - 8), tip = r.midY < base.y ? base.y - 12 : base.y + 12
+            c.fill(Path { $0.move(to: CGPoint(x: x - 6, y: edge)); $0.addLine(to: CGPoint(x: x + 6, y: edge)); $0.addLine(to: CGPoint(x: base.x, y: tip)) }, with: .color(away[0].color))
         }
         for (item, r) in zip(all, rects) {
             let n = Int(item.left.rounded(.up)), time = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))

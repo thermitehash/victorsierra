@@ -37,5 +37,7 @@ public struct Posting: Identifiable, Equatable, Sendable {
     ]
     /// The posting whose cases are played on these waters. Marquette has only events.
     public static func at(_ coast: Coast.ID) -> ID? { all.first { $0.coast == coast }?.id }
+    /// Every kind of case at any station, in the order the stations open.
+    static let everyCase: [CaseKind] = all.flatMap(\.cases).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     public static func byID(_ id: ID) -> Posting { all.first { $0.id == id }! }
 }

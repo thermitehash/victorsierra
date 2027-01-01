@@ -190,6 +190,17 @@ final class AppTests: XCTestCase {
         var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
     }
+    /// Heather, January 1: "Why doesn't aircraft time float over aircraft when base is in site?"
+    func testTheAircraftsCountdownStandsOverItsBase() {
+        let s = CGSize(width: 600, height: 402)
+        let r = Countdowns.over(base: CGPoint(x: 300, y: 200), width: 160, in: s, top: 8, bottom: 12, not: [])
+        XCTAssertEqual(r?.midX, 300); XCTAssertEqual(r?.maxY, 174)
+        XCTAssertEqual(Countdowns.over(base: CGPoint(x: 300, y: 40), width: 160, in: s, top: 8, bottom: 12, not: [])?.minY, 66, "below a base at the top")
+        for q in [CGPoint(x: 700, y: 200), CGPoint(x: 300, y: -5), CGPoint(x: -10, y: 200), CGPoint(x: 300, y: 401)] { XCTAssertNil(Countdowns.over(base: q, width: 160, in: s, top: 8, bottom: 12, not: [])) }
+        XCTAssertNil(Countdowns.over(base: CGPoint(x: 300, y: 200), width: 160, in: s, top: 8, bottom: 12, not: [CGRect(x: 250, y: 140, width: 150, height: 40)]), "another box is there")
+        XCTAssertNil(Plot.inside(CGPoint(x: -50, y: -10), CGPoint(x: 900, y: -10), CGRect(origin: .zero, size: s)))
+        XCTAssertEqual(Plot.inside(CGPoint(x: -50, y: 10), CGPoint(x: 900, y: 10), CGRect(origin: .zero, size: s))?.1.x ?? 0, 600, accuracy: 0.01)
+    }
     func testCountdownsFollowTheStationWithoutJumping() {
         let s = CGSize(width: 600, height: 402); var last: CGRect?
         for i in 0..<1400 {
@@ -232,7 +243,7 @@ final class AppTests: XCTestCase {
             guard g.state.messages.contains(where: { $0.speaker == .freighter }), let ship = g.ship(of: .freighter) else { continue }
             let m = GameModel(store: store(), arguments: []); m.begin(g, as: .career); let p = m.sceneWith(ship)!; var v = Viewport(); v.show(p, least: 700, in: s)
             XCTAssertTrue(v.holds(p, in: s)); XCTAssertEqual(p[0].distance(to: g.card(ship)!.position), 0, accuracy: 300)
-            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns.contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
+            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns(from: g.focus).contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
             return
         }
         XCTFail("no ship answered")

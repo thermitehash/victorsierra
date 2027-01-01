@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// Small signs at the edge of the chart for everyone who is calling or helping from outside the part in view. Each points the way, and says how far
-/// from the scene they are. A tap slides the chart there. Heather: "Why is lake voyager calling but not on map?"
+/// they are from the middle of the part in view. A tap slides the chart there. Heather: "Why is lake voyager calling but not on map?"
 struct EdgeMarks: View {
     struct Sign: Equatable { let ship: Ship, name: String, far: String, at: Vec, isAircraft: Bool, isCalling: Bool }
     let view: Viewport, size: CGSize, night: Bool, go: (Vec) -> Void
@@ -17,7 +17,7 @@ struct EdgeMarks: View {
                 let q: CGPoint = view.point(s.at, size)
                 Button { go(s.at) } label: { label(s, way: atan2(Double(q.y - box.midY), Double(q.x - box.midX))) }
                     .buttonStyle(.plain).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
-                    .accessibilityLabel("\(s.name), \(s.far) from the scene, off the chart. Show on the chart.").accessibilityIdentifier("edge-\(s.name)")
+                    .accessibilityLabel("\(s.name), \(s.far) from the middle of the chart in view. Show on the chart.").accessibilityIdentifier("edge-\(s.name)")
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -45,7 +45,7 @@ struct EdgeMarks: View {
     /// The signs for this view and where each one stands. The lettering on the chart keeps clear of them too.
     /// A boat just past the edge still has its name on the chart, so it needs no sign.
     @MainActor static func shown(_ model: GameModel, _ view: Viewport, _ size: CGSize) -> [(sign: Sign, box: CGRect)] {
-        let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), signs = model.edgeSigns.filter { !window.contains(view.point($0.at, size)) }
+        let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), middle = view.position(CGPoint(x: size.width / 2, y: size.height / 2), size), signs = model.edgeSigns(from: middle).filter { !window.contains(view.point($0.at, size)) }
         guard !signs.isEmpty, let g = model.game else { return [] }
         func around(_ p: Vec, _ w: CGFloat) -> CGRect { let q = view.point(p, size); return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
         var pieces = [around(g.focus, 40)] + ([.ours] + g.helping).compactMap { g.card($0) }.map { around(model.drawn($0), 40) }
@@ -82,13 +82,13 @@ struct EdgeMarks: View {
 }
 
 extension GameModel {
-    /// Everyone calling or helping, with how far they are from the scene.
-    var edgeSigns: [EdgeMarks.Sign] {
+    /// Everyone calling or helping, with how far they are from `middle`, the middle of the chart in view.
+    func edgeSigns(from middle: Vec) -> [EdgeMarks.Sign] {
         guard let g = game, review == nil, !isPlanning else { return [] }
         var ships = g.helping; if let c = caller, !ships.contains(c) { ships.append(c) }
         return ships.compactMap { s in
             guard let c = g.card(s) else { return nil }
-            let p = drawn(c), miles = p.distance(to: g.focus) / Unit.nm
+            let p = drawn(c), miles = p.distance(to: middle) / Unit.nm
             return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter, isCalling: s == caller)
         }
     }

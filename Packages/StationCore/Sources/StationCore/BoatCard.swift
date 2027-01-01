@@ -67,7 +67,7 @@ extension Game {
             case .investigating: doing = contacts.last?.what == nil ? "Checking something in the water" : "Going back to the search"
             case .recovering: doing = state.handover?.moored != nil ? "At the dock" : state.handover?.landing.map { "Taking \(isSinking ? "them" : "the \(person)") to \($0.name)" } ?? (isSinking ? "Survivors aboard" : "\(person.capitalized) aboard")
             case .returning: doing = "Heading home"
-            default: doing = b.route.isEmpty ? "Waiting for a plan" : state.kind == .overdue ? "Heading for the sailboat" : [.disabled, .sinking].contains(state.kind) ? "Heading for their position" : "Heading for the \(sceneName)"
+            default: doing = b.owesClear == true ? state.plan == nil ? "Leaving the harbor. Ready for a plan" : "Leaving the harbor" : b.route.isEmpty ? "Waiting for a plan" : state.kind == .overdue ? "Heading for the sailboat" : [.disabled, .sinking].contains(state.kind) ? "Heading for their position" : "Heading for the \(sceneName)"
             }
             return BoatCard(ship: s, name: "29500", kind: "29-foot rescue boat, crew of 4", state: doing, position: b.position, speedKnots: b.speedKnots, heading: b.heading, fuel: fuelLeft, crewHours: crewHoursLeft, source: "Your own boat, live.")
         case .sheriff, .city:

@@ -22,8 +22,57 @@ final class CareerTests: XCTestCase {
         for i in 0..<7 { XCTAssertNil(s.add(marks(0.9))); XCTAssertEqual(s.casesToBoard, 7 - i) }
         let l = s.add(marks(0.9)); XCTAssertEqual(l?.isPromoted, true); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertTrue(s.mayMove(isDone: false))
         XCTAssertFalse(l!.helped.isEmpty); XCTAssertTrue(l!.heldBack.isEmpty)
-        // No further board in this version, but time still counts.
-        XCTAssertNil(s.casesToBoard); for _ in 0..<12 { XCTAssertNil(s.add(marks(1))) }; XCTAssertEqual(s.yearsInRank, 2); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.monthsServed, 40)
+        XCTAssertEqual(l?.opening, "The board has found you fully qualified. You are promoted to Lieutenant (junior grade).")
+    }
+    /// Heather, January 1, 2027: "No reason not to build all boards even if levels not unlocked. Just can't access anything."
+    func testABoardMeetsForEveryRank() {
+        var s = ServiceRecord()
+        for (r, n) in zip(Rank.allCases.dropFirst(), [8, 12, 18, 24, 24]) {
+            XCTAssertEqual(s.casesToBoard, n, r.name); for _ in 1..<n { XCTAssertNil(s.add(marks(0.9)), r.name) }
+            let l = s.add(marks(0.9)); XCTAssertEqual(l?.isPromoted, true, r.name); XCTAssertEqual(l?.rank, r); XCTAssertEqual(s.rank, r)
+            XCTAssertEqual(l!.opening.contains("best qualified"), r > .juniorLieutenant); XCTAssertTrue(l!.opening.hasSuffix("You are promoted to \(r.name)."))
+            // The rank opens its postings, and the ones that aren't built still can't be reached.
+            for p in Posting.all where p.rank == r && !p.isBuilt { XCTAssertEqual(s.status(of: p), .later); let at = s.posting; s.move(to: p, isDone: true); XCTAssertEqual(s.posting, at) }
+        }
+        XCTAssertNil(s.casesToBoard); XCTAssertNil(s.add(marks(1))); XCTAssertNil(s.meet()); XCTAssertEqual(s.rank, .captain); XCTAssertEqual(s.letters.count, 5); XCTAssertEqual(Set(s.letters.map(\.id)).count, 5); XCTAssertFalse(s.waitsForStations)
+        XCTAssertEqual(Lesson.byID("career-boards")!.note(s), "You hold the highest rank in the game.")
+    }
+    func testALaterBoardCanSayNoToo() {
+        var s = ServiceRecord(); for k in CaseKind.allCases.prefix(8) { s.add(marks(0.9, k)) }; s.move(to: .byID(.chesapeake))
+        for (i, k) in CaseKind.littleCreek.enumerated() { if i < 3 { for _ in 0..<3 { s.add(marks(0.5, planning: 0.2, k)) } }; XCTAssertNil(s.add(marks(0.9, k))) }
+        // Little Creek's own cases go back, and nobody leaves until they are passed.
+        XCTAssertEqual(s.posting, .chesapeake); s.add(marks(0.9, .floatie)); let l = s.add(marks(0.9, .fire)); XCTAssertEqual(l?.rank, .lieutenant); XCTAssertEqual(l?.isPromoted, false); XCTAssertEqual(s.rank, .juniorLieutenant); XCTAssertEqual(s.casesToBoard, 2); XCTAssertFalse(s.waitsForStations)
+        XCTAssertTrue(s.sentBack.allSatisfy(CaseKind.littleCreek.contains)); XCTAssertEqual(NextCase.kind(past: [], sentBack: s.sentBack, at: .littlecreek), s.sentBack[0]); XCTAssertFalse(s.mayMove(isDone: true))
+        for k in CaseKind.littleCreek.prefix(3) { XCTAssertTrue(l!.faults.contains("You failed “\(k.title)” 3 times."), k.title) }
+        for k in s.sentBack { s.add(marks(0.9, k)) }; XCTAssertEqual(s.rank, .lieutenant); XCTAssertEqual(s.casesToBoard, 18); XCTAssertTrue(s.mayMove(isDone: false))
+    }
+    /// The trouble was at Ludington and the board meets at Little Creek, which can't bring Ludington's calls in again.
+    func testTroubleAtAnEarlierStationIsMadeUpForHere() {
+        var s = ServiceRecord(); for k in CaseKind.allCases.prefix(8) { s.add(marks(0.9, k)) }
+        for k in CaseKind.allCases.suffix(4) { for _ in 0..<3 { s.add(marks(0.5, planning: 0.2, k)) }; s.add(marks(0.9, k)) }
+        s.move(to: .byID(.chesapeake)); var l: BoardLetter?
+        for (i, k) in CaseKind.littleCreek.prefix(8).enumerated() { XCTAssertNil(l); l = s.add(Marks(.sample([(.planning, i == 4 ? 70 : 90, 100)]), at: .chesapeake, kind: k)) }
+        XCTAssertEqual(l?.isPromoted, false); XCTAssertEqual(s.sentBack, [CaseKind.littleCreek[4]], "the weakest one here"); XCTAssertEqual(s.casesToBoard, 1); XCTAssertTrue(l!.faults.contains("You failed “Overboard from a ship at night” 3 times."))
+        XCTAssertFalse(l!.faults.contains { $0.contains(CaseKind.littleCreek[4].title) }, "it was never failed"); s.add(marks(0.9, CaseKind.littleCreek[4])); XCTAssertEqual(s.rank, .lieutenant)
+    }
+    /// Someone who passed more than enough while this version's boards didn't exist. Each case counts once, and none is lost.
+    func testABoardThatShouldHaveMetMeetsOnUpdate() throws {
+        for extra in [11, 12, 14, 31] {
+            let t = Self.record.replacingOccurrences(of: #""marks":["#, with: #""marks":["# + String(repeating: Self.mark + ",", count: extra - 2))
+            var s = try open(ServiceRecord.self, t), old = s; XCTAssertEqual(s.marks.count, 6 + extra); let l = s.meet()
+            XCTAssertEqual(s.marks, old.marks); XCTAssertEqual(s.rank, extra == 11 ? .juniorLieutenant : extra == 31 ? .lieutenantCommander : .lieutenant)
+            XCTAssertEqual(l?.atCase, extra == 11 ? nil : extra == 31 ? 36 : 18); XCTAssertEqual(s.casesToBoard, extra == 11 ? 1 : extra == 31 ? 23 : 30 - extra); XCTAssertEqual(s.letters.first, old.letters.first)
+            old = s; XCTAssertNil(s.meet(), "only once"); XCTAssertEqual(s, old)
+        }
+    }
+    /// The stations built so far hold 22 cases. Lieutenant comes at 20, and the page says that the next board waits for more.
+    func testItSaysWhenCasesRunOut() {
+        var s = ServiceRecord(); XCTAssertEqual(s.casesLeft, Posting.all.reduce(0) { $0 + $1.cases.count }); XCTAssertFalse(s.waitsForStations)
+        func pass(_ k: CaseKind, at p: Posting.ID) { s.add(Marks(.sample([(.planning, 90, 100)]), at: p, kind: k)) }
+        for k in Posting.byID(.ludington).cases { pass(k, at: .ludington) }; XCTAssertEqual(s.casesLeft, 10); XCTAssertEqual(s.casesToBoard, 8); XCTAssertFalse(s.waitsForStations)
+        pass(.kayak, at: .ludington); XCTAssertEqual(s.casesLeft, 10, "passing it again uses up nothing")
+        for k in Posting.byID(.chesapeake).cases { pass(k, at: .chesapeake) }; XCTAssertEqual(s.casesLeft, 0); XCTAssertEqual(s.rank, .lieutenant); XCTAssertTrue(s.waitsForStations)
+        XCTAssertTrue(Lesson.byID("career-boards")!.note(s)!.hasSuffix("That takes new stations, in a later version."))
     }
     func testFailedTriesCostTimeAndNothingElse() {
         var s = ServiceRecord(); var l: BoardLetter?

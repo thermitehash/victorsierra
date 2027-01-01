@@ -94,7 +94,7 @@ extension Game {
             return once(q.tag, q.note)
         }
         switch o {
-        case .launch where phase == .moored: return (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.")
+        case .launch where phase == .moored: return (true, launchNote)
         case .broadcast: return once("broadcast", kind == .crossing || kind == .collier ? "Tells everyone near the channel what is in the way." : "Asks every boat nearby to help and keep watch.")
         case .search where [.assisting, .towing].contains(phase): return (false, "The boat is with them.")
         case .search where s.found != nil && !(kind == .rocks && isEveryoneOff && state.handover == nil && s.worst == nil): return (false, kind == .rocks ? "The others are still on the rocks." : "Nobody is left to look for.")

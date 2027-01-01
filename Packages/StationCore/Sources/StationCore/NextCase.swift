@@ -11,7 +11,7 @@ public enum NextCase {
     /// A promotion board that said no names the kinds it wants to see again, and those come first (Heather: "Board should take into
     /// account failed cases").
     public static func kind(past: [(kind: CaseKind, score: Int)], sentBack: [CaseKind] = [], at coast: Coast.ID = .ludington) -> CaseKind? {
-        sentBack.first ?? CaseKind.all(at: coast).first { k in !past.contains { $0.kind == k && isPassed($0.score) } }
+        sentBack.first { CaseKind.all(at: coast).contains($0) } ?? CaseKind.all(at: coast).first { k in !past.contains { $0.kind == k && isPassed($0.score) } }
     }
 
     /// How rough the first hours are: wind, waves, the dark and how far a lookout sees. GUESS for the weights.

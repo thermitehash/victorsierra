@@ -42,6 +42,16 @@ enum Harbor {
         // The lower box is the north end of Pere Marquette Lake, down to the wharf.
         return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567 || c.longitude > -86.4525 && c.longitude < -86.435 && c.latitude > 43.937 && c.latitude <= 43.946
     }
+    /// Out past the lights at the end of the breakwaters or jetties, where a crew calls itself clear.
+    static func isClear(_ p: Vec) -> Bool {
+        guard !contains(p) else { return false }
+        let c = SeaChart.now.coordinate(p)
+        switch Coast.now.id {
+        case .ludington: return !(c.longitude > -86.4701 && c.longitude < -86.4690 && c.latitude > 43.9512 && c.latitude < 43.9542)
+        case .marquette: return !(c.longitude > -87.3758 && c.longitude < -87.3742 && c.latitude > 46.5320 && c.latitude < 46.5345)
+        case .littlecreek: return !(c.longitude > -76.1835 && c.longitude < -76.1715 && c.latitude > 36.9300 && c.latitude < 36.9335)
+        }
+    }
     /// Home, for a boat on its way in. A case saved before build 11 ends its run at the entrance.
     static func isHome(_ p: Vec) -> Bool { contains(p) || p.distance(to: Place.harborEntrance) < 300 }
     /// How fast a boat goes here, which would do `speed` in open water. In metres a second.
