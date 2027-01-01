@@ -79,6 +79,32 @@ final class SkyTests: XCTestCase {
         let old = g.metars(by: g.clock - 7200); for (a, b) in zip(old, g.metars) { XCTAssertLessThan(a.time, b.time) }; XCTAssertEqual(g.metars(by: g.clock + 9999), g.metars)
         g.state.clock = 600; XCTAssertEqual(g.metars(by: -6000).count, 2); XCTAssertEqual(Clock.text(-300), "2355")
     }
+    /// The wind map is a little old and a little off, and it has the storm's wind where the storm is.
+    func testTheWindMap() {
+        every(0..<3) { g in
+            let v = g.skyView, h = g.sky.harbor, t = v.windTime(at: g.clock)
+            XCTAssertGreaterThanOrEqual(g.clock - t, 900); XCTAssertLessThan(g.clock - t, 1800); XCTAssertEqual(v.windTime(by: g.clock, at: g.clock), t); XCTAssertEqual(v.windTime(by: t - 1, at: g.clock), t - 900)
+            XCTAssertEqual(v.wind(at: h, taken: t), v.wind(at: h, taken: t))
+            var off = 0.0, most = 0.0
+            for i in 0..<100 {
+                let p = h + Vec(Double(i % 10) * 9000 - 45_000, Double(i / 10) * 9000 - 45_000), b = v.wind(at: p, taken: t); XCTAssertEqual(b.knots % 5, 0); XCTAssertEqual(b.pennants * 50 + b.full * 10 + b.half * 5, b.knots)
+                let e = abs(Double(b.knots) - g.state.weather.windKnots(g.sky.when(p, t))); off += e / 100; most = max(most, e)
+            }
+            XCTAssertGreaterThan(off, 0.5); XCTAssertLessThan(off, 4); XCTAssertLessThan(most, 10)
+        }
+        every(0..<2) { g in
+            let v = g.skyView, t = v.seasTime(at: g.clock); XCTAssertGreaterThanOrEqual(g.clock - t, 1800); XCTAssertLessThan(g.clock - t, 5400); XCTAssertEqual(v.seasTime(by: t - 1, at: g.clock), t - 3600)
+            for i in 0..<40 {
+                let p = g.sky.harbor + Vec(Double(i) * -2500, 0), n = v.seas(at: p, taken: t); if g.state.kind == .ice { XCTAssertNil(n); continue }
+                let real = g.state.weather.seasFeet(g.sky.when(p, t)); XCTAssertEqual(Double(n!), max(real, 1), accuracy: 0.5 + 0.21 * real)
+            }
+        }
+        for s in 0..<6 as Range<UInt64> {
+            let g = Game(seed: s, edition: .phone, kind: .disabled), sky = g.sky, due = g.state.story!.stormAt, v = g.skyView, back = sky.steer * (-1 / sky.steer.length)
+            func mean(_ far: Double) -> Double { (0..<9).map { Double(v.wind(at: sky.harbor + back * (far + Double($0) * 4000), taken: due - 5400).knots) }.reduce(0, +) / 9 }
+            XCTAssertGreaterThan(mean(110_000), mean(0) + 4, "seed \(s)")
+        }
+    }
     /// Looking changes nothing, a picture is a few minutes old, and the same moment always gives the same one.
     func testLookingCostsNothing() {
         every(0..<2) { g in

@@ -68,10 +68,9 @@ struct Air {
         let p = Coast.byID(sky.coast).chart.position(latitude: a.latitude, longitude: a.longitude), w = sky.weather, day = Double(w.day) + 40 * Double(w.month)
         // A small wobble of its own for every report.
         func wobble(_ k: Double) -> Double { sky.noise(Vec(t / 5400 + k * 37, a.latitude * 91 + k)) * 2 - 1 }
-        var when = t, thunder = false, dBZ = sky.rain(p, t).dBZ, low: Int?, sight = w.visibilityNM * Unit.nm / 1609.344
+        let when = sky.when(p, t); var thunder = false, dBZ = sky.rain(p, t).dBZ, low: Int?, sight = w.visibilityNM * Unit.nm / 1609.344
         if case .line(let at) = sky.scene {
-            // The storm's wind comes with the storm, sooner or later than at the harbor.
-            let x = sky.ahead(p, t, of: at), home = sky.ahead(sky.harbor, t, of: at); when = t - (x - home) / max(sky.steer.length, 1); thunder = x < 3000 && x > -25_000 && dBZ > 35
+            let x = sky.ahead(p, t, of: at); thunder = x < 3000 && x > -25_000 && dBZ > 35
         }
         if case .lowCloud(let closes) = sky.scene {
             // SOURCE: Sector says the one by the harbor goes below minimums then, and that the other stays open. GUESS for the heights before it.

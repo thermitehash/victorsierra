@@ -19,9 +19,10 @@ struct Sky: Sendable {
     let steer: Vec
     /// How much of a fair sky has cloud in it, 0 to 1.
     let cover: Double
+    let isIced: Bool
 
     init(_ s: GameState) {
-        weather = s.weather; coast = s.coast ?? .ludington; harbor = Coast.byID(coast).entrance
+        isIced = s.kind == .ice; weather = s.weather; coast = s.coast ?? .ludington; harbor = Coast.byID(coast).entrance
         // Its own dice, so that looking at the sky never changes the case.
         seed = s.seed &* 0x9E37 &+ UInt64(s.weather.month * 100 + s.weather.day) &* 6151; var r = SeededRandom(seed: seed); _ = r.next()
         if s.kind == .disabled, let at = s.story?.stormAt, at > 0 { scene = .line(at: at) }

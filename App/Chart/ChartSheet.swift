@@ -18,7 +18,7 @@ struct ChartSheet: View, Animatable {
             if Coast.now.id == .ludington { CloseChart(view: view, size: size, full: full).equatable() }
             SeaLayer(model: model, view: view, size: size, full: full, still: still)
             WeatherLayer(model: model, view: view, size: size, full: full)
-            Print(view: view, size: size, full: full, compass: model.showsCompass)
+            Print(view: view, size: size, full: full, compass: model.showsCompass, wind: model.chartWind)
             Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawInk(&c, size) }
             lamp
             Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawPieces(&c, size) }

@@ -67,8 +67,10 @@ final class SkyPictures {
 struct WeatherLegend: View {
     @Environment(GameModel.self) private var model
     static let width: CGFloat = 178
+    /// Where it starts. On a small phone it makes room for the weather keys across from it.
+    static func left(_ open: CGFloat, keys: Bool) -> CGFloat { keys && open < 64 + width + 200 ? 8 : 64 }
     /// How tall it is with these layers on.
-    static func height(radar: Bool, clouds: Bool) -> CGFloat { (radar ? 62 : 0) + (clouds ? 34 : 0) + 12 }
+    static func height(radar: Bool, clouds: Bool) -> CGFloat { (radar ? 62 : 0) + (clouds ? 34 : 0) + 34 + 12 }
 
     var body: some View {
         let _ = model.beat
@@ -76,13 +78,14 @@ struct WeatherLegend: View {
             VStack(alignment: .leading, spacing: 4) {
                 if model.showsRadar {
                     let s = model.sky.ready[.radar]
-                    part("RADAR", s, g.clock, s.map { $0.hasRain ? "Rain within 100 nm" : "No rain within 100 nm" } ?? "Waiting for a picture").frame(height: 30)
+                    part("RADAR", s?.ask.time, g.clock, s.map { $0.hasRain ? "Rain within 100 nm" : "No rain within 100 nm" } ?? "Waiting for a picture").frame(height: 30)
                     VStack(spacing: 1) {
                         HStack(spacing: 0) { ForEach(SkyView.colors, id: \.from) { c in Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255) } }.frame(height: 8)
                         HStack { Text("LIGHT"); Spacer(); Text("HEAVY") }.font(.radio(10)).opacity(0.8)
                     }.frame(height: 24)
                 }
-                if model.showsClouds { let s = model.sky.ready[.clouds]; part("CLOUDS", s, g.clock, "Satellite, by \(g.skyView.isByWarmth(s?.ask.time ?? g.clock) ? "heat" : "daylight")").frame(height: 30) }
+                if model.showsClouds { let s = model.sky.ready[.clouds]; part("CLOUDS", s?.ask.time, g.clock, "Satellite, by \(g.skyView.isByWarmth(s?.ask.time ?? g.clock) ? "heat" : "daylight")").frame(height: 30) }
+                if let w = model.chartWind { part(w.isSeas ? "SEAS" : "WIND", w.time, g.clock, !w.isSeas ? "Short line 5 kt, long line 10" : w.sky.isIced ? "No waves. Ice cover" : "Wave height, by a model").frame(height: 30) }
             }
             .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
             .frame(width: Self.width, height: Self.height(radar: model.showsRadar, clouds: model.showsClouds), alignment: .topLeading)
@@ -90,12 +93,12 @@ struct WeatherLegend: View {
             .allowsHitTesting(false).accessibilityElement(children: .combine).accessibilityIdentifier("weather-legend")
         }
     }
-    private func part(_ name: String, _ s: SkyPictures.Shown?, _ now: Double, _ from: String) -> some View {
+    private func part(_ name: String, _ made: Double?, _ now: Double, _ from: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(s.map { "\(name) \(Clock.text($0.ask.time))" } ?? name).font(.radio(14, bold: true)).foregroundStyle(Tone(night: false).amber)
+                Text(made.map { "\(name) \(Clock.text($0))" } ?? name).font(.radio(14, bold: true)).foregroundStyle(Tone(night: false).amber)
                 Spacer(minLength: 4)
-                if let s { Text("\(max(Int((now - s.ask.time) / 60), 0)) min old").font(.radio(11)).opacity(0.85) }
+                if let made { Text("\(max(Int((now - made) / 60), 0)) min old").font(.radio(11)).opacity(0.85) }
             }
             Text(from).font(.radio(12)).lineLimit(1).minimumScaleFactor(0.8)
         }

@@ -21,7 +21,14 @@ struct ChartKeys: View {
                     }
                     key("cloud.rain.fill", tone, lit: model.showsWeather, id: "weather-layers", name: model.weatherKeysOpen ? "Put the radar and cloud keys away" : "Radar, clouds and airport weather") { model.weatherKeysOpen.toggle() }
                 }
-                if ![.lesson, .lessons].contains(model.screen) { key("graduationcap.fill", tone, lit: false, id: "instructor", name: "Ask your instructor. Time stops") { model.openLessons() } }
+                HStack(spacing: 6) {
+                    // What the water shows in place of the depths.
+                    if model.weatherKeysOpen, model.showsWeather {
+                        layer("WIND", tone, isOn: !model.showsSeas, id: "wind", name: "Wind on the water") { model.showsSeas = false }
+                        layer("SEAS", tone, isOn: model.showsSeas, id: "seas", name: "Wave height on the water") { model.showsSeas = true }
+                    }
+                    if [.lesson, .lessons].contains(model.screen) { Color.clear.frame(width: 44, height: 44).allowsHitTesting(false) } else { key("graduationcap.fill", tone, lit: false, id: "instructor", name: "Ask your instructor. Time stops") { model.openLessons() } }
+                }
             }
             .padding(.top, 14).padding(.trailing, 10)
         }

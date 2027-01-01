@@ -110,10 +110,15 @@ final class AppTests: XCTestCase {
         // The slider goes back two hours and stops at now.
         XCTAssertGreaterThan(m.skyTimes.count, 16); m.slideSky(to: 5); XCTAssertEqual(wish().now[.radar]?.time, m.skyTimes[5]); XCTAssertGreaterThan(wish().soon.count, 30)
         XCTAssertLessThan(m.chartMetars[0].time, m.metars[0].time + 1); m.slideSky(to: -3); XCTAssertEqual(m.skyBack, 0)
+        // The wind map is the one of that time, and there are marks on the water and none on the land.
+        let now = m.chartWind!; XCTAssertEqual(now.time, m.game!.skyView.windTime(at: m.game!.clock)); m.slideSky(to: 12); XCTAssertLessThan(m.chartWind!.time, now.time); m.slideSky(to: 0)
+        XCTAssertTrue(Winds.isWater(Coast.now.entrance + Vec(-9000, 0))); XCTAssertFalse(Winds.isWater(Coast.now.entrance + Vec(15_000, 0)))
+        XCTAssertTrue(Winds.isWater(SeaChart.ludington.position(latitude: 42.5, longitude: -87)), "off the printed chart"); XCTAssertFalse(Winds.isWater(SeaChart.ludington.position(latitude: 42.5, longitude: -85)))
+        m.showsSeas = true; XCTAssertEqual(m.chartWind!.time, m.game!.skyView.seasTime(at: m.game!.clock)); XCTAssertTrue(m.chartWind!.isSeas); m.showsSeas = false
         m.playSky(); XCTAssertTrue(m.playsSky); XCTAssertEqual(m.skyBack, m.skyTimes.count - 1); m.sky.want(wish(), from: m.game!.skyView)
         for _ in 0..<600 where m.skyBack > m.skyTimes.count - 4 { m.sky.want(wish(), from: m.game!.skyView); try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertLessThanOrEqual(m.skyBack, m.skyTimes.count - 4)
-        m.showsRadar = false; XCTAssertTrue(m.playsSky); m.showsClouds = false; XCTAssertFalse(m.playsSky); XCTAssertEqual(m.skyBack, 0)
+        m.showsRadar = false; XCTAssertTrue(m.playsSky); m.showsClouds = false; XCTAssertFalse(m.playsSky); XCTAssertEqual(m.skyBack, 0); XCTAssertNil(m.chartWind, "the depths are back")
         m.sky.want(wish(), from: nil); XCTAssertTrue(m.sky.ready.isEmpty, "a layer that is off is gone")
     }
     func testATappedAirportOpensItsReport() {

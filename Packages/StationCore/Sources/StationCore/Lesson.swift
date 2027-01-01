@@ -106,6 +106,13 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["NOAA JetStream, Reflectivity", "NEXRAD Technical Information", "CIMSS Satellite Blog, fog at night", "Federal Meteorological Handbook No. 1"], kinds: Set(CaseKind.allCases), priority: { g, _ in
             switch g.sky.scene { case .line, .lowCloud: 80; default: 15 }
         }, here: { g, _ in "The newest radar picture is from \(Clock.text(g.skyView.time(.radar, at: g.clock))). It is always a few minutes old." }, isUnvoiced: true),
+        Lesson(id: "barbs", title: "Reading wind and sea marks", steps: [
+            "While the weather is on your chart, the depths make way for the wind. Each mark stands in the water, and its tail points to where the wind comes from.",
+            "Count the lines on the tail. A short one is 5 knots, a long one is 10, and a solid flag is 50. Add them up. A ring means almost no wind.",
+            "The other key shows how high the waves are, in feet. Both maps are estimates, and a little old. Waves need time to build, so look at the wind first.",
+        ], sources: ["National Weather Service, wind barbs", "NOAA Real-Time Mesoscale Analysis", "Geoscientific Model Development 17, 1023, Great Lakes waves"], kinds: Set(CaseKind.allCases), priority: { _, _ in 14 }, here: { g, _ in
+            "The newest wind map is from \(Clock.text(g.skyView.windTime(at: g.clock)))."
+        }, isUnvoiced: true),
         Lesson(id: "throw", title: "Reach, throw, row, go", steps: [
             "Someone in cold, rough water may have only minutes before they can't swim. So the help that is closest comes first.",
             "Reach with a pole. Throw something that floats. Then send a boat. Going in after them comes last, and only for trained swimmers.",

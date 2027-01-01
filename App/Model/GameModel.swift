@@ -86,6 +86,7 @@ final class GameModel {
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
         if arguments.contains("-radar") { showsRadar = true; weatherKeysOpen = true }
         if arguments.contains("-clouds") { showsClouds = true; weatherKeysOpen = true }
+        if arguments.contains("-seas") { showsSeas = true }
         if arguments.contains("-hourago") { slideSky(to: 12) }
         if arguments.contains("-airports") { showAirports() }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
@@ -376,6 +377,15 @@ final class GameModel {
         // The next ones it will come to are worked out first.
         if looksBack { let n = skyTimes.count, order = stride(from: skyBack - 1, through: 0, by: -1).map { $0 } + stride(from: n - 1, to: skyBack, by: -1).map { $0 }; for b in order { for x in skyAsks(back: b, in: a).values.sorted(by: { $0.layer.rawValue < $1.layer.rawValue }) where !w.soon.contains(x) { w.soon.append(x) } } }
         return w
+    }
+    /// Whether the water shows how high the waves are, and not the wind, while a layer is on.
+    var showsSeas = false
+    /// The map to show in place of the depths, while a layer is on: the newest, or the one there was at the time on the slider.
+    var chartWind: Winds? {
+        guard let g = game, !skyTimes.isEmpty else { return nil }
+        let v = g.skyView, back = skyBack == 0 ? nil : skyTimes[min(skyBack, skyTimes.count - 1)]
+        let time = showsSeas ? back.map { v.seasTime(by: $0, at: g.clock) } ?? v.seasTime(at: g.clock) : back.map { v.windTime(by: $0, at: g.clock) } ?? v.windTime(at: g.clock)
+        return Winds(time: time, sky: v, isSeas: showsSeas)
     }
     /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
     var metars: [Metar] { game.map { reports(by: $0.clock) } ?? [] }

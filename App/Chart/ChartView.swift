@@ -337,6 +337,8 @@ struct ChartView: View {
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
         if model.showsRadar, let r = model.sky.ready[.radar] { s += " Radar at \(Clock.text(r.ask.time)) shows \(r.hasRain ? "rain" : "no rain") within 100 nautical miles." }
+        if let w = model.chartWind, w.isSeas { if let n = w.sky.seas(at: Coast.now.entrance, taken: w.time) { s += " The sea map of \(Clock.text(w.time)) has waves of \(n) feet off the harbor." } }
+        else if let w = model.chartWind { let b = w.sky.wind(at: Coast.now.entrance, taken: w.time); s += " The wind map of \(Clock.text(w.time)) has \(b.knots) knots from \(Int(b.from.rounded())) degrees off the harbor." }
         if model.showsWeather { for m in model.metars { s += " \(m.station.name) at \(Clock.text(m.time)): \(m.category.words)." } }
         return s
     }

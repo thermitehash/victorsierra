@@ -37,7 +37,7 @@ struct TableView: View {
                         .frame(width: g.size.width, height: g.size.height).transition(.opacity)
                 }
                 if !(away && model.isPlanning) {
-                    let h = WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds), spot = CGRect(x: 64, y: 14, width: WeatherLegend.width, height: h)
+                    let h = WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds), spot = CGRect(x: WeatherLegend.left(away ? g.size.width : open, keys: model.weatherKeysOpen), y: 14, width: WeatherLegend.width, height: h)
                     WeatherLegend().offset(x: spot.minX, y: model.countdownSpots.contains { $0.box.intersects(spot) } ? g.size.height - h - 8 - WeatherTime.height - WeatherTime.foot : spot.minY)
                     WeatherTime(tone: Tone(night: model.isNight(system: scheme == .dark))).frame(width: min((away ? g.size.width : open) - 80, 460)).offset(x: 64, y: g.size.height - WeatherTime.height - WeatherTime.foot)
                 }

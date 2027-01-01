@@ -6,6 +6,8 @@ import StationCore
 /// Latitude and longitude run along the edge of the window, and no depth is printed under them.
 struct Print: View {
     let view: Viewport, size: CGSize, full: CGSize, compass: Bool
+    /// The wind takes the place of the depths while the weather is on the chart.
+    var wind: Winds?
 
     var body: some View {
         Canvas { c, _ in
@@ -29,7 +31,12 @@ struct Print: View {
 
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
-            for d in Sounding.all {
+            if let wind {
+                // The names were there first.
+                let names = Art.names.filter { $0.zoom <= view.zoom }.map { n in let q = at(n.at.x, n.at.y); return CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height) }
+                wind.draw(c, view, size, window, clear: kept + names)
+            }
+            for d in Sounding.all where wind == nil {
                 if d.zoom > view.zoom { break }        // they are listed in the order they appear
                 let q = at(d.x, d.y); guard window.contains(q), !kept.contains(where: { $0.contains(q) }) else { continue }
                 let a = fathoms[d.fathoms] ?? { let t = number("\(d.fathoms)", 10); return (t, t.measure(in: size).width) }(); fathoms[d.fathoms] = a

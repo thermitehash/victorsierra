@@ -295,4 +295,8 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Mason County's and Manistee's stations | https://www.airnav.com/airport/KLDM | Yes |
 | The minutes each airport reports at | One day's reports for Mason County, https://www.flightaware.com/resources/airport/KLDM/weather, and one report each for Manistee, Sawyer and Norfolk | Partly. Sawyer's three an hour is a guess |
 | VFR, MVFR, IFR and LIFR | https://www.weather.gov/zme/safety_cigvis | Yes. The dot's colors are from memory |
+| A wind map every 15 minutes, out 15 minutes later, in squares of 2.5 km | NOAA, Real-Time Mesoscale Analysis, rapid update, https://vlab.noaa.gov/web/emc/rtma-ru | Yes. How many knots it is off is a guess |
+| A Great Lakes wave model that is run every hour | Geoscientific Model Development 17, 1023 (2024), https://gmd.copernicus.org/articles/17/1023/2024/ | Yes. Out half an hour later, up to a fifth off, and the same for the Chesapeake Bay are guesses |
+| Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
+| The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |

@@ -313,9 +313,11 @@ Things to tell me:
 2. Play the engine dead with a storm coming. Slide the time back or press play, and work out when the line of rain reaches the boat. There is no order to ask Sector for the forecast any more. Were you right?
 3. With a layer on, look at the two airports on the chart. Tap one for its full report, with the METAR as pilots read it.
 4. Try both layers at night, with the radio away, and while boats and lights are under them.
+5. With a layer on, the depth numbers give way to wind marks. Read the wind near your boat, slide the time back, and see it change as the storm comes. Then tap SEAS for the height of the waves, and WIND to go back.
 
 Things to tell me:
 
 - Can you still read the chart under the clouds?
+- Could you read the wind marks, and were there too many or too few?
 - Was the cloud key easy to find?
 - Could you work out when the storm would come, or did you need more help?
