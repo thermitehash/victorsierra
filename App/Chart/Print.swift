@@ -8,6 +8,8 @@ struct Print: View {
     let view: Viewport, size: CGSize, full: CGSize, compass: Bool
     /// The wind takes the place of the depths while the weather is on the chart.
     var wind: Winds?
+    /// Room for the plan's keys, which lie along the bottom while the radio is away.
+    var foot: CGFloat = 0
 
     var body: some View {
         Canvas { c, _ in
@@ -24,7 +26,7 @@ struct Print: View {
             let rose = CGRect(x: 14, y: size.height - 110, width: 96, height: 96)
             if compass { kept.append(rose.insetBy(dx: -6, dy: -4)) }
             // The bottom corner of the phone is round, so the note moves in when the radio is away.
-            edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6), .bottomTrailing)
+            edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6 - foot), .bottomTrailing)
             let every = view.zoom < 0.03 ? 300 : view.zoom < 0.12 ? 60 : view.zoom < 0.2 ? 30 : view.zoom < 0.35 ? 10 : 5
             for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
             for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }

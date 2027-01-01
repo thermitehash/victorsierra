@@ -31,6 +31,8 @@ extension Story {
         var offAt: Double?, isOff = false, swimmer: Drifter?, toyFound: Known?, toyAt: Vec?
         // Boat on fire
         var spreads = false, smoky = false, jumpAt = 0.0, inWater: Double?, wasForced = false, holder: String?, asked: Double?, knowsSmoke = false
+        /// What is left of the boat once everyone is off. Added in build 22, so optional.
+        var wreck: Wreck?
         // A mayday with nobody there
         var isReal = false, radioFound = false
         // Overboard at night

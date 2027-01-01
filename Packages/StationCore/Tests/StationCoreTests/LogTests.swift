@@ -410,7 +410,8 @@ final class FuelTests: XCTestCase {
                 if g.state.boat.phase == .standingBy { g.order(SearchPlan(kind: .victorSierra, center: g.state.boat.position, reference: g.clock, heading: 0, spacing: Unit.nm / 2)) }
             }
             let lines = g.state.messages.map(\.line)
-            if let i = lines.firstIndex(of: "onScene") { XCTAssertEqual(lines[i + 1], "endurance", "seed \(s)") }
+            // Heather: "When boat gets on scene can use one message for on scene and endurance instead of 2".
+            if let m = g.state.messages.first(where: { $0.line == "onScene" }) { XCTAssertTrue(m.text.contains("endurance"), m.text); XCTAssertFalse(lines.contains("endurance"), "seed \(s)") }
             guard let home = lines.lastIndex(where: { $0 == "crewLimit" || $0 == "fuel" }) else { continue }
             warned += 1
             XCTAssertLessThan(lines.firstIndex(of: "low") ?? .max, home); XCTAssertEqual(lines.filter { $0 == "low" }.count, 1)

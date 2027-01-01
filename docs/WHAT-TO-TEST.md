@@ -348,3 +348,13 @@ Things to tell me:
 
 - Can you still read the wind marks over clouds and rain?
 - Do you ever take a wave height for a depth?
+
+## The new fog horn
+
+1. Play the angler swept off the breakwater and zoom in on Ludington's breakwater. You should hear two low, rough blasts every half minute, from a real recording.
+2. Zoom out a little. The horn should get fainter, and stop when the lighthouse turns into a symbol.
+
+Things to tell me:
+
+- Does it sound like the real one at Ludington?
+- Is it too loud or too soft beside the voices?

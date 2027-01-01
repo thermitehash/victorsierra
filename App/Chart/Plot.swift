@@ -273,6 +273,7 @@ struct Plot {
         }
         let scene = g.sceneLabel
         if let t = g.tow { list.append(Label(at: towed(t, s).at, gap: 17, title: t.name, second: "In tow", color: Ink.red)) }
+        else if let w = g.burnedBoat { list.append(Label(at: view.point(w.position, s), gap: 17, title: "STARDUST", second: w.isBurning ? "On fire, nobody aboard" : "Burned, adrift", color: Ink.red)) }
         else { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: Script.shown("29500"), second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
@@ -297,6 +298,10 @@ struct Plot {
         if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: model.showsWeather ? 104 : 52)) }
         if model.showsWeather { taken.append(CGRect(x: WeatherLegend.left(s.width, keys: model.weatherKeysOpen) - 4, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height)) }
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
+        // and of the note along the edge, and the plan's keys above and below while the radio is away,
+        let isBarred = model.radioIsAway && model.isPlanning, foot = isBarred ? Planner.bottomBar : 0
+        taken.append(CGRect(x: s.width - 196, y: s.height - 20 - foot, width: 196, height: 20))
+        if isBarred { taken.append(CGRect(x: 0, y: s.height - foot, width: s.width, height: foot)); taken.append(CGRect(x: 0, y: 0, width: s.width, height: Planner.topBar)) }
         // and of the printed names.
         let names = printedNames(s); taken += names
         if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
@@ -449,7 +454,9 @@ struct Plot {
         if let f = g.ferry { ferry(&c, s, f, sym) }
         for a in assets where a.kind == .searchShip { passing(&c, s, Passing(id: -2, kind: .freighter, name: a.name, position: model.position(of: a), heading: a.heading, speedKnots: a.speedKnots, note: ""), sym) }
         for t in [g.tugOnChart, g.shipOnChart] { if let t { passing(&c, s, t, sym, faces: t.id == -1 ? model.eased(GameModel.bargeNumber, t.heading) : t.heading) } }
-        if let w = g.smoke { smoke(&c, at: empty, toward: w, time: time) }
+        let burned = g.tow == nil ? g.burnedBoat.map { view.point($0.position, s) } : nil
+        if let b = burned { burnedBoat(&c, at: b, sym, roll: SeaLook.roll(sea, g.kayak.position, heading: 200, at: time, phase: 1)) }
+        if let w = g.smoke { smoke(&c, at: burned ?? empty, toward: w, time: time) }
         if let t = g.tow { tow(&c, s, t, sym, g, time) }        // under the boat that tows it
         if sym < 1 {
             c.drawLayer { l in
@@ -557,6 +564,14 @@ struct Plot {
         if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: p.at, heading: p.faces, vector: 0) } }
     }
     /// A crew on foot: a plain letter in a box, like the vehicles.
+    /// What the fire left of a motorboat, blackened, until it is towed in or goes down.
+    private func burnedBoat(_ c: inout GraphicsContext, at q: CGPoint, _ sym: Double, roll: Double) {
+        if sym < 1 { c.drawLayer { l in
+            l.opacity = 1 - sym; l.addFilter(.brightness(-0.35)); l.addFilter(.saturation(0))
+            float(&l, at: q, piece: { $0.floating(Art.lazyDaze[night]!, headings: 24, across: 4, heading: 200, roll: roll, at: $1, size: SeaLook.boatFrame) })
+        } }
+        if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: q, heading: 200, vector: 0) } }
+    }
     /// Smoke from a burning boat, blowing downwind. It is seen for miles, so it shows at every zoom.
     private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
         let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3

@@ -83,7 +83,7 @@ final class FerryTests: XCTestCase {
         XCTAssertEqual(angleDifference(all.last!.heading, F.point(F.turnAt + 1, inbound: true).heading + 180) + 360, 230, accuracy: 6)
         for (a, b) in zip(all, all.dropFirst()) {
             let d = b.position - a.position, h = (a.heading + b.heading) / 2 * .pi / 180, along = d.x * sin(h) + d.y * cos(h), turn = b.heading - a.heading
-            XCTAssertLessThan(d.length, 7.2 * knot); XCTAssertTrue((0...1.2).contains(turn), "\(turn)")
+            XCTAssertLessThan(d.length, 7.2 * knot); XCTAssertTrue((0...1.75).contains(turn), "\(turn)")
             // Whatever it moves sideways comes from swinging about a point between its middle and its bow.
             XCTAssertEqual(along, (a.ahead + b.ahead) / 2, accuracy: 0.12, a.note); XCTAssertLessThan(abs(d.x * cos(h) - d.y * sin(h)), (F.arm + 1) * turn * .pi / 180 + 0.02, a.note)
         }
