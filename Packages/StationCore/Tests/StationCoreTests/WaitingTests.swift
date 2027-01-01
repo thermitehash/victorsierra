@@ -71,6 +71,9 @@ final class WaitingTests: XCTestCase {
         let waits = slow.boatWaits, note = slow.review()?.items.first { $0.title == "Nobody left waiting" }?.note ?? ""
         XCTAssertFalse(waits.isEmpty); XCTAssertEqual(waits.reduce(0) { $0 + $1.to - $1.from }, slow.state.log.idleBy?["boat"] ?? 0, accuracy: 60)
         XCTAssertTrue(note.contains("\(Clock.text(waits[0].from)) to \(Clock.text(waits[0].to)) "), note); print("waits", note)
+        // The advice fits where the boat waited.
+        let places = (slow.state.log.left ?? []).filter { $0.who == "boat" && $0.to - $0.from >= 60 }.compactMap(\.place)
+        XCTAssertEqual(note.contains("it was ready to go out again"), places.contains("at the station")); XCTAssertEqual(note.contains("next plan ready"), places.contains { $0 != "at the station" })
     }
     /// Whoever acts at once is never charged, and waiting that the game forces doesn't count.
     func testSoundPlayIsNeverChargedForWaiting() {
