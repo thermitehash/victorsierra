@@ -411,6 +411,7 @@ Things to tell me:
 6. When 29500 finds something in a search, resume the search, or send a new plan.
 7. Zoom out and in. Boats turn into symbols together. An event should never pull you far out.
 8. Tap the cloud key on the chart, then FORECAST.
+9. Zoom in with boats out of view. A small sign at the edge points to each one. A tap on it takes you there. The aircraft's is violet, like its countdown.
 
 Things to tell me:
 
