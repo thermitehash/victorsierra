@@ -180,7 +180,7 @@ extension Game {
         case .recovering where state.handover == nil: return false
         default:
             if let end = b.route.last, Harbor.isHome(end) {
-                let knots = b.phase == .towing && story.choice?.isTow == true ? Tuning.towKnots(seasFeet: state.weather.seasFeet(state.clock)) : Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))
+                let knots = b.phase == .towing && story.choice?.isTow == true ? Tuning.towKnots(seasFeet: state.weather.seasFeet(state.clock)) : transitKnots(seasFeet: state.weather.seasFeet(state.clock))
                 return near.contains(state.clock + Router.time(from: b.position, b.route, speed: knots * Unit.knot))
             }
             return [.searching, .standingBy, .investigating, .transit].contains(b.phase) && someoneNear(state.plan.map { frame($0, c.lowerBound) } ?? b.position)

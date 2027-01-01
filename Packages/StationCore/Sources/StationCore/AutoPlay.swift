@@ -33,7 +33,7 @@ public enum AutoPlay {
             case .tug: [.surgeon] + (g.more.advice == true ? [.helicopter] : g.more.advice == false ? [.ambulances] : []) + (g.more.advice != nil && g.more.course == nil ? [.meet] : [])
             case .pier: [.launch, .broadcast, .deputies, .manifest]
             case .floatie: [.launch, .helicopter, .lookout, .patrol, .harborOne, .broadcast]
-            case .fire: [.launch, .broadcast, .fireBoat, .ambulances]
+            case .fire: g.wreck == nil ? [.launch, .broadcast, .fireBoat, .ambulances] : [.fireBoat, .warn, .towboat, .sheriffTow]
             case .hoax: [.launch, .replay, .broadcast, .county, .deputies, .helicopter]
             case .overboard: [.launch, .retrace, .helicopter, .broadcast]
             default: [.helicopter, .iceTeam, .airboat, .ambulances]

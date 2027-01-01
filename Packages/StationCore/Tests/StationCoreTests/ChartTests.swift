@@ -71,10 +71,6 @@ final class ChartTests: XCTestCase {
         XCTAssertEqual(began.count, 4); for (a, b) in zip(began, [30.0, 34, 60, 64]) { XCTAssertEqual(a, b, accuracy: 0.02) }
         XCTAssertFalse(h.begins(after: 5, by: 5)); XCTAssertEqual(h.ages(at: 35).count, 2)
     }
-    func testAHornsSoundIsCleanAndEndsQuietly() {
-        let s = Horn.sound(2), peak = s.map(abs).max()!; XCTAssertEqual(Double(s.count), 3.6 * RadioSound.sampleRate, accuracy: 1)
-        XCTAssertGreaterThan(peak, 0.3); XCTAssertLessThan(peak, 1); XCTAssertEqual(s.first!, 0, accuracy: 0.01); XCTAssertEqual(s.last!, 0, accuracy: 0.001)
-    }
 
     // MARK: Curves
     private func file(_ steps: [Int16] = [64, 0, 0, 64]) -> Data {

@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The weather, opened by tapping the strip under the channel number: what it is doing now, and the latest forecast that was out.
+/// The weather, opened by the FORECAST key under the chart's weather key: what it is doing now, and the latest forecast that was out.
 struct WeatherPage: View {
     let tone: Tone
     @Environment(GameModel.self) private var model

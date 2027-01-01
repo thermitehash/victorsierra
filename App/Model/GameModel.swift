@@ -27,7 +27,9 @@ final class GameModel {
     /// From the end of a case until the station's screen is up.
     @ObservationIgnored private(set) var isBetweenCases = false
     /// The speed the player has set. It stays theirs: a call only slows the case down while it lasts.
-    var rate: Rate = .paused
+    var rate: Rate = .paused { didSet { holdRadio() } }
+    /// PAUSE stops the radio too: the voice, its words, the fog horn and the static. Outside a case nothing is held.
+    private func holdRadio() { let still = rate == .paused && hasCase && wasRunning == nil; if radio.isHeld != still { radio.isHeld = still } }
     /// The speed the case is running at. Real time while anyone is speaking and while a call can't wait, and the player's own speed otherwise.
     var pace: Rate { rate.rawValue > 1 && isSlowed ? .live : rate }
     private(set) var isSlowed = false
@@ -78,7 +80,7 @@ final class GameModel {
         career = store.loadCareer(); settings = Settings.load()
         openSavedCase()
         radio.volume = settings.volume; radio.squelch = settings.squelch
-        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
+        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; calls(m, for: nil); follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
@@ -129,9 +131,14 @@ final class GameModel {
         // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
         #endif
-        speak(); follow(); refreshDay()
+        holdRadio(); speak(); follow(); refreshDay()
+        // A paused case keeps its place in time as well.
+        if rate == .paused, hasCase { if quietUntil > now - dt { quietUntil += dt }; lastCall += dt }
         if onAir != nil || !waiting.isEmpty { quietUntil = max(quietUntil, now + 1.5) }
-        let slow = now < quietUntil || game.map { $0.isAnswerComing || $0.pressing != nil && $0.pressing != letPass } == true
+        // Real time until the talk is over, the player's answers and the other side's included (Heather: "Don't resume fast speed until conversation over").
+        let slow = now < quietUntil || game.map { $0.isTalking || $0.pressing != nil && $0.pressing != letPass } == true
+        let ready = isHeardOut; if ready != canReply { canReply = ready }
+        if rate != .paused, onAir == nil, waiting.isEmpty, game?.sendHeld() == true { noticeEvents(); beat += 1 }
         if slow != isSlowed { isSlowed = slow }
         let runs = game.map { !$0.isClosed } == true && rate != .paused && !isAtMenu
         radio.isListening = !settings.readsOnly && (runs || knob == .squelch)
@@ -230,7 +237,7 @@ final class GameModel {
     /// Calls still waiting come after it. Through build 5 they were dropped, so an answer could go unheard.
     func hear(_ m: Message) {
         guard hasVoices else { return }
-        hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest)
+        hold(); let rest = held.filter { $0.id != m.id }; held = []; replaying = m.id; radio.say([m] + rest, again: m.id)
     }
     /// The entry being heard again, and the calls to come back to after a lesson.
     @ObservationIgnored private var replaying: Int?
@@ -248,8 +255,10 @@ final class GameModel {
     func setRate(_ r: Rate) {
         guard game != nil, !isAtMenu else { return }
         // Fast, pressed while a call is holding the case back, means go on without answering it.
-        if r == .fast, rate.rawValue > 1, isSlowed, let p = game?.pressing, p != letPass { letPass = p; return }
-        if r == .fast { letPass = game?.pressing; rate = rate == .fast ? .faster : .fast } else { rate = r }
+        guard r == .fast else { rate = r; return }
+        // FAST during a conversation is remembered, and starts when it is over. Pressed again while a question waits in silence, it goes on without the answer.
+        if rate.rawValue > 1, isSlowed { if canReply, let p = game?.pressing { letPass = p }; return }
+        rate = rate == .fast ? .faster : .fast
     }
 
     // MARK: Cases
@@ -429,6 +438,8 @@ final class GameModel {
     @ObservationIgnored private var keptReports: [String: [Metar]] = [:]
     /// Set by a tap on an airport, so that the weather page opens at the airports.
     var startsAtAirports = false
+    var canShowForecast: Bool { hasCase && !isPlanning && [.log, .ship, .weather, .orders, .reply].contains(screen) }
+    func showForecast() { guard canShowForecast else { return }; startsAtAirports = false; radioAway = false; screen = .weather }
     func showAirports() {
         guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
         startsAtAirports = true; radioAway = false; screen = .weather
@@ -490,6 +501,23 @@ final class GameModel {
         if sent > ambulances, s.handover == nil { f = .landing }
         ambulances = sent
         if let f { focus = f; events += 1 }
+        // With no voices playing, a call is over once there has been time to read it.
+        if !hasVoices, let m = s.messages.last { calls(m, for: 6) }
+    }
+    /// Who is on the radio now, if they are on the chart. 29500 has its own place among the events.
+    private(set) var caller: Ship?
+    @ObservationIgnored private var callNumber = 0
+    private func calls(_ m: Message?, for seconds: Double?) {
+        let who = m.flatMap { m in m.id < 0 || isReplay ? nil : game?.ship(of: m.speaker) }, now = who == .ours ? nil : who
+        if seconds != nil, now == nil { return }
+        callNumber += 1; if caller != now { caller = now }
+        guard let seconds, now != nil else { return }
+        let n = callNumber; Task { [weak self] in try? await Task.sleep(for: .seconds(seconds)); if let self, callNumber == n { caller = nil } }
+    }
+    /// Heather: "Maybe when they call auto zoom to show them and rest of events." Only as wide as the caller and the scene need.
+    func sceneWith(_ s: Ship) -> [Vec]? {
+        guard let g = game, let c = g.card(s) else { return nil }
+        let boat = g.state.boat; return [drawn(c), g.focus] + (boat.isOut && boat.position.distance(to: g.focus) < 5000 ? [boat.position] : [])
     }
     /// The places to fit on the screen, and the least distance to show across it. Only what the event is about, as close in as that allows.
     /// Heather: "Zoom keep zooming me out too far on this case with events." Through build 21 every call from 29500 showed at least five miles.
@@ -601,13 +629,25 @@ final class GameModel {
         case .medic, .recall:
             // Either may ask where to go first. If so, the places to choose from come up at once.
             let before = game.question
-            game.perform(o); wake(); noticeEvents(); beat += 1; save()
+            game.send(o); wake(); noticeEvents(); beat += 1; save()
             if let p = game.question, p != before { showQuestion() } else { screen = base }
-        default: game.perform(o); wake(); noticeEvents(); screen = base; beat += 1; save()
+        default: game.send(o); wake(); noticeEvents(); screen = base; beat += 1; save()
         }
     }
+    /// Orders that wait for the radio, while the station talks with somebody else.
+    var heldOrders: [HeldOrder] { _ = beat; return hasCase ? game?.heldOrders ?? [] : [] }
+    func sendHeldNow(_ i: Int) { game?.sendNow(i); wake(); noticeEvents(); beat += 1; save() }
+    func dropHeld(_ i: Int) { game?.dropHeld(i); beat += 1; save() }
     func suspend() { game?.perform(.suspend); beat += 1; if game?.isClosed == true { finish() } }
-    func reply(_ i: Int) { game?.reply(i); wake(); noticeEvents(); screen = base; beat += 1; save() }
+    /// The question on the screen has been said to its end, so it can be answered (Heather: "Don't allow reply until message complete").
+    private(set) var canReply = false
+    private var isHeardOut: Bool {
+        guard let g = game, let p = g.question else { return false }
+        if hasVoices { return (isReplay || onAir?.id != p.messageID) && !waiting.contains(p.messageID) && g.state.messages.count <= spoken }
+        return g.clock >= g.heard(through: p.messageID)
+    }
+    /// `early` is for tests, which don't wait for the voice.
+    func reply(_ i: Int, early: Bool = false) { canReply = early || isHeardOut; guard canReply else { return }; game?.reply(i); wake(); noticeEvents(); screen = base; beat += 1; save() }
     func openMenu() { save(); rate = .paused; screen = .home }
     /// Speaking on the radio starts a paused clock, or the answer would never come.
     private func wake() { if rate == .paused { rate = .live } }
@@ -723,7 +763,7 @@ final class GameModel {
     }
     func sendPlan() {
         guard let p = draft, let game else { return }
-        game.order(p); wake(); draft = nil; screen = .log; beat += 1; focus = .assigned; events += 1; save()
+        _ = game.send(p); wake(); draft = nil; screen = .log; beat += 1; focus = .assigned; events += 1; save()
     }
 
     /// Night chart after dark in the case, unless the player picks a side.

@@ -56,6 +56,7 @@ extension Game {
     /// True when the reply belongs to one of these cases and has been dealt with.
     func newerReply(_ r: Reply) -> Bool {
         let t = state.clock
+        if wreckReply(r) { return true }
         switch r.tag ?? "" {
         case "tgWind", "tgIn", "tgKeep":
             let tag = r.tag!
@@ -107,8 +108,8 @@ extension Game {
         case "prNamesDone", "prSelf":
             guard story.raftFound != nil, story.found == nil, !more.countKnown, tag == "prNamesDone" || state.isAskedAnywhere("prNames") else { return true }
             if tag == "prSelf" { story.used.append("crewCounted") }
-            missing(say(more.byBoat ? "prBoatNames" : "prNamesDone"))
-        case "prMissing": if story.found == nil, !more.countKnown { missing(say(more.byBoat ? "prBoatMissing" : "prMissing")) }
+            missing(say(more.byBoat ? "pr" + (more.picker ?? "Boat") + "Names" : "prNamesDone"))
+        case "prMissing": if story.found == nil, !more.countKnown { missing(say(more.byBoat ? "pr" + (more.picker ?? "Boat") + "Missing" : "prMissing")) }
         case "prManifest":
             say("prManifest", ["count": String(story.people)]); offerRoger("rogerOwner", "Thank them")
             if story.raftFound != nil, story.found == nil, !more.countKnown { missing(state.messages.last!.id) } else { more.countKnown = true }
@@ -135,9 +136,12 @@ extension Game {
             var a = Asset(.goodBoat, at: goodBoatStart, until: t); a.phase = .coming; story.assets.append(a)
             say("frGood", ["eta": Self.longEta(a.position.distance(to: v.position) / (Self.helperKnots * Unit.knot))])
         case "fireBoat":
-            guard story.found == nil else { return true }
+            guard story.found == nil || wreckIsOpen else { return true }
             guard r("fireBoat").chance(Tuning.fireBoatOdds), v.position.distance(to: Place.harborEntrance) < Tuning.fireBoatReach * Unit.nm else { say("frHarborNo"); return true }
             story.assets.append(Asset(.fireBoat, at: Harbor.marina, until: t + 9 * 60)); say("frHarborYes")
+        case "closeRoger": say(tag)
+        case "frFree": askTask()
+        case "frRelieveRoger", "frGuardRoger": if state.boat.isOut { say(tag) }
         case "frBreathed": more.knowsSmoke = true; say((more.smoky ? "frSmokeYes" : "frSmokeNo") + holderKey); bringIn()
         // A mayday with nobody there
         case "hxAsk", "hxCount": offer(say("hxNothing"))
@@ -174,9 +178,9 @@ extension Game {
     var newerOrders: [Order] {
         switch state.kind! {
         case .tug: [.callBack, .surgeon, .meet, .helicopter, .ambulances] + (canRelease ? [.updateHelo] : []) + [.launch]
-        case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .broadcast, .search, .helicopter, .recall, .suspend]
+        case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .patrol, .harborOne, .broadcast, .search, .helicopter, .updateHelo, .recall, .suspend]
         case .floatie: [.callBack, .launch, .helicopter, .updateHelo, .lookout, .patrol, .harborOne, .broadcast, .search, .recall, .suspend]
-        case .fire: [.callBack, .broadcast, .launch, .fireBoat, .ambulances, .recall]
+        case .fire: [.callBack] + (wreck == nil ? [.broadcast] : []) + [.launch, .fireBoat] + (wreck == nil ? [] : [.relieve, .standBy]) + [.ambulances, .helicopter] + (wreck == nil ? [] : [.towboat, .sheriffTow, .warn]) + [.recall]
         case .hoax: [.replay, .broadcast, .launch, .county, .deputies, .helicopter, .updateHelo, .search, .recall, .suspend]
         default: [.callBack, .retrace, .launch, .helicopter, .updateHelo, .broadcast, .search, .recall, .suspend]
         }
@@ -193,6 +197,10 @@ extension Game {
         case (.county, .hoax?): "Ask County about overdue boats"
         case (.deputies, .hoax?): "Have deputies check the lighthouse"
         case (.launch, .hoax?): "Launch 29500 to look"
+        case (.launch, .tug?): "Launch 29500 to stay with the tug"
+        case (.warn, _): "Ask for a broadcast notice about the boat"
+        case (.standBy, _): "Have 29500 stand by the burned boat"
+        case (.relieve, _): "Have 29500 take them off \(more.holder == "fireBoat" ? "Harbor One" : "the Blue Heron")"
         default: nil
         }
     }
@@ -204,6 +212,8 @@ extension Game {
             guard let q = state.queue.first(where: { $0.tag == tag }) else { return (false, "Asked already.") }
             let m = Int(((q.time - t) / 300).rounded(.up)) * 5; return (false, m <= 5 ? "Asked. Waiting for an answer." : "Asked. They'll call back, in about \(m) minutes.")
         }
+        if let a = wreckAvailable(o) { return a }
+        if o == .helicopter, let no = aircraftAway { return (false, no) }
         switch o {
         case .helicopter where state.kind == .tug && more.advice == nil && s.used.contains("surgeon"): return (false, "Sector is asking the flight surgeon first.")
         case .surgeon:
@@ -215,7 +225,7 @@ extension Game {
             if state.queue.contains(where: { $0.tag == "tgHere" }) { return (false, "Calling them now.") }
             return (true, ["wind": "They're holding the wind on the port bow.", "in": "They're heading for Ludington.", "keep": "They're holding their course."][more.course ?? ""] ?? "Where the tug goes decides where the aircraft meets it.")
         case .forecast where state.kind == .tug: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "Low cloud can close an airport.")
-        case .launch where state.kind == .tug: return (false, "Seas are too rough to pass a patient from a tug to 29500.")
+        case .launch where state.kind == .tug && state.boat.phase == .moored: return s.found != nil || tugIsIn ? (false, "They don't need it any more.") : (true, "Too rough to lift him across, but they can stay close.")
         case .helicopter where state.kind == .tug && (s.found != nil || tugIsIn): return (false, "They don't need it any more.")
         case .ambulances: return s.staged == nil ? (true, state.kind == .fire ? "Smoke can hurt people hours later. Everyone gets checked." : "For when the tug comes in.") : (false, "On the way since \(Clock.text(s.staged!)).")
         case .manifest: return once("prManifest", "They know who went out this morning.")
@@ -234,6 +244,7 @@ extension Game {
     }
     func newerPerform(_ o: Order) -> Bool {
         let t = state.clock
+        if wreckPerform(o) { return true }
         func request(_ line: String, _ tag: String, _ wait: ClosedRange<Double>, roger: String? = nil) { say(line); story.used.append(tag); later(tag, in: shuffled(wait, tag + "wait")); if let roger { later(roger, in: answerTime()) } }
         switch o {
         case .surgeon: request("askSurgeon", "surgeon", Tuning.surgeonMinutes, roger: "surgeonWait")
@@ -268,7 +279,6 @@ extension Game {
     var newerHeloNo: String? {
         switch state.kind {
         case .tug: more.advice == nil ? "heloConfirm" : more.advice == false ? "heloWait" : nil
-        case .pier: "heloWait"
         default: nil
         }
     }
@@ -302,6 +312,11 @@ extension Game {
             more.route = Router.route(from: state.truth.position, to: Place.harborEntrance) ?? [Place.harborEntrance]; more.route += Harbor.wharfWay.dropFirst()
             if !story.used.contains("tgHail") { story.used.append("tgHail"); later("tgHail", in: 150) }
         }
+    }
+    /// 29500 stays near her. In seas like these nobody can be passed from one boat to the other.
+    private func withTheTug() {
+        guard state.boat.position.distance(to: state.truth.position) < 900 else { headForKayak(); return }
+        if !story.used.contains("tgBoat") { story.used.append("tgBoat"); say("tgBoat") }
     }
     private func patient(_ t: Double) -> Int { !more.grave || t < state.truth.exhaustion ? 0 : t < state.truth.death ? 1 : 2 }
     func tugOutcome(_ t: Double) -> Outcome { [.foundWell, .foundPoor, .foundDeceased][patient(t)] }
@@ -345,7 +360,7 @@ extension Game {
             if more.route.isEmpty { more.moored = t + Tuning.tugMoorMinutes * 60 }
         } else { if let w = more.turnTo { turn(to: w) }; _ = ahead() }
         state.truth.position = p; story.known = [.init(position: p, radius: 60, time: t)]
-        if t.truncatingRemainder(dividingBy: 60) == 0 { rebuildBelief() }
+        if t.truncatingRemainder(dividingBy: 60) == 0 { rebuildBelief(); if state.boat.phase == .standingBy { headForKayak() } }
     }
     /// One tick of the aircraft over the tug.
     func overTug(_ a: inout Asset) {
@@ -372,15 +387,16 @@ extension Game {
     // MARK: Boat hits the pier in fog
 
     /// The people who stayed together have been picked up. Whether anyone is missing depends on a number nobody has checked.
-    func groupFound(byBoat: Bool) {
+    func groupFound(byBoat: Bool, _ picker: String? = nil) {
         let n = ["count": String(story.people - 1)]
-        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat; if byBoat { more.pickedUp = place(of: .raft) }
+        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat; more.picker = picker; let who = "pr" + (picker ?? "Boat"); if byBoat, picker == nil { more.pickedUp = place(of: .raft) }
         if !byBoat { story.aboard += story.people - 1 }
-        state.plan = nil; if state.boat.isOut, state.boat.phase != .returning, !byBoat { state.boat.phase = .standingBy; state.boat.route = [] }
-        if story.found != nil { more.countKnown = true; say(byBoat ? "prBoatRest" : "prRest", n); passedOver(story.worst ?? 0); return }
-        if more.countKnown || story.used.contains("prCount") && more.said == story.people { missing(say(byBoat ? "prBoatShort" : "prShort", n)); return }
-        let id = say(byBoat ? "prBoatAll" : "prAll", n)
-        ask(id, [Reply(label: "That's everyone. Bring them in", line: byBoat ? "prBringBoat" : "prBringIn", effect: .story, tag: "prBringIn"), Reply(label: "Have them check again, by name", line: byBoat ? "prNamesBoat" : "prNames", effect: .story, tag: "prNames")])
+        // When someone else has them, the boat is still on its search, and carries on unless nobody is missing.
+        if !byBoat { state.plan = nil }; if state.boat.isOut, state.boat.phase != .returning, !byBoat { state.boat.phase = .standingBy; state.boat.route = [] }
+        if story.found != nil { more.countKnown = true; say(byBoat ? who + "Rest" : "prRest", n); passedOver(story.worst ?? 0); return }
+        if more.countKnown || story.used.contains("prCount") && more.said == story.people { missing(say(byBoat ? who + "Short" : "prShort", n)); return }
+        let id = say(byBoat ? who + "All" : "prAll", n)
+        ask(id, [Reply(label: "That's everyone. Bring them in", line: byBoat ? "prBring" + (picker ?? "Boat") : "prBringIn", effect: .story, tag: "prBringIn"), Reply(label: "Have them check again, by name", line: byBoat ? "prNames" + (picker ?? "Boat") : "prNames", effect: .story, tag: "prNames")])
         holdOpen(id); later("prSelf", in: 4 * 60)
     }
     /// The motorboat that picked the group up: beside them for ten minutes, then in to the harbor at a speed for fog. GUESSES.
@@ -393,7 +409,7 @@ extension Game {
         return nil
     }
     /// Now the station knows that somebody is still out there.
-    private func missing(_ call: Int) {
+    func missing(_ call: Int) {
         more.countKnown = true; takeBack { $0.replies.contains { $0.tag == "prNames" } }
         if state.boat.phase == .returning { state.boat.phase = .standingBy; state.boat.route = [] }
         passedOver(0); if state.boat.phase == .standingBy { headForKayak() }
@@ -401,7 +417,7 @@ extension Game {
     }
     private func movePier() {
         let t = state.clock
-        if t >= more.phoneGone, !story.used.contains("prGone") { story.used.append("prGone"); takeBack(from: .passenger); say("prGone") }
+        if t >= more.phoneGone, !story.used.contains("prGone") { story.used.append("prGone"); takeBack(from: .passenger); takeBack { $0.replies.contains { ["prSee", "prHold", "prCount"].contains($0.tag ?? "") } }; say("prGone") }
         guard let due = story.deputiesDue, t >= due, state.handover == nil else { return }
         story.deputiesDue = t < state.opened + 50 * 60 ? t + 9 * 60 : nil
         let who: Target = story.raftFound == nil ? .raft : .person
@@ -424,7 +440,9 @@ extension Game {
     func emptyToy(at p: Vec, byAir: Bool) {
         more.toyFound = .init(position: p, radius: 60, time: state.clock); story.seeking = .person
         if !byAir { checked("the empty raft"); state.boat.phase = .standingBy; state.boat.route = []; state.boat.spot = nil }
-        state.plan = nil; cachedSuggestionReset(); say(byAir ? "heloToyEmpty" : "flEmpty", place(p)); rebuildBelief()
+        // The boat keeps its own search when it was the aircraft that looked.
+        if !byAir { state.plan = nil }; cachedSuggestionReset(); let id = say(byAir ? "heloToyEmpty" : "flEmpty", place(p)); rebuildBelief()
+        if !byAir { askResume(id) }
     }
 
     // MARK: Boat on fire
@@ -450,6 +468,7 @@ extension Game {
     private func moveFire() {
         let t = state.clock
         if newerInTouch, more.spreads, t >= more.jumpAt, !state.queue.contains(where: { $0.tag == "frJump" }) { intoTheWater(forced: true) }
+        moveWreck(Tuning.tick)
         // The rescuers don't wait for ever to be asked.
         if let a = more.asked, t > a + 4 * 60, state.isAskedAnywhere("frBringIn") { takeBack { $0.replies.contains { $0.tag == "frBringIn" } }; story.used.append("crewChose"); bringIn() }
     }
@@ -459,7 +478,7 @@ extension Game {
         story.found = t; story.worst = how; more.holder = holder; more.asked = t; takeBack(from: .burning)
         let k = holderKey, id = say((how == 0 ? "frHave" : how == 1 ? "frHavePoor" : "frHaveLost") + k, ["count": String(story.people)])
         if holder == "boat" { state.plan = nil; state.boat.phase = .standingBy; state.boat.route = []; checked("the people from the Stardust", isPaddler: true) }
-        else if [.standingBy, .transit, .investigating].contains(state.boat.phase) { state.boat.sighted = nil; say("recall"); goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
+        startWreck()
         ask(id, [Reply(label: "Bring them in", line: "frBringIn" + k, effect: .story, tag: "frBringIn"), Reply(label: "Ask if anyone breathed smoke", line: "askFrSmoke" + k, effect: .story, tag: "frAskSmoke")]); holdOpen(id)
     }
     private func bringIn() {
@@ -475,17 +494,31 @@ extension Game {
         switch a.phase {
         case .getting: if t >= a.until { a.phase = .coming }
         case .coming:
-            if story.found != nil { a.phase = .leaving; a.route = Router.route(from: a.position, to: Place.dock) ?? [Place.dock]; return }
-            a.route = Router.route(from: a.position, to: state.truth.position) ?? [state.truth.position]
-            if Self.step(&a, Self.helperKnots, dt) { a.phase = .working; a.speedKnots = 0; everyoneOff(mine) }
-        case .working: a.speedKnots = 0
-        case .leaving:
+            let burning = a.kind == .fireBoat && wreckIsOpen, goal = burning ? wreckPlace : state.truth.position
+            if story.found != nil, !burning { a.phase = .leaving; a.route = Router.route(from: a.position, to: Place.dock) ?? [Place.dock]; return }
+            a.route = Router.route(from: a.position, to: goal) ?? [goal]
             guard Self.step(&a, Self.helperKnots, dt) else { return }
-            guard more.holder == mine else { a.phase = .gone; return }
+            a.phase = .working; a.speedKnots = 0
+            if story.found == nil { everyoneOff(mine) } else if wreck?.sunk == nil { say(wreck?.out == nil ? "frPump" : "frStays") }
+        case .working:
+            a.speedKnots = 0
+            // With the people off its hands it stays with the boat until somebody takes it, or it is gone.
+            if story.found != nil, a.kind == .fireBoat, more.holder != mine || wreck?.ending != nil {
+                if wreckIsOpen { if a.position.distance(to: wreckPlace) > 40 { a.position = wreckPlace } }
+                else { a.phase = .leaving; a.route = Router.route(from: a.position, to: Place.dock) ?? [Place.dock] }
+            }
+        case .leaving:
+            // It waits for 29500 to come alongside.
+            if more.holder == mine, wreck?.task == "relieve" { a.speedKnots = 0; return }
+            guard Self.step(&a, Self.helperKnots, dt) else { return }
+            guard more.holder == mine, wreck?.ending == nil else { a.phase = .gone; return }
             a.phase = .waiting; a.speedKnots = 0
             if story.early == nil { story.used.append("noAmbulance"); story.early = t + (2 + Landing.ludington.ambulanceMinutes) * 60; say(mine == "goodBoat" ? "frDockBoat" : "frDockHarbor") }
             a.until = max(t, story.early!) + 180
-        case .waiting: if more.holder == mine, t >= a.until { say(mine == "goodBoat" ? "frDoneBoat" : "frDoneHarbor"); close(story.worst == 2 ? .someLost : .allFound) }
+        case .waiting:
+            guard more.holder == mine, t >= a.until, wreck?.ending == nil else { return }
+            let back = a.kind == .fireBoat && wreckIsOpen && wreck?.isBurning == true
+            say(mine == "goodBoat" ? "frDoneBoat" : back ? "frDoneBack" : "frDoneHarbor"); if back { a.phase = .coming }; close(story.worst == 2 ? .someLost : .allFound)
         default: break
         }
     }
@@ -542,6 +575,7 @@ extension Game {
     func newerPlace(_ k: Target) -> Vec? {
         let v = state.truth
         if k == .toy, more.isOff, let a = more.toyAt, let off = more.offAt { return a + v.kayak.displacement(state.weather, off, state.clock, from: a) }
+        if state.kind == .fire, k == .powerboat, wreck != nil { return wreckPlace }
         if state.kind == .fire, k == .powerboat, let at = more.inWater { return v.separation + v.kayak.displacement(state.weather, at, state.clock, from: v.separation) }
         return nil
     }
@@ -559,6 +593,8 @@ extension Game {
     /// 29500 has got to the place it was sent. True when there was something for it to do there.
     func newerArrived() -> Bool {
         let there: Target? = state.kind == .fire && story.found == nil ? (more.inWater == nil ? .powerboat : .person) : state.kind == .overboard && isLit ? .person : nil
+        if state.kind == .fire, atWreck() { return true }
+        if state.kind == .tug { withTheTug(); return true }
         guard let there else { return false }
         state.boat.sighted = there; state.falseSighting = false; startSighting(place(of: there)); return true
     }
@@ -644,7 +680,7 @@ extension Game {
     }
     /// Which way the smoke blows, until everyone from the burning boat is aboard another one.
     public var smoke: Double? {
-        guard state.kind == .fire, !isClosed, story.found == nil else { return nil }
+        guard state.kind == .fire, !isClosed, story.found == nil || burnedBoat?.isBurning == true else { return nil }
         return normalizedDegrees(state.weather.windFrom(state.clock) + 180)
     }
 }

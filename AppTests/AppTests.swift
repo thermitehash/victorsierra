@@ -170,7 +170,7 @@ final class AppTests: XCTestCase {
     func testEventsStayCloseWhenTheyAreCloseToTheHarbor() {
         let s = CGSize(width: 500, height: 393)
         for k in [CaseKind.pier, .breakwater] {
-            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch)
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch)
             for _ in 0..<150 where !g.isClosed && g.state.handover == nil {
                 g.advance(10)
                 for f in [Focus.kayak, .boat, .search, .seen, .contact] { var v = Viewport(); let (p, least) = m.places(f)!; v.show(p, least: least, in: s); XCTAssertGreaterThan(v.zoom, 2.5, "\(k) \(f) \(g.state.boat.phase)") }
@@ -181,10 +181,28 @@ final class AppTests: XCTestCase {
         v.turn(to: [p], least: 3000, in: s); XCTAssertEqual(v.zoom, was.zoom); XCTAssertEqual(v.center, was.center)
         v.turn(to: [p + Vec(-9000, 0)], least: 3000, in: s); XCTAssertLessThan(v.zoom, 20); XCTAssertTrue(v.holds([p + Vec(-9000, 0)], in: s))
     }
+    /// Heather: "Why is lake voyager calling but not on map?" and "Maybe when they call auto zoom to show them and rest of events."
+    func testWhoeverCallsFromOutOfViewCanBeFound() {
+        let s = CGSize(width: 500, height: 393), window = CGRect(origin: .zero, size: s)
+        // The signs keep to the window, off the keys, the countdowns and each other, whichever way they point.
+        let box = CGRect(x: 200, y: 340, width: 120, height: 40), far: [(to: CGPoint, width: CGFloat)] = [(CGPoint(x: 260, y: 4000), 120), (CGPoint(x: 300, y: 3800), 110), (CGPoint(x: -900, y: 200), 130), (CGPoint(x: -2000, y: 230), 100), (CGPoint(x: 4000, y: -3000), 90)]
+        let all = EdgeMarks.place(far, in: s, clear: [box]) + [box]
+        for (i, a) in all.enumerated() { XCTAssertTrue(window.contains(a)); XCTAssertLessThanOrEqual(a.maxX, s.width - 76); for b in all.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") } }
+        // A ship that answers is brought into view together with the scene.
+        for seed in 1...30 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .floatie); g.perform(.broadcast); for _ in 0..<30 where !g.isClosed { g.advance(10) }
+            guard g.state.messages.contains(where: { $0.speaker == .freighter }), let ship = g.ship(of: .freighter) else { continue }
+            let m = GameModel(store: store(), arguments: []); m.begin(g, as: .career); let p = m.sceneWith(ship)!; var v = Viewport(); v.show(p, least: 700, in: s)
+            XCTAssertTrue(v.holds(p, in: s)); XCTAssertEqual(p[0].distance(to: g.card(ship)!.position), 0, accuracy: 300)
+            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns.contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
+            return
+        }
+        XCTFail("no ship answered")
+    }
     func testASearchThatWasSentFillsTheChartWithItsBoat() {
         for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {
-            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
-            for _ in 0..<6 where g.state.prompt != nil { m.reply(0) }
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
+            for _ in 0..<6 where g.state.prompt != nil { m.reply(0, early: true) }
             m.perform(.search); guard m.draft != nil else { XCTFail("\(k): no plan to send"); continue }; let before = m.events; m.sendPlan()
             XCTAssertEqual(m.focus, .assigned); XCTAssertGreaterThan(m.events, before); let (p, least) = m.places(.assigned)!; XCTAssertGreaterThan(g.planPath.count, 3)
             for s in [CGSize(width: 500, height: 393), CGSize(width: 852, height: 393), CGSize(width: 400, height: 320)] {
@@ -232,7 +250,7 @@ final class AppTests: XCTestCase {
     }
     func testACaseIsSavedAndComesBack() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.newCase(); m.reply(0); m.perform(.launch); m.leave()
+        m.newCase(); m.reply(0, early: true); m.perform(.launch); m.leave()
         let again = GameModel(store: s, arguments: [])
         XCTAssertTrue(again.hasCase); XCTAssertEqual(again.game?.state.messages, m.game?.state.messages); XCTAssertEqual(again.screen, .home)
     }
@@ -386,6 +404,27 @@ final class AppTests: XCTestCase {
         radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
         radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
     }
+    /// Heather, January 1: "Clicking pause should pause game including text and audio".
+    func testPauseHoldsTheVoiceAndItsWords() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(24_000)), c = calls(2); music.plays = false; radio.say(c)
+        for _ in 0..<200 where radio.heard ?? 0 < 0.3 { try await Task.sleep(for: .milliseconds(20)) }
+        radio.isHeld = true; let at = try XCTUnwrap(radio.heard), words = radio.wordsSaid
+        try await Task.sleep(for: .milliseconds(400)); XCTAssertEqual(radio.heard, at); XCTAssertEqual(radio.wordsSaid, words); XCTAssertEqual(radio.unheard.map(\.id), c.map(\.id), "nothing is lost")
+        radio.isHeld = false; XCTAssertEqual(try XCTUnwrap(radio.heard), max(0, at - 0.4), accuracy: 0.1, "it goes on from the same place"); radio.stop()
+    }
+    func testAnEntryCanBeHeardAgainWhilePaused() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(2); music.plays = false; XCTAssertEqual(c.count, 2)
+        radio.isHeld = true; radio.say([c[1]]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.waiting, [c[1].id])
+        var heard: [Int] = []; radio.onChange = { if let m = $0 { heard.append(m.id) } }
+        radio.stop(); radio.say([c[0], c[1]], again: c[0].id); try await Task.sleep(for: .seconds(1)); XCTAssertEqual(heard, [c[0].id]); XCTAssertEqual(radio.waiting, [c[1].id])
+        radio.isHeld = false; XCTAssertEqual(heard, [c[0].id, c[1].id]); radio.stop()
+    }
+    func testReplyWaitsForTheWholeCall() {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        m.settings.readsOnly = true; m.newCase(); let g = m.game!, n = g.state.messages.count
+        XCTAssertNotNil(g.question); m.reply(0); XCTAssertEqual(g.state.messages.count, n, "they are still speaking"); XCTAssertFalse(m.canReply)
+        g.advance(40); m.reply(0); XCTAssertGreaterThan(g.state.messages.count, n)
+    }
     /// "Sounds pauses but not always resumes." The phone says that something took the speaker, and never that it is free again.
     private func interrupt() { NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]) }
     func testACallGoesOnWhenNobodySaysTheInterruptionIsOver() async throws {
@@ -468,16 +507,16 @@ final class AppTests: XCTestCase {
                 XCTAssertTrue(p.contains { CGRect(origin: .zero, size: s).insetBy(dx: -1, dy: -1).contains(v.point($0, s)) }, "\(k) \(f)")
             }
             for o in g.orders { XCTAssertFalse(g.title(of: o).isEmpty) }
-            m.reply(0); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
+            m.reply(0, early: true); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
         }
     }
     /// Heather, December 29: real time during a call, then back to the speed that was set, except while something urgent waits.
     func testTheSpeedDropsForACallAndComesBack() async throws {
-        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0); m.setRate(.fast)
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0, early: true); m.setRate(.fast)
         XCTAssertEqual(m.rate, .fast)
         for _ in 0..<60 where !m.isSlowed { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(m.isSlowed); XCTAssertEqual(m.pace, .live); XCTAssertEqual(m.rate, .fast, "the player's speed is kept")
-        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0) } }
+        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0, early: true) } }
         XCTAssertFalse(m.isSlowed); XCTAssertEqual(m.pace, m.rate); XCTAssertEqual(m.rate, .fast)
     }
     func testABoatInTowIsShown() throws {
@@ -492,6 +531,14 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
         // Every way Sector can say an aircraft is launching, at every station.
         for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(.sector, id).count, 80_000, id) }
+    }
+    func testEveryFogHornHasItsRecording() throws {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
+        for length in [1.0, 2, 3] { for name in RadioVoice.hornTakes(length) {
+            let s = try XCTUnwrap(RadioVoice.hornSound(name), name), seconds = Double(s.count) / RadioSound.sampleRate, peak = s.map(abs).max()!
+            XCTAssertGreaterThan(seconds, length, name); XCTAssertLessThan(seconds, length + 1.2, name)
+            XCTAssertGreaterThan(peak, 0.3, name); XCTAssertLessThan(peak, 1, name); XCTAssertLessThan(abs(s.last!), 0.01, name)
+        } }
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])

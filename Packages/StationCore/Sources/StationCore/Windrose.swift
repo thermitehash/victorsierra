@@ -52,7 +52,7 @@ extension Game {
             relocate(); say(boatIsComing ? "wrCheck" : "wrAlone", place(state.truth.position)); later("wrCheck", in: 30 * 60)
         case "divert":
             guard state.boat.phase == .standingBy, !state.boat.route.isEmpty else { return }
-            let eta = Router.time(from: state.boat.position, state.boat.route, speed: Tuning.transitKnots(seasFeet: state.weather.seasFeet(t)) * Unit.knot)
+            let eta = Router.time(from: state.boat.position, state.boat.route, speed: transitKnots(seasFeet: state.weather.seasFeet(t)) * Unit.knot)
             if eta < Tuning.nearlyThere { say("divertNear") } else { say("divert", ["time": Clock.text(t + eta)]) }
         case "wrHeloRoger": say(story.sail?.choice == "hoist" ? "heloHoistRoger" : "heloHoldRoger")
         case "wrFreed": say("heloFreed")
