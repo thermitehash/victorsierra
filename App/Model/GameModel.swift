@@ -654,7 +654,11 @@ final class GameModel {
         return g.clock >= g.heard(through: p.messageID)
     }
     /// `early` is for tests, which don't wait for the voice.
-    func reply(_ i: Int, early: Bool = false) { canReply = early || isHeardOut; guard canReply else { return }; game?.reply(i); wake(); noticeEvents(); screen = base; beat += 1; save() }
+    func reply(_ i: Int, early: Bool = false) { canReply = early || isHeardOut; guard canReply else { return }
+        let replies = game?.state.prompt?.replies ?? [], opens = replies.indices.contains(i) && replies[i].promisesPlan
+        game?.reply(i); wake(); noticeEvents(); screen = base; beat += 1; save()
+        if opens, draft == nil, game?.available(.search).allowed == true { openPlanner() }       // "Give them the next search area"
+    }
     func openMenu() { save(); rate = .paused; screen = .home }
     /// Speaking on the radio starts a paused clock, or the answer would never come.
     private func wake() { if rate == .paused { rate = .live } }
@@ -687,6 +691,17 @@ final class GameModel {
         d.center = near ?? p; d.reference = game.clock; draft = d
         return near.map { $0 != old } ?? false
     }
+    /// Gives the aircraft the water around this plan, or takes that back.
+    func toggleSplit() { guard var d = draft else { return }; d.around = d.around == nil ? .zero : nil; draft = d }
+    /// The aircraft's part of the draft, moved this far from where the station would put it.
+    func moveAircraft(to shift: Vec) { guard var d = draft, d.around != nil else { return }; d.around = shift; draft = d }
+    /// The aircraft's lanes around the draft, worked out again only when the plan changes or ten seconds have gone by.
+    var aircraftDraft: [Vec] {
+        guard let game, let d = draft, d.around != nil else { return [] }
+        let t = Int(game.clock / 10); if let l = aircraftLanes, l.plan == d, l.time == t { return l.lanes }
+        let lanes = game.aircraftLanes(around: d); aircraftLanes = (d, t, lanes); return lanes
+    }
+    @ObservationIgnored private var aircraftLanes: (plan: SearchPlan, time: Int, lanes: [Vec])?
     func dropPlan() { draft = nil; screen = radioIsAway ? .log : .orders }
 
     /// The draft stays on the chart during a lesson about it.
@@ -927,11 +942,11 @@ final class GameModel {
         }
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
-                if g.state.prompt != nil { g.reply(0) }
+                if let q = g.state.prompt { g.reply(stage == "lead" ? q.replies.firstIndex { $0.label.contains("for 29500") } ?? 0 : 0) }
                 for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout, .request1, .request2] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
                     if o != .helicopter || kind != .disabled && (kind != .overdue || g.clock > g.state.opened + 1500) { g.perform(o) }
                 }
-                if stage != "plan", g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
+                if !["plan", "split"].contains(stage), g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
                 g.advance(10); swing(g, 10)
             }
         }
@@ -978,6 +993,10 @@ final class GameModel {
             }
             facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
+        case "split":     // the water divided between 29500 and the aircraft, as the station suggests it. With "-bar" the radio is away
+            play { g.canSplit && g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner(); if draft?.around == nil { toggleSplit() }; if words.last == "bar" { toggleRadio() } }
+        case "lead": play { g.lead != nil }; facing = [:]; swing(g, 10); screen = .log      // the aircraft guiding 29500 in
+        case "next": play { g.state.prompt?.replies.contains { $0.promisesPlan } == true }; screen = .reply      // 29500 finished first
         default: play { false }
         }
         rate = .paused
