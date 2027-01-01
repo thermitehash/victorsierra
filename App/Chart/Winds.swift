@@ -20,7 +20,8 @@ struct Winds {
             let q = view.point(p, size), box = CGRect(x: q.x, y: q.y, width: 0, height: 0).insetBy(dx: -12, dy: -12)
             guard !clear.contains(where: { $0.intersects(box) }), Self.isWater(p) else { continue }
             if isSeas {
-                guard let n = sky.seas(at: p, taken: time) else { continue }
+                // The map is of open water, and says nothing about the harbor behind the breakwaters. GUESS: 1,200 metres around its mouth.
+                guard p.distance(to: home) > 1200, let n = sky.seas(at: p, taken: time) else { continue }
                 heights.append((n, q)); continue
             }
             Self.add(sky.wind(at: p, taken: time), at: q, to: &ink, &flags)
