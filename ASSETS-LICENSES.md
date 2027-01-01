@@ -11,8 +11,8 @@
 | Water temperatures off Marquette in `Coast.swift` | NOAA daily OISST v2.1 | US government work | Yes | Yes |
 | `App/Resources/Art/world.jpg`, the world map | Natural Earth, 1:50m land and lakes, drawn by `tools/world/make_world.py` | Public domain | Yes | Yes |
 | `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
-| Boat, kayak, station, lighthouses and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
-| `App/Resources/Art/fleet.json`, the models of every other boat and ship | Made for this game, in code. `tools/art/fleet.py` | Ours | Yes | Yes |
+| The boat, kayak and helicopter on a tapped boat's page, and the radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
+| `App/Resources/Art/fleet.json`, the models of every boat, ship, lighthouse and other marker on the chart | Made for this game, in code. `tools/art/fleet.py`, `markers.py` and `towers.py` | Ours | Yes | Yes |
 | Fog horns | Made from sine waves on the phone. `Horn.sound` in StationCore | Ours | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
 | `App/Resources/Art/station-ludington.jpg`, the pierhead light behind the station screen. Cropped | Bobbie Halchishak, US Fish and Wildlife Service, October 27, 2010, [on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ludington_Lighthouse_on_Lake_Michigan_(16904510463).jpg) | Public domain, US government work | Yes | Yes |

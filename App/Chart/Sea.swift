@@ -19,7 +19,7 @@ enum SeaLook {
     static func fine(_ zoom: Double) -> Double { smooth(1.4, 2.4, zoom) }
 
     // Frame sizes in points, the same at every zoom (the boat itself is 24 pt long, the kayak 14.4)
-    static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
+    static let wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
 
     // Weather. Tuned by eye at 3 ft and 15 kt (GUESS); the direction and heights come from the rules.
     // How long and how strong the waves are, and when they have white caps, is in `Sea.metal`.
@@ -39,20 +39,6 @@ enum SeaLook {
 }
 
 extension GraphicsContext {
-    /// Sheets hold heading frames with five rolls each (-6, -3, 0, 3, 6). The leftover angle is turned in place.
-    /// boat-sea: 24 headings, 4 across; kayak-sea: 8 headings, 2 across. frames = Art.frames(name, columns * 5, rows).
-    mutating func floating(_ frames: [Image], headings: Int, across: Int, heading: Double, roll: Double, at q: CGPoint, size: Double) {
-        let step = 360 / Double(headings), i = Int((heading / step).rounded()), rest = heading - Double(i) * step, h = ((i % headings) + headings) % headings
-        let r = min(max(roll, -6), 6) / 3 + 2, a = min(Int(r), 3), f = r - Double(a)
-        func frame(_ k: Int) -> Image { frames[(h / across) * across * 5 + (h % across) * 5 + k] }
-        drawLayer { c in
-            c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(rest))
-            let b = CGRect(x: -size / 2, y: -size / 2, width: size, height: size)
-            c.draw(frame(a), in: b)
-            if f > 0.02 { c.opacity *= f; c.draw(frame(a + 1), in: b) }
-        }
-    }
-
     /// AIS target for a search and rescue vessel (IMO SN.1/Circ.243/Rev.2): triangle on its heading, circle and cross inside,
     /// solid heading line twice the triangle's length, short-dashed speed vector showing six minutes of travel.
     mutating func rescueVessel(at q: CGPoint, heading: Double, vector: Double) {

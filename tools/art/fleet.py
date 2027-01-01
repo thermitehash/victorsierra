@@ -5,6 +5,8 @@ Usage: python fleet.py ../../App/Resources/fleet.json      pictures without a Ma
 import json, math, sys
 r2 = lambda v: round(v, 3)
 class Boat:
+    ground = False            # True for what stands on land: one shadow, on the ground
+    night = None              # how much of each color is left after dark, where it isn't as dark as other people's boats
     def __init__(s, length, beam, deck): s.length, s.beam, s.deck, s.parts = length, beam, deck, []
     def loft(s, role, rings, top=None, shade=None, flat=False):
         """`shade`: the height its shadow falls on. None casts none."""
@@ -349,5 +351,7 @@ PAINT = dict(
     liner=[c(hull='#dcdad2', stripe='#27476b', stack='#27476b')], ferry=[c(hull='#1e2022', maindeck='#6b4a3e', stack='#1e2022', stripe='#a33226', deck='#8d9693', roof='#d6d4cb', canvas='#c9a06a')])
 # Boats with a name always keep their own colors: the number of a set above.
 NAMED = {'BLUE HERON': ('cruiser', 0), 'STARDUST': ('cruiser', 3), 'SECOND WIND': ('charter', 3), 'MORNING STAR': ('charter', 5), 'EBB TIDE': ('charter', 2), 'LUCKY COHO': ('charter', 1), 'THIRD COAST LADY': ('charter', 2), 'LAKE VOYAGER': ('laker', 0), 'THOMAS HARLAN': ('laker', 2), 'IRON HARVEST': ('bulker', 2), 'DOROTHY KANE': ('tugbarge', 0), 'TUG HAMPTON PRIDE': ('tug', 1)}
-def data(): return dict(base=BASE, paint=PAINT, named={k: dict(model=m, paint=i) for k, (m, i) in NAMED.items()}, models={k: dict(length=b.length, beam=b.beam, parts=b.parts) for k, b in ((k, f()) for k, f in MODELS.items())})
+def data():
+    from markers import MARKERS            # what stands on land, flies, or had a picture before: see there
+    return dict(base=BASE, paint=PAINT, named={k: dict(model=m, paint=i) for k, (m, i) in NAMED.items()}, models={k: dict(length=b.length, beam=b.beam, parts=b.parts, **({'ground': True} if b.ground else {}), **({'night': b.night} if b.night else {})) for k, b in ((k, f()) for k, f in {**MODELS, **MARKERS}.items())})
 if __name__ == '__main__': json.dump(data(), open(sys.argv[1], 'w'), separators=(',', ':'))

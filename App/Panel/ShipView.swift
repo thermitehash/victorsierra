@@ -56,7 +56,7 @@ struct ShipView: View {
             case .ferry: return Fleet.Look(model: "ferry")
             case .passing(let i): return g?.passing.first { $0.id == i }.map(Fleet.look)
             case .kayak: return [.disabled, .sinking, .fire].contains(g?.state.kind) ? Fleet.look(c.name, "cruiser") : nil
-            case .ours: return Fleet.ours
+            case .ours: return Coast.now.id == .ludington ? nil : Fleet.ours        // 29500 has a page picture of its own
             default: return model.asset(c.ship).flatMap(Fleet.look)
             }
         }

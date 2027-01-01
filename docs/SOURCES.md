@@ -297,6 +297,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 |---|---|
 | Place, color, rhythm, height and horn of each light | Light List, volumes 7 and 2, corrected to December 30, 2026, https://navcen.uscg.gov/sites/default/files/pdf/lightLists/weeklyUpdates/v7d09WeeklyChanges.pdf and v2d05WeeklyChanges.pdf. Each light's number is in `<coast>-marks.json` |
 | What the towers look like, and which are out of service (Little Sable Point since 2014, White River, Mission Point) | https://www.ibiblio.org/lighthouse/miwl.htm and its pages minwl, miwu, wi, widp and va |
+| The shape and colors of each named tower and the house beside it | Photographs on the same pages and on Wikimedia Commons, looked at only. The list is in `tools/art/towers.py`. Which way each building faces is a guess |
 | South Manitou Island's steady white light, 105 feet | The same directory. The Light List has it as a private aid with no details |
 | Big Bay Point stands dark | It isn't in the Light List of December 30, 2026. The directory still gives it a flash every 6 seconds, so this may be wrong |
 | Thimble Shoal has no horn | The Light List gives none and calls it a private aid. The directory, which is older, gives one |

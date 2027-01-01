@@ -1,8 +1,8 @@
 import SwiftUI
 import StationCore
 
-/// Every boat and ship on the chart except 29500, drawn by the phone from a small model in meters (Heather: "all boat types should have their own sprite with in game
-/// programmatic color application", "Should be vector art when possible"). `tools/art/fleet.py` makes the models and the color sets, and
+/// Every boat, ship and landmark on the chart, drawn by the phone from a small model in meters (Heather: "all boat types should have their own sprite with in game
+/// programmatic color application", "Should be vector art when possible", "All map/chart markers should be vector graphics"). `tools/art/fleet.py` and `markers.py` make the models and the color sets, and
 /// `tools/art/fleet_preview.py` draws them the same way without a Mac. Keep the two alike.
 @MainActor enum Fleet {
     /// A model and the number of one of its color sets.
@@ -45,8 +45,8 @@ import StationCore
     static var fire: Look { Look(model: Coast.now.id == .ludington ? "fireboat26" : Coast.now.id == .marquette ? "jetski" : "fireboat38") }
     /// The fishing boat that found the kayak.
     static var finder: Look { look(Script.shown("SECOND WIND"), "charter") }
-    /// The station's own boat where it isn't 29500, whose picture is approved and stays: a 45-foot response boat.
-    static var ours: Look? { Coast.now.id == .ludington ? nil : Look(model: "response45") }
+    /// The station's own boat: 29500, or a 45-foot response boat at the other stations.
+    static var ours: Look { Look(model: Coast.now.id == .ludington ? "response29" : "response45") }
 
     // MARK: Drawing
 
@@ -96,6 +96,10 @@ import StationCore
         if weight > 48_000_000 { kept = [:]; weight = 0 }        // about 48 MB; what is still on the chart is made again
         kept[k] = Image(decorative: i, scale: 3); weight += 4 * k.pixels * k.pixels
     }
+    /// What stands on land, or flies: a picture `side` points across with the piece's own middle at `q`. Its models are in points, or the aircraft's in meters.
+    static func draw(_ c: inout GraphicsContext, mark: String, at q: CGPoint, side: Double = 80, heading: Double = 0, night: Bool) {
+        draw(&c, Look(model: mark), at: q, long: side * share, heading: heading, night: night)
+    }
     private struct Picture: @unchecked Sendable { let image: CGImage?; init(_ i: CGImage?) { image = i } }
 
     // MARK: The models
@@ -106,7 +110,13 @@ import StationCore
     }()
     struct Book: Decodable, Sendable {
         struct Named: Decodable, Sendable { let model: String, paint: Int }
-        struct Model: Decodable, Sendable { let length: Double, beam: Double, parts: [Part] }
+        struct Model: Decodable, Sendable {
+            let length: Double, beam: Double, parts: [Part]
+            /// It stands on land, so it has one shadow, on the ground.
+            var ground: Bool?
+            /// How much of each color is left after dark, for the pieces that matter most. Other boats are darker.
+            var night: [Double]?
+        }
         let base: [String: String], paint: [String: [[String: String]]], named: [String: Named], models: [String: Model]
     }
     /// Meters: x to starboard, y to the bow, z up from the water.
@@ -140,20 +150,25 @@ extension Fleet.Book {
     private static let sun = SIMD3(-0.50, 0.52, 0.69) / 0.99925, tilt = 20 * Double.pi / 180
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
+    /// A color written out, like #c24a17.
+    private static func plain(_ hex: String) -> SIMD3<Double> { let v = Int(hex.dropFirst(), radix: 16) ?? 0x808080; return SIMD3(Double(v >> 16 & 255), Double(v >> 8 & 255), Double(v & 255)) / 255 }
+
     /// One picture, `pixels` on a side, with the boat's middle at its center.
     func render(_ look: Fleet.Look, _ pixels: Int, heading: Int, roll: Int, night: Bool) -> CGImage? {
         guard let model = models[look.model], pixels > 0, let c = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: Self.space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let sets = paint[look.model] ?? [], own = sets.isEmpty ? [:] : sets[min(look.paint, sets.count - 1)]
         var inks: [String: SIMD3<Double>] = [:]
-        for (role, hex) in base.merging(own, uniquingKeysWith: { $1 }) { let v = Int(hex.dropFirst(), radix: 16) ?? 0; inks[role] = SIMD3(Double(v >> 16 & 255), Double(v >> 8 & 255), Double(v & 255)) / 255 }
+        for (role, hex) in base.merging(own, uniquingKeysWith: { $1 }) { inks[role] = Self.plain(hex) }
         let px = Double(pixels) * 0.74 / model.length, mid = Double(pixels) / 2, h = Double(heading) * .pi / 180, r = Double(roll) * .pi / 180
         let ch = cos(h), sh = sin(h), cr = cos(r), sr = sin(r), ct = cos(Self.tilt), st = sin(Self.tilt), sun = Self.sun
         func world(_ p: SIMD3<Double>) -> SIMD3<Double> { let x = p.x * cr + p.z * sr, z = p.z * cr - p.x * sr; return SIMD3(x * ch + p.y * sh, p.y * ch - x * sh, z) }
         // A bitmap context counts up from the bottom, like the chart's north.
         func seen(_ w: SIMD3<Double>) -> CGPoint { CGPoint(x: mid + w.x * px, y: mid + (w.y * ct + w.z * st) * px) }
-        func fallen(_ w: SIMD3<Double>, _ z: Double) -> CGPoint { let k = (w.z - z) / sun.z; return seen(SIMD3(w.x - sun.x * k, w.y - sun.y * k, z)) }
+        // On land the walls toward the eye get more light from the ground, and shadows are kept short.
+        let land = model.ground == true, low = land ? 0.84 : 0.50, more = land ? 0.32 : 0.62, dusk = model.night.map { SIMD3($0[0], $0[1], $0[2]) } ?? SIMD3(0.46, 0.46, 0.534)
+        func fallen(_ w: SIMD3<Double>, _ z: Double) -> CGPoint { let k = (w.z - z) / sun.z * (land ? 0.45 : 1); return seen(SIMD3(w.x - sun.x * k, w.y - sun.y * k, z)) }
         func ink(_ role: String, _ lit: Double) -> CGColor {
-            var k = (inks[role] ?? SIMD3(repeating: 0.5)) * lit; if night, role != "lamp" { k *= SIMD3(0.50, 0.50, 0.58) * 0.92 }
+            var k = (inks[role] ?? Self.plain(role)) * lit; if night, role != "lamp" { k *= dusk }
             return CGColor(colorSpace: Self.space, components: [min(k.x, 1), min(k.y, 1), min(k.z, 1), 1])!
         }
         func dark(_ a: Double) -> CGColor { CGColor(colorSpace: Self.space, components: [0.02, 0.04, 0.07, a])! }
@@ -163,17 +178,29 @@ extension Fleet.Book {
         func fade(_ colors: [CGColor], _ at: [CGFloat]? = nil) -> CGGradient { CGGradient(colorsSpace: Self.space, colors: colors as CFArray, locations: at)! }
         let past: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         var deck: CGPath?
-        func onDeck(_ body: () -> Void) { guard let deck else { return }; c.saveGState(); c.addPath(deck); c.clip(); body(); c.restoreGState() }
+        func onDeck(_ body: () -> Void) { guard let deck, !land else { return }; c.saveGState(); c.addPath(deck); c.clip(); body(); c.restoreGState() }
         c.setLineCap(.round); c.setLineJoin(.round)
+        /// What a loft throws on the height `z`: its two ends and everything between them.
+        func shadow(_ a: [SIMD3<Double>], _ b: [SIMD3<Double>], _ z: Double) -> CGPath {
+            let q = CGMutablePath(); for ring in [a, b] { q.addPath(shape(turned(ring.map { fallen($0, z) }))) }
+            for i in a.indices { let j = (i + 1) % a.count; q.addPath(shape(turned([a[i], a[j], b[j], b[i]].map { fallen($0, z) }))) }
+            return q
+        }
+        if land {        // everything's shadow in one piece, softer toward its edge
+            let q = CGMutablePath(); for p in model.parts where p.kind == .loft { if let a = p.rings.first, let b = p.rings.last { q.addPath(shadow(a.map(world), b.map(world), 0)) } }
+            for (wide, a) in [(2.6, 0.15), (1.3, 0.11), (0, 0.20)] {
+                c.saveGState(); c.setAlpha(a); c.beginTransparencyLayer(auxiliaryInfo: nil); c.setFillColor(dark(1)); c.setStrokeColor(dark(1)); c.setLineWidth(wide * px)
+                c.addPath(q); c.drawPath(using: wide > 0 ? .fillStroke : .fill); c.endTransparencyLayer(); c.restoreGState()
+            }
+        }
         for p in model.parts {
             switch p.kind {
             case .deck: deck = nil
             case .loft:
-                let rings = p.rings.map { $0.map(world) }; guard let low = rings.first, let top = rings.last, low.count > 2 else { continue }
+                let rings = p.rings.map { $0.map(world) }; guard let base = rings.first, let top = rings.last, base.count > 2 else { continue }
                 if let z = p.shade {
                     onDeck {
-                        for ring in [low, top] { c.addPath(shape(turned(ring.map { fallen($0, z) }))) }
-                        for i in low.indices { let j = (i + 1) % low.count; c.addPath(shape(turned([low[i], low[j], top[j], top[i]].map { fallen($0, z) }))) }
+                        c.addPath(shadow(base, top, z))
                         c.setFillColor(dark(0.42)); c.fillPath()
                     }
                 }
@@ -184,12 +211,12 @@ extension Fleet.Book {
                         let j = (i + 1) % a.count; var n = cross(b[j] - a[i], b[i] - a[j]); let size = dot(n, n).squareRoot(); guard size > 1e-9 else { continue }
                         n /= size; let out = (a[i] + a[j]) / 2 - middle; if n.x * out.x + n.y * out.y < 0 { n = -n }
                         guard n.z * ct - n.y * st > 0 else { continue }        // turned away from the eye
-                        let k = ink(p.color, 0.50 + 0.62 * max(0, dot(n, sun))); c.setFillColor(k); c.setStrokeColor(k)
+                        let k = ink(p.color, low + more * max(0, dot(n, sun))); c.setFillColor(k); c.setStrokeColor(k)
                         c.addPath(shape([a[i], a[j], b[j], b[i]].map(seen))); c.drawPath(using: .fillStroke)
                     }
                 }
                 let lid = shape(top.map(seen)), box = lid.boundingBoxOfPath, d = max(box.width, box.height) * 0.28, from = CGPoint(x: box.midX - d, y: box.midY + d), to = CGPoint(x: box.midX + d, y: box.midY - d)
-                let lit = 0.50 + 0.62 * max(0, dot(world(SIMD3(0, 0, 1)), sun))
+                let lit = low + more * max(0, dot(world(SIMD3(0, 0, 1)), sun))
                 c.saveGState(); c.addPath(lid); c.clip(); c.drawLinearGradient(fade([ink(p.lid, lit * 1.10), ink(p.lid, lit * 0.92)]), start: from, end: to, options: past); c.restoreGState()
                 if rings.count > 1 || top.count > 20 {        // a worn bright edge toward the light
                     c.saveGState(); c.addPath(lid); c.setLineWidth(max(px * 0.018, 0.2)); c.replacePathWithStrokedPath(); c.clip()

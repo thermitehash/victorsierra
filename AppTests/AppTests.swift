@@ -8,7 +8,7 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
+        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
@@ -16,12 +16,14 @@ final class AppTests: XCTestCase {
     /// Heather: "Why does blue heron look like harbor one?" Every boat has its own model and colors, and each of them can be drawn.
     func testEveryBoatHasItsOwnLook() throws {
         Coast.goHome(); let b = Fleet.book
-        for (name, m) in b.models { XCTAssertGreaterThan(m.parts.count, 15, name); for i in b.paint[name]!.indices { for night in [false, true] { XCTAssertEqual(b.render(Fleet.Look(model: name, paint: i), 96, heading: 45, roll: 3, night: night)?.width, 96, name) } } }
+        for (name, m) in b.models { XCTAssertGreaterThan(m.parts.count, m.ground == true ? 3 : 10, name); for i in (b.paint[name] ?? [[:]]).indices { for night in [false, true] { XCTAssertEqual(b.render(Fleet.Look(model: name, paint: i), 96, heading: 45, roll: 3, night: night)?.width, 96, name) } } }
         for (name, n) in b.named { XCTAssertLessThan(n.paint, try XCTUnwrap(b.paint[n.model], name).count, name) }
         // Every part's colors are in the book, or it would show gray.
-        for (name, m) in b.models { for p in m.parts where p.kind != .deck { for role in [p.color, p.lid] { XCTAssertNotNil(b.base[role], "\(name) \(role)") } } }
+        for (name, m) in b.models { for p in m.parts where p.kind != .deck { for role in [p.color, p.lid] where !role.hasPrefix("#") { XCTAssertNotNil(b.base[role], "\(name) \(role)") } } }
         let looks = [Fleet.look("BLUE HERON", "cruiser"), Fleet.fire, Fleet.police, Fleet.finder, Fleet.Look(model: "towboat"), Fleet.look("TUG LAKE RUNNER", "tug"), Fleet.Look(model: "cutter"), Fleet.Look(model: "ferry")]
-        XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertNil(Fleet.ours, "29500 keeps its picture")
+        XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertEqual(Fleet.ours.model, "response29")
+        // Every lighthouse on every coast has a model.
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
         XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
         for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
     }
@@ -519,7 +521,6 @@ final class AppTests: XCTestCase {
     func testABoatInTowIsShown() throws {
         let m = GameModel(store: store(), arguments: ["-scene", "case-disabled-tow"]), t = try XCTUnwrap(m.game?.tow)
         XCTAssertEqual(t.name, "LAZY DAZE"); XCTAssertEqual(m.game?.card(.kayak)?.state, "In tow")
-        for night in [false, true] { XCTAssertEqual(Art.lazyDaze[night]!.count, 120); XCTAssertEqual(Art.windrose[night]!.count, 120) }
     }
     func testTheAlarmsSoundAsACrewIsSent() {
         let g = Game(seed: 4, edition: .phone); g.perform(.launch)
