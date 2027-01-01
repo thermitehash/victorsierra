@@ -25,6 +25,8 @@ extension Story {
         /// Where a passing motorboat picked the group up. Added in build 20, so optional.
         var pickedUp: Vec?
         var said = 0, countKnown = false, phoneGone = 0.0, heard: Known?, trap = false, byBoat = false
+        /// Whose boat that was: "Patrol" or "Harbor", or nil for the motorboat. Added in build 22.
+        var picker: String?
         // Children blown out on a raft
         var offAt: Double?, isOff = false, swimmer: Drifter?, toyFound: Known?, toyAt: Vec?
         // Boat on fire

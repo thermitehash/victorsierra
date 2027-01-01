@@ -181,6 +181,24 @@ final class AppTests: XCTestCase {
         v.turn(to: [p], least: 3000, in: s); XCTAssertEqual(v.zoom, was.zoom); XCTAssertEqual(v.center, was.center)
         v.turn(to: [p + Vec(-9000, 0)], least: 3000, in: s); XCTAssertLessThan(v.zoom, 20); XCTAssertTrue(v.holds([p + Vec(-9000, 0)], in: s))
     }
+    /// Heather: "Why is lake voyager calling but not on map?" and "Maybe when they call auto zoom to show them and rest of events."
+    func testWhoeverCallsFromOutOfViewCanBeFound() {
+        let s = CGSize(width: 500, height: 393), window = CGRect(origin: .zero, size: s)
+        // The signs keep to the window, off the keys, the countdowns and each other, whichever way they point.
+        let box = CGRect(x: 200, y: 340, width: 120, height: 40), far: [(to: CGPoint, width: CGFloat)] = [(CGPoint(x: 260, y: 4000), 120), (CGPoint(x: 300, y: 3800), 110), (CGPoint(x: -900, y: 200), 130), (CGPoint(x: -2000, y: 230), 100), (CGPoint(x: 4000, y: -3000), 90)]
+        let all = EdgeMarks.place(far, in: s, clear: [box]) + [box]
+        for (i, a) in all.enumerated() { XCTAssertTrue(window.contains(a)); XCTAssertLessThanOrEqual(a.maxX, s.width - 76); for b in all.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") } }
+        // A ship that answers is brought into view together with the scene.
+        for seed in 1...30 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .floatie); g.perform(.broadcast); for _ in 0..<30 where !g.isClosed { g.advance(10) }
+            guard g.state.messages.contains(where: { $0.speaker == .freighter }), let ship = g.ship(of: .freighter) else { continue }
+            let m = GameModel(store: store(), arguments: []); m.begin(g, as: .career); let p = m.sceneWith(ship)!; var v = Viewport(); v.show(p, least: 700, in: s)
+            XCTAssertTrue(v.holds(p, in: s)); XCTAssertEqual(p[0].distance(to: g.card(ship)!.position), 0, accuracy: 300)
+            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns.contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
+            return
+        }
+        XCTFail("no ship answered")
+    }
     func testASearchThatWasSentFillsTheChartWithItsBoat() {
         for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {
             let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch); for _ in 0..<4 { g.advance(10) }

@@ -81,7 +81,7 @@ final class GameModel {
         career = store.loadCareer(); settings = Settings.load()
         openSavedCase()
         radio.volume = settings.volume; radio.squelch = settings.squelch
-        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; follow() }
+        radio.onChange = { [weak self] m in guard let self else { return }; onAir = m; if let m { isReplay = m.id == replaying }; calls(m, for: nil); follow() }
         #if DEBUG
         if let i = arguments.firstIndex(of: "-scene"), i + 1 < arguments.count { showScene(arguments[i + 1]); spoken = game?.state.messages.count ?? 0 }
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
@@ -493,6 +493,23 @@ final class GameModel {
         if sent > ambulances, s.handover == nil { f = .landing }
         ambulances = sent
         if let f { focus = f; events += 1 }
+        // With no voices playing, a call is over once there has been time to read it.
+        if !hasVoices, let m = s.messages.last { calls(m, for: 6) }
+    }
+    /// Who is on the radio now, if they are on the chart. 29500 has its own place among the events.
+    private(set) var caller: Ship?
+    @ObservationIgnored private var callNumber = 0
+    private func calls(_ m: Message?, for seconds: Double?) {
+        let who = m.flatMap { m in m.id < 0 || isReplay ? nil : game?.ship(of: m.speaker) }, now = who == .ours ? nil : who
+        if seconds != nil, now == nil { return }
+        callNumber += 1; if caller != now { caller = now }
+        guard let seconds, now != nil else { return }
+        let n = callNumber; Task { [weak self] in try? await Task.sleep(for: .seconds(seconds)); if let self, callNumber == n { caller = nil } }
+    }
+    /// Heather: "Maybe when they call auto zoom to show them and rest of events." Only as wide as the caller and the scene need.
+    func sceneWith(_ s: Ship) -> [Vec]? {
+        guard let g = game, let c = g.card(s) else { return nil }
+        let boat = g.state.boat; return [drawn(c), g.focus] + (boat.isOut && boat.position.distance(to: g.focus) < 5000 ? [boat.position] : [])
     }
     /// The places to fit on the screen, and the least distance to show across it. Only what the event is about, as close in as that allows.
     /// Heather: "Zoom keep zooming me out too far on this case with events." Through build 21 every call from 29500 showed at least five miles.

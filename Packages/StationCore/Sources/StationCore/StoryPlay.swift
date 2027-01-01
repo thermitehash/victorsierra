@@ -90,7 +90,7 @@ extension Game {
 
     func storyEvent(_ tag: String) {
         if !isClosed, tag == "boatToRoger", let l = state.handover?.course { say("medicRoger", ["landing": l.spoken]); return }
-        if !isClosed, tag == "earlyStayRoger" || tag == "patrolRoger" && state.handover == nil { say(tag); return }
+        if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
         if !isClosed, tag == "airFreed" { released(); return }
         guard !isClosed, state.handover == nil else { return }
@@ -916,7 +916,8 @@ extension Game {
         if [.standingBy, .transit, .searching].contains(state.boat.phase) {
             r.append(Reply(label: "Bring them in now", line: "earlyTell", effect: .story, tag: "earlyIn"))
             if story.assets.contains(where: { $0.kind == .helicopter && $0.phase == .searching }) { r.append(Reply(label: "Pass them to Rescue 6033 by hoist", line: "hoistTell", effect: .story, tag: "earlyHoist")) }
-            r.append(Reply(label: "Keep them aboard and search on", line: "earlyStay", effect: .story, tag: "earlyStay"))
+            let on = resumeReplies("Keep them aboard. ")
+            r += on.isEmpty ? [Reply(label: "Keep them aboard and search on", line: "earlyStay", effect: .story, tag: "earlyStay")] : on
         }
         if !r.isEmpty { ask(call ?? state.messages.last { $0.speaker == .rescue29 }?.id ?? state.messages.last!.id, r) }
     }
@@ -987,7 +988,7 @@ extension Game {
 
     var raftCount: Int { isBay ? story.people : story.people - 1 }
     func askTow(_ id: Int) {
-        let here = state.boat.position, seas = state.weather.seasFeet(state.clock), slow = Tuning.towKnots(seasFeet: seas) * Unit.knot, fast = Tuning.transitKnots(seasFeet: seas) * Unit.knot
+        let here = state.boat.position, seas = state.weather.seasFeet(state.clock), slow = Tuning.towKnots(seasFeet: seas) * Unit.knot, fast = transitKnots(seasFeet: seas) * Unit.knot
         let all = Landing.allCases.compactMap { l in Router.route(from: here, to: l.position).map { (l, $0) } }.sorted { Router.length(from: here, $0.1) < Router.length(from: here, $1.1) }
         func min_(_ r: [Vec], _ v: Double, _ more: Double) -> Int { max(1, Int((Router.time(from: here, r, speed: v) / 60 + more).rounded())) }
         var r = all.prefix(2).map { l, d in Reply(label: "Tow them to \(l.name), about \(min_(d, slow, Tuning.towRigMinutes)) min", line: "towTo", effect: .story, tag: "tow\(l.rawValue)") }
@@ -1023,7 +1024,7 @@ extension Game {
             say(c.isTow ? "towStarted" : "offDone", c.isTow ? [:] : ["count": String(story.people)]); return
         }
         guard let c = story.choice else { return }
-        let knots = c.isTow ? Tuning.towKnots(seasFeet: seas) : Tuning.transitKnots(seasFeet: seas)
+        let knots = c.isTow ? Tuning.towKnots(seasFeet: seas) : transitKnots(seasFeet: seas)
         // A heavy sea snatches at the line until it parts. Then there is no second try: the people come off.
         if c.isTow, seas > 5 || w.windKnots(t) > Tuning.stormKnots, state.random.chance(Tuning.partedPerHour * dt / 3600) {
             story.parted = t; story.choice!.isTow = false; state.boat.phase = .assisting; state.boat.speedKnots = 0; state.boat.until = t + 1.5 * Tuning.takeOffMinutes * 60; say("towParted"); return

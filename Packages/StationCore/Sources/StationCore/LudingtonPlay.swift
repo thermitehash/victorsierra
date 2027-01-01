@@ -107,8 +107,8 @@ extension Game {
         case "prNamesDone", "prSelf":
             guard story.raftFound != nil, story.found == nil, !more.countKnown, tag == "prNamesDone" || state.isAskedAnywhere("prNames") else { return true }
             if tag == "prSelf" { story.used.append("crewCounted") }
-            missing(say(more.byBoat ? "prBoatNames" : "prNamesDone"))
-        case "prMissing": if story.found == nil, !more.countKnown { missing(say(more.byBoat ? "prBoatMissing" : "prMissing")) }
+            missing(say(more.byBoat ? "pr" + (more.picker ?? "Boat") + "Names" : "prNamesDone"))
+        case "prMissing": if story.found == nil, !more.countKnown { missing(say(more.byBoat ? "pr" + (more.picker ?? "Boat") + "Missing" : "prMissing")) }
         case "prManifest":
             say("prManifest", ["count": String(story.people)]); offerRoger("rogerOwner", "Thank them")
             if story.raftFound != nil, story.found == nil, !more.countKnown { missing(state.messages.last!.id) } else { more.countKnown = true }
@@ -174,7 +174,7 @@ extension Game {
     var newerOrders: [Order] {
         switch state.kind! {
         case .tug: [.callBack, .surgeon, .meet, .helicopter, .ambulances] + (canRelease ? [.updateHelo] : []) + [.launch]
-        case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .broadcast, .search, .helicopter, .recall, .suspend]
+        case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .patrol, .harborOne, .broadcast, .search, .helicopter, .recall, .suspend]
         case .floatie: [.callBack, .launch, .helicopter, .updateHelo, .lookout, .patrol, .harborOne, .broadcast, .search, .recall, .suspend]
         case .fire: [.callBack, .broadcast, .launch, .fireBoat, .ambulances, .recall]
         case .hoax: [.replay, .broadcast, .launch, .county, .deputies, .helicopter, .updateHelo, .search, .recall, .suspend]
@@ -372,15 +372,16 @@ extension Game {
     // MARK: Boat hits the pier in fog
 
     /// The people who stayed together have been picked up. Whether anyone is missing depends on a number nobody has checked.
-    func groupFound(byBoat: Bool) {
+    func groupFound(byBoat: Bool, _ picker: String? = nil) {
         let n = ["count": String(story.people - 1)]
-        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat; if byBoat { more.pickedUp = place(of: .raft) }
+        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat; more.picker = picker; let who = "pr" + (picker ?? "Boat"); if byBoat, picker == nil { more.pickedUp = place(of: .raft) }
         if !byBoat { story.aboard += story.people - 1 }
-        state.plan = nil; if state.boat.isOut, state.boat.phase != .returning, !byBoat { state.boat.phase = .standingBy; state.boat.route = [] }
-        if story.found != nil { more.countKnown = true; say(byBoat ? "prBoatRest" : "prRest", n); passedOver(story.worst ?? 0); return }
-        if more.countKnown || story.used.contains("prCount") && more.said == story.people { missing(say(byBoat ? "prBoatShort" : "prShort", n)); return }
-        let id = say(byBoat ? "prBoatAll" : "prAll", n)
-        ask(id, [Reply(label: "That's everyone. Bring them in", line: byBoat ? "prBringBoat" : "prBringIn", effect: .story, tag: "prBringIn"), Reply(label: "Have them check again, by name", line: byBoat ? "prNamesBoat" : "prNames", effect: .story, tag: "prNames")])
+        // When someone else has them, the boat is still on its search, and carries on unless nobody is missing.
+        if !byBoat { state.plan = nil }; if state.boat.isOut, state.boat.phase != .returning, !byBoat { state.boat.phase = .standingBy; state.boat.route = [] }
+        if story.found != nil { more.countKnown = true; say(byBoat ? who + "Rest" : "prRest", n); passedOver(story.worst ?? 0); return }
+        if more.countKnown || story.used.contains("prCount") && more.said == story.people { missing(say(byBoat ? who + "Short" : "prShort", n)); return }
+        let id = say(byBoat ? who + "All" : "prAll", n)
+        ask(id, [Reply(label: "That's everyone. Bring them in", line: byBoat ? "prBring" + (picker ?? "Boat") : "prBringIn", effect: .story, tag: "prBringIn"), Reply(label: "Have them check again, by name", line: byBoat ? "prNames" + (picker ?? "Boat") : "prNames", effect: .story, tag: "prNames")])
         holdOpen(id); later("prSelf", in: 4 * 60)
     }
     /// The motorboat that picked the group up: beside them for ten minutes, then in to the harbor at a speed for fog. GUESSES.
@@ -393,7 +394,7 @@ extension Game {
         return nil
     }
     /// Now the station knows that somebody is still out there.
-    private func missing(_ call: Int) {
+    func missing(_ call: Int) {
         more.countKnown = true; takeBack { $0.replies.contains { $0.tag == "prNames" } }
         if state.boat.phase == .returning { state.boat.phase = .standingBy; state.boat.route = [] }
         passedOver(0); if state.boat.phase == .standingBy { headForKayak() }
@@ -424,7 +425,9 @@ extension Game {
     func emptyToy(at p: Vec, byAir: Bool) {
         more.toyFound = .init(position: p, radius: 60, time: state.clock); story.seeking = .person
         if !byAir { checked("the empty raft"); state.boat.phase = .standingBy; state.boat.route = []; state.boat.spot = nil }
-        state.plan = nil; cachedSuggestionReset(); say(byAir ? "heloToyEmpty" : "flEmpty", place(p)); rebuildBelief()
+        // The boat keeps its own search when it was the aircraft that looked.
+        if !byAir { state.plan = nil }; cachedSuggestionReset(); let id = say(byAir ? "heloToyEmpty" : "flEmpty", place(p)); rebuildBelief()
+        if !byAir { askResume(id) }
     }
 
     // MARK: Boat on fire

@@ -63,7 +63,7 @@ extension Game {
     private func isWeak(_ t: Target) -> Bool { t == .person && state.clock > state.truth.exhaustion - Tuning.weakBefore }
     /// Minutes until 29500 could be there. Nil when it can't come.
     private func boatMinutes(to p: Vec) -> Double? {
-        let b = state.boat, knots = Tuning.transitKnots(seasFeet: state.weather.seasFeet(state.clock))
+        let b = state.boat, knots = transitKnots(seasFeet: state.weather.seasFeet(state.clock))
         guard state.handover == nil, let r = Router.route(from: b.isOut ? b.position : Place.dock, to: p) else { return nil }
         let run = Router.time(from: b.isOut ? b.position : Place.dock, r, speed: knots * Unit.knot) / 60
         switch b.phase {
