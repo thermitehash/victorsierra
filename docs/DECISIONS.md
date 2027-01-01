@@ -450,3 +450,14 @@ Heather approved this on January 1, 2027.
 | A running pump keeps the boat up, and the aircraft holds over it until 29500 is there to tow | The aircraft can't tow | `AirPump.swift` |
 | With 29500 alongside, waiting for the aircraft's pump is a third choice, in any seas | 29500 can't pass its own in seas over four feet | `AirPump.swift` |
 | The score doesn't favor the pump or the hoist | Both are sound, and which one works is partly luck | `StoryReview.swift` |
+
+## Boats and aircraft together
+
+For the build after 22. Heather, January 1, 2027: "Do more research on how coast guard boats and air assets work together and coordinate joint searches. Add findings to training and bring to me with suggestions for game."
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Two talks: "Boats and aircraft together" and "Who is in charge out there". They are listed once the aircraft is on a case with a search in it | Rule 16: teach inside real cases, when it helps | `TeamSearch.swift` |
+| The first one goes near the top of the list while the boat has no orders and the aircraft is still searching | Heather's own case: 29500 waited 33 minutes | `Lesson.together` |
+| Both are read, not heard, until Heather has read them | The same as the other new talks, and few recording credits are left until January 30 | `isUnvoiced` |
+| How the two are ordered about has not changed. That is for Heather to pick | They asked for suggestions | |

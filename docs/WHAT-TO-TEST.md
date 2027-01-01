@@ -428,3 +428,14 @@ Things to tell me:
 
 - Was it clear what each choice would cost you?
 - Did the wait for the pump feel too long?
+
+## Boats and aircraft together
+
+1. Play the crewman overboard or the overdue sailboat, send 29500 and ask for the aircraft.
+2. While both are out, open the instructor's list. "Boats and aircraft together" and "Who is in charge out there" are on it.
+3. Let 29500 finish its search while the aircraft is still looking, and open the list again. The first talk should be near the top, and say the boat is waiting.
+
+Things to tell me:
+
+- Do the talks help you decide where to send each one?
+- Do they sound right to read aloud? They have no recordings yet.

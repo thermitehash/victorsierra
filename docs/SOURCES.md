@@ -406,3 +406,26 @@ Heather, January 1, 2027: "They have flir which works in fog and night sun. Make
 | People come first, and nobody boards a boat that could roll or sink | Boat Crew Seamanship Manual M16114.5C, 18.H.1 | Yes |
 | Ten minutes until it runs with the swimmer, fourteen without. No swimmer with under 15 minutes left afloat, and no pump with under 8. The odds that it keeps up, a quarter lower without the swimmer | None | Guess |
 | What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |
+
+## Boats and aircraft together
+
+Behind the talks in `TeamSearch.swift`. The two archive copies were read in full. The two marked "page reader" were read through one, and only in part.
+
+| What | Source | Confirmed |
+|---|---|---|
+| An aircraft "can generally search an area faster or may arrive on-scene sooner". A vessel "can investigate more thoroughly and usually provide more direct assistance" | Boat Crew Seamanship Manual M16114.5C, chapter 19, introduction ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16114_5C.pdf)) | Yes |
+| The search area is divided, usually with one crew to each part. Each part has a letter and a number, such as A-1 | SAR Addendum M16130.2D, H.6.2, H.6.2.2 and H.6.3 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf)) | Yes, 2004 edition. Its examples are all aircraft |
+| Crews can be moved to likelier parts if the parts were ranked beforehand | The same, the paragraph on drift compensation after figure H-52 | Yes |
+| For a person in the water, a helicopter searches its area "repeatedly using patterns of different orientations" | The same, 3.4.2(b) | Yes |
+| Aircraft and boat in one pattern (creeping line, single-unit coordinated): the aircraft passes over the boat on each leg. It is more accurate and "enables quick rescue by marine craft once survivors are located" | The same, H.7.3.3(b) and figure H-46. The speed rule, boat = spacing x aircraft / (leg + spacing), is the usual one for it: [MarineGyaan](https://marinegyaan.com/what-are-different-search-patterns/6) gives it for 5-mile spacing | Yes. Not in the game |
+| The first boat usually searches an expanding square close to the datum | Boat Crew Seamanship Manual, 15, E.20.a | Yes |
+| Two boats, or two aircraft at about the same height, never run a Victor Sierra together | SAR Unit Operations, CI 16101.13, 4.8.6 ([page reader](https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_13_VOLUME-III_SAR-UNIT-OPERATIONS.pdf)) | Yes. The game doesn't stop it |
+| An aircraft that can't recover what it found stays overhead and gives bearings and ranges until the boat has it in sight | The same, 5.3 to 5.3.3 | Yes |
+| The on-scene coordinator: named when two or more units are there, usually the first to arrive, then the most capable, with endurance in mind. It briefs arrivals and watches everyone's endurance | Boat Crew Seamanship Manual, 15, A.2.c | Yes. In the game the station gives these orders, a simplification |
+| A unit calls about 15 minutes before it arrives with its limits, search speed and endurance | National Search and Rescue Supplement, 1.18.3 ([page reader](https://www.jcs.mil/Portals/36/Documents/Doctrine/Other_Pubs/nsrsupp.pdf)) | Yes |
+| All units call before they leave | SAR Addendum, C.2.2.2, item 26 | Yes |
+| No flares near a helicopter without its say. A boat an aircraft can't pick out makes a tight turn | Boat Crew Seamanship Manual, 19, D.7 and E.2.b | Yes. Not in the game |
+| A Traverse City aircrew found a kayaker with the heat camera and led a boat from Kenosha to them | [April 2024](https://www.yahoo.com/news/watch-coast-guard-uses-infrared-162033401.html) | Yes |
+| Station Ludington's 25-foot boat and a Traverse City helicopter were sent together for an overdue boater bound for Pentwater | [MarineLink, May 13, 2014](https://www.marinelink.com/news/searching-michigan368965) | Yes |
+
+The manuals above dated 2004 to 2008 have since been replaced. In October 2026 four new volumes replaced the Addendum ([ALCOAST 352/26](https://content.govdelivery.com/accounts/USDHSCG/bulletins/43113bd)); only volume III, SAR Unit Operations, was found to read.
