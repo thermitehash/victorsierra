@@ -575,6 +575,8 @@ struct Plot {
     /// Smoke from a burning boat, blowing downwind. It is seen for miles, so it shows at every zoom.
     private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
         let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3
+        // Soft puffs that run together, not rings.
+        var c = c; c.addFilter(.blur(radius: 2.5))
         for i in 0..<7 {
             let k = Double(i) + drift, r = 4 + 3.4 * k, d = 6 + 9 * k, side = 3 * sin(k * 1.7)
             let p = CGPoint(x: q.x + d * sin(a) + side * cos(a), y: q.y - d * cos(a) + side * sin(a))

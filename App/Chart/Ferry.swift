@@ -34,6 +34,12 @@ extension Plot {
             for r in [13.0, 19.0] { c.stroke(Path(ellipseIn: CGRect(x: p.x - r * m, y: p.y - r * m, width: 2 * r * m, height: 2 * r * m)), with: .color(white.opacity(0.7)), lineWidth: 1.2) }
         }
         c.drawLayer { w in
+            // The water it throws stops at the shore.
+            if CloseShapes.shown(view.zoom) > 0 {
+                let ashore = CloseShapes.all.visible(view, s, s).reduce(into: Path()) { $0.addPath($1.land) }
+                let o = view.point(SeaChart.ludington.corner, s)
+                w.clip(to: ashore.applying(CGAffineTransform(a: view.zoom, b: 0, c: 0, d: view.zoom, tx: o.x, ty: o.y)), style: FillStyle(eoFill: true), options: .inverse)
+            }
             w.translateBy(x: q.x, y: q.y); w.rotate(by: .degrees(f.heading)); w.addFilter(.blur(radius: max(1.2 * m, 0.5)))
             for (x, push) in [(-5.0, f.port), (5.0, f.starboard)] where push != 0 {
                 // Ahead, the stream runs out behind the stern. Astern, it comes forward along the side.
