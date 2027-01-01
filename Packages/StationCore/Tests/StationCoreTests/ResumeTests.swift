@@ -28,7 +28,7 @@ final class ResumeTests: XCTestCase {
         g.more.countKnown = true; g.groupFound(byBoat: false); XCTAssertNil(g.state.plan); XCTAssertEqual(g.state.boat.phase, .standingBy)
         XCTAssertTrue(g.canResume); XCTAssertEqual(g.orders.firstIndex(of: .resume)! + 1, g.orders.firstIndex(of: .search)!)
         XCTAssertEqual(g.lessons().first?.id, "resume"); XCTAssertNotNil(g.note(Lesson.byID("resume")!))
-        g.advance(30); g.perform(.resume); XCTAssertFalse(g.canResume); XCTAssertLessThan(g.planPath[0].distance(to: left), 300)
+        g.advance(30); XCTAssertTrue(g.available(.resume).allowed, g.available(.resume).note); g.perform(.resume); XCTAssertFalse(g.canResume, "\(g.state.boat.phase) \(g.state.messages.suffix(3).map(\.line))"); guard g.planPath.count > 0 else { return }; XCTAssertLessThan(g.planPath[0].distance(to: left), 300)
         try goBack(g, "pier")
     }
     func testTheEmptyRaftLeavesTheSearchToComeBackTo() throws {

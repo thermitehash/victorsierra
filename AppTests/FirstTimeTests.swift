@@ -38,8 +38,17 @@ final class FirstTimeTests: XCTestCase {
         XCTAssertNotNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "that question was there before")
         m.reply(0); for _ in 0..<2000 where g.question != nil { g.advance(1) }
         XCTAssertNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "a report asks nothing")
-        for _ in 0..<7200 where g.question == nil && !g.isClosed { g.advance(1) }
-        try XCTSkipIf(g.question == nil, "nobody asked anything more"); m.callArrived(); XCTAssertEqual(m.screen, .log)
+        // Whichever kind of case asks something more after a quiet moment.
+        var closed = false
+        for k in [CaseKind.kayak, .disabled, .sinking, .breakwater, .pier, .tug] where !closed {
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; g.perform(.launch)
+            for _ in 0..<40 where g.question != nil { g.reply(0); g.advance(20) }
+            guard g.question == nil, !g.isClosed else { continue }
+            m.pressOrders(); XCTAssertEqual(m.screen, .orders); for _ in 0..<7200 where g.question == nil && !g.isClosed { g.advance(1) }
+            guard g.question != nil else { continue }
+            m.callArrived(); XCTAssertNotEqual(m.screen, .orders, "\(k): a new question puts the list away"); closed = true
+        }
+        XCTAssertTrue(closed, "nobody asked anything more in any kind of case")
     }
     func testThePrivacyManifestIsInTheApp() throws {
         let u = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))

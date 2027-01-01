@@ -304,7 +304,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Horns a mariner turns on by keying the radio five times on channel 83A, for about 45 minutes | 33 CFR 62.47, https://www.law.cornell.edu/cfr/text/33/62.47, and the Light List's remarks |
 | Short forms of light and horn descriptions | U.S. Chart No. 1, sections P and R. White is named only for lights with more than one color |
 | How long a flash lasts, where the Light List gives only the period | GUESS: a tenth of the period, and one second for Holland, Milwaukee and Rawley Point. A light that is occulting every 4 seconds is dark for one |
-| The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
+| The horn's sound | A real fog horn recorded in Los Angeles Harbor, with a low note and many overtones. Heather picked it on January 1, 2027, as the closest to the real horn in https://youtu.be/AkqCdBpIhhI at 0:19. All the lights share it, so for every light but Ludington's it is a GUESS. That video's own sound isn't used: it belongs to its maker |
 | How far apart in height the models are, roofs, doors and which way houses face | GUESS |
 
 ## Weather on the chart
@@ -327,3 +327,16 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
 | The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |
+
+## Conversations, rough weather and a burned boat
+
+| What | Source |
+|---|---|
+| Listen first, be sure nobody else is transmitting, and distress has priority | Radiotelephone Handbook, CGTTP 6-01.1B, 3.m and 8.a, https://www.cisa.gov/sites/default/files/publications/CGTTP_6-01_1B_Radiotelephone_Handbook.pdf |
+| A boat's limits can be waived, and a heavy weather coxswain works in 20 feet and 50 knots | Boat Operations and Training Manual, volume I, CI 16114.32F, part 4 C.2 and table 3-2 |
+| An aircraft may take off on a mission with a quarter mile of visibility | Air Operations Manual, CIM 3710.1F, D.2.a, https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf |
+| People first, the local fire service leads, and a boat crew fights a fire itself only to save life or when it has just begun | SAR Addendum, M16130.2F, 4.4, https://www.atlanticarea.uscg.mil/Portals/7/CG%20092%20Extract%20COMDT%20Inst%20M16130_2F%20Addendum%20SAR%20Manual_Firefighting.pdf |
+| A boat that burned to the waterline, and commercial salvage | https://www.cbsnews.com/detroit/news/five-people-rescued-from-a-pleasure-craft-on-fire-near-pictured-rocks-national-lakeshore |
+| A fire boat put the fire out while station boats kept others clear, and the owner arranged the salvage | https://www.marinelink.com/news/pleasure-aflame-craft358141 |
+| A burned boat that sank under tow | https://www.news.uscg.mil/Press-Releases/Article/3990458 |
+| A warning to vessels about a wreck | 33 CFR 72.01-25 |

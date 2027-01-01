@@ -1,6 +1,11 @@
 import XCTest
 
 final class CaseUITests: XCTestCase {
+    /// REPLY stays dark until the caller has said everything.
+    @MainActor private func waitUntilTheyFinish(_ reply: XCUIElement) {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: reply)
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 60), .completed, "REPLY comes on after the call")
+    }
     /// Play the opening the way a person would: take the call, launch, plan, send.
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
@@ -9,7 +14,7 @@ final class CaseUITests: XCTestCase {
         // A first-time player sees the controls on one page. BACK leads to the menu, and START to the first call.
         XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(app.buttons["menu-map"].waitForExistence(timeout: 5)); go.tap()
         XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "START"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
-        primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
+        waitUntilTheyFinish(primary); primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
@@ -66,8 +71,7 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue((time.value as? String ?? "").contains("minutes ago"), "\(time.value ?? "")"); play.tap(); play.tap()
         let wind = app.buttons["wind"], seas = app.buttons["seas"]; XCTAssertTrue(wind.isSelected); seas.tap(); XCTAssertTrue(seas.isSelected); XCTAssertFalse(wind.isSelected); XCTAssertTrue(legend.label.contains("SEAS"), legend.label); wind.tap(); XCTAssertTrue(wind.isSelected)
         radar.tap(); clouds.tap(); XCTAssertFalse(wind.exists); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
-        key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
-        app.descendants(matching: .any)["conditions"].firstMatch.tap()
+        app.buttons["forecast"].tap()
         let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
     }
@@ -100,7 +104,7 @@ final class CaseUITests: XCTestCase {
         app.buttons["menu-settings"].tap()
         let pick = app.buttons["pickCase"]; XCTAssertTrue(pick.waitForExistence(timeout: 5)); pick.tap()
         XCTAssertTrue(app.buttons["case-disabled"].waitForExistence(timeout: 5)); app.buttons["case-disabled"].tap()
-        XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
+        XCTAssertTrue(primary.waitForExistence(timeout: 5)); waitUntilTheyFinish(primary); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
         XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
         app.buttons["time0"].tap(); secondary.tap()
         XCTAssertTrue(app.buttons["order-towboat"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["order-forecast"].exists); app.buttons["order-towboat"].tap(); XCTAssertEqual(app.state, .runningForeground)

@@ -40,7 +40,20 @@ extension FogTests {
         } }
         print("RELAY", lines.map { "\($0.key): \($0.value.sorted())" }.joined(separator: "\n"))
         XCTAssertEqual(silent, [])
-        XCTAssertTrue(lines[.pier]!.contains { ["ladyComing", "ladyNear"].contains($0) }); XCTAssertTrue(lines[.pier]!.contains("shipCant"))
+        XCTAssertTrue(lines[.pier]!.contains("shipCant"))
+    }
+    /// The case Heather played: a second charter boat is out in the fog when the station calls. Few mornings have one, so the test looks for them.
+    func testTheThirdCoastLadyAnswersAtTheBreakwater() {
+        var out = 0, said = Set<String>()
+        for seed in 1...400 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .pier); g.advance(60)
+            guard g.passing.contains(where: { $0.name == Traffic.lady && $0.position.distance(to: g.datum ?? g.kayak.position) < 15 * Unit.nm }) else { continue }
+            out += 1; g.perform(.broadcast); let at = g.clock
+            while !g.isClosed, g.clock < at + 120 { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
+            let l = g.state.messages.map(\.line).filter { $0.hasPrefix("lady") }; XCTAssertFalse(l.isEmpty && !g.isClosed, "seed \(seed)"); said.formUnion(l)
+            if out == 12 { break }
+        }
+        print("LADY", out, said.sorted()); XCTAssertGreaterThan(out, 3); XCTAssertTrue(said.contains { ["ladyComing", "ladyNear"].contains($0) })
     }
     /// In thick fog nobody runs fast, and the yachts stay in.
     func testBoatsGoSlowlyInFog() {

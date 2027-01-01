@@ -52,7 +52,7 @@ extension Game {
         if boat != 0 { state.handover!.course = .ludington }        // the local boats go home by themselves
         // Everyone else can stop looking.
         if boat != 0 {
-            if [.standingBy, .transit, .searching].contains(state.boat.phase) { say("recall"); goHome() } else if state.boat.phase == .preparing { state.boat.phase = .moored }
+            boatIsFree()
         }
         state.plan = nil
         for (i, o) in [(1, Patrol.Owner.sheriff), (2, .city)] where i != boat {

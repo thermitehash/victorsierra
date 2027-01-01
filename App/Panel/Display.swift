@@ -9,10 +9,10 @@ struct Display: View {
     var body: some View {
         VStack(spacing: 0) {
             switch model.screen {
-            case .log: header; rule; LogView(tone: tone); if model.review == nil { if let g = model.game { conditions(g) }; speeds }
+            case .log: header; rule; LogView(tone: tone); if model.review == nil { if !model.heldOrders.isEmpty { HeldOrders(tone: tone) }; speeds }
             case .ship: ShipView(tone: tone)
             case .weather: title("WEATHER"); WeatherPage(tone: tone)
-            case .reply: title("REPLY"); replies
+            case .reply: title(answering); replies; if !model.heldOrders.isEmpty { HeldOrders(tone: tone) }
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
@@ -32,7 +32,7 @@ struct Display: View {
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1).padding(.horizontal, 9) }
     private func title(_ t: String) -> some View {
         VStack(spacing: 5) {
-            HStack { Text(t).foregroundStyle(tone.amber); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
+            HStack { Text(t).foregroundStyle(tone.amber).lineLimit(1).minimumScaleFactor(0.7); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
             Rectangle().fill(tone.line).frame(height: 1)
         }.padding(.horizontal, 9).padding(.top, 8)
     }
@@ -44,6 +44,8 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("25W  USA").foregroundStyle(tone.dim)
                 HStack(spacing: 4) { Text("RX"); SignalBars(quality: model.signal, tone: tone) }
+                // The wind and the waves are on the chart's weather layers. The tide has no other place that is always in sight.
+                if let tide { Text("TIDE  " + tide).font(.radio(11)).foregroundStyle(tone.amber).lineLimit(1).accessibilityIdentifier("tide") }
             }.font(.radio(12)).padding(.top, 3)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
@@ -52,23 +54,9 @@ struct Display: View {
             }
         }.padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 3)
     }
+    private var tide: String? { _ = model.beat; return model.game?.tide?.text }
     private var clock: String { _ = model.beat; let t = Clock.text(model.game?.clock ?? 0); return t.prefix(2) + ":" + t.suffix(2) }
 
-    private func conditions(_ g: Game) -> some View {
-        _ = model.beat
-        let w = g.state.weather, t = g.clock, from = w.windFrom(t)
-        let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-        func cell(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).font(.radio(10.5)).foregroundStyle(tone.dim); Text(b).font(.radio(14, bold: true)) } }
-        return VStack(spacing: 3) {
-            rule
-            HStack(spacing: 0) {
-                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
-                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); if let tide = g.tide { cell("TIDE", tide.text) } else { cell("WATER", "\(Int(w.waterF.rounded()))°F") }
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).padding(.leading, 7)
-            }.padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4)
-        }.padding(.bottom, 4).contentShape(Rectangle()).onTapGesture { model.screen = .weather }
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Opens the weather and the forecast").accessibilityIdentifier("conditions")
-    }
     private var speeds: some View {
         HStack(spacing: 1) {
             soft("PAUSE", model.rate == .paused); soft("LIVE", model.pace == .live); soft((model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST"), model.rate.rawValue > 1, held: model.rate.rawValue > 1 && model.isSlowed)
@@ -79,6 +67,8 @@ struct Display: View {
         Text(t).font(.radio(12.5, bold: true)).foregroundStyle(held ? tone.amber : on ? tone.back : tone.text).frame(maxWidth: .infinity, maxHeight: .infinity).background(on && !held ? tone.amber : tone.key, ignoresSafeAreaEdges: []).overlay { if held { Rectangle().strokeBorder(tone.amber, lineWidth: 1) } }
     }
 
+    /// Who the answer goes to.
+    private var answering: String { model.game.flatMap { g in g.question.map { "REPLY TO " + g.state.messages[$0.messageID].speaker.name } } ?? "REPLY" }
     @ViewBuilder private var replies: some View {
         if let g = model.game, let p = g.question {
             ScrollView {
@@ -88,7 +78,7 @@ struct Display: View {
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
-                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)") { model.reply(i) }
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply) { model.reply(i) }
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }
@@ -250,22 +240,33 @@ struct LogView: View {
     @State private var follows = true
     /// How many calls there were when the player scrolled away.
     @State private var seen = 0
+    /// One conversation stays in one piece, with a bar beside it that is lit while it has the radio.
+    private func talk(_ e: Exchange, _ all: [Message]) -> some View {
+        let isOn = e.with == model.game?.onTheRadio
+        return VStack(alignment: .leading, spacing: 5) { ForEach(e.calls.filter(all.indices.contains), id: \.self) { i in call(all[i], e) } }
+            .padding(.leading, 7)
+            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(isOn ? tone.amber : tone.line).frame(width: 2.5) }
+            .padding(.bottom, 3)
+    }
+    private func call(_ m: Message, _ e: Exchange) -> some View {
+        let isOurs = m.speaker == .station, isPlaying = model.onAir?.id == m.id
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                Text(isOurs ? "STATION TO " + e.title : m.speaker.name).lineLimit(1).minimumScaleFactor(0.75)
+                if isPlaying { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).accessibilityLabel("Playing") }
+                Spacer(); Text(Clock.text(m.time))
+            }.font(.radio(13, bold: true)).foregroundStyle(isOurs ? tone.dim : tone.amber)
+            Spoken(text: m.text, said: isPlaying ? model.wordsSaid : nil, ahead: model.isReplay ? tone.dim.opacity(0.7) : .clear).font(.radio(15))
+        }
+        .id(m.id).contentShape(Rectangle()).onTapGesture { model.hear(m) }.accessibilityElement(children: .combine).accessibilityAction(named: "Hear again") { model.hear(m) }
+    }
     var body: some View {
         let _ = model.beat
         let all = model.game?.state.messages ?? [], shown = all.suffix(60).filter { !model.waiting.contains($0.id) }
         ScrollViewReader { r in
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
-                    ForEach(shown) { m in
-                        VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 5) {
-                                Text(m.speaker.name)
-                                if model.onAir?.id == m.id { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).accessibilityLabel("Playing") }
-                                Spacer(); Text(Clock.text(m.time))
-                            }.font(.radio(13, bold: true)).foregroundStyle(m.speaker == .station ? tone.dim : tone.amber)
-                            Spoken(text: m.text, said: model.onAir?.id == m.id ? model.wordsSaid : nil, ahead: model.isReplay ? tone.dim.opacity(0.7) : .clear).font(.radio(15))
-                        }.id(m.id).contentShape(Rectangle()).onTapGesture { model.hear(m) }.accessibilityElement(children: .combine).accessibilityAction(named: "Hear again") { model.hear(m) }
-                    }
+                    ForEach(Exchange.sorted(shown)) { e in talk(e, all) }
                     if let r = model.review, let o = model.game?.state.outcome {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("CASE CLOSED").font(.radio(13, bold: true)).foregroundStyle(tone.amber)
@@ -294,6 +295,27 @@ struct LogView: View {
     }
 }
 
+/// Orders that wait until the station has finished talking with somebody else.
+struct HeldOrders: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    var body: some View {
+        let held = model.heldOrders
+        if let h = held.first, let g = model.game {
+            HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("NEXT: \(h.to.name)" + (held.count > 1 ? ", \(held.count - 1) MORE" : "")).font(.radio(10.5)).foregroundStyle(tone.amber)
+                    Text(g.title(of: h)).font(.radio(13.5, bold: true))
+                }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                Button { model.sendHeldNow(0) } label: { Text("SEND NOW").font(.radio(12, bold: true)).foregroundStyle(tone.back).padding(.horizontal, 7).frame(height: 30).background(tone.amber, in: RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle()) }.accessibilityIdentifier("sendNow")
+                Button { model.dropHeld(0) } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.text).frame(width: 30, height: 30).background(tone.back, in: RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle()) }.accessibilityLabel("Take this order back").accessibilityIdentifier("dropHeld")
+            }
+            .buttonStyle(.plain).padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4).padding(.bottom, 4)
+            .accessibilityElement(children: .contain).accessibilityIdentifier("held")
+        }
+    }
+}
+
 struct OrdersList: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
@@ -302,8 +324,8 @@ struct OrdersList: View {
         ScrollView {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
-                    let a = g.available(o)
-                    Row(title: g.title(of: o), note: a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
+                    let a = g.available(o), held = model.heldOrders.first { $0.isFor(o) }
+                    Row(title: g.title(of: o), note: held.map { "Waiting to send to \($0.to.name). Tap to send it now." } ?? a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
