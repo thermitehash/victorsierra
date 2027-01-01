@@ -19,7 +19,7 @@ final class ChartTests: XCTestCase {
             XCTAssertEqual(c.lights.prefix(2).map(\.x), [c.farLight.x, c.breakwaterLight.x]); XCTAssertEqual(c.lights.prefix(2).map(\.y), [c.farLight.y, c.breakwaterLight.y])
             XCTAssertEqual(all.first { $0.kind == .light }?.feet, c.farLightFeet); XCTAssertEqual(all.filter { $0.kind == .light }[1].feet, c.breakwaterFeet)
         }
-        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [22 + 48, 6 + 2, 3 + 10]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 27)
+        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [22 + 48, 6 + 2, 3 + 10]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 30)
     }
 
     // MARK: Lights

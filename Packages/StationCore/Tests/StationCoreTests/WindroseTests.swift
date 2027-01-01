@@ -31,7 +31,7 @@ final class WindroseTests: XCTestCase {
             }
             let all = lines(g); XCTAssertTrue(all.contains("wrHail")); XCTAssertTrue(all.contains("heloSailAsk")); XCTAssertTrue(["towedIn", "takenOff"].contains("\(g.state.outcome!)"), "\(seed) \(pick) \(help) \(g.state.outcome!)")
             if pick == "wrHold", !all.contains("heloSailFuel") { XCTAssertGreaterThanOrEqual(left ?? .infinity, reached ?? 0, "it waited for the boat"); XCTAssertTrue(all.contains("heloSailDone")) }
-            if pick == "wrHoist" { XCTAssertTrue(all.contains("liftDone")); XCTAssertEqual(g.state.outcome, .takenOff) }
+            if pick == "wrHoist" { XCTAssertTrue(all.contains("liftDone") || all.contains("farDone")); XCTAssertEqual(g.state.outcome, .takenOff) }
             XCTAssertEqual(g.review()!.items.reduce(0) { $0 + $1.outOf }, 100)
         } } }
         XCTAssertGreaterThan(n, 30)

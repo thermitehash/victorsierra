@@ -413,7 +413,7 @@ struct Plot {
             else { harbor.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
         }
         let all = harbor + away; guard !all.isEmpty else { if draws { model.countdownSpots = [] }; return [] }
-        func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
+        func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) \(i.ship == .helicopter && g.isRefueling ? "REFUELING" : "GETTING READY")").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
         let top: CGFloat = barred ? Planner.topBar : 8, bottom: CGFloat = barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12

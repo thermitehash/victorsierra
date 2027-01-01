@@ -407,3 +407,27 @@ Heather, January 1, 2027: "They have flir which works in fog and night sun. Make
 | People come first, and nobody boards a boat that could roll or sink | Boat Crew Seamanship Manual M16114.5C, 18.H.1 | Yes |
 | Ten minutes until it runs with the swimmer, fourteen without. No swimmer with under 15 minutes left afloat, and no pump with under 8. The odds that it keeps up, a quarter lower without the swimmer | None | Guess |
 | What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |
+
+## Airports near the stations
+
+Read on January 1, 2027. The hours are local.
+
+| What | Source | Confirmed |
+|---|---|---|
+| Aircraft may buy fuel at commercial airports along the way, military fields and contract sellers first, and planners must make sure it will be there | [Air Operations Manual M3710.1F](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf), A.2.a | Yes, in 2008 |
+| Refueling with an engine running needs pressure equipment. By gravity it is prohibited | The same, B.4 | Yes, in 2008 |
+| Helicopters with two pilots are scheduled for no more than 8 hours of flying and 12 hours on duty | The same, table 3-2 | Yes, in 2008 |
+| Mason County: jet fuel, pumped by staff. 9 to 5 daily from April 16 to October 15, weekdays only the rest of the year | https://www.airnav.com/airport/KLDM | Yes |
+| Manistee: jet fuel. 8 to 5 November to March, to 6 in April and October, to 7 in May and September, to 8 June to August | https://www.airnav.com/airport/KMBL | Yes |
+| Muskegon: jet fuel. Weekdays 5 am to 9 pm April to October and 6 am to 10 pm the rest of the year, an hour less on weekend evenings | https://www.airnav.com/airport/KMKG | Yes |
+| Manitowoc: jet fuel. Weekdays 7 to 5, Saturdays 7 to 1, an hour behind Michigan | https://www.airnav.com/airport/KMTW | Yes |
+| Frankfort: gasoline only, so ambulances but no refueling | https://www.airnav.com/airport/KFKS | Yes |
+| Sawyer, for Marquette: jet fuel, 4:30 am to 12:30 am | https://www.airnav.com/airport/KSAW | Yes |
+| Munising: a grass field with no fuel, no staff and no snow removal. Ambulances only, May to October | https://www.airnav.com/airport/5Y7 | Yes. The months are a guess |
+| Norfolk: jet fuel at all hours | https://www.airnav.com/airport/KORF | Yes |
+| Accomack County: jet fuel, 8:30 to 5:30 | https://www.airnav.com/airport/KMFV | Yes |
+| Newport News: jet fuel, 6 am to 10:30 pm | https://www.airnav.com/airport/KPHF | Yes |
+| A crew from Traverse City took three people to Manistee's airport to meet an ambulance | https://dvidshub.net/news/487709/us-coast-guard-air-station-traverse-city-rescues-three-disabled-vessel-near-manistee-harbor | Yes |
+| This aircraft refueling at one of these airports during a search | No published case found | Guess |
+| 30 minutes on the ground, 15 minutes' notice, no stop for less than 45 minutes more of searching, and the ambulances' drives to the newer airports | None | Guess |
+| What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |

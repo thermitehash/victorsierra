@@ -16,7 +16,8 @@ final class CoastTests: XCTestCase {
     private var elsewhere: [String] { ["Ludington", "Pentwater", "Manistee", "Stearns", "Buttersville", "Big Sable", "Lake Michigan", "Mason", "Harbor One", "Wolverine"] }
     func testNothingSaidAtMarquetteNamesLudington() {
         for l in Script.all where Script.isHeard(l, on: .marquette) { for w in elsewhere { XCTAssertFalse(Script.local(l.template, .marquette).contains(w), l.id) } }
-        for n in Script.lists.keys { XCTAssertGreaterThanOrEqual(Script.list(n, .marquette).count, Script.list(n, .ludington).count, n) }
+        // Each coast has as many airports as it has, and nothing picks from that list by number.
+        for n in Script.lists.keys where n != "airport" { XCTAssertGreaterThanOrEqual(Script.list(n, .marquette).count, Script.list(n, .ludington).count, n) }
         Coast.now = .marquette
         for l in Landing.allCases { XCTAssertLessThan(Roads.ambulance[l.rawValue].last!.distance(to: l.position), 1700, l.name) }
         for (a, b) in zip(Roads.sites, Coast.marquette.sites) { XCTAssertLessThan(a.distance(to: b), 1100) }

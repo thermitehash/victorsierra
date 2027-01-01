@@ -86,7 +86,9 @@ extension Game {
     /// When the aircraft has to start home.
     func heloLeaves(_ a: Asset) -> Double {
         let from = a.since ?? state.clock
-        return from + (Tuning.heloHours - (state.weather.isDark(from) ? Tuning.lightCostsHours : 0)) * 3600
+        let fuel = from + (Tuning.heloHours - (state.weather.isDark(from) ? Tuning.lightCostsHours : 0)) * 3600
+        // With a second tank, the crew's own hours may run out first.
+        return (state.flight?.fuel?.stops ?? 0) > 0 ? min(fuel, crewLeaves(a)) : fuel
     }
     /// What the aircraft is looking with right now. Nil while it is only flying somewhere.
     public func look(of a: Asset) -> AirLook? {

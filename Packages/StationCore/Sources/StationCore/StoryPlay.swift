@@ -79,6 +79,7 @@ extension Game {
         if tag.hasPrefix("early") { early(tag); return }
         if tag.hasPrefix("swim") { swimmerReply(tag); return }
         if tag.hasPrefix("lift") { liftReply(tag); return }
+        if tag.hasPrefix("fuel") { fuelReply(tag); return }
         if tag == "airRelease" || tag == "wrRelease" && sailIsDone { release(); return }
         if isBay, bayReply(r) { return }
         if isNewer, newerReply(r) { return }
@@ -93,6 +94,7 @@ extension Game {
         if !isClosed, tag == "boatToRoger", let l = state.handover?.course { say("medicRoger", ["landing": l.spoken]); return }
         if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
+        if !isClosed, tag.hasPrefix("fuel") { fuelEvent(tag); return }
         if !isClosed, tag == "airFreed" { released(); return }
         guard !isClosed, state.handover == nil else { return }
         if isBay, bayEvent(tag) { return }
@@ -306,11 +308,11 @@ extension Game {
         case .search: return state.kind == .overdue && b.isOut && b.phase == .standingBy && state.plan == nil ? (true, "29500 needs a plan.") : [.assisting, .towing].contains(b.phase) ? (false, "The boat is with them.") : nil
         case .helicopter where state.kind == .pier && s.found != nil && s.raftFound != nil: return (false, "Everyone is accounted for.")
         case .helicopter:
-            if let a = s.assets.last(where: { $0.kind == .helicopter }), a.phase != .gone { return (false, a.phase == .getting ? "Getting ready." : a.phase == .leaving ? "On its way back." : "It's on the case.") }
+            if let a = s.assets.last(where: { $0.kind == .helicopter }), a.phase != .gone { return (false, a.phase == .getting ? "Getting ready." : isAwayForFuel ? "Gone for fuel, and coming back." : a.phase == .leaving ? "On its way back." : "It's on the case.") }
             return state.queue.contains { $0.tag == "helo" } ? (false, "Asked. Waiting for an answer.") : (true, "From Traverse City. Sector decides.")
         case .updateHelo where canRelease: return (true, "Nothing on this case needs it any more.")
         case .updateHelo:
-            guard let a = s.assets.last(where: { $0.kind == .helicopter }), [.coming, .searching].contains(a.phase) else { return (false, "No aircraft on the case.") }
+            guard let a = s.assets.last(where: { $0.kind == .helicopter }), [.coming, .searching].contains(a.phase) else { return (false, isAwayForFuel ? "Gone for fuel. It gets the newest when it comes back." : "No aircraft on the case.") }
             if state.queue.contains(where: { ["heloUpdated", "guideRoger", "iceTeamGuides", "heloGuided"].contains($0.tag) }) { return (false, "Passing it on now.") }
             if s.guided != nil { return (false, "They're being guided straight to them.") }
             if state.kind == .ice, iceTeamSees { return (true, "The ice team can see the people. The aircraft can't yet.") }
@@ -633,10 +635,13 @@ extension Game {
         let heard = [.getting, .coming].contains(a.phase) ? story.known.last?.position : nil
         return [a.position] + a.route.dropLast() + [heard ?? a.route.last!]
     }
-    public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double, position: Vec)] { isClosed ? [] : assets.filter { $0.phase == .getting }.map { ($0.kind, $0.name, max(0, $0.until - state.clock), $0.position) } }
+    public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double, position: Vec)] { 
+        isClosed ? [] : assets.filter { $0.phase == .getting || $0.kind == .helicopter && isRefueling }.map { ($0.kind, $0.name, max(0, ($0.phase == .getting ? $0.until : state.flight?.fuel?.until ?? 0) - state.clock), $0.position) }
+    }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
-        switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: state.kind == .tug ? "Over the tug" : "Searching"; case .working: a.kind == .searchShip ? "Holding a light on them" : a.kind == .fireBoat && wreckIsOpen && (more.holder != "fireBoat" || wreck?.ending != nil) ? (wreck?.isBurning == true ? "Fighting the fire" : "Standing by the boat") : [.goodBoat, .fireBoat].contains(a.kind) ? "Taking them aboard" : a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : pumpNote ?? "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .searchShip ? "Standing by" : a.kind == .helicopter ? state.flight?.release != nil ? "Waiting to be released" : "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
+        if a.kind == .helicopter, isAwayForFuel { return isRefueling ? "Refueling" : "Going for fuel" }
+        return switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: state.kind == .tug ? "Over the tug" : "Searching"; case .working: a.kind == .searchShip ? "Holding a light on them" : a.kind == .fireBoat && wreckIsOpen && (more.holder != "fireBoat" || wreck?.ending != nil) ? (wreck?.isBurning == true ? "Fighting the fire" : "Standing by the boat") : [.goodBoat, .fireBoat].contains(a.kind) ? "Taking them aboard" : a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : pumpNote ?? "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .searchShip ? "Standing by" : a.kind == .helicopter ? state.flight?.release != nil ? "Waiting to be released" : "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
     }
 
     /// Somebody else has them. What 29500 does next is the player's to say: it holds where it is, and a launch goes on.
@@ -676,7 +681,7 @@ extension Game {
         let d = r("helo"), ready = d.uniform(Tuning.heloReady.lowerBound, Tuning.heloReady.upperBound) * 60
         let goal = datum ?? kayak.position, eta = ready + Tuning.heloHome.distance(to: goal) / (Tuning.heloKnots * Unit.knot)
         story.assets.removeAll { $0.kind == .helicopter }
-        story.guided = nil; story.brief = briefing(); story.heloTrail = []; story.release = nil
+        story.guided = nil; story.brief = briefing(); story.heloTrail = []; story.release = nil; story.fuel = nil
         story.assets.append(Asset(.helicopter, at: Tuning.heloHome, until: t + ready)); say("heloYes", ["eta": Self.longEta(eta)])
     }
 
@@ -750,7 +755,7 @@ extension Game {
 
     private func moveHelo(_ a: inout Asset, _ dt: Double) {
         let t = state.clock
-        if moveLift(&a, dt) { return }
+        if moveFuel(&a, dt) || moveLift(&a, dt) { return }
         if story.release?.freed != nil, [.coming, .searching].contains(a.phase) { moveWaiting(&a); return }
         if [.coming, .searching].contains(a.phase) { noteNews(dt) }
         switch a.phase {
@@ -770,7 +775,8 @@ extension Game {
             if state.kind == .tug { overTug(&a); return }
             guard !lookedFor.isEmpty || Lesson.searches.contains(state.kind ?? .kayak) else { standBy(&a); return }
             if story.found != nil && (state.kind?.hasTwoSearches != true || story.raftFound != nil) || state.handover != nil && state.kind?.hasTwoSearches != true { standBy(&a); return }
-            if t > heloLeaves(a) { say("heloFuel"); a.phase = .leaving; return }
+            noteFuel(a)
+            if t > heloLeaves(a) { fuelIsOut(&a); return }
             if a.plan == nil {
                 guard let s = heloArea() else { standBy(&a); return }
                 a.plan = s; a.leg = 0     // it flies to where the pattern starts, with a lookout on the way
