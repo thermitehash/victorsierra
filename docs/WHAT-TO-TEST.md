@@ -428,3 +428,15 @@ Things to tell me:
 
 - Was it clear what each choice would cost you?
 - Did the wait for the pump feel too long?
+
+## Every promotion board
+
+1. Open SERVICE RECORD. It says how many cases are left until the next board. If you have already passed enough for lieutenant, a sealed letter is waiting.
+2. Lieutenant comes 12 passed cases after Lieutenant (junior grade), so you need cases from both Ludington and Little Creek.
+3. Open the letter. It lists what the rank opens. Those places stay closed on the map for now.
+4. After that, the page says that the next board waits for new stations.
+
+Things to tell me:
+
+- Is the wait for each rank about right?
+- Is it plain that the later ranks can't be reached yet?

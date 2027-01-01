@@ -23,6 +23,8 @@ public enum Rank: Int, Codable, CaseIterable, Comparable, Sendable {
     /// Years in the rank below before a board may look at an officer.
     /// SOURCE: 14 U.S.C. 2121 for lieutenant (junior grade), 14 U.S.C. 2113 for the rest.
     public var yearsBelow: Int { [0, 1, 2, 3, 4, 4][rawValue] }
+    /// What the law asks a board to find. SOURCE: 14 U.S.C. 2121(c) for lieutenant (junior grade), 14 U.S.C. 2116(a) for every rank above it.
+    public var standard: String { self <= .juniorLieutenant ? "fully qualified" : "among the best qualified" }
 }
 
 /// What a review measures, whatever kind of case it was.
@@ -128,10 +130,10 @@ public struct BoardLetter: Codable, Equatable, Identifiable, Sendable {
     public var id: Int { atCase }
 
     public var opening: String {
-        isPromoted ? "The board has found you fully qualified. You are promoted to \(rank.name)."
+        isPromoted ? "The board has found you \(rank.standard). You are promoted to \(rank.name)."
                    : "You were not selected for \(rank.name) this time." + (again.map { " The board meets again when you have passed \($0.count == 1 ? "one more case" : "two more cases")." } ?? "")
     }
-    /// SOURCE: 14 U.S.C. 2121 says "fully qualified" for this grade. The rest of the wording is ours.
+    /// SOURCE: the standard is the law's word for each grade (`Rank.standard`). The rest of the wording is ours.
     public static let closing = "The board read your decisions. It did not count luck, losses or how a case ended."
 }
 
@@ -154,8 +156,6 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     static let passPlanning = 0.6
     /// A tour lasts this many years. GUESS: about what published change of command notices show.
     static let tourYears = 3
-    /// The highest rank with a board in this version. Later ones need work the game doesn't have yet.
-    public static let highestBoard = Rank.juniorLieutenant
 
     public init() {}
     /// Carries over cases played before ranks existed. The boards meet as if they had been there all along.
@@ -166,9 +166,16 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     public mutating func add(_ m: Marks) -> BoardLetter? {
         marks.append(m); return meet()
     }
-    /// Holds the board if one is due. Also called when a record is opened, because an earlier version may have turned down someone who has passed enough.
+    /// Holds the board if one is due. Also called when a record is opened, because an earlier version may have turned down someone who has passed enough,
+    /// or had no board for the next rank.
     @discardableResult
     public mutating func meet() -> BoardLetter? {
+        // Until build 22 no board met above lieutenant (junior grade). One that should have met a while ago meets as of then, so the cases passed since count toward the next.
+        if let due = dueAt, due < marks.count {
+            let later = marks[due...]; marks.removeSubrange(due...); var l = meet()
+            for m in later { l = add(m) ?? l }
+            return l
+        }
         guard casesToBoard == 0, let next = rank.next else { return nil }
         let l = board(for: next); if letters.last?.atCase == marks.count { letters.removeLast() }       // a no from an earlier version, looked at again
         letters.append(l)
@@ -184,10 +191,24 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     public var yearsInRank: Int { passed(since: promotedAt).count / Self.casesInYear }
     /// Months of service, two for each case passed.
     public var monthsServed: Int { passed(since: 0).count * 12 / Self.casesInYear }
-    public var hasBoard: Bool { rank.next.map { $0 <= Self.highestBoard } ?? false }
-    /// Cases left to pass until the next board, or nil when no board is coming in this version. Zero only while one is meeting.
+    /// How many cases were on the record when enough were passed for the next board, unless an earlier board said no and set its own terms.
+    private var dueAt: Int? {
+        guard let next = rank.next, letters.last.map({ $0.isPromoted }) ?? true else { return nil }
+        let n = Self.casesNeeded(for: next); var passed = 0
+        for i in marks.indices.dropFirst(promotedAt) where marks[i].isPassed { passed += 1; if passed == n { return i + 1 } }
+        return nil
+    }
+    /// Cases still to pass at the stations this version has. Each kind is passed once at each station, so the later boards wait for new stations.
+    public var casesLeft: Int {
+        struct Case: Hashable { let kind: CaseKind, at: Posting.ID? }
+        let all = passed(since: 0), known = all.compactMap { m in m.kind.map { Case(kind: $0, at: m.posting) } }
+        return max(0, Posting.all.reduce(0) { $0 + $1.cases.count } - Set(known).count - (all.count - known.count))
+    }
+    /// True when the next board needs more cases than there are. Said plainly, so that nobody goes looking for them.
+    public var waitsForStations: Bool { sentBack.isEmpty && (casesToBoard ?? 0) > casesLeft }
+    /// Cases left to pass until the next board, or nil at the highest rank. Zero only while one is meeting.
     public var casesToBoard: Int? {
-        guard hasBoard, let next = rank.next else { return nil }
+        guard let next = rank.next else { return nil }
         if !sentBack.isEmpty { return sentBack.count }
         if let l = letters.last, !l.isPromoted, l.again != nil { return 0 }        // the letter said it would meet once these were passed
         return max(0, Self.casesNeeded(for: next) - passed(since: promotedAt).count)
@@ -197,7 +218,7 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
     /// these would leave no way to earn the next board.
     public var sentBack: [CaseKind] {
         guard let l = letters.last, !l.isPromoted, let again = l.again else { return [] }
-        let done = Set(passed(since: l.atCase).compactMap(\.kind)); return CaseKind.allCases.filter { again.contains($0) && !done.contains($0) }
+        let done = Set(passed(since: l.atCase).compactMap(\.kind)); return again.filter { !done.contains($0) }
     }
 
     /// What failed tries weigh. Heather: "Board should take into account failed cases." GUESS for the numbers: the first failed try of a kind is free,
@@ -232,12 +253,15 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
         let skills = standing(in: underReview), avg = average ?? 0, f = failures
         // The passed cases are all good enough, so only the failed tries can turn someone down. Weak planning in a passed case is named in the letter.
         let isPromoted = f.total <= Self.failuresAllowed
-        // The two that cost the most go back.
-        let back = isPromoted ? [] : CaseKind.allCases.filter { f.weight[$0] != nil }.sorted { f.weight[$0]! > f.weight[$1]! }.prefix(2), again = CaseKind.allCases.filter(back.contains)
+        // The two that cost the most go back. Only cases of the station served at can come in again. If the trouble was all at an earlier one, the
+        // weakest case passed here goes back instead, or the first case here if none was.
+        let here = Posting.byID(posting).cases, costly = here.filter { f.weight[$0] != nil }.sorted { f.weight[$0]! > f.weight[$1]! }.prefix(2)
+        let weakest = passed(since: promotedAt).filter { m in m.posting == posting && m.kind.map(here.contains) == true }.min { $0.score < $1.score }?.kind ?? here.first
+        let again = isPromoted ? [] : costly.isEmpty ? [weakest].compactMap { $0 } : here.filter(costly.contains)
         let strong = skills.filter { $0.share >= 0.8 }.sorted { $0.share > $1.share }.prefix(2)
         let weak = Array(skills.filter { $0.share < Self.passPlanning }.sorted { $0.share < $1.share }.prefix(2))
         // The failed tries come first, for they weigh the most.
-        var held = CaseKind.allCases.filter { f.tries[$0] ?? 0 > 1 || again.contains($0) }.map { k in "You failed “\(k.title)” \(f.tries[k]! == 1 ? "once" : f.tries[k]! == 2 ? "twice" : "\(f.tries[k]!) times")." }
+        var held = Posting.everyCase.filter { f.tries[$0] ?? 0 > 1 || f.tries[$0] != nil && again.contains($0) }.map { k in "You failed “\(k.title)” \(f.tries[k]! == 1 ? "once" : f.tries[k]! == 2 ? "twice" : "\(f.tries[k]!) times")." }
         if !isPromoted { for s in f.repeated.prefix(2) { held.append("The same part went wrong more than once. \(s.fault)") } }
         held += weak.map(\.skill.fault).filter { w in !held.contains { $0.hasSuffix(w) } }
         var advice = weak.map(\.skill.advice)
@@ -251,8 +275,9 @@ public struct ServiceRecord: Codable, Equatable, Sendable {
 
     // MARK: Postings
 
-    /// You may move when a tour ends, after a promotion, or when every case at the station is passed, and may always stay.
-    public func mayMove(isDone: Bool) -> Bool { isDone || marks.count > arrivedAt && (promotedAt > arrivedAt || passed(since: arrivedAt).count >= Self.tourYears * Self.casesInYear) }
+    /// You may move when a tour ends, after a promotion, or when every case at the station is passed, and may always stay. Not while a board waits for
+    /// cases to be passed again, for they come in at this station.
+    public func mayMove(isDone: Bool) -> Bool { sentBack.isEmpty && (isDone || marks.count > arrivedAt && (promotedAt > arrivedAt || passed(since: arrivedAt).count >= Self.tourYears * Self.casesInYear)) }
     public func status(of p: Posting) -> Posting.Status {
         p.id == posting ? .here : rank < p.rank ? .locked : p.isBuilt ? .open : .later
     }
