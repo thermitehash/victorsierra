@@ -5,9 +5,9 @@ import SwiftUI
 /// the top right corner, wherever the chart is.
 enum Countdowns {
     static let height: CGFloat = 40, step: CGFloat = 44
-    static func place(station q: CGPoint, lift: CGFloat, in s: CGSize, top: CGFloat, bottom: CGFloat, harbor: [CGFloat], away: [CGFloat], clear: CGRect? = nil) -> (harbor: [CGRect], away: [CGRect]) {
+    static func place(station q: CGPoint, lift: CGFloat, in s: CGSize, top: CGFloat, bottom: CGFloat, harbor: [CGFloat], away: [CGFloat], clear: CGRect? = nil, beside: CGFloat = 76) -> (harbor: [CGRect], away: [CGRect]) {
         let right = s.width - 76        // clear of the keys
-        let corner = away.enumerated().map { CGRect(x: right - $1, y: top + CGFloat($0) * step, width: $1, height: height) }
+        let corner = away.enumerated().map { CGRect(x: s.width - beside - $1, y: top + CGFloat($0) * step, width: $1, height: height) }
         let ceiling = top + CGFloat(away.count + harbor.count) * step - (step - height)
         let foot = max(min(q.y - lift, s.height - bottom), ceiling)
         let boxes = harbor.enumerated().map { (i: Int, w: CGFloat) -> CGRect in

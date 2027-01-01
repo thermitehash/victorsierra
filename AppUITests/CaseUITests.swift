@@ -75,6 +75,19 @@ final class CaseUITests: XCTestCase {
         let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
     }
+    /// The signs that point to boats out of view, on the real screen: clear of every key and of the radio.
+    @MainActor func testTheSignsAtTheEdgeAreClearOfTheKeys() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "case-overboard-air", "-zoom", "8"]; app.launch()
+        let signs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edge-'"))
+        XCTAssertTrue(signs.firstMatch.waitForExistence(timeout: 30))
+        func check(_ step: String) {
+            let keys = ["radio", "recenter", "weather-layers", "instructor", "radar", "clouds", "forecast", "wind", "seas", "reply", "orders", "pause"].map { app.buttons[$0] }.filter(\.exists).map(\.frame)
+            XCTAssertGreaterThanOrEqual(keys.count, 4, step)
+            for a in signs.allElementsBoundByIndex.map(\.frame) { XCTAssertTrue(app.frame.contains(a), step); for k in keys { XCTAssertFalse(a.intersects(k), "\(step): \(a) \(k)") } }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "edge signs, \(step)"; shot.lifetime = .keepAlways; add(shot)
+        }
+        check("as it opens"); app.buttons["weather-layers"].tap(); check("weather keys open"); app.buttons["radar"].tap(); check("radar on")
+    }
     /// Finish a case, look it up in the record, start another kind, and answer its first call.
     @MainActor func testPickAnotherKindOfCase() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
