@@ -438,6 +438,8 @@ final class GameModel {
     @ObservationIgnored private var keptReports: [String: [Metar]] = [:]
     /// Set by a tap on an airport, so that the weather page opens at the airports.
     var startsAtAirports = false
+    var canShowForecast: Bool { hasCase && !isPlanning && [.log, .ship, .weather, .orders, .reply].contains(screen) }
+    func showForecast() { guard canShowForecast else { return }; startsAtAirports = false; radioAway = false; screen = .weather }
     func showAirports() {
         guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
         startsAtAirports = true; radioAway = false; screen = .weather
