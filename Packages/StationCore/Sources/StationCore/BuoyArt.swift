@@ -42,7 +42,7 @@ public struct BuoyArt: Sendable {
         case .can: can(Self.green)
         case .notice: notice(nil)
         case .litNotice: notice(lens)
-        case .mooring: mooring()
+        case .mooring: mooring(seen.lamp == nil ? nil : lens)
         case .data: data(lens)
         }
         if night { number = number.lit(0.62) }
@@ -87,8 +87,11 @@ public struct BuoyArt: Sendable {
         guard let lens else { eye(8.2); return }
         line([Self.spot(0, 0, 8), Self.spot(0, 0, 10)], 0.7, Self.steel); lamp(9.8, lens)
     }
-    /// A white drum with a blue band, to tie up to.
-    private mutating func mooring() { beam = 3.9; band(3.9, 3.9, -4, 3.4, Self.white); hoop(3.92, 1.1, 2.2, Self.blue); lid(3.9, 3.4, Self.white); disc(1, 3.5, Self.steel); eye(3.7); plateWidth = 0 }
+    /// A white drum with a blue band, to tie up to. Some carry a small light on a post.
+    private mutating func mooring(_ lens: RGB?) { beam = 3.9; band(3.9, 3.9, -4, 3.4, Self.white); hoop(3.92, 1.1, 2.2, Self.blue); lid(3.9, 3.4, Self.white); disc(1, 3.5, Self.steel); plateWidth = 0
+        guard let lens else { eye(3.7); return }
+        line([Self.spot(0, 0, 3.6), Self.spot(0, 0, 7.4)], 0.7, Self.steel); lamp(7.2, lens)
+    }
     /// A weather buoy: a wide hull, and a mast with its instruments.
     private mutating func data(_ lens: RGB) {
         beam = 5.2; plate = Vec(0, 3); plateWidth = 5; number = Self.black
