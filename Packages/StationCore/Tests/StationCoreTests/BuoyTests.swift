@@ -29,6 +29,15 @@ final class BuoyTests: XCTestCase {
         XCTAssertEqual(says(.littlecreek, "10470"), "R “2”\nFl R 2.5s"); XCTAssertEqual(says(.littlecreek, "10468"), "G “1LC”\nQ G"); XCTAssertEqual(says(.littlecreek, "405"), "RW “CH”\nMo(A)")
         XCTAssertEqual(says(.ludington, "18570"), "C “3”"); XCTAssertEqual(says(.ludington, "18648"), "Fl Y 4s"); XCTAssertNil(says(.ludington, "18617"))
     }
+    func testEachIsDrawnInItsOwnColorsWithItsOwnLantern() {
+        for b in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(Buoy.all) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
+            let day = BuoyArt(s, night: false), dark = BuoyArt(s, night: true); XCTAssertEqual(day.parts.count, dark.parts.count, b.id)
+            for p in day.parts { XCTAssertGreaterThan(p.points.count, 1, b.id); XCTAssertFalse(p.colors.isEmpty, b.id); XCTAssertTrue(p.points.allSatisfy { abs($0.x) < 7 && $0.y > -14 && $0.y < 9 }, b.id) }
+            if s.lamp != nil { XCTAssertGreaterThan(day.lantern, 5, b.id) }
+        } }
+        func main(_ id: String) -> BuoyArt.RGB { BuoyArt(buoy(.littlecreek, id).seen(month: 7, day: 1)!, night: false).parts[0].colors[4] }
+        XCTAssertGreaterThan(main("10470").r, main("10470").g * 2); XCTAssertGreaterThan(main("10468").g, main("10468").r * 2)
+    }
     func testShelteredWaterIsFlatter() {
         let sea = buoy(.littlecreek, "405"), harbor = buoy(.littlecreek, "10524"), west = Vec(20, 0), east = Vec(-20, 0)
         XCTAssertEqual(sea.waves(feet: 4, wind: east), 4, accuracy: 0.01); XCTAssertLessThan(harbor.waves(feet: 4, wind: east), 0.6); XCTAssertGreaterThan(sea.waves(feet: 4, wind: west), 1.9)

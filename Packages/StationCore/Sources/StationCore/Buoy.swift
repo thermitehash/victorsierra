@@ -3,7 +3,7 @@ import Foundation
 /// A real buoy from the Light List, in its real place. They come from `<coast>-buoys.json`, which `tools/chart/make_buoys.py` writes.
 /// They are there to be seen. No rule, route or score looks at them.
 public struct Buoy: Decodable, Sendable, Identifiable, Equatable {
-    /// The pictures there are, in the order of the sheet that `tools/art/buoys.py` makes. A pillar has a tower with a light, a nun is red and pointed, a can is green and flat.
+    /// The shapes and colors there are (`BuoyArt` draws them). A pillar has a tower with a light, a nun is red and pointed, a can is green and flat.
     public enum Looks: String, Decodable, Sendable, CaseIterable {
         case redPillar = "pillar-red", greenPillar = "pillar-green", yellowPillar = "pillar-yellow", stripedPillar = "pillar-safe", redOverGreenPillar = "pillar-red-green", greenOverRedPillar = "pillar-green-red"
         case nun = "nun-red", yellowNun = "nun-yellow", redOverGreenNun = "nun-red-green", can = "can-green", notice, litNotice = "notice-lit", mooring, data

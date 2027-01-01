@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The real buoys. Zoomed out they are the printed symbols of a paper chart. They turn into the buoys themselves at the same zoom as the lighthouses, and then
+/// The real buoys. Zoomed out they are the printed symbols of a paper chart. They turn into the buoys themselves, drawn in code (`BuoyArt`), at the same zoom as the lighthouses, and then
 /// they ride the waves of the water around them. Which there are, and when each is in the water, is in `<coast>-buoys.json` (`Buoy`).
 @MainActor
 enum Floats {
@@ -12,13 +12,28 @@ enum Floats {
     /// Whether a printed name lies where the buoy at `q` would stand. Then the buoy waits until the chart is close enough for both.
     static func isCovered(_ q: CGPoint, by names: [CGRect]) -> Bool { let b = CGRect(x: q.x - 5, y: q.y - 11, width: 10, height: 14); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
 
-    /// Each picture is a square this wide, with the middle of the waterline here in it. The same numbers as in `tools/art/buoys.py`.
-    static let side: CGFloat = 32, foot = CGPoint(x: 16, y: 23)
-    static let pictures = [false: Art.frames("buoys-day", Buoy.Looks.allCases.count, 1), true: Art.frames("buoys-night", Buoy.Looks.allCases.count, 1)]
-    /// How far above the water the light is, in points.
-    static func lantern(_ l: Buoy.Looks) -> CGFloat { switch l { case .litNotice: 7; case .data: 8.6; default: 9.2 } }
-    /// Half the width of each at the water, in points.
-    static func beam(_ l: Buoy.Looks) -> CGFloat { switch l { case .data: 5.2; case .mooring: 3.9; case .nun, .yellowNun, .redOverGreenNun, .can, .notice, .litNotice: 2.9; default: 4.1 } }
+    /// A buoy's drawing (`BuoyArt`) made ready for the screen. Each of the few dozen there are is made once for the day and once for the night.
+    struct Drawing {
+        let parts: [(path: Path, ink: GraphicsContext.Shading, width: CGFloat)], beam: CGFloat, lantern: CGFloat, plate: CGPoint, plateWidth: CGFloat, number: Color
+        init(_ a: BuoyArt) {
+            func color(_ c: BuoyArt.RGB) -> Color { Color(red: c.r, green: c.g, blue: c.b) }
+            var made: [(path: Path, ink: GraphicsContext.Shading, width: CGFloat)] = []
+            for p in a.parts {
+                let points: [CGPoint] = p.points.map { CGPoint(x: $0.x, y: $0.y) }
+                var path = Path(); path.addLines(points); if p.width == 0 { path.closeSubpath() }
+                let ink: GraphicsContext.Shading = p.colors.count == 1 ? .color(color(p.colors[0])) : .linearGradient(Gradient(colors: p.colors.map(color)), startPoint: CGPoint(x: p.from, y: 0), endPoint: CGPoint(x: p.to, y: 0))
+                made.append((path: path, ink: ink, width: CGFloat(p.width)))
+            }
+            parts = made; beam = CGFloat(a.beam); lantern = CGFloat(a.lantern); plate = CGPoint(x: a.plate.x, y: a.plate.y); plateWidth = CGFloat(a.plateWidth); number = color(a.number)
+        }
+    }
+    private static var drawings: [String: Drawing] = [:]
+    static func drawing(_ s: Buoy.Seen, night: Bool) -> Drawing {
+        let key = "\(s.looks.rawValue) \(s.lamp?.color.rawValue ?? "") \(s.sound?.rawValue ?? "") \(night)"; if let d = drawings[key] { return d }
+        let d = Drawing(BuoyArt(s, night: night)); drawings[key] = d; return d
+    }
+    /// A buoy grows a little when the chart is very close, so the number painted on it can be read.
+    static func size(_ zoom: Double) -> CGFloat { 1 + 0.8 * SeaLook.smooth(4, 12, zoom) }
 
     /// The waves and the wind at each buoy. They are asked for dozens of times a second and change slowly, so each answer is kept for ten seconds of the case.
     private static var seas: [String: (feet: Double, wind: Vec, current: Vec)] = [:], seasKey = ""
@@ -87,39 +102,47 @@ extension Print {
 
 extension Plot {
     func buoys(_ c: inout GraphicsContext, _ s: CGSize) {
-        let shown = 1 - SeaLook.symbols(view.zoom); guard shown > 0, let pictures = Floats.pictures[night], !pictures.isEmpty else { return }
+        let shown = 1 - SeaLook.symbols(view.zoom); guard shown > 0 else { return }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: -40, dy: -40), w = model.game?.state.weather, fog = (w?.visibilityNM ?? 10) < Horn.fog
         let isLit = night || fog || model.game.map { $0.state.weather.isDark($0.clock) } == true
         // While time stands still, a lamp would be stuck wherever it was, so it simply shines.
         let time = still || model.game == nil || model.rate == .paused ? nil : Optional(model.waterTime)
-        let names = printedNames(s); var l = c; l.opacity = shown
+        let names = printedNames(s); let size = Floats.size(view.zoom); var l = c; l.opacity = shown
         for o in Floats.all where o.buoy.zoom <= view.zoom {
-            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), let i = Buoy.Looks.allCases.firstIndex(of: seen.looks), !Floats.isCovered(q, by: names) else { continue }
+            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), !Floats.isCovered(q, by: names) else { continue }
             let sea = Floats.sea(o, model), bob = still ? Bob.still : Bob(at: model.waterTime, feet: sea.feet, wind: sea.wind, current: sea.current, phase: o.phase)
-            ride(&l, q, pictures[i], beam: Floats.beam(seen.looks), bob, feet: sea.feet)
+            let d = Floats.drawing(seen, night: night); ride(l, q, size, d, size > 1.15 ? o.buoy.tag : nil, bob, feet: sea.feet)
             guard isLit, let lamp = seen.lamp else { continue }
-            let a = bob.lean * .pi / 180, up = Floats.lantern(seen.looks), top = CGPoint(x: q.x + up * sin(a), y: q.y - bob.rise + bob.dip - up * cos(a))
+            let a = bob.lean * .pi / 180, up = d.lantern, top = CGPoint(x: q.x + size * up * sin(a), y: q.y + size * (bob.dip - bob.rise - up * cos(a)))
             // Each keeps its own clock, so two with the same rhythm don't flash together.
             let own = time.map { $0 + o.phase * 7 }
             glow(&l, top, Tower.color(lamp.color(at: own)), own.map { lamp.brightness(at: $0) } ?? 1)
         }
     }
     /// One buoy in the water. It turns about its waterline and sinks and rises through it: what is below the water isn't drawn.
-    private func ride(_ c: inout GraphicsContext, _ q: CGPoint, _ picture: Image, beam r: CGFloat, _ b: Bob, feet: Double) {
-        let y = q.y - b.rise, flat: CGFloat = 0.766 * r        // a round hull seen from 50 degrees above the water
+    private func ride(_ c: GraphicsContext, _ q: CGPoint, _ size: CGFloat, _ d: Floats.Drawing, _ tag: String?, _ b: Bob, feet: Double) {
+        var c = c; c.translateBy(x: q.x, y: q.y); c.scaleBy(x: size, y: size); c.translateBy(x: 0, y: -b.rise)
+        let r = d.beam, flat: CGFloat = 0.766 * r        // a round hull seen from 50 degrees above the water
         // Its shade on the water, longer as the water drops away from it.
         var shade = c; shade.addFilter(.blur(radius: 1.2))
-        shade.fill(Path(ellipseIn: CGRect(x: q.x - r + 1.2, y: y - flat + 1.4, width: 2 * r + 1.6, height: 2 * flat + 0.6)), with: .color(Color(red: 0.02, green: 0.12, blue: 0.16).opacity(night ? 0.5 : 0.38)))
+        shade.fill(Path(ellipseIn: CGRect(x: 1.2 - r, y: 1.4 - flat, width: 2 * r + 1.6, height: 2 * flat + 0.6)), with: .color(Color(red: 0.02, green: 0.12, blue: 0.16).opacity(night ? 0.5 : 0.38)))
         var dry = c
         dry.clip(to: Path { p in
-            p.move(to: CGPoint(x: q.x - 20, y: y - 30)); p.addLine(to: CGPoint(x: q.x + 20, y: y - 30)); p.addLine(to: CGPoint(x: q.x + 20, y: y)); p.addLine(to: CGPoint(x: q.x + r + 0.6, y: y))
-            p.addCurve(to: CGPoint(x: q.x - r - 0.6, y: y), control1: CGPoint(x: q.x + r + 0.6, y: y + flat * 1.33), control2: CGPoint(x: q.x - r - 0.6, y: y + flat * 1.33)); p.addLine(to: CGPoint(x: q.x - 20, y: y)); p.closeSubpath()
+            p.move(to: CGPoint(x: -20, y: -30)); p.addLine(to: CGPoint(x: 20, y: -30)); p.addLine(to: CGPoint(x: 20, y: 0)); p.addLine(to: CGPoint(x: r + 0.6, y: 0))
+            p.addCurve(to: CGPoint(x: -r - 0.6, y: 0), control1: CGPoint(x: r + 0.6, y: flat * 1.33), control2: CGPoint(x: -r - 0.6, y: flat * 1.33)); p.addLine(to: CGPoint(x: -20, y: 0)); p.closeSubpath()
         })
-        dry.translateBy(x: q.x, y: y + b.dip); dry.rotate(by: .degrees(b.lean))
-        dry.draw(picture, in: CGRect(x: -Floats.foot.x, y: -Floats.foot.y, width: Floats.side, height: Floats.side))
+        dry.translateBy(x: 0, y: b.dip); dry.rotate(by: .degrees(b.lean))
+        for p in d.parts {
+            if p.width > 0 { dry.stroke(p.path, with: p.ink, style: StrokeStyle(lineWidth: p.width, lineCap: .round, lineJoin: .round)) } else { dry.fill(p.path, with: p.ink) }
+        }
+        // Set large and drawn small, so the letters stay sharp.
+        if let tag, d.plateWidth > 0 {
+            let high = min(3.6, d.plateWidth / (0.5 * CGFloat(tag.count))) / 20
+            var l = dry; l.translateBy(x: d.plate.x, y: d.plate.y); l.scaleBy(x: high, y: high); l.draw(Text(tag).font(.plot(20, bold: true)).foregroundColor(d.number), at: .zero)
+        }
         // A little white water along the near side, only in a sea that would make it, and most as the buoy digs in.
         let white = min(max((feet - 1.5) / 3, 0), 1) * min(max(0.45 + b.dip * 0.5, 0), 1); guard white > 0.03 else { return }
-        c.stroke(Path { p in p.move(to: CGPoint(x: q.x + r * 0.9, y: y + flat * 0.5)); p.addCurve(to: CGPoint(x: q.x - r * 0.9, y: y + flat * 0.5), control1: CGPoint(x: q.x + r * 0.5, y: y + flat * 1.28), control2: CGPoint(x: q.x - r * 0.5, y: y + flat * 1.28)) },
+        c.stroke(Path { p in p.move(to: CGPoint(x: r * 0.9, y: flat * 0.5)); p.addCurve(to: CGPoint(x: -r * 0.9, y: flat * 0.5), control1: CGPoint(x: r * 0.5, y: flat * 1.28), control2: CGPoint(x: -r * 0.5, y: flat * 1.28)) },
                  with: .color(Color(red: 0.97, green: 0.98, blue: 0.97).opacity(white * (night ? 0.4 : 0.75))), style: StrokeStyle(lineWidth: 1, lineCap: .round))
     }
     /// A buoy's light is far weaker than a lighthouse's.
