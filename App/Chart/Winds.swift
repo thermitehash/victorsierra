@@ -6,14 +6,14 @@ struct Winds {
     let time: Double, sky: SkyView
     var isSeas = false
     /// Points from one barb to the next, and how long its shaft is. GUESS, by eye.
-    static let apart: CGFloat = 74, shaft: CGFloat = 25
+    static let apart: CGFloat = 45, heightsApart: CGFloat = 36, shaft: CGFloat = 19
     /// Metres from the harbor to the last of them. GUESS: as far as this coast's weather is told.
     static let reach = 220_000.0
 
     @MainActor func draw(_ c: GraphicsContext, _ view: Viewport, _ size: CGSize, _ window: CGRect, clear: [CGRect]) {
         // The step doubles as the chart goes out, so they stay put when it is slid.
-        let step = pow(2, log2(Self.apart / view.scale).rounded(.up)), a = view.position(CGPoint(x: window.minX, y: window.maxY), size), b = view.position(CGPoint(x: window.maxX, y: window.minY), size), home = Coast.now.entrance
-        var ink = Path(), flags = Path(), feet: [Int: (GraphicsContext.ResolvedText, GraphicsContext.ResolvedText)] = [:]
+        let step = pow(2, log2((isSeas ? Self.heightsApart : Self.apart) / view.scale).rounded(.up)), a = view.position(CGPoint(x: window.minX, y: window.maxY), size), b = view.position(CGPoint(x: window.maxX, y: window.minY), size), home = Coast.now.entrance
+        var ink = Path(), flags = Path(), heights: [(feet: Int, at: CGPoint)] = []
         for j in Int((a.y / step).rounded(.down))...Int((b.y / step).rounded(.up)) { for i in Int((a.x / step).rounded(.down))...Int((b.x / step).rounded(.up)) {
             // Every other row is moved half a step.
             let p = Vec((Double(i) + (j.isMultiple(of: 2) ? 0 : 0.5)) * step, Double(j) * step); guard p.distance(to: home) < Self.reach else { continue }
@@ -21,31 +21,33 @@ struct Winds {
             guard !clear.contains(where: { $0.intersects(box) }), Self.isWater(p) else { continue }
             if isSeas {
                 guard let n = sky.seas(at: p, taken: time) else { continue }
-                // Upright, blue and with their unit, so nobody takes them for depths.
-                let t = feet[n] ?? { let t = Text("\(n) ft").font(.radio(17, bold: true)); return (c.resolve(t.foregroundColor(Self.pale)), c.resolve(t.foregroundColor(Ink.blue))) }(); feet[n] = t
-                for d in [CGPoint(x: -1, y: -1), CGPoint(x: 1, y: -1), CGPoint(x: -1, y: 1), CGPoint(x: 1, y: 1)] { c.draw(t.0, at: CGPoint(x: q.x + d.x, y: q.y + d.y)) }
-                c.draw(t.1, at: q); continue
+                heights.append((n, q)); continue
             }
             Self.add(sky.wind(at: p, taken: time), at: q, to: &ink, &flags)
         } }
         // A pale edge keeps them readable over clouds and rain.
-        let pale = GraphicsContext.Shading.color(Self.pale), line = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-        c.stroke(ink, with: pale, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)); c.stroke(flags, with: pale, lineWidth: 3)
+        let pale = GraphicsContext.Shading.color(Self.pale), line = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+        c.stroke(ink, with: pale, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)); c.stroke(flags, with: pale, lineWidth: 2)
         c.stroke(ink, with: .color(Ink.print), style: line); c.fill(flags, with: .color(Ink.print))
+        // The wave heights have the depths' lettering. They are mostly 1 and 2, which are short figures in it, so at 12 points they look as tall as
+        // depths do at 10. The panel says what they are.
+        c.fill(heights.reduce(into: Path()) { $0.addEllipse(in: CGRect(x: $1.at.x - 6, y: $1.at.y - 6, width: 12, height: 12)) }, with: .color(Self.pale.opacity(0.7)))
+        var figures: [Int: GraphicsContext.ResolvedText] = [:]
+        for h in heights { let t = figures[h.feet] ?? c.resolve(Text("\(h.feet)").font(.printed(12)).foregroundColor(Ink.print)); figures[h.feet] = t; c.draw(t, at: h.at) }
     }
     private static let pale = Color(red: 0.97, green: 0.95, blue: 0.88).opacity(0.75)
     /// SOURCE: WMO, GDPFS Manual, Appendix II-4: the shaft lies along the wind, and the barbs stand on its left north of the equator, 120 degrees from it.
     static func add(_ w: WindBarb, at q: CGPoint, to ink: inout Path, _ flags: inout Path) {
-        ink.addEllipse(in: CGRect(x: q.x - 1.5, y: q.y - 1.5, width: 3, height: 3))
-        guard w.knots > 0 else { ink.addEllipse(in: CGRect(x: q.x - 5, y: q.y - 5, width: 10, height: 10)); return }
+        ink.addEllipse(in: CGRect(x: q.x - 1, y: q.y - 1, width: 2, height: 2))
+        guard w.knots > 0 else { ink.addEllipse(in: CGRect(x: q.x - 4, y: q.y - 4, width: 8, height: 8)); return }
         let r = w.from * .pi / 180, out = CGVector(dx: sin(r), dy: -cos(r)), left = CGVector(dx: -out.dy, dy: out.dx)
         func at(_ along: CGFloat, _ side: CGFloat) -> CGPoint { CGPoint(x: q.x + out.dx * along + left.dx * side, y: q.y + out.dy * along + left.dy * side) }
         ink.move(to: q); ink.addLine(to: at(shaft, 0))
         var s = shaft
-        for _ in 0..<w.pennants { flags.addLines([at(s, 0), at(s - 2.5, 10), at(s - 5, 0)]); flags.closeSubpath(); s -= 7 }
-        for _ in 0..<w.full { ink.move(to: at(s, 0)); ink.addLine(to: at(s + 5.5, 9.5)); s -= 4.5 }
+        for _ in 0..<w.pennants { flags.addLines([at(s, 0), at(s - 1.9, 7.5), at(s - 3.8, 0)]); flags.closeSubpath(); s -= 5.3 }
+        for _ in 0..<w.full { ink.move(to: at(s, 0)); ink.addLine(to: at(s + 4.2, 7.2)); s -= 3.5 }
         // A lone short one stands a little in from the end, so it can't be taken for a long one.
-        if w.half > 0 { if s == shaft { s -= 4.5 }; ink.move(to: at(s, 0)); ink.addLine(to: at(s + 2.9, 5)) }
+        if w.half > 0 { if s == shaft { s -= 3.5 }; ink.move(to: at(s, 0)); ink.addLine(to: at(s + 2.2, 3.8)) }
     }
 
     /// The chart's own grid where there is one, and the outlines of the lakes past it. Each place is looked up once.

@@ -85,7 +85,7 @@ struct WeatherLegend: View {
                     }.frame(height: 24)
                 }
                 if model.showsClouds { let s = model.sky.ready[.clouds]; part("CLOUDS", s?.ask.time, g.clock, "Satellite, by \(g.skyView.isByWarmth(s?.ask.time ?? g.clock) ? "heat" : "daylight")").frame(height: 30) }
-                if let w = model.chartWind { part(w.isSeas ? "SEAS" : "WIND", w.time, g.clock, !w.isSeas ? "Short line 5 kt, long line 10" : w.sky.isIced ? "No waves. Ice cover" : "Wave height, by a model").frame(height: 30) }
+                if let w = model.chartWind { part(w.isSeas ? "SEAS" : "WIND", w.time, g.clock, !w.isSeas ? "Short line 5 kt, long line 10" : w.sky.isIced ? "No waves. Ice cover" : "Wave height in feet").frame(height: 30) }
             }
             .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
             .frame(width: Self.width, height: Self.height(radar: model.showsRadar, clouds: model.showsClouds), alignment: .topLeading)

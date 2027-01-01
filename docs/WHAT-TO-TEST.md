@@ -338,3 +338,13 @@ Things to tell me:
 - Could you read the wind marks, and were there too many or too few?
 - Was the cloud key easy to find?
 - Could you work out when the storm would come, or did you need more help?
+
+## Build 21, fixes from playing build 20
+
+1. With a weather layer on, tap SEAS. The wave heights have the same lettering as the depths, and only the panel says feet.
+2. Tap WIND. The marks are smaller and lighter than in build 20.
+
+Things to tell me:
+
+- Can you still read the wind marks over clouds and rain?
+- Do you ever take a wave height for a depth?
