@@ -7,10 +7,11 @@ import Foundation
 // hours. The few dates with other times are left out, because a case has a day and a month but no year.
 // SOURCE, who gives way: Inland Navigation Rule 9(b), 33 CFR 83.09. In a narrow channel a vessel under 20 metres must not get in the way of
 // one that can only navigate safely inside the channel. 29500 is under nine metres.
-// SOURCE, the anchor turn: Professional Mariner, "Last coal-fired ferry", on the real ship at this dock. Inbound it slows below 10 knots,
-// turns hard to starboard out of the channel, always drops the starboard anchor, swings 230 degrees on it, and backs in stern first.
+// SOURCE, how it docks: Professional Mariner, "Last coal-fired ferry", on the real ship at this dock. It turns hard to starboard out of the
+// channel with the port engine slow ahead and the starboard one slow astern, always drops the starboard anchor, swings on it, and backs in
+// stern first. SOURCE, its path, speed and timing in and out: the real ship's recorded tracks, see `FerryTracks.swift`.
 // SOURCE, where the terminal is: about a mile southeast of the harbor entrance (Coast Pilot 6, chapter 11).
-// GUESSES: the exact spot, how long the turn takes (nine minutes in all), its speeds, the calls it makes and how long a crew stands clear.
+// GUESSES: what its propellers do second by second, its speed out on the lake, the calls it makes and how long a crew stands clear.
 
 /// What has been said to the Wolverine, and what it is doing about it. Optional in the save, so older saves still open.
 struct FerryLog: Codable, Equatable {
@@ -42,43 +43,76 @@ public enum FerryTimes {
         (0...2).flatMap { n in trips(dayOfYear(month: month, day: d) + n).map { ($0.0 + Double(n) * day, $0.1) } }
     }
 
-    // MARK: The way in
-
     private static let c = SeaChart.ludington
-    /// From its dock in Pere Marquette Lake, out between the breakwaters, then straight for Manitowoc.
-    static let route = [dock, at(43.9503, -86.4533), turnPoint, at(43.9524, -86.4590), at(43.9527, -86.4694), at(43.9525, -86.4745), at(44.0920, -87.6440)]
-    private static func at(_ lat: Double, _ lon: Double) -> Vec { c.position(latitude: lat, longitude: lon) }
-    static let dock = at(43.9490, -86.4516), turnPoint = at(43.95195, -86.4560), manitowoc = at(44.0920, -87.6440)
-    /// Bow to the lake, stern to the shore.
-    static let dockHeading = 320.0
-    /// Coming in, the last part: seconds after it leaves the channel, where its middle is, its heading, and what it is doing.
-    static let docking: [(at: Double, position: Vec, heading: Double, note: String)] = [
-        (0, turnPoint, 100, "Turning in"), (120, at(43.9507, -86.4541), 150, "Dropping anchor to turn"), (390, at(43.9501, -86.4532), 320, "Backing into its dock"), (540, dock, 320, "At its dock")]
-    static let dockingTime = docking.last!.at
-    /// How much earlier than on the way out everything happens on the way in, for the turn.
-    static let lead = dockingTime - seconds(to: lengths[0] + lengths[1])
-    private static let lengths = zip(route, route.dropFirst()).map { $0.distance(to: $1) }
-    static let channelStart = lengths[0] + lengths[1] + lengths[2], mouth = channelStart + lengths[3] + lengths[4], whole = lengths.reduce(0, +)
-    /// The stretch small boats keep out of while it passes: the channel and the approach just outside.
-    static let clearAt = mouth + 600
-    static let turnAt = lengths[0] + lengths[1]
-    static let slow = 7 * Unit.knot, fast = 14 * Unit.knot
-    /// Metres along the way out, so long after leaving the dock. Coming in is the same run backward.
-    static func along(_ seconds: Double) -> Double { let t = max(seconds, 0), k = clearAt / slow; return t < k ? t * slow : clearAt + (t - k) * fast }
-    static func seconds(to along: Double) -> Double { along < clearAt ? along / slow : clearAt / slow + (along - clearAt) / fast }
-    static func point(_ along: Double) -> (position: Vec, heading: Double) {
-        var left = max(along, 0)
-        for (i, l) in lengths.enumerated() {
-            if left <= l || i == lengths.count - 1 { return (route[i] + (route[i + 1] - route[i]) * min(left / l, 1), route[i].bearing(to: route[i + 1])) }
-            left -= l
+    private static let origin = c.position(latitude: 43.9490, longitude: -86.4516)
+    static let manitowoc = c.position(latitude: 44.0920, longitude: -87.6440), mouth = c.position(latitude: 43.9525, longitude: -86.4745)
+    static let dock = origin + Vec(inward.last!.0, inward.last!.1), dockHeading = inward.last!.2
+    /// Out on the lake.
+    static let fast = 14 * Unit.knot
+
+    // MARK: Where it is
+
+    /// Its middle, which way it points, how fast it goes ahead or astern in metres a second, and what its propellers do.
+    struct Spot { var position: Vec, heading: Double, ahead = 0.0, port = 0.0, starboard = 0.0, note: String }
+    /// How long the measured stretches take. The way in ends at the dock a little before the last row.
+    static let inTime = 1120.0, outTime = Double(outward.count - 1) * beat
+    /// A smooth curve through the measured rows.
+    private static func track(_ rows: [(Double, Double, Double)], _ s: Double) -> (Vec, Double) {
+        let x = min(max(s / beat, 0), Double(rows.count - 1)), i = min(Int(x), rows.count - 2), k = x - Double(i)
+        let b = rows[i], c = rows[i + 1]
+        // Past either end it keeps going the way it was.
+        let a = i > 0 ? rows[i - 1] : (2 * b.0 - c.0, 2 * b.1 - c.1, 2 * b.2 - c.2), d = i + 2 < rows.count ? rows[i + 2] : (2 * c.0 - b.0, 2 * c.1 - b.1, 2 * c.2 - b.2)
+        func curve(_ p: Double, _ q: Double, _ r: Double, _ t: Double) -> Double {
+            let m = (r - p) / 2, n = (t - q) / 2, e = q - r
+            return q + k * (m + k * (-3 * e - 2 * m - n + k * (2 * e + m + n)))
         }
-        return (route[0], 0)
+        return (origin + Vec(curve(a.0, b.0, c.0, d.0), curve(a.1, b.1, c.1, d.1)), curve(a.2, b.2, c.2, d.2))
     }
+    private static func spot(_ s: Double, inbound: Bool) -> (Vec, Double) {
+        let rows = inbound ? inward : outward, past = inbound ? -s : s - outTime
+        guard past > 0 else { return track(rows, s) }
+        // Before the measured part, or after it, straight between there and Manitowoc.
+        let e = track(rows, inbound ? 0 : outTime), d = manitowoc - e.0, near = track(rows, inbound ? beat : outTime - beat).0.distance(to: e.0) / beat
+        // It changes speed over a minute or two, not at once.
+        let gone = past * fast - (fast - near) * 40 * (1 - exp(-past / 40))
+        return (e.0 + d * (min(gone, d.length) / d.length), e.1)
+    }
+    /// `s` seconds into the measured way in, which ends at `inTime`, or since it left the dock. Coming in, it can be less than nothing.
+    static func at(_ s: Double, inbound: Bool) -> Spot {
+        let here = spot(s, inbound: inbound), a = spot(s - 0.5, inbound: inbound).0, b = spot(s + 0.5, inbound: inbound).0, h = here.1 * .pi / 180, d = b - a
+        var p = Spot(position: here.0, heading: normalizedDegrees(here.1), ahead: d.x * sin(h) + d.y * cos(h), note: inbound ? "Coming in" : "Going out")
+        func ramp(_ a: Double, _ b: Double) -> Double { min(max((s - a) / (b - a), 0), 1) }
+        if inbound {
+            switch s {
+            case ..<340: break
+            case ..<455: p.note = "Turning in"
+            case ..<510: p.note = "Dropping anchor to turn"
+            case ..<710: p.note = "Swinging on its anchor"
+            default: p.note = "Backing into its dock"
+            }
+            p.port = 0.6 * ramp(360, 400) * (1 - ramp(650, 700)) - 0.6 * ramp(720, 760) * (1 - ramp(980, 1040))
+            p.starboard = -0.6 * ramp(360, 400) * (1 - ramp(980, 1040))
+        } else { p.port = 0.7 * ramp(10, 40); p.starboard = p.port }
+        return p
+    }
+    /// How long before the way in is over, or after leaving the dock, it passes a line this many metres west of its dock's middle.
+    private static func passes(_ west: Double, inbound: Bool) -> Double {
+        var a = inbound ? -3600.0 : 100, b = inbound ? 400.0 : 3600
+        for _ in 0..<40 { let m = (a + b) / 2; if (at(m, inbound: inbound).position.x < origin.x - west) == inbound { a = m } else { b = m } }
+        return inbound ? inTime - (a + b) / 2 : (a + b) / 2
+    }
+    /// The stretch small boats keep out of while it passes: the channel and the approach just outside.
+    static let outChannel = passes(594, inbound: false)...passes(2438, inbound: false), inChannel = passes(594, inbound: true)...passes(2438, inbound: true)
+    /// From dock to dock.
+    static let crossing = outTime + at(outTime, inbound: false).position.distance(to: manitowoc) / fast + 10
 }
 
 /// The Wolverine as the chart draws it. It sends its position on AIS, so this is where it really is.
 public struct Ferry: Equatable, Sendable {
+    /// `speedKnots` is how fast it goes ahead or astern. Swinging on its anchor it does neither.
     public let position: Vec, heading: Double, speedKnots: Double, isInbound: Bool, note: String
+    /// What each propeller is doing, from -1 astern to 1 ahead, while it docks.
+    public var port = 0.0, starboard = 0.0
 }
 
 extension Game {
@@ -88,26 +122,19 @@ extension Game {
 
     /// The Wolverine sails only from Ludington.
     private var movements: [(time: Double, inbound: Bool)] { Coast.now.id != .ludington ? [] : F.movements(month: state.weather.month, day: state.weather.day) }
-    /// Metres from its dock along its way, and whether it has stopped to wait.
-    private func along(_ m: (time: Double, inbound: Bool), _ t: Double) -> (Double, Bool) {
-        var t = t, waits = false
-        if let f = state.ferry, f.called == m.time, let from = f.holdFrom, t > from { waits = t < from + f.hold; t = max(from, t - f.hold) }
-        return (F.along(m.inbound ? m.time - t - F.lead : t - m.time), waits)
+    /// The time by its own clock, which stands still while it waits for you.
+    private func own(_ m: (time: Double, inbound: Bool), _ t: Double) -> (time: Double, waits: Bool) {
+        guard let f = state.ferry, f.called == m.time, let from = f.holdFrom, t > from else { return (t, false) }
+        return (max(from, t - max(f.hold, 0)), t < from + f.hold)
     }
     private func ferry(at t: Double) -> Ferry? {
         guard Coast.now.id == .ludington else { return nil }
         for m in movements {
-            // The turn on its anchor.
-            let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, u = t - (m.time + max(wait, 0) - F.dockingTime) + 1e-3
-            if m.inbound, u >= 0, u < F.dockingTime, let i = F.docking.lastIndex(where: { $0.at <= u }) {
-                let a = F.docking[i], b = F.docking[i + 1], k = (u - a.at) / (b.at - a.at)
-                return Ferry(position: a.position + (b.position - a.position) * k, heading: a.heading + (b.heading - a.heading) * k, speedKnots: a.position.distance(to: b.position) / (b.at - a.at) / Unit.knot, isInbound: true, note: a.note)
-            }
-            let (s, waits) = along(m, t)
-            guard s > (m.inbound ? F.turnAt : 0), s < F.whole else { continue }
-            let p = F.point(s)
-            return Ferry(position: p.position, heading: m.inbound ? normalizedDegrees(p.heading + 180) : p.heading, speedKnots: waits ? 0 : (s < F.clearAt ? F.slow : F.fast) / Unit.knot,
-                         isInbound: m.inbound, note: waits ? "Waiting for you" : m.inbound ? "Coming in" : "Going out")
+            let (now, waits) = own(m, t), s = now - m.time + (m.inbound ? F.inTime : 0)
+            guard m.inbound ? s < F.inTime && s > F.inTime - F.crossing : s > 0 && s < F.crossing else { continue }
+            let p = F.at(s, inbound: m.inbound)
+            return Ferry(position: p.position, heading: p.heading, speedKnots: waits ? 0 : abs(p.ahead) / Unit.knot, isInbound: m.inbound, note: waits ? "Waiting for you" : p.note,
+                         port: waits ? 0 : p.port, starboard: waits ? 0 : p.starboard)
         }
         // Tied up. If the next thing it does is come in, it is on the other side.
         let away = movements.first { $0.time + (state.ferry?.called == $0.time ? max(state.ferry!.hold, 0) : 0) - ($0.inbound ? 1 : 0) >= t }?.inbound == true
@@ -115,8 +142,8 @@ extension Game {
     }
     /// When it is in the channel, with any wait counted.
     private func channel(_ m: (time: Double, inbound: Bool)) -> ClosedRange<Double> {
-        let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, a = F.seconds(to: F.channelStart), b = F.seconds(to: F.clearAt)
-        return m.inbound ? (m.time - F.lead - b + wait)...(m.time - F.lead - a + wait) : (m.time + a + wait)...(m.time + b + wait)
+        let wait = state.ferry?.called == m.time ? max(state.ferry!.hold, 0) : 0, c = m.inbound ? F.inChannel : F.outChannel
+        return m.inbound ? (m.time - c.upperBound + wait)...(m.time - c.lowerBound + wait) : (m.time + c.lowerBound + wait)...(m.time + c.upperBound + wait)
     }
     private var inChannel: ClosedRange<Double>? { movements.map(channel).first { $0.contains(state.clock) } }
 
@@ -150,7 +177,7 @@ extension Game {
         let t = state.clock
         guard !isClosed, t >= state.opened + 120 else { return }
         for m in movements {
-            let c = channel(m), notice = m.inbound ? 12 * 60.0 : 10 * 60 + F.seconds(to: F.channelStart)
+            let c = channel(m), notice = m.inbound ? 12 * 60.0 : 10 * 60 + F.outChannel.lowerBound
             guard t >= c.lowerBound - notice, t < c.lowerBound - 60 else { continue }
             if state.ferry?.called != m.time {
                 let old = state.ferry
@@ -167,7 +194,7 @@ extension Game {
     /// Someone is, or may be, in the water near the way it takes.
     private func someoneNear(_ p: Vec?) -> Bool {
         guard let p else { return false }
-        let a = F.point(F.mouth).position, b = F.point(F.mouth + 3 * Unit.nm).position, ab = b - a, d = p - a
+        let a = F.mouth, d = p - a, far = F.manitowoc - a, ab = far * (3 * Unit.nm / far.length)
         let k = min(max((d.x * ab.x + d.y * ab.y) / (ab.length * ab.length), 0), 1); return (a + ab * k).distance(to: p) < 900
     }
     private var personNear: Bool { (state.kind ?? .kayak).isOneSearch && state.handover == nil && !state.isRescued && (someoneNear(datum) || someoneNear(kayak.position)) }

@@ -95,7 +95,12 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 |---|---|
 | Speed limit of 8 mph (7 knots) in Ludington Harbor, the station, marina, ferry terminal and anchorage | Coast Pilot 6, chapter 11, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C11_WEB.pdf |
 | The Marine Patrol's dock at the station since 2026 | Mason County Press, May 11, 2026 |
-| The car ferry turning on its starboard anchor and backing into its dock | Professional Mariner |
+| The car ferry turning on its starboard anchor and backing into its dock: under 10 knots, port engine slow ahead and starboard slow astern, about 230 degrees round | Professional Mariner |
+| How long that takes, 10 to 15 minutes from the anchor to the dock | https://www.masoncountypress.com/?p=2793 |
+| Its real path, speed and turn, in and out | Recorded AIS positions, NOAA Marine Cadastre (public domain), https://noaaocm.blob.core.windows.net/ais/csv2/csv2025/ , 33 arrivals and 36 departures on 24 days from May 24 to September 6, 2025, medians. GUESS: the antenna is at the forward pilothouse, and what each propeller does |
+| Its dock: the wall, fenders, braces, walkway, ramp and posts | Traced from NAIP aerial imagery (USDA, public domain), August 17, 2022, through USGS The National Map, good to about a meter. GUESS: heights, lamps and materials |
+| The south side of the harbor channel, up to 65 m wider than the old chart data | USGS aerial imagery, https://basemap.nationalmap.gov/ , read January 1, 2027, `tools/chart/open_channel.py` |
+| How calm the water is behind the breakwaters and in the harbor lake | GUESS, about 40 and 12 percent of the waves outside |
 | Pro-words, relieving a unit on scene, confirming the responding unit has the object in sight, tows ending at the nearest safe haven | CI 16101.13, Volume III, 2.2.1, 2.4.1, 5.3.1, 5.3.3 and 7.1.2, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_13_VOLUME-III_SAR-UNIT-OPERATIONS.pdf |
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |
@@ -297,6 +302,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 |---|---|
 | Place, color, rhythm, height and horn of each light | Light List, volumes 7 and 2, corrected to December 30, 2026, https://navcen.uscg.gov/sites/default/files/pdf/lightLists/weeklyUpdates/v7d09WeeklyChanges.pdf and v2d05WeeklyChanges.pdf. Each light's number is in `<coast>-marks.json` |
 | What the towers look like, and which are out of service (Little Sable Point since 2014, White River, Mission Point) | https://www.ibiblio.org/lighthouse/miwl.htm and its pages minwl, miwu, wi, widp and va |
+| The shape and colors of each named tower and the house beside it | Photographs on the same pages and on Wikimedia Commons, looked at only. The list is in `tools/art/towers.py`. Which way each building faces is a guess |
 | South Manitou Island's steady white light, 105 feet | The same directory. The Light List has it as a private aid with no details |
 | Big Bay Point stands dark | It isn't in the Light List of December 30, 2026. The directory still gives it a flash every 6 seconds, so this may be wrong |
 | Thimble Shoal has no horn | The Light List gives none and calls it a private aid. The directory, which is older, gives one |
@@ -341,6 +347,24 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
 | The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |
+
+## The boats and ships on the chart
+
+Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.swift`. All colors are guesses unless a line says otherwise, private boats are invented, and nobody's emblem or lettering is copied.
+
+| What | Source |
+|---|---|
+| The ferry Wolverine: 410 feet 6 inches by 59 feet 6 inches, seven stories | https://ssbadger.com/about/ |
+| Its flush gray passenger deck, black hull with a white band and a red line, wide forward pilothouse, white lifeboats, stack with a red disc and two masts | Photographs on ssbadger.com and [SS_Badger_2025.jpg](https://commons.wikimedia.org/wiki/File:SS_Badger_2025.jpg), looked at only. What stands on its roof is a guess: no picture from above was found |
+| Its second pilothouse, aft, used for backing in | https://www.masoncountypress.com/2025/09/19/engine-error-cause-of-carferry-accident/ |
+| Harbor One: a 26-foot boat with two outboards, a water cannon and dive doors on both sides | https://www.ludington.mi.us/235/Marine-Patrol |
+| The sheriff's 25-foot boat | Length from masoncountypress.com. Its maker and looks weren't found: guess |
+| Virginia Beach's Fire Boat 12: a 38-foot boat with three outboards and two water cannons | wavy.com, metalsharkboats.com |
+| The 45-foot response boat: 44 feet 9 inches by 14 feet 8 inches, water jets | https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium |
+| The cutter: 154 by 25 feet, a 25 mm gun forward | uscg.mil fact sheet, article 1822563 |
+| The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
+| The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
+| The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
 
 ## What the aircraft can see
 

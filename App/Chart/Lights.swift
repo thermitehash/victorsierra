@@ -3,18 +3,11 @@ import StationCore
 
 /// The lighthouses standing on the chart. They come in at the same zoom as the station's model, each on its real spot. After dark and in fog a lamp keeps
 /// its real color and rhythm, and in fog the horns send out rings. What each one shows is in `<coast>-marks.json`.
-/// The small lights on breakwaters, piers and jetties share five pictures.
+/// Each named one is modeled after photographs (`tools/art/towers.py`) and drawn by `Fleet`. The small lights on breakwaters, piers and jetties share five models.
 @MainActor
 enum Tower {
-    /// How far above its foot the lamp is, in points. `tools/art/lighthouses.py` prints them.
-    static let lamps: [String: CGFloat] = ["pole-red": 8.5, "pole-green": 8.5, "tower-red": 10.3, "post-red": 11.8, "post-green": 11.8, "big-sable-light": 19.6, "ludington-light": 13.5, "little-sable-light": 19.3, "manistee-light": 11.6, "manitowoc-light": 12.5, "muskegon-light": 13.2, "point-betsie-light": 11.3, "frankfort-light": 15.4, "grand-haven-light": 10.3, "holland-light": 11.6, "white-river-light": 10.8, "south-manitou-light": 18.8, "mission-point-light": 10.0, "milwaukee-light": 14.1, "port-washington-light": 14.0, "sheboygan-light": 11.9, "kewaunee-light": 11.6, "sturgeon-bay-light": 12.2, "green-bay-light": 14.1, "pentwater-north-light": 9.8, "rawley-point-light": 19.6, "marquette-light": 17.5, "marquette-breakwater-light": 9.5, "presque-isle-light": 11.7, "big-bay-point-light": 14.0, "granite-island-light": 11.3, "grand-island-light": 11.3, "cape-henry-light": 19.8, "thimble-shoal-light": 11.7, "old-point-comfort-light": 13.2]
-    private static var kept: [String: Image] = [:]
-    /// Unpacked when a tower first comes into sight.
-    static func picture(_ id: String, night: Bool) -> Image {
-        let name = "\(id)-\(night ? "night" : "day")"
-        if let i = kept[name] { return i }
-        let i = Image(uiImage: Art.load(name, "png")); kept[name] = i; return i
-    }
+    /// How far above its foot the lamp is, in points. `lamp` in `tools/art/towers.py`, as the chart sees it from above.
+    static let lamps: [String: CGFloat] = ["pole-red": 8.5, "pole-green": 8.5, "tower-red": 10.3, "post-red": 11.8, "post-green": 11.8, "pentwater-north-light": 9.8, "marquette-breakwater-light": 9.5, "big-sable-light": 18.8, "ludington-light": 15.7, "little-sable-light": 19.0, "manistee-light": 12.1, "manitowoc-light": 11.3, "muskegon-light": 16.4, "point-betsie-light": 9.9, "frankfort-light": 16.4, "grand-haven-light": 12.1, "holland-light": 15.0, "white-river-light": 10.7, "south-manitou-light": 18.4, "mission-point-light": 10.6, "milwaukee-light": 13.7, "port-washington-light": 15.7, "sheboygan-light": 12.3, "kewaunee-light": 13.7, "algoma-light": 13.0, "sturgeon-bay-light": 13.0, "green-bay-light": 17.1, "pentwater-south-pierhead-light": 13.3, "rawley-point-light": 18.8, "presque-isle-light": 14.0, "big-bay-point-light": 16.1, "granite-island-light": 12.0, "grand-island-light": 13.1, "thimble-shoal-light": 12.6, "old-point-comfort-light": 14.5, "cape-henry-light": 19.7, "marquette-light": 14.3]
     static func color(_ l: StationCore.Lamp.Color) -> Color {
         switch l { case .white, .whiteAndRed: Color(red: 1, green: 0.93, blue: 0.78); case .red: Color(red: 1, green: 0.24, blue: 0.18); case .green: Color(red: 0.27, green: 0.90, blue: 0.55); case .yellow: Color(red: 1, green: 0.80, blue: 0.22) }
     }
@@ -31,7 +24,7 @@ extension Plot {
             l.opacity = shown
             for t in Art.ground.lights where t.mark.isAway != true {
                 let q = view.point(t.at, s), look = t.mark.tower ?? t.mark.id; guard window.contains(q) else { continue }
-                l.draw(Tower.picture(look, night: night), in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80))
+                Fleet.draw(&l, mark: look, at: q, night: night)
                 let top = CGPoint(x: q.x, y: q.y - Tower.lamps[look, default: 12])
                 if isLit, let lamp = t.mark.lamp { shine(&l, top, Tower.color(lamp.color(at: time)), time.map { lamp.brightness(at: $0) } ?? 1, isSmall: t.mark.isSmall) }
                 if fog, let time, let horn = t.mark.horn { rings(&l, top, horn, time) }

@@ -12,7 +12,7 @@ struct ShipView: View {
                 rule
                 HStack(spacing: 8) {
                     if let heat { heat.frame(width: model.callNow == nil ? 82 : 74, height: model.callNow == nil ? 52 : 42) }
-                    else if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
+                    else if let p = picture(c) { p.resizable().scaledToFit().padding(c.ship == .kayak || c.ship == .ours ? 4 : 0).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         // A call coming in needs the room below, so what kind of boat it is steps aside.
                         if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(heat == nil ? 1 : 2).minimumScaleFactor(0.75) }
@@ -56,13 +56,23 @@ struct ShipView: View {
         }.accessibilityIdentifier("ship-call")
     }
     private var isKayak: Bool { (model.game?.state.kind ?? .kayak) == .kayak }
-    /// There is art for boats and for the kayak. A cutter, a crew on foot or an ice floe goes without rather than show the wrong thing.
-    private func hasPicture(_ s: Ship) -> Bool {
-        if [.iceTeam, .airboat, .tug, .ferry, .searchShip, .cutter].contains(s) { return false }
-        if case .passing(let i) = s { return model.game?.passing.first { $0.id == i }?.kind == .charter }
-        return s != .kayak || isKayak || [.disabled, .sinking, .fire].contains(model.game?.state.kind)
-    }
-    @ViewBuilder private func picture(_ s: Ship) -> some View {
-        (s == .helicopter ? Art.cardAircraft : s == .kayak && isKayak ? Art.cardKayak : Art.cardBoat).resizable().scaledToFit().padding(4).saturation(s == .ours || s == .helicopter || s == .kayak && isKayak ? 1 : 0)
+    /// Every boat shows its own model. A crew on foot, an ice floe or a broken-up boat goes without rather than show the wrong thing.
+    private func picture(_ c: BoatCard) -> Image? {
+        let g = model.game
+        func look() -> Fleet.Look? {
+            switch c.ship {
+            case .sheriff: return Fleet.police
+            case .city: return Fleet.fire
+            case .finder: return Fleet.finder
+            case .ferry: return Fleet.Look(model: "ferry")
+            case .passing(let i): return g?.passing.first { $0.id == i }.map(Fleet.look)
+            case .kayak: return [.disabled, .sinking, .fire].contains(g?.state.kind) ? Fleet.look(c.name, "cruiser") : nil
+            case .ours: return Coast.now.id == .ludington ? nil : Fleet.ours        // 29500 has a page picture of its own
+            default: return model.asset(c.ship).flatMap(Fleet.look)
+            }
+        }
+        if c.ship == .helicopter { return Art.cardAircraft }
+        if c.ship == .kayak && isKayak { return Art.cardKayak }
+        return look().flatMap(Fleet.card) ?? (c.ship == .ours ? Art.cardBoat : nil)
     }
 }

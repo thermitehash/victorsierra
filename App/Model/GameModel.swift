@@ -802,6 +802,24 @@ final class GameModel {
             career.records = CaseRecord.samples + [r]; past = (r, name == "past" ? CaseReport(game: g, review: g.review()!) : nil); screen = .past; return
         }
         if name.hasPrefix("case-") { showCase(name.split(separator: "-").dropFirst().map(String.init)); return }
+        // "ferry-turn", "ferry-swing", "ferry-back", "ferry-dock" and "ferry-out": the Wolverine in the harbor. "ferry-run" plays her whole arrival, sped up.
+        if name.hasPrefix("ferry-") {
+            let want = ["ferry-turn": "Turning in", "ferry-swing": "Swinging on its anchor", "ferry-back": "Backing into its dock", "ferry-out": "Going out"][name]
+            for seed in 0..<40 as Range<UInt64> {
+                let g = Game(seed: seed, edition: AppInfo.edition, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
+                var docked = false
+                for _ in 0..<5000 where !g.isClosed {
+                    g.advance(10); guard let f = g.ferry else { break }
+                    if name == "ferry-dock", docked, f.note == "At its dock" || f.speedKnots == 0 && f.note == "Backing into its dock" && f.position.distance(to: Place.ferryDocks[0]) < 5 { break }
+                    docked = f.note == "Backing into its dock"
+                    if name == "ferry-run", f.isInbound, f.note == "Coming in", f.position.distance(to: Place.ferryDocks[0]) < 900 { break }
+                    if let want, f.note == want, f.position.distance(to: Place.ferryDocks[0]) < 900 { g.advance(want == "Turning in" ? 50 : want == "Swinging on its anchor" ? 130 : want == "Going out" ? 170 : 140); break }
+                }
+                guard !g.isClosed else { continue }
+                start(g); screen = .log; rate = name == "ferry-run" ? .fast : .paused; return
+            }
+            return
+        }
         if name.hasPrefix("bay-") { showCase(name.split(separator: "-").dropFirst().map(String.init), at: .littlecreek); return }        // Little Creek
         if name == "garbled" {
             start(Game(seed: 4, edition: .radio)); rate = .paused; screen = .reply; return

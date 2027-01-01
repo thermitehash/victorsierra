@@ -8,10 +8,46 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
+        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
+    }
+    /// Heather: "Why does blue heron look like harbor one?" Every boat has its own model and colors, and each of them can be drawn.
+    func testEveryBoatHasItsOwnLook() throws {
+        Coast.goHome(); let b = Fleet.book
+        for (name, m) in b.models { XCTAssertGreaterThan(m.parts.count, m.ground == true ? 3 : 10, name); for i in (b.paint[name] ?? [[:]]).indices { for night in [false, true] { XCTAssertEqual(b.render(Fleet.Look(model: name, paint: i), 96, heading: 45, roll: 3, night: night)?.width, 96, name) } } }
+        for (name, n) in b.named { XCTAssertLessThan(n.paint, try XCTUnwrap(b.paint[n.model], name).count, name) }
+        // Every part's colors are in the book, or it would show gray.
+        for (name, m) in b.models { for p in m.parts where p.kind != .deck { for role in [p.color, p.lid] where !role.hasPrefix("#") { XCTAssertNotNil(b.base[role], "\(name) \(role)") } } }
+        let looks = [Fleet.look("BLUE HERON", "cruiser"), Fleet.fire, Fleet.police, Fleet.finder, Fleet.Look(model: "towboat"), Fleet.look("TUG LAKE RUNNER", "tug"), Fleet.Look(model: "cutter"), Fleet.Look(model: "ferry")]
+        XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertEqual(Fleet.ours.model, "response29")
+        // Every lighthouse on every coast has a model.
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
+        XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
+        for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
+    }
+    /// A boat that turns needs a new picture at once, so making one has to be quick.
+    func testABoatIsDrawnQuickly() {
+        let start = Date(); for h in 0..<24 { _ = Fleet.book.render(Fleet.Look(model: "cruiser"), 105, heading: h * 15, roll: 0, night: false) }
+        let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
+        let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
+    }
+    func testTheFerryStaysOffTheLand() {
+        // Heather: "Goes on shore." Its whole way in, its outline against the shore the chart draws close in.
+        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }; var tried = 0
+        for seed in 0..<40 as Range<UInt64> where tried == 0 {
+            let g = Game(seed: seed, edition: .phone, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
+            for _ in 0..<9000 where !g.isClosed {
+                g.advance(5); guard let f = g.ferry, f.isInbound, f.position.distance(to: Place.ferryDocks[0]) < 1400 else { if tried > 0 { break }; continue }
+                tried += 1; let h = f.heading * .pi / 180
+                for (x, y) in [(0.0, 62.0), (7, 40), (-7, 40), (9, 0), (-9, 0), (8, -58), (-8, -58)] {
+                    let p = f.position + Vec(x * cos(h) + y * sin(h), y * cos(h) - x * sin(h)), q = CGPoint(x: (p.x - c.corner.x) * Viewport.base, y: (c.corner.y - p.y) * Viewport.base)
+                    XCTAssertFalse(land.contains { $0.contains(q, eoFill: true) }, "on land \(f.note) at \(f.position)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(tried, 100)
     }
     func testChartArtLinesUpWithTheRules() {
         // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
@@ -141,7 +177,7 @@ final class AppTests: XCTestCase {
         for z in [0.3, 0.7, 1, 2.4, 2.6, 2.8, 3, 9] { XCTAssertEqual(SeaLook.symbols(z), SeaLook.landmarks(z), "everything turns together") }
         XCTAssertEqual(SeaLook.symbols(3), 0); XCTAssertEqual(SeaLook.symbols(2.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(2.3), 1)
         XCTAssertEqual(SeaLook.flat(1), 0); XCTAssertEqual(SeaLook.flat(0.5), 1); XCTAssertEqual(SeaLook.vector(16, 0.5), 38.8, accuracy: 0.01); XCTAssertLessThan(SeaLook.vector(20, 9), 80)
-        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
+        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1); XCTAssertEqual(SeaLook.fine(40), 4); for z in stride(from: 1.0, to: 40, by: 0.1) { XCTAssertGreaterThanOrEqual(SeaLook.fine(z + 0.1), SeaLook.fine(z)); if z > 3 { let w = 8 * z * pow(0.5, SeaLook.fine(z)); XCTAssertTrue((7...22).contains(w), "waves \(w) points long at \(z)") } }
     }
     func testTheChartHasFinePicturesCloseIn() {
         // Everywhere the chart goes, not only near Ludington.
@@ -550,7 +586,6 @@ final class AppTests: XCTestCase {
     func testABoatInTowIsShown() throws {
         let m = GameModel(store: store(), arguments: ["-scene", "case-disabled-tow"]), t = try XCTUnwrap(m.game?.tow)
         XCTAssertEqual(t.name, "LAZY DAZE"); XCTAssertEqual(m.game?.card(.kayak)?.state, "In tow")
-        for night in [false, true] { XCTAssertEqual(Art.lazyDaze[night]!.count, 120); XCTAssertEqual(Art.windrose[night]!.count, 120) }
     }
     func testTheAlarmsSoundAsACrewIsSent() {
         let g = Game(seed: 4, edition: .phone); g.perform(.launch)

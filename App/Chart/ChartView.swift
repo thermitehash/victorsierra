@@ -37,14 +37,7 @@ enum Art {
     static let grain = Image(uiImage: load("grain", "png"))
     static let rose = Image(uiImage: load("rose", "png"))
     /// Floating pieces: every heading has five frames, rolled from one side to the other. See `SeaLook`.
-    static let boat = [false: frames("boat-sea-day", 20, 6), true: frames("boat-sea-night", 20, 6)]
-    static let kayak = [false: frames("kayak-sea-day", 10, 4), true: frames("kayak-sea-night", 10, 4)]
     static let wake = frames("wake", 16, 1)
-    /// The two boats that can be towed in, cut like the rescue boat's sheet.
-    static let lazyDaze = [false: frames("lazydaze-sea-day", 20, 6), true: frames("lazydaze-sea-night", 20, 6)], windrose = [false: frames("windrose-sea-day", 20, 6), true: frames("windrose-sea-night", 20, 6)]
-    /// The rescue helicopter seen from above, nose up, in three pictures that share one square with the rotor's mast at its middle.
-    static let jayhawk = [false: Image(uiImage: load("jayhawk-body-day", "png")), true: Image(uiImage: load("jayhawk-body-night", "png"))]
-    static let rotor = [false: Image(uiImage: load("jayhawk-rotor-day", "png")), true: Image(uiImage: load("jayhawk-rotor-night", "png"))], jayhawkShadow = Image(uiImage: load("jayhawk-shadow", "png"))
     /// The lettering of a place name, which stays one size. It is set in type once, as a picture that sits with its anchor on `at`, in chart points.
     struct Name {
         let mark: ChartMark, image: Image, at: CGPoint, size: CGSize, anchor: CGPoint, zoom: Double
@@ -79,7 +72,6 @@ enum Art {
             c.setLineWidth(1.8); for d in [CGPoint(x: 7, y: 1.5), CGPoint(x: -3, y: 6)] { c.move(to: CGPoint(x: p.x - d.x, y: p.y - d.y)); c.addLine(to: CGPoint(x: p.x + d.x, y: p.y + d.y)) }; c.strokePath()
         }
     }
-    static let station = [false: Image(uiImage: load("station-day", "png")), true: Image(uiImage: load("station-night", "png"))]
     static let panel = [false: Image(uiImage: load("panel-day", "jpg")), true: Image(uiImage: load("panel-night", "jpg"))]
 }
 

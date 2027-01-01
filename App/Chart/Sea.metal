@@ -6,7 +6,7 @@ using namespace metal;
 //   half   : half the chart window, points
 //   origin : chart point under the middle of the window (48.5 to a nautical mile), y down
 //   zoom   : the chart's zoom; the waves are locked to the chart and grow with it
-//   fine   : 0 = waves of length lambda, 1 = a finer set half as long, for close in
+//   fine   : 0 = waves of length lambda, 1 = a finer set half as long, 2 = half as long again, and so on, for closer and closer in
 //   grid   : chart point of the field's first place, points from one place to the next, places in a row
 //   field  : three for each place: the wind in knots, x and y down, and the waves in feet
 //   t      : real seconds; fade : 1 close in, 0 zoomed out
@@ -40,7 +40,7 @@ static float2 sets(float2 chart, float turn, float size, float gain, float t, fl
         float w = (i ? dk : 1.0 - dk) * (j ? lk : 1.0 - lk);
         if (w < 0.01) continue;
         float a = (d + i) * M_PI_F / 12.0, lambda = 7.5 + 0.75 * (l + j);
-        float2 one = waves(chart, float2(cos(a), sin(a)), lambda * scale, gain, scale < 1.0 ? t * 0.7071 : t, caps, mask, tile);      // the same beat as the long waves
+        float2 one = waves(chart, float2(cos(a), sin(a)), lambda * scale, gain, t * sqrt(scale), caps, mask, tile);      // the same beat as the long waves
         sum += w * one; all += w * w;
     }
     return float2(sum.x / sqrt(max(all, 0.01)), sum.y);                            // two sets at half strength look flatter than one
@@ -63,8 +63,9 @@ static float2 sets(float2 chart, float turn, float size, float gain, float t, fl
     float feet = here.z, turn = length(here.xy) < 0.01 ? 0.0 : fract(atan2(here.y, here.x) / (2.0 * M_PI_F) + 1.0) * 24.0;
     float size = clamp(0.5 * feet, 0.0, 4.5) / 0.75, gain = min(0.25 + 0.25 * feet, 1.6), caps = smoothstep(11.0, 25.0, length(here.xy));
     float2 wave = float2(0);
-    if (fine < 1.0) wave += (1.0 - fine) * sets(chart, turn, size, gain, t, caps, mask, 1.0, tile);
-    if (fine > 0.0) wave += fine * sets(chart, turn, size, gain, t, caps, mask, 0.5, tile);
+    float level = floor(fine), part = fine - level;
+    if (part < 1.0) wave += (1.0 - part) * sets(chart, turn, size, gain, t, caps, mask, exp2(-level), tile);
+    if (part > 0.0) wave += part * sets(chart, turn, size, gain, t, caps, mask, exp2(-level - 1.0), tile);
     float v = clamp(wave.x, -0.19, 0.17), cap = wave.y, dark = max(-v, 0.0) * 1.3;
     float3 rgb = float3(0, 0.20, 0.35) * dark + float3(0.90, 0.87, 0.76) * max(v, 0.0);
     return half4(half3(mix(rgb, float3(0.985, 0.985, 0.975), cap)), half(mix(dark, 1.0, cap)));

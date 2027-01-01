@@ -16,10 +16,15 @@ enum SeaLook {
     /// How long a symbol's speed line is, in points: six minutes of travel. Close in, where that would cross the whole screen, it stops growing.
     static func vector(_ knots: Double, _ zoom: Double) -> Double { knots * 0.1 * 48.5 * min(zoom, 0.76) }
     /// Waves are locked to the chart and zoom with it. Past this point a finer set of waves, half as long, takes over.
-    static func fine(_ zoom: Double) -> Double { smooth(1.4, 2.4, zoom) }
+    /// It happens again each time the chart gets twice as close, four times at most, so waves stay about ten to twenty points long.
+    /// Through build 21 it happened once, and in the harbor each wave was over a hundred metres long (Heather: "Dark wave action is unnatural").
+    static func fine(_ zoom: Double) -> Double {
+        guard zoom > 2.4 else { return smooth(1.4, 2.4, zoom) }
+        let x = log2(zoom / 2.4), n = x.rounded(.down); return min(1 + n + smooth(0.6, 1, x - n), 4)
+    }
 
     // Frame sizes in points, the same at every zoom (the boat itself is 24 pt long, the kayak 14.4)
-    static let boatFrame = 32.0, kayakFrame = 20.2, wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
+    static let wakeFrame = CGSize(width: 20, height: 44), wakeCentre = CGPoint(x: 10, y: 14)
 
     // Weather. Tuned by eye at 3 ft and 15 kt (GUESS); the direction and heights come from the rules.
     // How long and how strong the waves are, and when they have white caps, is in `Sea.metal`.
@@ -39,20 +44,6 @@ enum SeaLook {
 }
 
 extension GraphicsContext {
-    /// Sheets hold heading frames with five rolls each (-6, -3, 0, 3, 6). The leftover angle is turned in place.
-    /// boat-sea: 24 headings, 4 across; kayak-sea: 8 headings, 2 across. frames = Art.frames(name, columns * 5, rows).
-    mutating func floating(_ frames: [Image], headings: Int, across: Int, heading: Double, roll: Double, at q: CGPoint, size: Double) {
-        let step = 360 / Double(headings), i = Int((heading / step).rounded()), rest = heading - Double(i) * step, h = ((i % headings) + headings) % headings
-        let r = min(max(roll, -6), 6) / 3 + 2, a = min(Int(r), 3), f = r - Double(a)
-        func frame(_ k: Int) -> Image { frames[(h / across) * across * 5 + (h % across) * 5 + k] }
-        drawLayer { c in
-            c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(rest))
-            let b = CGRect(x: -size / 2, y: -size / 2, width: size, height: size)
-            c.draw(frame(a), in: b)
-            if f > 0.02 { c.opacity *= f; c.draw(frame(a + 1), in: b) }
-        }
-    }
-
     /// AIS target for a search and rescue vessel (IMO SN.1/Circ.243/Rev.2): triangle on its heading, circle and cross inside,
     /// solid heading line twice the triangle's length, short-dashed speed vector showing six minutes of travel.
     mutating func rescueVessel(at q: CGPoint, heading: Double, vector: Double) {
@@ -102,18 +93,34 @@ extension GraphicsContext {
 private struct OpenWater: View, Equatable {
     let view: Viewport, size: CGSize, full: CGSize
     var coast = Coast.now.id
+    /// Water behind breakwaters and in the harbor lake, where only small waves get in. In metres east and north of 43.9490 N, 86.4516 W, and how much of the
+    /// waves is left. The edges lie on land and along the breakwaters. GUESS: how much.
+    private static let quiet: [(Path, Double)] = {
+        func area(_ p: [(Double, Double)]) -> Path {
+            let c = SeaChart.ludington, o = c.position(latitude: 43.9490, longitude: -86.4516)
+            return Path { $0.addLines(p.map { CGPoint(x: (o.x + $0.0 - c.corner.x) * Viewport.base, y: (c.corner.y - o.y - $0.1) * Viewport.base) }); $0.closeSubpath() }
+        }
+        return [(area([(-1436, 505), (-1327, 600), (-1210, 700), (-1095, 800), (-860, 850), (-780, 850), (-700, 560), (-700, 290), (-640, -80), (-1050, -60), (-1124, 0), (-1211, 100), (-1297, 200), (-1384, 300), (-1436, 380)]), 0.4),
+                (area([(-700, 560), (-700, 290), (-550, 200), (-330, -300), (-60, -900), (100, -1600), (300, -2400), (560, -3200), (700, -4200), (700, -5500), (5000, -5500), (5000, 2500), (-600, 2500)]), 0.12)]
+    }()
+    private func calm(_ c: GraphicsContext, _ o: CGPoint, _ z: Double) {
+        guard coast == .ludington else { return }
+        var g = c; g.translateBy(x: o.x, y: o.y); g.scaleBy(x: z, y: z)
+        for (area, left) in Self.quiet { g.fill(area, with: .color(.black.opacity(1 - left))) }
+    }
     var body: some View {
         Canvas { c, _ in
             let o = view.point(SeaChart.now.corner, size)
             let window = CGRect(origin: .zero, size: full), z = view.zoom
             // Up close the shoreline comes from the same shapes as the chart, or the waves would wash over the breakwaters.
             if CloseShapes.shown(z) > 0.5 {
-                c.fill(Path(window), with: .color(.white))
+                c.fill(Path(window), with: .color(.white)); calm(c, o, z)
                 var g = c; g.translateBy(x: o.x, y: o.y); g.scaleBy(x: z, y: z)
                 g.fill(CloseShapes.all.visible(view, size, full).reduce(into: Path()) { $0.addPath($1.land) }, with: .color(.black), style: FillStyle(eoFill: true))
                 return
             }
             for w in Art.water { let q = CGRect(x: o.x + w.at.minX * z, y: o.y + w.at.minY * z, width: w.at.width * z, height: w.at.height * z); if q.intersects(window) { c.draw(w.image, in: q) } }
+            calm(c, o, z)
         }
     }
 }
