@@ -95,7 +95,9 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 |---|---|
 | Speed limit of 8 mph (7 knots) in Ludington Harbor, the station, marina, ferry terminal and anchorage | Coast Pilot 6, chapter 11, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C11_WEB.pdf |
 | The Marine Patrol's dock at the station since 2026 | Mason County Press, May 11, 2026 |
-| The car ferry turning on its starboard anchor and backing into its dock | Professional Mariner |
+| The car ferry turning on its starboard anchor and backing into its dock: under 10 knots, port engine slow ahead and starboard slow astern, about 230 degrees round | Professional Mariner |
+| How long that takes, 10 to 15 minutes from the anchor to the dock | https://www.masoncountypress.com/?p=2793 |
+| Its path in the harbor | Fitted to the surveyed shoreline, at least five metres clear. How fast it turns, how it leaves and the anchor's spot are guesses |
 | Pro-words, relieving a unit on scene, confirming the responding unit has the object in sight, tows ending at the nearest safe haven | CI 16101.13, Volume III, 2.2.1, 2.4.1, 5.3.1, 5.3.3 and 7.1.2, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_13_VOLUME-III_SAR-UNIT-OPERATIONS.pdf |
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |

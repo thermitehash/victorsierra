@@ -75,6 +75,28 @@ final class FerryTests: XCTestCase {
         }
         XCTFail("it never came in")
     }
+    /// Heather: "Need to show it realistically docking and spinning on anchor." It loses its way turning in, swings about its anchor and not about thin air,
+    /// backs straight along its keel, and never jumps or spins faster than a long ship can.
+    func testItDocksLikeAShip() {
+        typealias F = FerryTimes; let all = F.docking, knot = Unit.knot
+        XCTAssertEqual(all.last!.position, F.dock); XCTAssertEqual(all[0].ahead, F.slow, accuracy: 0.01)
+        XCTAssertEqual(angleDifference(all.last!.heading, F.point(F.turnAt + 1, inbound: true).heading + 180) + 360, 230, accuracy: 6)
+        for (a, b) in zip(all, all.dropFirst()) {
+            let d = b.position - a.position, h = (a.heading + b.heading) / 2 * .pi / 180, along = d.x * sin(h) + d.y * cos(h), turn = b.heading - a.heading
+            XCTAssertLessThan(d.length, 7.2 * knot); XCTAssertTrue((0...1.2).contains(turn), "\(turn)")
+            // Whatever it moves sideways comes from swinging about a point between its middle and its bow.
+            XCTAssertEqual(along, (a.ahead + b.ahead) / 2, accuracy: 0.12, a.note); XCTAssertLessThan(abs(d.x * cos(h) - d.y * sin(h)), (F.arm + 1) * turn * .pi / 180 + 0.02, a.note)
+        }
+        let swing = all.filter { $0.note == "Swinging on its anchor" }, drop = all.firstIndex { $0.note == "Dropping anchor to turn" }!
+        for s in swing { XCTAssertEqual(s.position.distance(to: F.anchor), F.arm, accuracy: 0.1) }
+        // SOURCE: 10 to 15 minutes from the anchor to the dock (Mason County Press).
+        XCTAssertTrue((600...900).contains(all.count - drop), "\(all.count - drop) seconds")
+        // In and out meet the turn and the dock without a jump.
+        XCTAssertLessThan(F.point(F.turnAt, inbound: true).position.distance(to: F.turnPoint), 3)
+        var last = F.point(F.along(0))
+        for t in 1..<1200 { let p = F.point(F.along(Double(t))); XCTAssertLessThan(p.position.distance(to: last.position), 3.9, "\(t)"); XCTAssertLessThan(abs(angleDifference(p.heading, last.heading)), 1.2, "\(t)"); last = p }
+        for s in stride(from: 0, to: F.clearAt, by: 50) { XCTAssertEqual(F.along(F.seconds(to: s)), s, accuracy: 0.01) }
+    }
     func testAskingItToWaitOpensTheChannel() {
         let (s, k) = Self.met; print("FERRY met", s, k)
         let asked = play(s, k, answer: "ferryWait"), alone = play(s, k, answer: nil)

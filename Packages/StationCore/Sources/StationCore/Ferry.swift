@@ -8,9 +8,12 @@ import Foundation
 // SOURCE, who gives way: Inland Navigation Rule 9(b), 33 CFR 83.09. In a narrow channel a vessel under 20 metres must not get in the way of
 // one that can only navigate safely inside the channel. 29500 is under nine metres.
 // SOURCE, the anchor turn: Professional Mariner, "Last coal-fired ferry", on the real ship at this dock. Inbound it slows below 10 knots,
-// turns hard to starboard out of the channel, always drops the starboard anchor, swings 230 degrees on it, and backs in stern first.
+// turns hard to starboard out of the channel with the port engine slow ahead and the starboard one slow astern, always drops the starboard
+// anchor, swings 230 degrees on it, and backs in stern first. SOURCE, how long: 10 to 15 minutes from the anchor to the dock (Mason County
+// Press, "?p=2793"). It has no bow thruster, and one rudder between two propellers (Mason County Press, September 19, 2025).
 // SOURCE, where the terminal is: about a mile southeast of the harbor entrance (Coast Pilot 6, chapter 11).
-// GUESSES: the exact spot, how long the turn takes (nine minutes in all), its speeds, the calls it makes and how long a crew stands clear.
+// GUESSES: the exact spots, its speeds and how fast it turns, how it leaves (straight ahead, then round to port), the calls it makes and how
+// long a crew stands clear. The path was fitted to the surveyed shore, and the hull stays five metres clear of it or more.
 
 /// What has been said to the Wolverine, and what it is doing about it. Optional in the save, so older saves still open.
 struct FerryLog: Codable, Equatable {
@@ -42,43 +45,121 @@ public enum FerryTimes {
         (0...2).flatMap { n in trips(dayOfYear(month: month, day: d) + n).map { ($0.0 + Double(n) * day, $0.1) } }
     }
 
-    // MARK: The way in
-
     private static let c = SeaChart.ludington
-    /// From its dock in Pere Marquette Lake, out between the breakwaters, then straight for Manitowoc.
-    static let route = [dock, at(43.9503, -86.4533), turnPoint, at(43.9524, -86.4590), at(43.9527, -86.4694), at(43.9525, -86.4745), at(44.0920, -87.6440)]
     private static func at(_ lat: Double, _ lon: Double) -> Vec { c.position(latitude: lat, longitude: lon) }
-    static let dock = at(43.9490, -86.4516), turnPoint = at(43.95195, -86.4560), manitowoc = at(44.0920, -87.6440)
+    private static func way(_ h: Double) -> Vec { Vec(sin(h * .pi / 180), cos(h * .pi / 180)) }
+    /// From its dock in Pere Marquette Lake, straight ahead, round to port and out between the breakwaters, then straight for Manitowoc.
+    static let route = [dock, corner, inner, at(43.9527, -86.4694), at(43.9525, -86.4745), at(44.0920, -87.6440)]
+    static let dock = at(43.9490, -86.4516), manitowoc = at(44.0920, -87.6440)
+    /// The inner end of the channel, and where its line meets the one the ship backs in on.
+    private static let inner = at(43.9524, -86.4590), corner = dock + Vec(-305.8, 364.5)
     /// Bow to the lake, stern to the shore.
     static let dockHeading = 320.0
-    /// Coming in, the last part: seconds after it leaves the channel, where its middle is, its heading, and what it is doing.
-    static let docking: [(at: Double, position: Vec, heading: Double, note: String)] = [
-        (0, turnPoint, 100, "Turning in"), (120, at(43.9507, -86.4541), 150, "Dropping anchor to turn"), (390, at(43.9501, -86.4532), 320, "Backing into its dock"), (540, dock, 320, "At its dock")]
-    static let dockingTime = docking.last!.at
+
+    // MARK: The turn on its anchor
+
+    /// Where it is at one moment of docking: its middle, which way it points, how fast it goes ahead or astern, and what its propellers do.
+    struct Docking { let position: Vec, heading: Double, ahead: Double, port: Double, starboard: Double, note: String }
+    /// The anchor lies this far ahead of its middle, close under the bow, and the ship swings about it.
+    static let arm = 46.0
+    static let anchor = dock + way(dockHeading) * (backing + arm)
+    /// How far it backs, and the heading it comes in on.
+    private static let backing = 225.0, channelHeading = 92.67
+    /// Coming in, second by second from where it starts to turn until it is fast. It turns in to starboard while it loses its way, lets go the
+    /// anchor, swings on it until its stern points at the dock, and backs in. Worked out back from the dock, so it always ends there.
+    static let docking: [Docking] = {
+        func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
+        // In seconds: turning in, all way off, the anchor takes hold, and the swing dies away. 0.55 degrees a second at most.
+        let turnIn = 80.0, stopped = 140.0, holds = 80.0, slows = 80.0, swing = 0.55, steady = 160.0, rest = 30
+        let end = holds + (dockHeading - steady) / swing + (stopped - holds + slows) / 2, n = Int(end.rounded())
+        func rate(_ t: Double) -> Double {
+            let half = turnIn / 2, toward: Double = (steady - channelHeading) / half * smooth(0, half, t) * (1 - smooth(half, turnIn, t))
+            let round: Double = swing * smooth(holds, stopped, t) * (1 - smooth(end - slows, end, t))
+            return toward + round
+        }
+        func ahead(_ t: Double) -> Double { slow * (1 - smooth(0, stopped, t)) }
+        var h = [Double](repeating: dockHeading, count: n + 1), p = [Vec](repeating: anchor - way(dockHeading) * arm, count: n + 1)
+        for i in (0..<n).reversed() {
+            let t = Double(i) + 0.5; h[i] = h[i + 1] - rate(t)
+            if t > stopped { p[i] = anchor - way(h[i]) * arm; continue }
+            // Under way it pivots a little ahead of its middle, so the stern swings wide. On the anchor it pivots there.
+            let m = (h[i] + h[i + 1]) / 2, a = 15 + (arm - 15) * smooth(holds, stopped, t)
+            let made = way(m) * ahead(t), swung = way(m + 90) * (a * rate(t) * .pi / 180)
+            p[i] = p[i + 1] - made + swung
+        }
+        var all = (0...n).map { i -> Docking in
+            let t = Double(i), note = t < stopped - 45 ? "Turning in" : t < stopped + 20 ? "Dropping anchor to turn" : "Swinging on its anchor"
+            return Docking(position: p[i], heading: h[i], ahead: ahead(t), port: 1, starboard: -1, note: note)
+        }
+        // The captain walks aft to the other pilothouse, and backs it in at two knots.
+        all += (0..<rest).map { _ in Docking(position: p[n], heading: dockHeading, ahead: 0, port: 0, starboard: 0, note: "Backing into its dock") }
+        let up = 60.0, down = 90.0, long = backing + (up + down) / 2
+        let speeds: [Double] = (1...Int(long)).map { i in let t = Double(i) - 0.5; return smooth(0, up, t) * (1 - smooth(long - down, long, t)) }
+        let fit = backing / speeds.reduce(0, +); var gone = 0.0
+        for (i, v) in speeds.enumerated() {
+            let push = Double(i) < long - down ? -1.0 : 0.6; gone += v * fit
+            let last = i == speeds.count - 1
+            all.append(Docking(position: last ? dock : p[n] - way(dockHeading) * gone, heading: dockHeading, ahead: -v * fit, port: push, starboard: push, note: "Backing into its dock"))
+        }
+        return all
+    }()
+    static let turnPoint = docking[0].position, dockingTime = Double(docking.count - 1)
+    static func docking(_ seconds: Double) -> Docking {
+        let i = min(max(Int(seconds), 0), docking.count - 2), a = docking[i], b = docking[i + 1], k = min(max(seconds - Double(i), 0), 1)
+        return Docking(position: a.position + (b.position - a.position) * k, heading: a.heading + (b.heading - a.heading) * k, ahead: a.ahead + (b.ahead - a.ahead) * k, port: a.port, starboard: a.starboard, note: a.note)
+    }
+
+    // MARK: The way in and out
+
     /// How much earlier than on the way out everything happens on the way in, for the turn.
-    static let lead = dockingTime - seconds(to: lengths[0] + lengths[1])
+    static let lead = dockingTime - seconds(to: turnAt)
     private static let lengths = zip(route, route.dropFirst()).map { $0.distance(to: $1) }
-    static let channelStart = lengths[0] + lengths[1] + lengths[2], mouth = channelStart + lengths[3] + lengths[4], whole = lengths.reduce(0, +)
+    static let channelStart = lengths[0] + lengths[1], mouth = channelStart + lengths[2] + lengths[3], whole = lengths.reduce(0, +)
     /// The stretch small boats keep out of while it passes: the channel and the approach just outside.
     static let clearAt = mouth + 600
-    static let turnAt = lengths[0] + lengths[1]
+    static let turnAt = lengths[0] + corner.distance(to: turnPoint)
     static let slow = 7 * Unit.knot, fast = 14 * Unit.knot
-    /// Metres along the way out, so long after leaving the dock. Coming in is the same run backward.
-    static func along(_ seconds: Double) -> Double { let t = max(seconds, 0), k = clearAt / slow; return t < k ? t * slow : clearAt + (t - k) * fast }
-    static func seconds(to along: Double) -> Double { along < clearAt ? along / slow : clearAt / slow + (along - clearAt) / fast }
-    static func point(_ along: Double) -> (position: Vec, heading: Double) {
-        var left = max(along, 0)
+    /// It takes three minutes to gather way from the dock. GUESS.
+    private static let gather = 180.0
+    static let gathered = slow * gather / 2
+    /// Metres along the way out, so long after leaving the dock. Coming in is the same run backward, as far as the turn.
+    static func along(_ seconds: Double) -> Double {
+        let t = max(seconds, 0), k = self.seconds(to: clearAt)
+        return t < gather ? slow * t * t / (2 * gather) : t < k ? (t - gather / 2) * slow : clearAt + (t - k) * fast
+    }
+    static func seconds(to along: Double) -> Double {
+        along < slow * gather / 2 ? (2 * gather * max(along, 0) / slow).squareRoot() : min(along, clearAt) / slow + gather / 2 + max(along - clearAt, 0) / fast
+    }
+    /// Its place and heading, rounding each bend as a long ship does. Coming in, the last bend is left out: the anchor turn starts before it.
+    static func point(_ along: Double, inbound: Bool = false) -> (position: Vec, heading: Double) {
+        var start = 0.0
         for (i, l) in lengths.enumerated() {
-            if left <= l || i == lengths.count - 1 { return (route[i] + (route[i + 1] - route[i]) * min(left / l, 1), route[i].bearing(to: route[i + 1])) }
-            left -= l
+            let s = along - start, a = route[i], b = route[i + 1], u = (b - a) * (1 / l)
+            func bend(_ v: Int) -> Double { v == 0 || v == route.count - 1 || inbound && v == 1 ? 0 : min(150, lengths[v - 1] * 0.45, lengths[v] * 0.45) }
+            func round(_ v: Int, _ k: Double) -> (Vec, Double) {
+                let e = bend(v), q = route[v], p0 = q + (route[v - 1] - q) * (e / lengths[v - 1]), p2 = q + (route[v + 1] - q) * (e / lengths[v])
+                return (p0 * ((1 - k) * (1 - k)) + q * (2 * k * (1 - k)) + p2 * (k * k), Vec.zero.bearing(to: (q - p0) * (1 - k) + (p2 - q) * k))
+            }
+            if s <= l || i == lengths.count - 1 {
+                let s = min(max(s, 0), l), e0 = bend(i), e1 = bend(i + 1)
+                if s < e0 { return round(i, 0.5 + s / (2 * e0)) }
+                if s > l - e1 { return round(i + 1, (s - (l - e1)) / (2 * e1)) }
+                return (a + u * s, a.bearing(to: b))
+            }
+            start += l
         }
-        return (route[0], 0)
+        return (route[0], dockHeading)
     }
 }
 
 /// The Wolverine as the chart draws it. It sends its position on AIS, so this is where it really is.
 public struct Ferry: Equatable, Sendable {
+    /// `speedKnots` is how fast it goes ahead or astern. Swinging on its anchor it does neither.
     public let position: Vec, heading: Double, speedKnots: Double, isInbound: Bool, note: String
+    /// What each propeller is doing, from -1 astern to 1 ahead, while it docks.
+    public var port = 0.0, starboard = 0.0
+    /// Where its anchor lies, while it swings on it.
+    public var anchor: Vec?
 }
 
 extension Game {
@@ -99,14 +180,15 @@ extension Game {
         for m in movements {
             // The turn on its anchor.
             let wait = state.ferry?.called == m.time ? state.ferry!.hold : 0, u = t - (m.time + max(wait, 0) - F.dockingTime) + 1e-3
-            if m.inbound, u >= 0, u < F.dockingTime, let i = F.docking.lastIndex(where: { $0.at <= u }) {
-                let a = F.docking[i], b = F.docking[i + 1], k = (u - a.at) / (b.at - a.at)
-                return Ferry(position: a.position + (b.position - a.position) * k, heading: a.heading + (b.heading - a.heading) * k, speedKnots: a.position.distance(to: b.position) / (b.at - a.at) / Unit.knot, isInbound: true, note: a.note)
+            if m.inbound, u >= 0, u < F.dockingTime {
+                let d = F.docking(u)
+                return Ferry(position: d.position, heading: normalizedDegrees(d.heading), speedKnots: abs(d.ahead) / Unit.knot, isInbound: true, note: d.note, port: d.port, starboard: d.starboard, anchor: d.note.contains("anchor") ? F.anchor : nil)
             }
             let (s, waits) = along(m, t)
             guard s > (m.inbound ? F.turnAt : 0), s < F.whole else { continue }
-            let p = F.point(s)
-            return Ferry(position: p.position, heading: m.inbound ? normalizedDegrees(p.heading + 180) : p.heading, speedKnots: waits ? 0 : (s < F.clearAt ? F.slow : F.fast) / Unit.knot,
+            let p = F.point(s, inbound: m.inbound)
+            let speed = waits ? 0 : !m.inbound && s < F.gathered ? F.slow * (s / F.gathered).squareRoot() : s < F.clearAt ? F.slow : F.fast
+            return Ferry(position: p.position, heading: m.inbound ? normalizedDegrees(p.heading + 180) : p.heading, speedKnots: speed / Unit.knot,
                          isInbound: m.inbound, note: waits ? "Waiting for you" : m.inbound ? "Coming in" : "Going out")
         }
         // Tied up. If the next thing it does is come in, it is on the other side.
