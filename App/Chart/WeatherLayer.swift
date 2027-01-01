@@ -75,8 +75,8 @@ struct WeatherLegend: View {
         if let g = model.game, model.showsRadar || model.showsClouds {
             VStack(alignment: .leading, spacing: 4) {
                 if model.showsRadar {
-                    let s = model.sky.ready[.radar], site = RadarSite.of(g.state.coast ?? .ludington)
-                    part("RADAR", s, g.clock, s?.hasRain == false ? "No rain within 100 nm" : site.name).frame(height: 30)
+                    let s = model.sky.ready[.radar]
+                    part("RADAR", s, g.clock, s.map { $0.hasRain ? "Rain within 100 nm" : "No rain within 100 nm" } ?? "Waiting for a picture").frame(height: 30)
                     VStack(spacing: 1) {
                         HStack(spacing: 0) { ForEach(SkyView.colors, id: \.from) { c in Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255) } }.frame(height: 8)
                         HStack { Text("LIGHT"); Spacer(); Text("HEAVY") }.font(.radio(10)).opacity(0.8)
