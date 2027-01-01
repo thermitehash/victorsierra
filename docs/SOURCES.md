@@ -431,3 +431,19 @@ Read on January 1, 2027. The hours are local.
 | This aircraft refueling at one of these airports during a search | No published case found | Guess |
 | 30 minutes on the ground, 15 minutes' notice, no stop for less than 45 minutes more of searching, and the ambulances' drives to the newer airports | None | Guess |
 | What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |
+
+## Civilian medical helicopters
+
+Read on January 1, 2027.
+
+| What | Source | Confirmed |
+|---|---|---|
+| A rescue crew lands and hands its patient to a civilian medical helicopter's crew, who fly on to a hospital: North Bend, Oregon, to Springfield, after a hoist from a cruise ship | https://hlcopters.com/coast-guard-medevacs-61-year-old-man-of-cruise-33-miles-of-coos-bay/ | Yes, at the crew's own airfield |
+| One stands at Traverse City and covers northern Michigan. Up to 180 miles an hour, and able to fly on instruments | https://www.munsonhealthcare.org/about-the-system/news-media-relations/news/north-flight-aero-med-adds-new-helicopter-its-fleet | Yes |
+| The one that serves Marquette stands at Escanaba | https://www.miningjournal.net/life/2018/09/above-and-beyond-in-patient-care/ | In 2018, from an advertisement |
+| One stands at the hospital in Norfolk, flies within 125 miles, and flies by sight | https://sentara.com/medicalservices/nightingale/about-nightingale and its page for requests | Yes |
+| Places of Escanaba's airport and the Norfolk hospital's pad | https://www.airnav.com/airport/KESC and https://airnav.com/airport/VA88 | Yes |
+| 5 to 10 minutes to warm up | [StatPearls, NBK518986](https://www.ncbi.nlm.nih.gov/books/NBK518986/) | Yes. The longer one is used |
+| 133 knots | [PMC8008477](https://pmc.ncbi.nlm.nih.gov/articles/PMC8008477), assumed for Alabama | Yes |
+| Least weather by sight away from home: 800 feet by day, 1,000 by night, and 3 miles with night vision goggles. The game holds Traverse City's to this too, though it can fly on instruments | 14 CFR 135.609, as first published at https://www.govinfo.gov/content/pkg/FR-2014-02-21/html/2014-03689.htm | Yes, in 2014 |
+| Asked for through Sector, the words, one in four being away on another flight, two minutes for an answer, and ten to load | None | Guess |

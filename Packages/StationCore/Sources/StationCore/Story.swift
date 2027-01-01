@@ -28,6 +28,8 @@ struct Story: Codable, Equatable {
     var airPump: AirPump?
     /// Low on fuel, and the stop for more. Added after build 22.
     var fuel: Fuel?
+    /// A civilian medical helicopter meeting the aircraft at an airport.
+    var medevac: Medevac?
     /// When the thing in `Truth`, and the raft, were reached.
     var found: Double?, raftFound: Double?, aboard = 0, worst: Int?
     /// It is known exactly where they are, so nobody has to search.

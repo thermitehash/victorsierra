@@ -119,7 +119,7 @@ struct Plot {
     }
     /// A land vehicle where it should be by now, on the road it takes. A plain letter in a box: medical emblems are protected.
     private func vehicle(_ c: inout GraphicsContext, _ s: CGSize, _ v: LandVehicle) {
-        let ink = v.kind == .ambulance ? Ink.red : Ink.black
+        let ink = [.ambulance, .medevac].contains(v.kind) ? Ink.red : Ink.black
         // Dashes along the road, and dots for the part on foot.
         for (way, dash) in [(v.road, [5, 3]), (v.foot, [0.1, 4])] as [([Vec], [CGFloat])] where way.count > 1 {
             c.stroke(path(way, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
@@ -304,7 +304,7 @@ struct Plot {
         // Once the case is closed, "At the end" marks the same place as where they were found.
         for k in g.contacts where !(k.isPaddler && (g.revealed != nil || g.isNamed)) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isHearsay ? "Reported by \(k.by)" : k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
         for w in waits(g) { list.append(Label(at: view.point(w.at, s), gap: 11, title: Script.shown("29500") + " WAITED", second: w.times, color: Ink.black)) }
-        for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
+        for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: [.ambulance, .medevac].contains(v.kind) ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: g.state.kind == .overdue ? "By a ship passing it" : "Paddling", color: Ink.red)) }
 
         if model.showsWeather { for m in model.chartMetars { list.append(Label(at: view.point(m.station.position, s), gap: 13, title: "\(m.station.code) \(Clock.text(m.time))", second: m.short, color: Ink.black)) } }

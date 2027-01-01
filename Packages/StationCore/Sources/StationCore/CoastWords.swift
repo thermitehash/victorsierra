@@ -55,6 +55,7 @@ extension Script {
         "launch": ["McCarty's Cove", "South Beach", "Little Presque Isle"],
         "mark": ["the harbor", "Marquette Harbor Light", "Granite Island"],
         "airfield": ["Sawyer International Airport", "Air Station Traverse City"],
+        "hospital": ["Marquette"],
         "airport": ["Sawyer International Airport", "Hanley Field in Munising"],
         "landing": ["the Station Marquette dock", "Presque Isle Harbor", "Big Bay harbor"],
         "view": ["the lighthouse, it's pretty far off", "the shore, but I can't get any closer", "just water, I can't see the shore"],
@@ -68,6 +69,7 @@ extension Script {
         "launch": ["Lynnhaven Inlet", "Chic's Beach", "Ocean View"],
         "mark": ["Little Creek Inlet", "Thimble Shoal Light", "Cape Henry Light"],
         "airfield": ["Norfolk International Airport", "Air Station Elizabeth City"],
+        "hospital": ["Norfolk"],
         "airport": ["Norfolk International Airport", "Accomack County Airport", "Newport News airport"],
         "landing": ["the Station Little Creek dock", "Lynnhaven Inlet", "Cape Charles harbor"],
         "view": ["the lighthouse, it's pretty far off", "the shore, but I can't get any closer", "just water, I can't see the shore"],
@@ -103,6 +105,7 @@ extension Script {
         askHelo heloYes heloWait tellHelo heloRoger heloAirborne heloThere heloSeesPerson heloPerson heloPersonPoor heloPersonLost heloClear heloFuel heloHome heloBingo heloAskPerson heloAskRaft heloDeploy heloHold
         swimRoger holdRoger heloGoes heloRaftAll heloTakes tellRelease heloFreed hoistTell liftTo liftRoger liftStay liftStayRoger liftWhere liftCounty liftCountyYes liftGoes liftUrgent liftWaits liftDone liftBingo liftBack
         farTo farRoger farSector farSectorYes farGoes farUrgent farWaits farDone fuelAsk fuelNone fuelDeck fuelGo fuelHome fuelRoger fuelDown fuelCrew
+        flyAsk flyYes flyBusy flyWeather flyHas
         """.split { " \n".contains($0) }.map(String.init))
     /// The lines that were recorded for Marquette before it had more than the kayak.
     static func wasHeard(_ l: Line) -> Bool { lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor") }

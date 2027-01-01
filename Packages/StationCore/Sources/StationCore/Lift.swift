@@ -165,7 +165,10 @@ extension Game {
     func liftReply(_ tag: String) {
         guard story.lift != nil, let i = story.assets.lastIndex(where: { $0.kind == .helicopter }) else { return }
         if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: answerTime()); return }
-        if tag == "liftMedic" { if let g = story.lift!.goal { ambulance(to: g, story.assets[i]) }; return }
+        if tag == "liftMedic" || tag == "liftMedicBoth" {
+            if let g = story.lift!.goal { ambulance(to: g, story.assets[i]); if tag == "liftMedicBoth", offersMedevac(g) { askMedevac(g) } }
+            return
+        }
         let f = Int(tag.dropFirst(4)).flatMap(Airfield.init) ?? .mason
         sayLift("liftTo", f); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
     }
@@ -173,7 +176,9 @@ extension Game {
     func askAirMedic() {
         guard let l = story.lift, let g = l.goal, l.medic == nil else { return }
         let second = state.handover != nil || story.early != nil
-        ask(liftCall, [Reply(label: "Send \(second ? "a second" : "an") ambulance to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]); holdOpen(liftCall)
+        var all = [Reply(label: "Send \(second ? "a second" : "an") ambulance to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]
+        if offersMedevac(g) { all.append(Reply(label: "Ambulance and medical helicopter, on to the big hospital", line: "liftCounty", effect: .story, tag: "liftMedicBoth")) }
+        ask(liftCall, all); holdOpen(liftCall)
     }
     var needsAirMedic: Bool { state.flight?.lift.map { $0.goal != nil && $0.medic == nil } ?? false }
     private func go(_ a: inout Asset, _ f: Airfield) { story.lift!.goal = f; story.air?.field = f; a.phase = .leaving; a.plan = nil; a.route = [f.position] }
@@ -307,6 +312,7 @@ extension Game {
             if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
         }
+        if let m = medevacFate { add("MEDICAL HELICOPTER", m) }
         if state.log.launched != nil { add("29500", state.handover?.moored != nil && state.handover?.boat == 0 ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : state.boat.isOut && state.boat.phase != .returning ? "Released, and returning to the station." : state.boat.isOut ? "On its way back to the station." : "At its dock.") }
         return all
     }

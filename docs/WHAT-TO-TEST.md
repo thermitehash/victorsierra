@@ -464,3 +464,13 @@ Things to tell me:
 
 - Was the question clear, and did it come at a good time?
 - Is half an hour on the ground too long?
+
+## The build after 23: a medical helicopter
+
+1. Play the kayak case slowly and ask for the aircraft. If the person it picks up is in a bad way, send it to an airport near Ludington.
+2. You can then send an ambulance, or an ambulance and a medical helicopter. It doesn't come up often.
+3. Sector says whether the medical helicopter can come. If it can, a red H flies in from Traverse City on the chart.
+
+Things to tell me:
+
+- Is it clear why you would ask for both?

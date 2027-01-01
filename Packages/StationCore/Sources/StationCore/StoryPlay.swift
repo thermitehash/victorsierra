@@ -95,6 +95,7 @@ extension Game {
         if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
         if !isClosed, tag.hasPrefix("fuel") { fuelEvent(tag); return }
+        if !isClosed, tag.hasPrefix("fly") { medevacEvent(tag); return }
         if !isClosed, tag == "airFreed" { released(); return }
         guard !isClosed, state.handover == nil else { return }
         if isBay, bayEvent(tag) { return }
@@ -485,6 +486,7 @@ extension Game {
     func moveStory(_ dt: Double) {
         guard state.story != nil else {
             for i in assets.indices { move(i, dt); if isClosed { return } }
+            moveMedevac()
             leaveAirTrail(); return
         }
         if isBay { moveBay(dt) }
@@ -505,6 +507,7 @@ extension Game {
         }
         if isClosed { return }
         for i in story.assets.indices { move(i, dt); if isClosed { return } }
+        moveMedevac()
         if state.kind == .ice { watchFloe() }
         leaveAirTrail()
         // A boat still afloat shows from a long way off by day, so 29500 goes alongside without a search.
