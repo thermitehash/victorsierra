@@ -439,6 +439,21 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Orange and the other bright marks soften at night | Heather: "Orange count down should dull slightly at night. Same with similar." | `Plot.dusk` |
 | The weather row is gone from the radio. FORECAST is under the chart's weather key, and the tide stands by the channel number where there is one | Heather: "Don’t need weather row with new weather overlays. That’s gives more space." | `ChartKeys.swift` |
 
+## Notes from playing builds 21 and 22
+
+Heather's words are all from January 1, 2027.
+
+| Decision | Why | Where |
+|---|---|---|
+| An aircraft's countdown stands over its base while the base is in view, and in the top right corner when it isn't | "Why doesn't aircraft time float over aircraft when base is in site?" | `Countdowns.over` |
+| "Clear of the breakwaters" is said once the boat is past the lights at their ends. With nowhere to go yet, it runs out of the harbor and holds there. A boat turned back before that never says it | "Our boat says clear of breakwaters when it isn't and just leaving dock." | `Game.sayClear`, `Harbor.isClear` |
+| A boat that called itself ready in the last 30 minutes casts off in 2 minutes, both GUESSES. Any other launch takes 10 | "If crew is relieved and refueled then why still 10 min launch timer?" | `Tuning.readyLaunchMinutes` |
+| The review says when and where 29500 was left without orders, and its chart marks each place with a small clock | "Says boat waited 33 min for orders but not sure when and where that happened." | `Waiting.swift`, `Plot.waits` |
+| False sightings come about once in five hours of searching, at least an hour apart, and all four kinds come up before one repeats. All GUESSES. The old ones were random with nothing between them: 11 of 750 played cases had five within two and a half hours | "Feels too often", "They found a bunch of old balloons 3 times for some reason" and "Make sure it's doing the math right." | `Game.nextFalse`, `Game.nextJunk` |
+| Time without news for the aircraft counts only while "Update Rescue 6033" is offered. A log or gulls that 29500 has checked are no news | "Points off for not updating aircraft but no option." | `Game.noteNews` |
+| The distance on a sign at the edge is from the middle of the chart in view | From the scene, a ship off the chart could read 0.4 nm | `EdgeMarks.swift` |
+| Lettering keeps off the dashed lines to where boats are going, and the north pierhead light is named on its harbor side from zoom 13 | The station stood on its name | `Plot.labels` |
+
 ## A pump from the aircraft
 
 Heather approved this on January 1, 2027.

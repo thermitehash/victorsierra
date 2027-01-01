@@ -301,7 +301,7 @@ extension Game {
         case .sheriffTow: return towing(.sheriff, "sheriffTow", "They tow small boats near shore.")
         case .launch:
             if state.kind == .ice { return (false, "The harbor is iced in. 29500 is out of the water for the winter.") }
-            if b.phase == .moored { return (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.") }
+            if b.phase == .moored { return (true, launchNote) }
             return nil
         case .search: return state.kind == .overdue && b.isOut && b.phase == .standingBy && state.plan == nil ? (true, "29500 needs a plan.") : [.assisting, .towing].contains(b.phase) ? (false, "The boat is with them.") : nil
         case .helicopter where state.kind == .pier && s.found != nil && s.raftFound != nil: return (false, "Everyone is accounted for.")
@@ -838,11 +838,15 @@ extension Game {
         return .init(center: c, time: state.clock, long: s.long, wide: s.wide, axis: d, sought: state.sought, news: newsKey)
     }
     /// Changes whenever the station learns something the aircraft would want to know.
-    private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(contacts.count)" }
+    private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(tellable)" }
+    /// What was seen in the water, as far as the aircraft would want it. A log or a raft of gulls that 29500 has checked is nobody's news, and
+    /// neither is something it is still on its way to look at.
+    private var tellable: Int { let junk = Script.list("junk"); return contacts.filter { c in c.isHearsay || c.what.map { !junk.contains($0) } ?? false }.count }
     /// How long the aircraft has gone without news, for the review.
     func noteNews(_ dt: Double) {
         guard let b = story.brief, !isClosed else { return }
-        if b.news == newsKey { state.log.untold = nil } else { state.log.untold = (state.log.untold ?? 0) + dt; state.log.stale = max(state.log.stale ?? 0, state.log.untold!) }
+        // Time only counts while the player has the order to do something about it. Heather, January 1: "Points off for not updating aircraft but no option."
+        if b.news == newsKey { state.log.untold = nil } else if orders.contains(.updateHelo), available(.updateHelo).allowed { state.log.untold = (state.log.untold ?? 0) + dt; state.log.stale = max(state.log.stale ?? 0, state.log.untold!) }
     }
     /// The same in words, the most telling first.
     private var news: String {

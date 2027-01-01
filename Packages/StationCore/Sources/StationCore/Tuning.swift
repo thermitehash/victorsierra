@@ -46,8 +46,10 @@ public enum Tuning {
     static let detectionPeak = 2.3
     /// How far off a crew says something is. Lookouts report the bearing and the range in yards (Boat Crew Seamanship Manual).
     static let sightingYards = [100.0, 200, 300, 400, 500, 700, 1000]
-    /// False sightings an hour while searching. GUESS.
-    static let falseSightingsPerHour = 0.45
+    /// False sightings an hour while searching. GUESS. It was 0.45 up to build 22. Heather, January 1: "Feels too often".
+    static let falseSightingsPerHour = 0.22
+    /// The least time between two of them, in seconds. GUESS. Three came within 80 minutes in build 21.
+    static let falseSightingGap = 3600.0
 
     // MARK: The 29-foot boat
 
@@ -71,6 +73,8 @@ public enum Tuning {
     /// SOURCE: Station Annapolis gives an average near 10 minutes from the call to launching (SpinSheet, node 120397). The limit
     /// is 30 minutes (Search and Rescue Manual Addendum, CI 16130.2G, PPO-7).
     static let launchMinutes = 10.0
+    /// GUESS: a boat that has just called itself refueled and its fresh crew ready only has to cast off, for this long after the call.
+    static let readyLaunchMinutes = 2.0, readyFor = 30.0
     static let kayakCheckMinutes = 2.0      // GUESS: how long a boat takes to look over a kayak beside it
     /// Hours a crew may stay out in a day. SOURCE: BOAT Manual volume I, M16114.32A, page 2-50, boats under 30 feet.
     /// Two hours more for the 45-foot boat. GUESS, to be looked up in the same table.
