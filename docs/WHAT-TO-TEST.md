@@ -1,5 +1,22 @@
 # What to test
 
+## New here? Start with this
+
+Hold the phone sideways, turn the sound up, and tap NEW CASE. One case takes about 10 to 20 minutes, and you can leave at any time.
+
+1. Play your first two or three cases as they come, without help from anyone. Your instructor is the cap key on the chart.
+2. When something is confusing, wrong or hard to read, take a screenshot right there. Tap it, then Done, then Share Beta Feedback.
+3. In SETTINGS, **For testers** says what isn't finished yet, so you don't have to report it.
+
+Things to tell me:
+
+- Did you know what to do next at every point? Where did you get stuck?
+- Could you follow the radio, and read everything comfortably?
+- What made you stop playing?
+- Which iPhone do you have, and did it get warm or slow?
+
+The rest of this page is a history, build by build.
+
 ## Build 1, the empty kayak
 
 Hold the phone sideways. One case takes about 10 to 20 minutes, and you can leave at any time.

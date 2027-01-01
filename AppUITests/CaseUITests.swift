@@ -5,7 +5,10 @@ final class CaseUITests: XCTestCase {
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap()
+        // A first-time player sees the controls on one page. BACK leads to the menu, and START to the first call.
+        XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(app.buttons["menu-map"].waitForExistence(timeout: 5)); go.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "START"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
         primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
@@ -105,7 +108,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let go = app.buttons["go"].firstMatch, live = app.buttons["time1"]
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // NEW CASE
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap(); XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); go.tap()          // NEW CASE
         XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected); sleep(4)       // part of the first call
         XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)); sleep(3)
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected, "still live"); sleep(3)
@@ -116,7 +119,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testTheKnobsAnswerATap() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-slowknob"]        // the setting stays 20 seconds, not 4, because a slow machine needs longer than 4 to read it
         app.launch()
-        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // the radio is only in a case
+        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap(); XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); go.tap()          // the radio is only in a case
         let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
         for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
             let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch

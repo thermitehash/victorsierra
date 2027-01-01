@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, lessons, lesson, career(CareerPage) }
+enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, howTo, testers, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -24,6 +24,9 @@ final class GameModel {
     var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false } } }
     /// Where the career pages lead back to: the menu, or the station between cases. Heather: "Don't go back to main menu between missions."
     var hub = Screen.home
+    /// What the page about the controls leads to, and where it came from. See `HowTo.swift`.
+    @ObservationIgnored var afterHow: (() -> Void)?
+    @ObservationIgnored var howFrom = Screen.home
     /// From the end of a case until the station's screen is up.
     @ObservationIgnored private(set) var isBetweenCases = false
     /// The speed the player has set. It stays theirs: a call only slows the case down while it lasts.
@@ -746,6 +749,8 @@ final class GameModel {
         if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
         if name == "settings" { screen = .settings; return }
+        if name == "howto" { showHowFirst { self.playCareer() }; return }
+        if name == "testers" { screen = .testers; return }
         if name == "about" { screen = .about; return }
         if name == "cases" { screen = .cases; return }
         if name.hasPrefix("past") {        // "past" is a case with its details, "past-old" one from before they were saved
@@ -904,6 +909,8 @@ enum AppInfo {
     static let storeName = "Victor Sierra: Adrift"
     /// THE ONE PLACE FOR THE GAME'S LINK, sent along with a shared picture. Leave it nil until the App Store page exists.
     static let gameLink: URL? = nil
+    /// Apple asks for the policy inside the app too.
+    static let privacy = URL(string: "https://github.com/thermitehash/victorsierra/blob/main/docs/PRIVACY.md")!
     /// A copy from TestFlight or Xcode, where a tester may pick the kind of case. Never true in the App Store version.
     static let isForTesting: Bool = {
         #if DEBUG
