@@ -48,8 +48,9 @@ extension SkyView {
     public func seasTime(at clock: Double) -> Double { ((clock - Self.seasLate) / Self.seasEvery).rounded(.down) * Self.seasEvery }
     public func seasTime(by past: Double, at clock: Double) -> Double { min((past / Self.seasEvery).rounded(.down) * Self.seasEvery, seasTime(at: clock)) }
     /// How high the waves are at a place by that map, in whole feet, or nothing where ice covers the lake. Forecasts leave the waves out then too.
+    /// The map is of open water, so it has nothing for the harbor behind its breakwaters either.
     public func seas(at p: Vec, taken t: Double) -> Int? {
-        sky.isIced ? nil : max(Int(feet(at: p, taken: t).rounded()), 1)
+        sky.isIced || Harbor.contains(p) ? nil : max(Int(feet(at: p, taken: t).rounded()), 1)
     }
     func feet(at p: Vec, taken t: Double) -> Double {
         let n = p * (1 / Self.windPatch), k = 1 + (sky.noise(n + Vec(811.3 + t / Self.seasEvery * 0.37, 97.7)) - 0.5) * Self.seasOff

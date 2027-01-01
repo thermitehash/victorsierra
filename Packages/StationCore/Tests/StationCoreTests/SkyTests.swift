@@ -105,6 +105,22 @@ final class SkyTests: XCTestCase {
             XCTAssertGreaterThan(mean(110_000), mean(0) + 4, "seed \(s)")
         }
     }
+    /// The sea map leaves out the harbor, and nothing of the water off it. These are the places the chart asks about around it at zoom 1.25.
+    func testNoSeasInsideTheHarbor() {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] {
+            let g = Game(seed: 5, edition: .phone, kind: c == .littlecreek ? .rocks : .kayak, coast: c), v = g.skyView, t = v.seasTime(at: g.clock), here = Coast.now
+            XCTAssertNotNil(v.seas(at: here.entrance, taken: t), "\(c)"); XCTAssertNotNil(v.seas(at: here.entrance + Vec(3000 * here.seaward, 0), taken: t), "\(c)")
+            guard c == .ludington else { continue }
+            XCTAssertNil(v.seas(at: here.station, taken: t))
+            var inside = 0, off = 0
+            for j in -40...40 { for i in -40...40 {
+                let p = Vec((Double(i) + (j.isMultiple(of: 2) ? 0 : 0.5)) * 2048, Double(j) * 2048); guard SeaChart.now.contains(p), SeaChart.now.isWater(p) else { continue }
+                if p.distance(to: here.station) < 900 { inside += 1; XCTAssertNil(v.seas(at: p, taken: t), "\(SeaChart.now.coordinate(p))") }
+                if p.x < here.entrance.x, p.distance(to: here.entrance) < 2500 { off += 1; XCTAssertNotNil(v.seas(at: p, taken: t)) }
+            } }
+            XCTAssertEqual(inside, 1); XCTAssertGreaterThan(off, 1)
+        }
+    }
     /// The water has the station's own readings at the harbor and the maps' farther out, and it changes little by little.
     func testTheWaterFollowsTheMaps() {
         every(0..<2) { g in
