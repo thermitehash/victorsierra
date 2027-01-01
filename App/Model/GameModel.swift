@@ -925,12 +925,16 @@ final class GameModel {
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
         case "over":     // the aircraft over whoever it found
             play { g.heatSubject != nil }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
-        case "lit":     // the aircraft holding its light on someone while our boat comes in
-            play { g.heatSubject == .person }
-            for _ in 0..<1200 where !g.isClosed && g.heatSubject != nil && g.shownBoat.position.distance(to: g.shownAssets.last { $0.kind == .helicopter }?.position ?? .zero) > 330 {
-                if let p = g.state.prompt { g.reply(p.replies.count - 1) }; g.advance(2); swing(g, 2)
+        case "lit":     // our boat in the aircraft's searchlight, stopped where the sweep points at her. Best at zoom 3.2
+            func off() -> Double? {
+                guard let a = g.shownAssets.last(where: { $0.kind == .helicopter && $0.phase == .searching }), g.look(of: a)?.light == true else { return nil }
+                let p = g.shownBoat.position, turn: Double = (a.position.bearing(to: p) - a.heading + 540).truncatingRemainder(dividingBy: 360) - 180
+                return (500...1000).contains(a.position.distance(to: p)) && abs(turn) < 36 ? turn : nil
             }
-            facing = [:]; swing(g, 10); screen = .log
+            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching } }
+            for _ in 0..<6000 where !g.isClosed && off() == nil { if g.state.prompt != nil { g.reply(0) }; g.advance(2); swing(g, 2) }
+            if let o = off() { waterTime = 7 + 7 / (2 * .pi) * asin(o / 40) }
+            facing = [:]; swing(g, 10); screen = .log; show(.ours)
         case "sighting":     // another vessel's report, marked where she said, with her beside it
             play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders
