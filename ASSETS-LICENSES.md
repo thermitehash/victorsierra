@@ -11,6 +11,7 @@
 | Water temperatures off Marquette in `Coast.swift` | NOAA daily OISST v2.1 | US government work | Yes | Yes |
 | `App/Resources/Art/world.jpg`, the world map | Natural Earth, 1:50m land and lakes, drawn by `tools/world/make_world.py` | Public domain | Yes | Yes |
 | `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
+| Buoys in `<coast>-buoys.json` | The Light List, from the Navigation Center | US government work | Yes | Yes |
 | Boat, kayak, station, lighthouses and radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | `fog-horn-*.m4a`: fog horns | "S32-01 Fog horn in LA Harbor; motor in foreground" by craigsmith, from the USC Cinema sound effects, https://freesound.org/people/craigsmith/sounds/675696/, read January 1, 2027. Cut by `tools/sound/foghorn.py` | Creative Commons 0 | Yes | Yes |
 | Waves, wake and floating pieces | Made for this game. `tools/art/sea_frames.py` and `sea_sheets.py` | Ours | Yes | Yes |
