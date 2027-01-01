@@ -211,7 +211,7 @@ extension Script {
         Line("farWaits", .helo, "Station Ludington, Rescue six zero three three. On deck at {airport:airport}. The ambulance isn't here yet. Over."),
         Line("farDone", .helo, "Station Ludington, Rescue six zero three three. {count:count} transferred to the medics at {airport:airport}. Over."),
         // Low on fuel. Only the form of these calls is published. The wording is a GUESS.
-        Line("fuelAsk", .helo, "Station Ludington, Rescue six zero three three. One five minutes to bingo fuel. We can refuel at {airport:airport} and come back, or return to Traverse City. Over."),
+        Line("fuelAsk", .helo, "Station Ludington, Rescue six zero three three. One five minutes to bingo fuel. We can refuel at {airport:airport} and come back, or return to base. Over."),
         Line("fuelNone", .helo, "Station Ludington, Rescue six zero three three. Nobody can refuel us at {airport:airport} now, so we return to Traverse City in one five minutes. Over."),
         Line("fuelDeck", .helo, "Station Ludington, Rescue six zero three three. We don't have the fuel to go back to the search. We can take some on here, or return to Traverse City. Request instructions. Over."),
         Line("fuelGo", .station, "Rescue six zero three three, Station Ludington. Refuel at {airport:airport}, then return to the search. Over."),
