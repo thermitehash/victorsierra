@@ -813,7 +813,7 @@ final class GameModel {
                     if name == "ferry-dock", docked, f.note == "At its dock" || f.speedKnots == 0 && f.note == "Backing into its dock" && f.position.distance(to: Place.ferryDocks[0]) < 5 { break }
                     docked = f.note == "Backing into its dock"
                     if name == "ferry-run", f.isInbound, f.note == "Coming in", f.position.distance(to: Place.ferryDocks[0]) < 900 { break }
-                    if let want, f.note == want { g.advance(want == "Turning in" ? 50 : want == "Swinging on its anchor" ? 130 : want == "Going out" ? 170 : 140); break }
+                    if let want, f.note == want, f.position.distance(to: Place.ferryDocks[0]) < 900 { g.advance(want == "Turning in" ? 50 : want == "Swinging on its anchor" ? 130 : want == "Going out" ? 170 : 140); break }
                 }
                 guard !g.isClosed else { continue }
                 start(g); screen = .log; rate = name == "ferry-run" ? .fast : .paused; return

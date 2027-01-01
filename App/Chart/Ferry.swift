@@ -42,6 +42,8 @@ extension Plot {
     func ferryReach(_ f: Ferry) -> Double {
         guard SeaLook.symbols(view.zoom) < 1 else { return 0 }
         let long = ferryLength(f), a = f.heading * .pi / 180, across = abs(sin(a)), up = max(abs(cos(a)), 0.01)
+        // At its dock the name goes past the walkway and the braces.
+        if view.zoom > 8, Place.ferryDocks.contains(where: { $0.distance(to: f.position) < 60 }) { return 72 * view.scale }
         return min(across * long / 2 + 9 * long / 125, (18 * across + 9 * long / 125) / up) + 6
     }
     /// What the ship does to the water, always the same on both sides and never on land. Under way, a soft wake behind it that grows with its speed. Backing, its
@@ -49,9 +51,9 @@ extension Plot {
     /// Heather, on the first version: "Wake unrealistic. Too big. Goes on shore. One sided. Comes from back when reversing."
     private func ferryWater(_ c: inout GraphicsContext, _ q: CGPoint, _ f: Ferry, _ long: Double, _ s: CGSize) {
         let both = (f.port + f.starboard) / 2, astern = max(-both, 0) / 0.6, stir = abs(f.port - f.starboard) / 1.2, start = max(both, 0) / 0.7 * (1 - SeaLook.smooth(1, 5, f.speedKnots))
-        let way = astern > 0 || stir > 0 ? 0 : SeaLook.smooth(1.5, 12, f.speedKnots)
+        let way = astern > 0 || stir > 0 ? 0 : SeaLook.smooth(1, 9, f.speedKnots)
         guard astern + stir + start + way > 0.01 else { return }
-        let m = long / 125, time = still ? 0 : model.waterTime, light = night ? 0.45 : 0.9
+        let m = long / 125, time = still ? 0 : model.waterTime, light = night ? 0.5 : 1.0
         c.drawLayer { w in
             if CloseShapes.shown(view.zoom) > 0 {
                 let o = view.point(SeaChart.ludington.corner, s), z = view.zoom, ashore = CloseShapes.all.visible(view, s, s).reduce(into: Path()) { $0.addPath($1.land) }
@@ -61,20 +63,23 @@ extension Plot {
             // In metres from here on: x to starboard, y aft of the middle.
             func foam(_ x: Double, _ y: Double, _ wide: Double, _ deep: Double, _ amount: Double) {
                 guard amount > 0.01 else { return }
-                var k = w; k.translateBy(x: x, y: y); k.scaleBy(x: wide, y: deep); let a = Color.white.opacity(light * amount)
-                k.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(Gradient(colors: [a, a.opacity(0.45), a.opacity(0)]), center: .zero, startRadius: 0, endRadius: 1))
+                // The chart's water is nearly as pale as foam, so the stirred water around it is a little darker.
+                for (tone, size, strength) in [(Color(red: 0.24, green: 0.40, blue: 0.42), 1.5, 0.42), (.white, 1, 1)] {
+                    var k = w; k.translateBy(x: x, y: y); k.scaleBy(x: wide * size, y: deep * size); let a = light * amount * strength
+                    k.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(Gradient(colors: [tone.opacity(a), tone.opacity(a * 0.5), tone.opacity(0)]), center: .zero, startRadius: 0, endRadius: 1))
+                }
             }
             for i in 0..<7 where way > 0 {
                 let k = Double(i) / 6, sway = 0.5 * sin(time * 1.3 + Double(i) * 2)
-                foam(sway, 60 + (8 + 52 * way) * k, 5 + 5 * k, 7 + 5 * way, 0.34 * way * (1 - k * 0.85))
+                foam(sway, 60 + (8 + 52 * way) * k, 5 + 5 * k, 7 + 5 * way, 0.85 * way * (1 - k * 0.85))
             }
             for i in 0..<4 {
                 let k = Double(i) / 3, pulse = 0.85 + 0.15 * sin(time * 2.1 + Double(i) * 1.9)
                 for side in [-1.0, 1] {
-                    foam(side * (9.5 + 1.5 * k), 54 - 24 * k, 2.6 - 0.6 * k, 7, 0.30 * astern * (1 - 0.75 * k) * pulse)
-                    if i < 2 { foam(side * (8.5 + k), 57 - 6 * k, 3, 5, 0.24 * stir * (1 - astern) * (1 - 0.5 * k) * pulse) }
+                    foam(side * (11.5 + 2.5 * k), 54 - 24 * k, 5.0 - 1.2 * k, 7, 0.85 * astern * (1 - 0.75 * k) * pulse)
+                    if i < 2 { foam(side * (11 + 2 * k), 56 - 7 * k, 5, 7, 0.75 * stir * (1 - astern) * (1 - 0.5 * k) * pulse) }
                 }
-                foam(0, 64 + 7 * k, 5, 6, 0.22 * start * (1 - 0.8 * k) * pulse)
+                foam(0, 64 + 7 * k, 5, 6, 0.75 * start * (1 - 0.8 * k) * pulse)
             }
         }
     }
