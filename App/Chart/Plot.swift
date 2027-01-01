@@ -335,7 +335,8 @@ struct Plot {
                     let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
                     let r = CGRect(x: x, y: y, width: w, height: h)
                     // A line to its mark may not cross other lettering.
-                    let (e, d) = Self.reach(l.at, r), crossed = d > l.gap + 12 && Self.along(l.at, e).contains { p in written.contains { $0.contains(p) } }
+                    let (e, d): (CGPoint, CGFloat) = Self.reach(l.at, r)
+                    let crossed: Bool = d > l.gap + 12 && Self.along(l.at, e).contains { (p: CGPoint) -> Bool in written.contains { $0.contains(p) } }
                     let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
                     let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
@@ -352,6 +353,14 @@ struct Plot {
             c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
+    }
+    /// The point of a label nearest to its mark, and how far off it is.
+    private static func reach(_ q: CGPoint, _ r: CGRect) -> (CGPoint, CGFloat) {
+        let e = CGPoint(x: min(max(q.x, r.minX - 2), r.maxX + 2), y: min(max(q.y, r.minY), r.maxY)); return (e, hypot(e.x - q.x, e.y - q.y))
+    }
+    /// Points every 5 along the line between the two.
+    private static func along(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
+        let n = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1); return (0...n).map { let k = CGFloat($0) / CGFloat(n); return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
     }
     private func printedNames(_ s: CGSize) -> [CGRect] {
         let o = view.point(SeaChart.now.corner, s)
