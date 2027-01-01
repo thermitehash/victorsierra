@@ -32,6 +32,15 @@ final class FirstTimeTests: XCTestCase {
         m.closeHow(); XCTAssertEqual(m.screen, .career(.event))
         try XCTUnwrap(m.careerKeys(.event).first { $0.id == "go" }).act(); m.startAfterHow(); XCTAssertTrue(m.isEvent)
     }
+    /// A new player reads slowly, so the list of orders must not vanish because someone made a report.
+    func testOrdersStayOpenThroughAReportButNotAQuestion() throws {
+        let m = GameModel(store: store(), arguments: []); m.newCase(); let g = m.game!
+        XCTAssertNotNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "that question was there before")
+        m.reply(0); for _ in 0..<2000 where g.question != nil { g.advance(1) }
+        XCTAssertNil(g.question); m.pressOrders(); m.callArrived(); XCTAssertEqual(m.screen, .orders, "a report asks nothing")
+        for _ in 0..<7200 where g.question == nil && !g.isClosed { g.advance(1) }
+        try XCTSkipIf(g.question == nil, "nobody asked anything more"); m.callArrived(); XCTAssertEqual(m.screen, .log)
+    }
     func testThePrivacyManifestIsInTheApp() throws {
         let u = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
         let p = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: u), format: nil) as? [String: Any])

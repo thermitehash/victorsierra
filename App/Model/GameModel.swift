@@ -21,7 +21,7 @@ final class GameModel {
     @ObservationIgnored private var facing: [Int: Double] = [:]
     /// Real seconds the water has been moving. It keeps its pace when the case is sped up and stops when it is paused.
     @ObservationIgnored private(set) var waterTime = 0.0
-    var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false } } }
+    var screen: Screen = .home { didSet { if screen == .home || screen == .career(.station) { hub = screen; isBetweenCases = false }; if screen == .orders, oldValue != .orders { askedBefore = game?.question?.messageID } } }
     /// Where the career pages lead back to: the menu, or the station between cases. Heather: "Don't go back to main menu between missions."
     var hub = Screen.home
     /// What the page about the controls leads to, and where it came from. See `HowTo.swift`.
@@ -241,11 +241,13 @@ final class GameModel {
     private func hold() { held += radio.unheard.filter { $0.id >= 0 && !(isReplay && $0.id == onAir?.id) }; radio.stop(); replaying = nil }
     private func release() { let calls = held; held = []; if !calls.isEmpty { radio.say(calls) } }
 
-    private func callArrived() {
+    func callArrived() {
         lastCall = Date()
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
         // An answer being picked stays on the screen while the question is still the same one.
-        if screen == .orders || screen == .reply && game?.question?.messageID != answering { screen = base }
+        // ORDERS stays open through a plain report, or it would close under a finger. A new question still puts it away.
+        let asks = game?.question?.messageID
+        if screen == .orders && asks != nil && asks != askedBefore || screen == .reply && asks != answering { screen = base }
         if settings.haptics { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
     }
     func setRate(_ r: Rate) {
@@ -607,6 +609,8 @@ final class GameModel {
     func pressReply() { if screen == .reply { screen = base } else { showQuestion() } }
     /// The call whose answers are on the screen.
     @ObservationIgnored private var answering: Int?
+    /// The question that was already waiting when ORDERS was opened.
+    @ObservationIgnored private var askedBefore: Int?
     private func showQuestion() { answering = game?.question?.messageID; screen = .reply }
     /// ORDERS opens the list, and a second press goes back.
     func pressOrders() { if screen == .orders { screen = base } else { draft = nil; screen = .orders } }

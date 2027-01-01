@@ -43,13 +43,14 @@ final class CaseUITests: XCTestCase {
         XCTAssertEqual([primary.label, secondary.label], ["REPLY", "ORDERS"], "the big keys never change")
         go.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
-        // Put the radio away and bring it back.
-        app.buttons["radio"].tap(); app.buttons["recenter"].tap()
+        // Put the radio away and bring it back. Pause first, because a question on the radio closes the orders page.
+        app.buttons["time0"].tap(); app.buttons["radio"].tap(); app.buttons["recenter"].tap()
         // Asking whether a key past the edge can be tapped is itself an error, so look at where it is.
         XCTAssertTrue(!secondary.exists || secondary.frame.minX >= app.frame.maxX, "the radio is off the screen")
         app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5))
-        // It slides in, and a busy Mac can take longer than a second to finish that.
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: secondary)], timeout: 10), .completed, "ORDERS can be tapped again")
+        // Touch the key where it is drawn and look for the page. XCTest's own "hittable" can stay false here for 10 seconds while a touch works.
+        secondary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-'")).firstMatch.waitForExistence(timeout: 5), "ORDERS can be tapped again")
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")

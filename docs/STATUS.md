@@ -35,7 +35,8 @@ Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the wor
 - Builds 1 to 4 were uploaded to TestFlight on December 28, 2026, Michigan time, builds 5 and 6 on the morning of December 29. Build 7 followed the same afternoon, and build 9, which also holds everything from build 8, at 4:08 PM. Build 9 is waiting for Heather's playtest.
 - Following a boat costs about 36% to 46% of one processor core on a simulator. The chart's drawing cost fell from about 130% to 40% of one processor core on a simulator. Heat on a real iPhone is not measured.
 - Small flaw in build 9: a boat checking a sighting covers part of its question mark.
-- The screen test `testPlayTheOpening` failed once on Heather's Mac, because a key was not tappable a second after the radio slid back in, and twice more on December 30. It passed on the newest code. The cause is not known.
+- The screen test `testPlayTheOpening` sometimes failed after the radio slid back in. The ORDERS key was fine. XCTest said it couldn't be touched when it could, and a radio call then closed the page. The test now touches the key itself.
+- Small flaws on an iPhone SE: the kayak's label and the planning strip each run into "Game chart. Not for navigation." On the largest iPhone, the planning strip can cover a boat's name. On the event page the world map ends before the right edge.
 - Muskegon is drawn plainly: its channel ends short of Muskegon Lake, so the tow boat waits at the harbor mouth. The shore north of Leland is plainer than the rest too.
 - Dragging the longer chart costs a little more: 4.9 to 6.1 ms of work per frame on a simulator, against 4.5 to 5.8 before.
 - Small flaw since build 7: with the radio showing, the lowest lane of a large plan can run off the screen until the chart is dragged.
