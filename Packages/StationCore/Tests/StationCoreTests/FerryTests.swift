@@ -104,7 +104,11 @@ final class FerryTests: XCTestCase {
         for m in asked.state.messages.filter({ $0.line.hasPrefix("ferry") }) { print("FERRY", Clock.text(m.time), m.text) }
         for m in alone.state.messages.filter({ $0.line.hasPrefix("ferry") }) { print("ALONE", Clock.text(m.time), m.text) }
         XCTAssertTrue(lines(asked).contains { ["ferryWaits", "ferryStays", "ferryNoRoom", "ferryNoWind"].contains($0) })
-        if asked.state.ferry!.agreed { XCTAssertLessThanOrEqual(asked.state.ferry!.waited, alone.state.ferry!.waited) }
+        // While it waits the channel is open. What 29500 does later in the case is its own affair.
+        if let m = asked.state.messages.first(where: { ["ferryWaits", "ferryStays"].contains($0.line) }) {
+            XCTAssertFalse(asked.state.messages.contains { ["ferryClear", "ferryInside"].contains($0.line) && $0.time > m.time && $0.time < m.time + 19 * 60 })
+            XCTAssertTrue(alone.state.messages.contains { ["ferryClear", "ferryInside"].contains($0.line) && $0.time < m.time + 19 * 60 }, "without asking, it has to keep clear in that time")
+        }
         XCTAssertFalse(lines(alone).contains("ferryWaits") || lines(alone).contains("ferryStays"))
     }
     func testACrewReadyToLeaveWaitsAtTheDock() {

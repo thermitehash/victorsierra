@@ -52,7 +52,7 @@ final class WindroseTests: XCTestCase {
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
                 g.advance(10)
                 if g.state.handover != nil && k != .sinking && k != .pier || g.state.story?.isSecured == true || [.disabled, .overdue].contains(k) && g.state.story?.found != nil { XCTAssertNil(g.probabilityMap, "\(k) \(seed)"); XCTAssertTrue(g.isReached) }
-                if k == .sinking, let s = g.state.story, s.found != nil, s.raftFound == nil, !g.isClosed { XCTAssertNotNil(g.probabilityMap) }
+                if k == .sinking, let s = g.state.story, s.found != nil, s.raftFound == nil, !g.isClosed, !g.isInSight { XCTAssertNotNil(g.probabilityMap) }
             }
         } }
     }

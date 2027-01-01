@@ -440,6 +440,16 @@ Things to tell me:
 - Do the talks help you decide where to send each one?
 - Do they sound right to read aloud? They have no recordings yet.
 
+Searching as a team, new in build 23:
+
+1. Play the overdue sailboat or the hoax call, send 29500 and ask for the aircraft. Open the search plan once the aircraft is launching or out. "Aircraft searches around it" is a key on the plan, and the aircraft's lanes are violet.
+2. Drag the violet ring, then send the plan. The station tells the aircraft, and it answers.
+3. In the crewman overboard, when the aircraft finds someone it can't lift at once, have it hold for 29500. It calls bearings and distances, and a violet line shows the way.
+4. Let 29500 finish while the aircraft is still searching, and choose "Stand by near Rescue 6033". The review shouldn't count that time as waiting.
+
+- Is the violet ring easy to catch, and clear in what it does?
+- Are the aircraft's bearing calls too many, too few or about right?
+
 ## Build 23
 
 1. Launch 29500 in any case. It calls itself clear only once it is past the breakwater lights, and you can send a plan before that.
