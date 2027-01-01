@@ -233,7 +233,7 @@ public struct SkyView: Sendable {
                 } else {
                     // Lit from the north, as relief on a map is, so the bumps stand up.
                     let h = c.amount * (0.45 + 0.55 * min(c.top / 9000, 1)), slope = (before[i] - h) / max(cell / 1000, 0.5); before[i] = h
-                    let lit = min(max(0.93 - 2.6 * slope, 0.6), 1); put(k, 250 * (lit * 1.08 - 0.08), 252 * lit, 255 * (lit * 0.84 + 0.16), c.amount * 0.9)
+                    let lit = min(max(0.93 - 2.6 * slope, 0.6), 1); put(k, 236 * (lit * 1.2 - 0.2), 243 * (lit * 1.1 - 0.1), 255 * (lit * 0.84 + 0.16), min(c.amount * 1.05, 0.8))
                 }
             }
         } }

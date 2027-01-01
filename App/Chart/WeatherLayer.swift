@@ -12,7 +12,7 @@ struct WeatherLayer: View {
                 if wish.now[l] != nil, let s = model.sky.ready[l] {
                     let side = s.ask.area.side * view.scale, a = view.point(s.ask.area.middle, size)
                     // A radar's picture is made of blocks, and so it is shown.
-                    s.image.resizable().interpolation(l == .radar ? .none : .medium).frame(width: side, height: side).offset(x: a.x - side / 2, y: a.y - side / 2)
+                    s.image.resizable().interpolation(l == .radar ? .none : .high).frame(width: side, height: side).offset(x: a.x - side / 2, y: a.y - side / 2)
                 }
             }
         }
@@ -76,7 +76,7 @@ struct WeatherLegend: View {
             VStack(alignment: .leading, spacing: 4) {
                 if model.showsRadar {
                     let s = model.sky.ready[.radar], site = RadarSite.of(g.state.coast ?? .ludington)
-                    part("RADAR", s, g.clock, s?.hasRain == false ? "\(site.name). No rain seen" : site.name).frame(height: 30)
+                    part("RADAR", s, g.clock, s?.hasRain == false ? "No rain within 100 nm" : site.name).frame(height: 30)
                     VStack(spacing: 1) {
                         HStack(spacing: 0) { ForEach(SkyView.colors, id: \.from) { c in Color(red: Double(c.red) / 255, green: Double(c.green) / 255, blue: Double(c.blue) / 255) } }.frame(height: 8)
                         HStack { Text("LIGHT"); Spacer(); Text("HEAVY") }.font(.radio(10)).opacity(0.8)
@@ -106,7 +106,8 @@ struct WeatherLegend: View {
 struct WeatherTime: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
-    static let height: CGFloat = 44
+    /// Above the line that says the chart isn't for navigation.
+    static let height: CGFloat = 44, foot: CGFloat = 26
 
     var body: some View {
         let _ = model.beat, times = model.skyTimes, last = Double(max(times.count - 1, 1)), back = min(model.skyBack, times.count - 1)

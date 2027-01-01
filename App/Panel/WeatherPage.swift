@@ -25,7 +25,7 @@ struct WeatherPage: View {
                     }
                     rule
                     HStack(spacing: 6) {
-                        Text("ON THE CHART").font(.radio(14, bold: true)).foregroundStyle(tone.amber).fixedSize(); Spacer(minLength: 2)
+                        Text("ON THE CHART").font(.radio(13, bold: true)).foregroundStyle(tone.amber).fixedSize(); Spacer(minLength: 2)
                         onChart("RADAR", model.showsRadar) { model.showsRadar.toggle(); model.weatherKeysOpen = true }
                         onChart("CLOUDS", model.showsClouds) { model.showsClouds.toggle(); model.weatherKeysOpen = true }
                     }
@@ -53,7 +53,7 @@ struct WeatherPage: View {
         }
     }
     private func onChart(_ t: String, _ isOn: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(t).font(.radio(13, bold: true)).foregroundStyle(isOn ? tone.back : tone.text).frame(width: 64, height: 32).background(isOn ? tone.amber : tone.key, ignoresSafeAreaEdges: []) }
+        Button(action: act) { Text(t).font(.radio(13, bold: true)).foregroundStyle(isOn ? tone.back : tone.text).frame(width: 54, height: 32).background(isOn ? tone.amber : tone.key, ignoresSafeAreaEdges: []) }
             .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityIdentifier("page-\(t.lowercased())")
     }
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1) }

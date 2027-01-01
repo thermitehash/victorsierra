@@ -293,7 +293,7 @@ struct Plot {
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 217))        // the keys on the glass
         if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: 52)) }
-        if model.showsWeather { taken.append(CGRect(x: 60, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - 12 - WeatherTime.height, width: s.width, height: WeatherTime.height + 12)) }
+        if model.showsWeather { taken.append(CGRect(x: 60, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height)) }
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
@@ -360,7 +360,7 @@ struct Plot {
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
-        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + 18 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
+        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
         guard draws else { return rects }
         model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {

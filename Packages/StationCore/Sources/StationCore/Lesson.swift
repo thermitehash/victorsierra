@@ -99,10 +99,10 @@ public struct Lesson: Identifiable, Sendable {
             return g.clock < s.stormAt ? "The forecast calls for storms. The radar on your chart shows where they are now." : "The storm is here."
         }),
         Lesson(id: "weather", title: "Reading radar and clouds", steps: [
-            "The cloud key on your chart brings out the weather. Radar shows rain, and nothing else. Blue and green are light. Yellow is heavier, and red is heavy. It can't see fog, and low rain far from the radar can slip under its beam.",
+            "Radar shows rain, and nothing else. Blue and green are light. Yellow is heavier, and red is heavy. It can't see fog, and low rain far away can slip under its beam.",
             "One picture tells you where the rain is. Two tell you where it's going. Slide the time back an hour, and watch how far it moves. That is its speed. Then work out when it reaches your people.",
             "The clouds come from a satellite. By day it sees them from above. At night it sees heat, and fog is about as warm as the water. So at night, fog hardly shows.",
-            "An airport report is what the instruments saw there, at that minute. The first things to look for are the cloud base and how far they can see. Low cloud or fog can keep an aircraft from landing. Compare two reports to see which way it's going.",
+            "An airport report is what the instruments saw there, at that minute. Look first at the cloud base, and how far they could see. Low cloud or fog can keep an aircraft from landing. Compare two reports.",
         ], sources: ["NOAA JetStream, Reflectivity", "NEXRAD Technical Information", "CIMSS Satellite Blog, fog at night", "Federal Meteorological Handbook No. 1"], kinds: Set(CaseKind.allCases), priority: { g, _ in
             switch g.sky.scene { case .line, .lowCloud: 80; default: 15 }
         }, here: { g, _ in "The newest radar picture is from \(Clock.text(g.skyView.time(.radar, at: g.clock))). It is always a few minutes old." }, isUnvoiced: true),

@@ -803,6 +803,7 @@ final class GameModel {
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage == "storm" { while !g.isClosed, g.clock < g.state.opened + 8 * 3600, !g.skyView.hasRain(at: g.clock, within: 70_000) { if g.state.prompt != nil { g.reply(0) }; g.advance(10) }; screen = .log; return }
         if stage == "dock" {      // the tow boat getting ready, wherever that is
             for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }
             return
