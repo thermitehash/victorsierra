@@ -424,6 +424,27 @@ final class AppTests: XCTestCase {
         radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
         radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
     }
+    /// Heather, January 1: "Clicking pause should pause game including text and audio".
+    func testPauseHoldsTheVoiceAndItsWords() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(24_000)), c = calls(2); music.plays = false; radio.say(c)
+        for _ in 0..<200 where radio.heard ?? 0 < 0.3 { try await Task.sleep(for: .milliseconds(20)) }
+        radio.isHeld = true; let at = try XCTUnwrap(radio.heard), words = radio.wordsSaid
+        try await Task.sleep(for: .milliseconds(400)); XCTAssertEqual(radio.heard, at); XCTAssertEqual(radio.wordsSaid, words); XCTAssertEqual(radio.unheard.map(\.id), c.map(\.id), "nothing is lost")
+        radio.isHeld = false; XCTAssertEqual(try XCTUnwrap(radio.heard), max(0, at - 0.4), accuracy: 0.1, "it goes on from the same place"); radio.stop()
+    }
+    func testAnEntryCanBeHeardAgainWhilePaused() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(2); music.plays = false; XCTAssertEqual(c.count, 2)
+        radio.isHeld = true; radio.say([c[1]]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.waiting, [c[1].id])
+        var heard: [Int] = []; radio.onChange = { if let m = $0 { heard.append(m.id) } }
+        radio.stop(); radio.say([c[0], c[1]], again: c[0].id); try await Task.sleep(for: .seconds(1)); XCTAssertEqual(heard, [c[0].id]); XCTAssertEqual(radio.waiting, [c[1].id])
+        radio.isHeld = false; XCTAssertEqual(heard, [c[0].id, c[1].id]); radio.stop()
+    }
+    func testReplyWaitsForTheWholeCall() {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        m.settings.readsOnly = true; m.newCase(); let g = m.game!, n = g.state.messages.count
+        XCTAssertNotNil(g.question); m.reply(0); XCTAssertEqual(g.state.messages.count, n, "they are still speaking"); XCTAssertFalse(m.canReply)
+        g.advance(40); m.reply(0); XCTAssertGreaterThan(g.state.messages.count, n)
+    }
     /// "Sounds pauses but not always resumes." The phone says that something took the speaker, and never that it is free again.
     private func interrupt() { NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]) }
     func testACallGoesOnWhenNobodySaysTheInterruptionIsOver() async throws {

@@ -348,3 +348,15 @@ Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.s
 | The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
 | The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
 | The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
+## Conversations, rough weather and a burned boat
+
+| What | Source |
+|---|---|
+| Listen first, be sure nobody else is transmitting, and distress has priority | Radiotelephone Handbook, CGTTP 6-01.1B, 3.m and 8.a, https://www.cisa.gov/sites/default/files/publications/CGTTP_6-01_1B_Radiotelephone_Handbook.pdf |
+| A boat's limits can be waived, and a heavy weather coxswain works in 20 feet and 50 knots | Boat Operations and Training Manual, volume I, CI 16114.32F, part 4 C.2 and table 3-2 |
+| An aircraft may take off on a mission with a quarter mile of visibility | Air Operations Manual, CIM 3710.1F, D.2.a, https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf |
+| People first, the local fire service leads, and a boat crew fights a fire itself only to save life or when it has just begun | SAR Addendum, M16130.2F, 4.4, https://www.atlanticarea.uscg.mil/Portals/7/CG%20092%20Extract%20COMDT%20Inst%20M16130_2F%20Addendum%20SAR%20Manual_Firefighting.pdf |
+| A boat that burned to the waterline, and commercial salvage | https://www.cbsnews.com/detroit/news/five-people-rescued-from-a-pleasure-craft-on-fire-near-pictured-rocks-national-lakeshore |
+| A fire boat put the fire out while station boats kept others clear, and the owner arranged the salvage | https://www.marinelink.com/news/pleasure-aflame-craft358141 |
+| A burned boat that sank under tow | https://www.news.uscg.mil/Press-Releases/Article/3990458 |
+| A warning to vessels about a wreck | 33 CFR 72.01-25 |

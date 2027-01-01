@@ -358,3 +358,20 @@ Things to tell me:
 
 - Does it sound like the real one at Ludington?
 - Is it too loud or too soft beside the voices?
+
+## Build 22, your notes from build 21
+
+1. Press PAUSE in the middle of a call. The voice, the words, the horn and the water stop, and go on from there.
+2. REPLY stays dark until they have finished. FAST waits until the whole conversation is over.
+3. While someone is talking with you, give an order to somebody else. It waits under the log. Try SEND NOW too.
+4. Play the boat on fire. When the Blue Heron has the people, 29500 and Harbor One ask or carry on. Then see to the burned boat.
+5. Play the charter boat in the fog. Marine Patrol, Harbor One and the aircraft can all be asked.
+6. When 29500 finds something in a search, resume the search, or send a new plan.
+7. Zoom out and in. Boats turn into symbols together. An event should never pull you far out.
+8. Tap the cloud key on the chart, then FORECAST.
+
+Things to tell me:
+
+- Is it always plain who you are talking to?
+- Does any wait for REPLY or FAST feel too long?
+- Is the fog horn right, and how loud should it be?

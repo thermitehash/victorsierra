@@ -295,7 +295,7 @@ struct Plot {
         func block(at q: CGPoint, _ w: CGFloat, _ h: CGFloat) { taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 217))        // the keys on the glass
-        if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: model.showsWeather ? 104 : 52)) }
+        if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: model.showsWeather ? 156 : 104)) }
         if model.showsWeather { taken.append(CGRect(x: WeatherLegend.left(s.width, keys: model.weatherKeysOpen) - 4, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height)) }
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the note along the edge, and the plan's keys above and below while the radio is away,
