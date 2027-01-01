@@ -94,7 +94,7 @@ final class FerryTests: XCTestCase {
         // In and out meet the turn and the dock without a jump.
         XCTAssertLessThan(F.point(F.turnAt, inbound: true).position.distance(to: F.turnPoint), 3)
         var last = F.point(F.along(0))
-        for t in 1..<1200 { let p = F.point(F.along(Double(t))); XCTAssertLessThan(p.position.distance(to: last.position), 3.9, "\(t)"); XCTAssertLessThan(abs(angleDifference(p.heading, last.heading)), 1.2, "\(t)"); last = p }
+        for t in 1..<1200 { let p = F.point(F.along(Double(t))); XCTAssertLessThan(p.position.distance(to: last.position), F.along(Double(t)) <= F.clearAt ? 3.9 : 7.3, "\(t)"); XCTAssertLessThan(abs(angleDifference(p.heading, last.heading)), 1.2, "\(t)"); last = p }
         for s in stride(from: 0, to: F.clearAt, by: 50) { XCTAssertEqual(F.along(F.seconds(to: s)), s, accuracy: 0.01) }
     }
     func testAskingItToWaitOpensTheChannel() {

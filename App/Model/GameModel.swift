@@ -795,7 +795,7 @@ final class GameModel {
         if name.hasPrefix("ferry-") {
             let want = ["ferry-turn": "Turning in", "ferry-swing": "Swinging on its anchor", "ferry-back": "Backing into its dock", "ferry-out": "Going out"][name]
             for seed in 0..<40 as Range<UInt64> {
-                let g = Game(seed: seed, edition: AppInfo.edition, kind: .overdue); guard (6...8).contains(g.state.weather.month) else { continue }
+                let g = Game(seed: seed, edition: AppInfo.edition, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
                 var docked = false
                 for _ in 0..<5000 where !g.isClosed {
                     g.advance(10); guard let f = g.ferry else { break }

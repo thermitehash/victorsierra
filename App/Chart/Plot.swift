@@ -278,7 +278,7 @@ struct Plot {
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: Script.shown("29500"), second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
-        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
+        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: max(24, ferryReach(f)), title: "WOLVERINE", second: f.note, color: Ink.black)) }
         for p in g.passing where view.zoom > 0.5 || p.note == "Coming to help" { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.name, second: p.speedKnots > 0 ? String(format: "%@  S %d", p.note, Int(p.speedKnots.rounded())) : p.note, color: Ink.black.opacity(0.75))) }
         for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: a.kind == .helicopter ? Ink.aircraft(night) : Ink.black)) }
         if let f = g.finder, g.revealed == nil { list.append(Label(at: beside(g, s), gap: 16, title: Script.shown("SECOND WIND") + (f.isHere ? "" : " \(Clock.text(f.heard))"), second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
@@ -567,8 +567,8 @@ struct Plot {
     /// What the fire left of a motorboat, blackened, until it is towed in or goes down.
     private func burnedBoat(_ c: inout GraphicsContext, at q: CGPoint, _ sym: Double, roll: Double) {
         if sym < 1 { c.drawLayer { l in
-            l.opacity = 1 - sym; l.addFilter(.brightness(-0.35)); l.addFilter(.saturation(0))
-            float(&l, at: q, piece: { $0.floating(Art.lazyDaze[night]!, headings: 24, across: 4, heading: 200, roll: roll, at: $1, size: SeaLook.boatFrame) })
+            let look = Fleet.Look(model: "burned")
+            l.opacity = 1 - sym; float(&l, at: q, piece: { Fleet.draw(&$0, look, at: $1, long: Fleet.long(look), heading: 200, roll: roll, night: night) })
         } }
         if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: q, heading: 200, vector: 0) } }
     }
