@@ -78,7 +78,7 @@ struct BoardStage: View {
     private func reasons(head: Color, text: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if letter.isPromoted {
-                part("WHY THE BOARD CHOSE YOU", letter.strengths, head, text); part("KEEP WORKING ON", letter.faults + letter.advice, head, text); part("YOUR RANK IS NOW ENOUGH FOR", opened, head, text)
+                part("WHY THE BOARD CHOSE YOU", ["It found you \(letter.rank.standard)."] + letter.strengths, head, text); part("KEEP WORKING ON", letter.faults + letter.advice, head, text); part("YOUR RANK IS NOW ENOUGH FOR", opened, head, text)
             } else {
                 part("WHAT HELD YOU BACK", letter.faults, head, text); part("WHAT WOULD HELP", letter.advice, head, text); part("WHAT YOU DID WELL", letter.strengths, head, text)
             }

@@ -439,3 +439,28 @@ Things to tell me:
 
 - Do the talks help you decide where to send each one?
 - Do they sound right to read aloud? They have no recordings yet.
+
+## Build 23
+
+1. Launch 29500 in any case. It calls itself clear only once it is past the breakwater lights, and you can send a plan before that.
+2. Bring it in, wait for "Ready to launch", and launch again. It should leave in about 2 minutes.
+3. Ask for the aircraft and look at Traverse City on the chart. The countdown stands over the airport, and moves to the corner when the airport is out of view.
+4. Leave 29500 without a plan for a while, then finish the case. The review says when and where it waited, and CHART shows a small clock there.
+5. Play a long search. Logs, fenders, balloons and gulls should come seldom, and never twice before all four have been seen.
+
+Things to tell me:
+
+- Do false sightings still come too often, or too seldom now?
+- Did you lose points anywhere for something you couldn't do?
+
+## Every promotion board
+
+1. Open SERVICE RECORD. It says how many cases are left until the next board. If you have already passed enough for lieutenant, a sealed letter is waiting.
+2. Lieutenant comes 12 passed cases after Lieutenant (junior grade), so you need cases from both Ludington and Little Creek.
+3. Open the letter. It lists what the rank opens. Those places stay closed on the map for now.
+4. After that, the page says that the next board waits for new stations.
+
+Things to tell me:
+
+- Is the wait for each rank about right?
+- Is it plain that the later ranks can't be reached yet?

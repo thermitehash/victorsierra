@@ -27,6 +27,8 @@ public struct Boat: Codable, Equatable, Sendable {
     var halted: Halted?, resuming: Bool?
     /// Waiting near the aircraft because the station said so. Added after build 22.
     var isStanding: Bool?
+    /// When the crew last called itself ready to go again, and whether it still has to say it is clear of the harbor. Added in build 23.
+    var readyAt: Double?, owesClear: Bool?
     var saidNext: Bool { asked == true }
     public var isOut: Bool { ![.moored, .preparing, .refueling].contains(phase) }
 }
@@ -196,6 +198,9 @@ struct DecisionLog: Codable, Equatable {
     var idle = 0.0, refusals = 0
     /// Seconds the boat, the aircraft and callers were left without orders, and since when they wait now. Added in build 13, in place of `idle`.
     var idleBy: [String: Double]?, idleSince: [String: Double]?
+    /// Each of those waits: whose, when the time began to count and when it ended, and where the crew was. Added in build 23.
+    struct Wait: Codable, Equatable { var who: String, from: Double, to: Double, at: Vec?, place: String? }
+    var left: [Wait]?
     /// For the newer kinds of case: the helicopter asked for, when a tow was due, and the choice made alongside with the weather that was coming.
     var helo: Double?, towDue: Double?, chose: Double?, choseSeas: Double?, choseWind: Double?
     var suspended: Suspension?
@@ -558,19 +563,24 @@ public final class Game {
             if t >= state.boat.until {
                 if let wait = ferryKeepsIn() { state.boat.until = t + wait; return }
                 state.boat.position = Place.dock
-                if state.plan != nil { say("underway"); headForSearch() } else { say("needPlan"); state.boat.phase = .standingBy; headForKayak() }
+                state.boat.owesClear = true
+                if state.plan != nil { headForSearch() } else { state.boat.phase = .standingBy; headForKayak(); if state.boat.route.isEmpty { state.boat.route = Router.route(from: state.boat.position, to: Place.harborEntrance) ?? [Place.harborEntrance] } }
             }
         case .refueling:
-            if t >= state.boat.until { state.boat.phase = .moored; state.boat.fuelUsed = 0; state.boat.gallons = 0; state.boat.toldFuel = nil; state.boat.saidLow = nil; say("ready") }
+            if t >= state.boat.until { state.boat.phase = .moored; state.boat.fuelUsed = 0; state.boat.gallons = 0; state.boat.toldFuel = nil; state.boat.saidLow = nil; state.boat.readyAt = t; say("ready") }
         case .standingBy:       // with no plan yet, close the distance rather than wait at the harbor
             guard !state.boat.route.isEmpty else { if state.kind?.isClose == true { look(run: slow * dt, factor: 0.5) }; break }
-            if follow(transit * dt, speed: transit) { state.boat.speedKnots = 0; if state.boat.isStanding != true, !storyArrived() { say("atKayak") } } else { look(run: transit * dt, factor: 0.4) }
+            if follow(transit * dt, speed: transit) {
+                state.boat.speedKnots = 0
+                // With nowhere to go yet it only ran out of the harbor, and holds there.
+                if state.boat.isStanding != true, state.boat.position.distance(to: Place.harborEntrance) < 1, scene.map({ $0.distance(to: Place.harborEntrance) > 500 }) ?? true { headForKayak(); break }
+                if state.boat.isStanding != true, !storyArrived() { say("atKayak") } } else { look(run: transit * dt, factor: 0.4) }
         case .transit:
             if follow(transit * dt, speed: transit) {
                 if state.boat.resuming == true { backOnPattern(); break }
                 state.boat.phase = .searching; state.boat.leg = 1; state.boat.saidHalfway = false; state.boat.asked = nil; state.boat.next = nil
                 state.track.append([state.boat.position]); tellArrival()
-                state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
+                state.nextFalseSighting = nextFalse()
             } else { look(run: transit * dt, factor: 0.4) }
         case .searching:
             markProgress(); search(slow * dt, speed: slow)
@@ -588,6 +598,7 @@ public final class Game {
                 state.boat.position = Place.dock; state.boat.phase = .refueling; state.boat.speedKnots = 0; state.boat.until = t + Tuning.turnaroundMinutes * 60
             }
         }
+        sayClear()
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) else { return }
         if isTooRough {
             say("weather", ["seas": Self.feet(seas)]); goHome()
@@ -601,6 +612,19 @@ public final class Game {
                 state.boat.toldFuel = Self.fuelStep(fuelLeft); say("fuelState", Self.fuelWord(fuelLeft).merging(place(state.boat.position)) { a, _ in a })
             }
         }
+    }
+    /// How long the crew needs before it casts off.
+    var launchMinutes: Double {
+        let isReady = state.boat.readyAt.map { state.clock - $0 <= Tuning.readyFor * 60 } ?? false
+        return (isReady ? Tuning.readyLaunchMinutes : Tuning.launchMinutes) + (isPastUsual ? Tuning.roughLaunchMinutes : 0)
+    }
+    var launchNote: String { "Crew of four, under way in about \(Int(launchMinutes)) minutes." }
+    /// "Clear of the breakwaters" is said once the boat is. A boat that turned back or found its work inside never says it.
+    private func sayClear() {
+        guard state.boat.owesClear == true else { return }
+        guard [.standingBy, .transit].contains(state.boat.phase) else { if state.boat.phase != .preparing { state.boat.owesClear = nil }; return }
+        guard Harbor.isClear(state.boat.position) else { return }
+        state.boat.owesClear = nil; say(state.plan != nil ? "underway" : "needPlan")
     }
     /// More than the boat was built to work in every day. It still goes, slower and with Sector's leave.
     var isPastUsual: Bool { state.weather.seasFeet(state.clock) > Tuning.boatSeaLimitFeet || state.weather.windKnots(state.clock) > Tuning.boatWindLimitKnots }
@@ -705,7 +729,7 @@ public final class Game {
     }
     private func falseAlarm(_ t: Double) {
         guard t >= state.nextFalseSighting else { return }
-        state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
+        state.nextFalseSighting = nextFalse(after: t)
         let way = state.random.uniform(0, 360)
         // Logs and gulls are noticed at the same distances as people, so the call gives nothing away. Kept off the case's own dice.
         var r = SeededRandom(seed: state.seed ^ UInt64(t)); let far = Spotting.sweepWidth(state.weather, t, lifeJacket: 1) * r.uniform(0.1, 1.2)
@@ -763,10 +787,21 @@ public final class Game {
         guard var c = state.contacts?.popLast() else { return }
         c.what = what; c.isPaddler = isPaddler; c.time = state.clock; c.position = state.boat.position; state.contacts!.append(c)
     }
+    /// When the next false sighting comes. They keep well apart, whatever plans are sent in between.
+    func nextFalse(after now: Double? = nil) -> Double {
+        let gap = Tuning.falseSightingGap, last = (state.contacts ?? []).filter { $0.boat == 0 && ($0.what == nil || Script.list("junk").contains($0.what!)) }.map(\.time).max().map { max($0, now ?? 0) } ?? now
+        return max(state.clock, last.map { $0 + gap } ?? 0) - log(max(state.random.unit(), 1e-9)) * (3600 / Tuning.falseSightingsPerHour - (last == nil ? 0 : gap))
+    }
+    /// What a false sighting turns out to be. All of the list comes up before any of it does again. Heather, January 1: "They found a bunch of
+    /// old balloons 3 times for some reason".
+    func nextJunk() -> String {
+        let all = Script.list("junk"), times = all.map { j in (state.contacts ?? []).filter { $0.what == j }.count }, least = times.min() ?? 0
+        return state.random.pick(zip(all, times).filter { $0.1 == least }.map(\.0))
+    }
     private func resolveSighting() {
         if state.falseSighting {
             if state.boat.spot != nil {
-                let what = state.random.pick(Script.list("junk")); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
+                let what = nextJunk(); say("junk", ["junk": what]); checked(what); state.boat.spot = nil
                 if let p = state.plan, let o = state.boat.leftOff {
                     let d = state.boat.position.distance(to: frame(p, state.clock) + o)
                     state.boat.until = state.clock + max(d / (searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot), 1); return
@@ -810,11 +845,11 @@ public final class Game {
         case .medic: return medicAvailable()
         case .launch:
             if b.phase == .refueling { return (false, "Refueling. Ready at \(Clock.text(b.until)).") }
-            return b.phase == .moored ? (true, "Crew of four, under way in about \(Int(Tuning.launchMinutes)) minutes.") : (false, "Already under way.")
+            return b.phase == .moored ? (true, launchNote) : (false, "Already under way.")
         case .search:
             if [.investigating, .recovering].contains(b.phase) { return (false, "The boat is checking a sighting.") }
             if b.phase == .returning || b.phase == .refueling { return (false, "The boat is heading in or refueling.") }
-            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? (b.phase == .standingBy && !b.route.isEmpty ? "29500 is heading for the \(sceneName)." : "29500 needs a plan.") : "Replaces the current plan.")
+            return b.phase == .moored ? (false, "Launch the boat first.") : (true, state.plan == nil ? (b.phase == .standingBy && !b.route.isEmpty && scene != nil ? "29500 is heading for the \(sceneName)." : "29500 needs a plan.") : "Replaces the current plan.")
         case .broadcast:
             return state.log.broadcast == nil ? (true, "Asks every boat nearby to keep watch.") : (false, "Sent at \(Clock.text(state.log.broadcast!)).")
         case .county:
@@ -850,7 +885,7 @@ public final class Game {
             let seas = state.weather.seasFeet(t)
             if isTooRough { say("refuseWeather", ["seas": Self.feet(seas)]); return }
             state.boat.saidRough = isPastUsual ? true : nil
-            state.boat.phase = .preparing; state.boat.until = t + (Tuning.launchMinutes + (isPastUsual ? Tuning.roughLaunchMinutes : 0)) * 60; state.trails?[0] = []
+            state.boat.phase = .preparing; state.boat.until = t + launchMinutes * 60; state.boat.readyAt = nil; state.boat.owesClear = nil; state.trails?[0] = []
             schedule(.mustering, in: 5)
         case .resume: resumeSearch()
         case .search: break       // see `order(_:)`

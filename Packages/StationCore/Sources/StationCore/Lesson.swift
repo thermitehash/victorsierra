@@ -255,9 +255,10 @@ public struct Lesson: Identifiable, Sendable {
             "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Once you have passed eight, the first promotion board meets.",
             "The board reads your decisions, not luck or how a case ended. It looks at every case, failed ones too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
             "If the answer is no, its letter tells you why. It names one or two kinds of case to pass again, and then the board meets again.",
-        ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
-            if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
-            return r.rank.next == nil ? "You hold the highest rank in the game." : "Your next board comes in a later version. Your time in rank already counts."
+            "Each rank takes longer than the last: two years for lieutenant, then three, four and four. Six passed cases make a year. The first board asks if you are fully qualified. Every later one wants the best qualified.",
+        ], ["14 U.S.C. 2113, 2116 and 2121", "Rank.swift, marked there as guesses"]) { r in
+            guard let n = r.casesToBoard else { return "You hold the highest rank in the game." }
+            return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." + (r.waitsForStations ? " That takes new stations, in a later version." : "")
         },
         career("insignia", "Reading rank insignia", [
             "One gold bar is an ensign. One silver bar is a lieutenant, junior grade. Two silver bars are a lieutenant.",

@@ -83,9 +83,25 @@ extension Game {
         let now = leftWaiting, t = state.clock
         var since = state.log.idleSince ?? [:], sum = state.log.idleBy ?? [:]
         since = since.filter { now.contains($0.key) }
-        for k in now { if let s = since[k] { if t - s > Self.thinking { sum[k, default: 0] += dt } } else { since[k] = t } }
+        for k in now { if let s = since[k] { if t - s > Self.thinking { sum[k, default: 0] += dt; keep(k, dt) } } else { since[k] = t } }
         state.log.idleSince = since; state.log.idleBy = sum
     }
+    /// Adds to the wait that is going on, or begins one.
+    private func keep(_ who: String, _ dt: Double) {
+        let t = state.clock; var all = state.log.left ?? []
+        if let i = all.lastIndex(where: { $0.who == who }), all[i].to >= t - dt - 1 { all[i].to = t }
+        else { let w = who == "boat" ? whereBoatWaits : nil; all.append(.init(who: who, from: t - dt, to: t, at: w?.at, place: w?.place)) }
+        state.log.left = all
+    }
+    private var whereBoatWaits: (at: Vec, place: String) {
+        let b = state.boat, p = b.position
+        if b.phase == .moored { return (Place.dock, "at the station") }
+        if state.messages.last(where: { $0.speaker == .rescue29 })?.line.hasPrefix("complete") == true { return (p, "where its search ended") }
+        if p.distance(to: Place.harborEntrance) < 1000 { return (p, "outside the harbor") }
+        return (p, scene.map { $0.distance(to: p) < Unit.nm } == true ? "on scene" : "on the water")
+    }
+    /// Where and when 29500 was left without orders, for the chart once the case is over. Less than a minute isn't worth a mark.
+    public var boatWaits: [(at: Vec, from: Double, to: Double)] { isClosed ? (state.log.left ?? []).filter { $0.who == "boat" && $0.to - $0.from >= 60 }.compactMap { w in w.at.map { ($0, w.from, w.to) } } : [] }
 }
 
 extension GameState {
@@ -103,10 +119,16 @@ extension Grading {
         guard log.launched != nil || g.state.flight?.assets.contains(where: { $0.kind == .helicopter }) == true || by.values.reduce(0, +) > 0 else { return }
         let all = by.values.reduce(0, +) / 60
         func m(_ k: String) -> String? { by[k].flatMap { $0 >= 60 ? "\(Int(($0 / 60).rounded())) minute\(Int(($0 / 60).rounded()) == 1 ? "" : "s")" : nil } }
+        /// "0412 to 0433 where its search ended", for the three longest waits in the order they came.
+        func when(_ k: String) -> String {
+            let w = (log.left ?? []).filter { $0.who == k && $0.to - $0.from >= 60 }.sorted { $0.to - $0.from > $1.to - $1.from }.prefix(3).sorted { $0.from < $1.from }
+            let t = w.map { "\(Clock.text($0.from)) to \(Clock.text($0.to))\($0.place.map { " " + $0 } ?? "")" }
+            return t.isEmpty ? "" : t.count == 1 ? ", \(t[0])" : ": \(t.dropLast().joined(separator: ", ")) and \(t.last!)"
+        }
         var note: [String] = []
-        if let x = m("boat") { note.append("29500 waited \(x) for orders. Have the next plan ready before it finishes.") }
-        if let x = m("aircraft") { note.append("Rescue 6033 waited \(x) to be released. Someone else may need it.") }
-        if let x = m("answer") { note.append("A call waited \(x) for you.") }
+        if let x = m("boat") { note.append("29500 waited \(x) for orders\(when("boat")). Have the next plan ready before it finishes.") }
+        if let x = m("aircraft") { note.append("Rescue 6033 waited \(x) to be released\(when("aircraft")). Someone else may need it.") }
+        if let x = m("answer") { note.append("A call waited \(x) for you\(when("answer")).") }
         add("Nobody left waiting", note.isEmpty ? "No crew was left without orders." : note.joined(separator: " "), fade(all, 0.5, 25, outOf), outOf)
     }
 }

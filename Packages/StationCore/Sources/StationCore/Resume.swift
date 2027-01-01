@@ -61,7 +61,7 @@ extension Game {
     func backOnPattern() {
         guard let h = state.boat.halted else { return }
         state.boat.resuming = nil; state.boat.phase = .searching; state.boat.leg = h.leg; state.track.append([state.boat.position])
-        state.nextFalseSighting = state.clock - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
+        state.nextFalseSighting = nextFalse()
         say("resumed")
     }
     /// The two ways on after a find, when there is a search to go back to. `with` is said of the people aboard.

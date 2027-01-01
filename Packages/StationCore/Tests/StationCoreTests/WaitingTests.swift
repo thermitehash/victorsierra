@@ -67,6 +67,10 @@ final class WaitingTests: XCTestCase {
         let slow = run(true), quick = run(false)
         XCTAssertGreaterThan(slow.state.log.idleBy?["boat"] ?? 0, 1800); XCTAssertLessThan(quick.state.log.idleBy?["boat"] ?? 0, 300)
         XCTAssertNotNil(slow.state.log.idleBy)
+        // Heather, January 1: "Says boat waited 33 min for orders but not sure when and where that happened."
+        let waits = slow.boatWaits, note = slow.review()?.items.first { $0.title == "Nobody left waiting" }?.note ?? ""
+        XCTAssertFalse(waits.isEmpty); XCTAssertEqual(waits.reduce(0) { $0 + $1.to - $1.from }, slow.state.log.idleBy?["boat"] ?? 0, accuracy: 60)
+        XCTAssertTrue(note.contains("\(Clock.text(waits[0].from)) to \(Clock.text(waits[0].to)) "), note); print("waits", note)
     }
     /// Whoever acts at once is never charged, and waiting that the game forces doesn't count.
     func testSoundPlayIsNeverChargedForWaiting() {
