@@ -357,3 +357,14 @@ Heather, January 1, 2027: "They have flir which works in fog and night sun. Make
 | A fire boat put the fire out while station boats kept others clear, and the owner arranged the salvage | https://www.marinelink.com/news/pleasure-aflame-craft358141 |
 | A burned boat that sank under tow | https://www.news.uscg.mil/Press-Releases/Article/3990458 |
 | A warning to vessels about a wreck | 33 CFR 72.01-25 |
+
+## The aircraft's dewatering pump
+
+| What | Source | Confirmed |
+|---|---|---|
+| This aircraft carries a pump as part of its rescue gear. The smaller Dolphin only takes one when told to | [Air Operations Manual M3710.1F](https://webarchive.library.unt.edu/web/20120928003323/http://www.uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf), table 7-2 and appendix B, C.4.f and C.5.f. SAR Addendum M16130.2D, 5.6.2 | Yes, in 2008. A newer article says it stays off routine flights because of its weight. The current manual's list could not be read |
+| It is lowered by hoist with a flashlight and instructions. If the risk is low the swimmer runs it, and if not the people aboard do. Up to 120 gallons a minute, two tanks of about two and a half hours | [Fishermen's News](https://fishermensnews.com/article/coast-guard-dewatering-pump-operations) | Yes |
+| Done by Traverse City, in 6 to 7 foot waves: swimmer and pump, then another boat to tow | [MarineLink, Lake Huron, August 26, 2015](https://www.marinelink.com/news/collaboration-sinking396897) | Yes |
+| People come first, and nobody boards a boat that could roll or sink | Boat Crew Seamanship Manual M16114.5C, 18.H.1 | Yes |
+| Ten minutes until it runs with the swimmer, fourteen without. No swimmer with under 15 minutes left afloat, and no pump with under 8. The odds that it keeps up, a quarter lower without the swimmer | None | Guess |
+| What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |

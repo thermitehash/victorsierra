@@ -62,7 +62,7 @@ extension Game {
     /// who can't wait. SOURCE for the swimmer going to people in the water day or night: the same, 5.8.1.
     private func isWeak(_ t: Target) -> Bool { t == .person && state.clock > state.truth.exhaustion - Tuning.weakBefore }
     /// Minutes until 29500 could be there. Nil when it can't come.
-    private func boatMinutes(to p: Vec) -> Double? {
+    func boatMinutes(to p: Vec) -> Double? {
         let b = state.boat, knots = transitKnots(seasFeet: state.weather.seasFeet(state.clock))
         guard state.handover == nil, let r = Router.route(from: b.isOut ? b.position : Place.dock, to: p) else { return nil }
         let run = Router.time(from: b.isOut ? b.position : Place.dock, r, speed: knots * Unit.knot) / 60
@@ -104,11 +104,14 @@ extension Game {
         let lost = h.isHolding && [.returning, .moored, .recovering].contains(state.boat.phase)
         if isWeak(t) || now >= h.until || lost { if h.isHolding { story.air?.cutShort = isWeak(t) }; say("heloGoes"); hoist(&a, t); return }
         guard h.isHolding else { return }
-        if [.standingBy, .transit, .searching].contains(state.boat.phase) || state.boat.phase == .investigating && state.falseSighting {
-            state.plan = nil; state.boat.sighted = t; state.falseSighting = false; state.boat.spot = a.position; state.boat.leftOff = nil; state.boat.phase = .investigating
-            state.boat.until = now + max(60, (boatMinutes(to: a.position) ?? 5) * 60)
-            state.contacts = contacts + [Contact(boat: 0, time: now, position: a.position)]
-        }
+        guideBoat(to: t, at: a.position)
+    }
+    /// The aircraft holds over someone and brings 29500 straight to them.
+    func guideBoat(to t: Target, at p: Vec) {
+        guard [.standingBy, .transit, .searching].contains(state.boat.phase) || state.boat.phase == .investigating && state.falseSighting else { return }
+        state.plan = nil; state.boat.sighted = t; state.falseSighting = false; state.boat.spot = p; state.boat.leftOff = nil; state.boat.phase = .investigating
+        state.boat.until = state.clock + max(60, (boatMinutes(to: p) ?? 5) * 60)
+        state.contacts = contacts + [Contact(boat: 0, time: state.clock, position: p)]
     }
 
     // MARK: Where to take them
@@ -270,7 +273,8 @@ extension Game {
             }
             if state.kind == .tug { add("DOROTHY KANE", more.moored != nil ? "In at Ludington with her barge." : "Back on her course.") }
             if state.kind == .overboard { add("THOMAS HARLAN", "Released, and back on her way.") }
-            if state.kind == .sinking, wentDown { add("THE LIFE RAFT", s.raftFound.map { "Found at \(Clock.text($0)). Everyone in it was taken off." } ?? "Not found.") }
+            if state.kind == .sinking, wentDown, o != .takenOff { add("THE LIFE RAFT", s.raftFound.map { "Found at \(Clock.text($0)). Everyone in it was taken off." } ?? "Not found.") }
+            if s.airPump?.ordered != nil, s.pumpAt != nil { add("THE PUMP", s.pumped == true ? "Lowered by Rescue 6033. It kept the boat afloat." : "Lowered by Rescue 6033. It couldn't keep up.") }
             if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
         }

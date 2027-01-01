@@ -935,6 +935,17 @@ final class GameModel {
             for _ in 0..<6000 where !g.isClosed && off() == nil { if g.state.prompt != nil { g.reply(0) }; g.advance(2); swing(g, 2) }
             if let o = off() { waterTime = 7 + 7 / (2 * .pi) * asin(o / 40) }
             facing = [:]; swing(g, 10); screen = .log; show(.ours)
+        case "pumpask", "pumpdown", "pumpworks", "pumpbeside":     // the aircraft's pump: the question, on its way down, running, and offered to the crew alongside
+            let p = Game(seed: 23, edition: AppInfo.edition, kind: .sinking); start(p); rate = .paused
+            func said(_ l: String) -> Bool { p.state.messages.contains { $0.line == l } }
+            for _ in 0..<3000 where !p.isClosed {
+                if stage == "pumpask" && said("heloAskPump") || stage == "pumpworks" && said("heloPumpWorks") || stage == "pumpbeside" && said("skAlongside") { break }
+                if stage == "pumpdown", said("airPumpSwimmer") { for _ in 0..<12 { p.advance(10); swing(p, 10) }; break }
+                if let q = p.state.prompt { p.reply(q.replies.firstIndex { $0.label == "Lower the pump" } ?? p.soundReply) }
+                p.perform(.helicopter); if p.clock > p.state.opened + (stage == "pumpbeside" ? 0 : 1200), p.state.boat.phase == .moored { p.perform(.launch) }
+                p.advance(10); swing(p, 10)
+            }
+            facing = [:]; swing(p, 10); if stage == "pumpdown" { screen = .log; show(.helicopter) } else { screen = .reply }; return
         case "sighting":     // another vessel's report, marked where she said, with her beside it
             play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders

@@ -51,6 +51,21 @@ final class FireTests: XCTestCase {
         }
         print("FIRE out \(out) sunk \(sunk) towed \(towed), alone sunk \(alone) of 16"); XCTAssertGreaterThan(out, 3); XCTAssertGreaterThan(towed, 3); XCTAssertGreaterThan(sunk, 0)
     }
+    /// Seen on a picture of the burned boat: Harbor One was still "Taking them aboard", and the ambulance was still waiting, after the medics had everyone.
+    func testTheChartKeepsUpWithABurnedBoat() {
+        var fought = 0, stood = 0
+        for seed in 1...6 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .fire); for o in [Order.launch, .broadcast, .fireBoat, .ambulances] { g.perform(o) }
+            while !g.isClosed, g.clock < g.state.opened + 4 * 3600 {
+                g.advance(10); if let p = g.state.prompt { g.reply(p.replies.firstIndex { ["frBringIn", "boatTo0"].contains($0.tag ?? "") } ?? 0) }
+                if g.state.handover?.given != nil || g.wreck?.ending != nil { XCTAssertFalse(g.landVehicles.contains { $0.kind == .ambulance }, "seed \(seed)") }
+                guard g.more.holder == "boat", let a = g.shownAssets.first(where: { $0.kind == .fireBoat && $0.phase == .working }) else { continue }
+                let note = g.note(a); XCTAssertNotEqual(note, "Taking them aboard", "seed \(seed)"); if note == "Fighting the fire" { fought += 1 } else if note == "Standing by the boat" { stood += 1 }
+            }
+            for m in g.state.messages where m.line.hasPrefix("boatTo") { XCTAssertTrue(m.text.contains("survivors"), m.text) }
+        }
+        XCTAssertGreaterThan(fought, 0); XCTAssertGreaterThan(stood, 0)
+    }
     func testTheAircraftIsAlwaysListedWithAReason() {
         var why = Set<String>()
         for k in CaseKind.allCases + CaseKind.littleCreek { for seed in 1...(k == .fire ? 12 : 1) as ClosedRange<UInt64> {

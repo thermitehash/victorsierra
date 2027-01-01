@@ -301,6 +301,8 @@ struct Plot {
         let isBarred = model.radioIsAway && model.isPlanning, foot = isBarred ? Planner.bottomBar : 0
         taken.append(CGRect(x: s.width - 196, y: s.height - 20 - foot, width: 196, height: 20))
         if isBarred { taken.append(CGRect(x: 0, y: s.height - foot, width: s.width, height: foot)); taken.append(CGRect(x: 0, y: 0, width: s.width, height: Planner.topBar)) }
+        // and of the camera, when the phone is turned so that it lies on the chart,
+        taken.append(CGRect(x: 0, y: s.height / 2 - 70, width: 54, height: 140))
         // and of the printed names.
         let names = printedNames(s); taken += names
         if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
@@ -324,7 +326,7 @@ struct Plot {
                 taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [170]
             }
         }
-        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
+        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6); var written: [CGRect] = []
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
             let one = c.resolve(Text(l.title).font(.plot(12, bold: true)).kerning(0.3).foregroundColor(l.color)), two = c.resolve(Text(l.second).font(.plot(10.5)).kerning(0.3).foregroundColor(l.color))
@@ -334,19 +336,33 @@ struct Plot {
                 for (dx, dy) in [(1.0, 0.0), (-1, 0), (0.8, -0.8), (0.8, 0.8), (-0.8, -0.8), (-0.8, 0.8), (0, -1), (0, 1)] as [(CGFloat, CGFloat)] {
                     let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
                     let r = CGRect(x: x, y: y, width: w, height: h)
-                    let clash = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) } + (window.contains(r) ? 0 : 5000) + reach
+                    // A line to its mark may not cross other lettering.
+                    let (e, d): (CGPoint, CGFloat) = Self.reach(l.at, r)
+                    let crossed: Bool = d > l.gap + 12 && Self.along(l.at, e).contains { (p: CGPoint) -> Bool in written.contains { $0.contains(p) } }
+                    let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
+                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + (written.contains { $0.intersects(r) } ? 300 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
                 }
             }
             guard let r = best?.0 else { continue }
-            taken.append(r)
-            if abs(r.midX - l.at.x) + abs(r.midY - l.at.y) > l.gap + w / 2 + 14 {
-                let e = CGPoint(x: min(max(l.at.x, r.minX - 2), r.maxX + 2), y: min(max(l.at.y, r.minY), r.maxY)), d = hypot(e.x - l.at.x, e.y - l.at.y), k = min(l.gap * 0.5, d) / max(d, 1)
+            taken.append(r.insetBy(dx: -4, dy: -1)); written.append(r.insetBy(dx: -4, dy: -1))
+            let (e, d) = Self.reach(l.at, r)
+            if d > l.gap + 12 {
+                let k = min(l.gap * 0.5, d) / max(d, 1)
+                taken += Self.along(l.at, e).map { CGRect(x: $0.x - 3, y: $0.y - 3, width: 6, height: 6) }        // no later lettering on the line
                 c.stroke(Path { $0.move(to: CGPoint(x: l.at.x + (e.x - l.at.x) * k, y: l.at.y + (e.y - l.at.y) * k)); $0.addLine(to: e) }, with: .color(Ink.black), lineWidth: 0.6)
             }
             c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
+    }
+    /// The point of a label nearest to its mark, and how far off it is.
+    private static func reach(_ q: CGPoint, _ r: CGRect) -> (CGPoint, CGFloat) {
+        let e = CGPoint(x: min(max(q.x, r.minX - 2), r.maxX + 2), y: min(max(q.y, r.minY), r.maxY)); return (e, hypot(e.x - q.x, e.y - q.y))
+    }
+    /// Points every 5 along the line between the two.
+    private static func along(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
+        let n = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1); return (0...n).map { let k = CGFloat($0) / CGFloat(n); return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
     }
     private func printedNames(_ s: CGSize) -> [CGRect] {
         let o = view.point(SeaChart.now.corner, s)
