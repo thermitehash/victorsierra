@@ -503,7 +503,7 @@ Things to tell me:
 ## The build after 23: a medical helicopter
 
 1. Play the kayak case slowly and ask for the aircraft. If the person it picks up is in a bad way, send it to an airport near Ludington.
-2. You can then send an ambulance, or an ambulance and a medical helicopter. It doesn't come up often.
+2. You can then send an ambulance, or add a medical helicopter to it. It doesn't come up often.
 3. Sector says whether the medical helicopter can come. If it can, a red H flies in from Traverse City on the chart.
 
 Things to tell me:

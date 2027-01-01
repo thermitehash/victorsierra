@@ -178,8 +178,10 @@ extension Game {
     func askAirMedic() {
         guard let l = story.lift, let g = l.goal, l.medic == nil else { return }
         let second = state.handover != nil || story.early != nil
-        var all = [Reply(label: "Send \(second ? "a second" : "an") ambulance to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]
-        if offersMedevac(g) { all.append(Reply(label: "Ambulance and medical helicopter, on to the big hospital", line: "liftCounty", effect: .story, tag: "liftMedicBoth")) }
+        // With two answers each has to fit on one line.
+        let both = offersMedevac(g), what = "Send \(second ? "a second" : "an") ambulance"
+        var all = [Reply(label: both ? what : "\(what) to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]
+        if both { all.append(Reply(label: "Add a medical helicopter", line: "liftCounty", effect: .story, tag: "liftMedicBoth")) }
         ask(liftCall, all); holdOpen(liftCall)
     }
     var needsAirMedic: Bool { state.flight?.lift.map { $0.goal != nil && $0.medic == nil } ?? false }

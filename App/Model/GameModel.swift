@@ -1023,7 +1023,7 @@ final class GameModel {
         case "medask", "medcoming":     // someone in a bad way aboard the aircraft: the choice of a medical helicopter, and it on its way
             for seed in [8, 17, 18, 21, 25] as [UInt64] {
                 let p = Game(seed: seed, edition: AppInfo.edition, kind: .kayak); func both() -> Int? { p.state.prompt?.replies.firstIndex { $0.label.contains("medical helicopter") } }
-                func isThere() -> Bool { stage == "medask" ? both() != nil : p.landVehicles.contains { $0.kind == .medevac } }
+                func isThere() -> Bool { stage == "medask" ? both() != nil : p.landVehicles.contains { $0.kind == .medevac && $0.position.distance(to: Airfield.mason.position) < 12 * 1852 } }
                 for _ in 0..<2500 where !p.isClosed && !isThere() {
                     if let q = p.state.prompt { p.reply(both() ?? q.replies.firstIndex { $0.label.contains("irport, ") } ?? p.soundReply) }
                     p.perform(.helicopter); p.advance(20)
