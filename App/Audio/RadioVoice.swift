@@ -29,11 +29,14 @@ struct Speaker {
 final class RadioVoice {
     /// Made at the first call, because reaching for the speaker can hold up the app's start.
     private lazy var engine: AVAudioEngine = {
-        let e = AVAudioEngine(); for p in [player, hiss] { e.attach(p); e.connect(p, to: e.mainMixerNode, format: format) }; return e
+        let e = AVAudioEngine(); for p in [player, hiss, horn] { e.attach(p); e.connect(p, to: e.mainMixerNode, format: format) }; return e
     }()
     private let player = AVAudioPlayerNode()
     /// The static of an open squelch between calls.
     private let hiss = AVAudioPlayerNode()
+    /// The nearest lighthouse's fog horn, heard at the station between calls. It is never on the radio.
+    private let horn = AVAudioPlayerNode()
+    private var hornSounds: [Double: AVAudioPCMBuffer] = [:]
     private lazy var hissSound = Self.buffer(RadioSound.openStatic(), format)
     private let format = AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
@@ -119,6 +122,7 @@ final class RadioVoice {
     private var isHissing = false, sample = 0
     /// Starts or stops the static to match the squelch knob.
     private func tune() {
+        if isPaused || isSpeaking, isReady { horn.stop() }
         let wants = !isPaused && !isSpeaking && (sample > 0 || isListening && Squelch.isOpen(squelch))
         if wants, !isHissing || !hiss.isPlaying, let b = hissSound, start() {
             hiss.stop(); hiss.volume = 0.6; hiss.scheduleBuffer(b, at: nil, options: .loops); hiss.play(); isHissing = true
@@ -198,7 +202,12 @@ final class RadioVoice {
         }
     }
     /// The engine has to be still while the phone's speaker changes hands.
-    private func rest() { isHissing = false; if isReady { hiss.stop(); player.stop(); engine.stop() } }
+    private func rest() { isHissing = false; if isReady { hiss.stop(); horn.stop(); player.stop(); engine.stop() } }
+    /// One blast. A call always comes first, and other apps' music plays on.
+    func blast(_ length: Double, loudness: Double) {
+        guard !isPaused, !isSpeaking, playing == nil, let b = hornSounds[length] ?? Self.buffer(Horn.sound(length), format), start() else { return }
+        hornSounds[length] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
+    }
 
     private func start(voice: Bool = false) -> Bool {
         if voice { quietOthers() }
@@ -234,8 +243,8 @@ final class RadioVoice {
             let clips = Self.clips(for: m, load: load)
             // A call with no recording yet holds the radio for as long as it would take to say, and its words come up in silence.
             let isSilent = clips == nil && Script.recordings.first.flatMap { load($0.name) } != nil
-            let alarm = clips == nil ? [] : Self.alarm(for: m), wait = Double(alarm.count) / RadioSound.sampleRate
-            let samples = clips.map { alarm + Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? [Float](repeating: 0, count: m.silentLength) : nil)
+            let alarm = clips == nil && !isSilent ? [] : Self.alarm(for: m), wait = Double(alarm.count) / RadioSound.sampleRate
+            let samples = clips.map { alarm + Self.sound(for: m, clips: $0, squelch: level) } ?? (isSilent ? alarm + [Float](repeating: 0, count: m.silentLength) : nil)
             let words = m.words(clips: clips?.map { $0.map(\.count) } ?? (isSilent ? m.silentClips : []), times: clips == nil ? [:] : Self.times).map { (text: $0.text, start: $0.start + wait) }
             await MainActor.run { [weak self] in
                 guard let self, self.turn == mine else { return }
@@ -322,10 +331,11 @@ final class RadioVoice {
     /// The alarm that sounds in the building as a crew is sent out: the station's own before the order to launch, and the air station's
     /// as Sector says the aircraft is launching. The sounds are made by `tools/sound/alarms.py`. Hearing the second one over the
     /// telephone line is for the game: nobody at the station would.
-    nonisolated static func alarm(for m: Message) -> [Float] {
-        let isBoat = m.speaker == .station && m.line.split(separator: "@").first == "launch", isAir = m.speaker == .sector && m.line.split(separator: "@").first == "heloYes"
+    nonisolated static func alarm(for m: Message) -> [Float] { alarm(m.speaker, m.line) }
+    nonisolated static func alarm(_ speaker: StationCore.Speaker, _ line: String) -> [Float] {
+        let isBoat = speaker == .station && line.split(separator: "@").first == "launch", isAir = speaker == .sector && Script.launchesAircraft.contains(line)
         guard isBoat || isAir, let s = Bundle.main.url(forResource: isBoat ? "alarm-boat" : "alarm-air", withExtension: "m4a").flatMap({ samples($0) }) else { return [] }
-        let level: Float = isBoat ? 0.4 : 0.75        // the boat's is the louder recording. By ear against a voice, so a GUESS.
+        let level: Float = isBoat ? 0.4 : 1        // the boat's is the louder recording. By ear against a voice, so a GUESS.
         return s.map { $0 * level } + [Float](repeating: 0, count: Int(0.3 * RadioSound.sampleRate))
     }
     /// Where a recording lies in its speaker's sheet, in samples. Recordings are packed one sheet per speaker, so the app stays small.

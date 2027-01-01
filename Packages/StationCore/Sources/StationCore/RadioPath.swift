@@ -39,7 +39,7 @@ enum RadioPath {
         // One weak call, and both answers to where it came from sound the same.
         case .unknown: 0.75
         case .skipper: max(quality(from: s.truth.position, height: 3, watts: 25, seed: s.seed), 0.66)
-        case .iceTeam: 0.95
+        case .iceTeam, .harbormaster: 0.95
         case .helo, .ferry: 0.9
         case .towboat, .tug, .charter: 0.85
         case .freighter, .windrose, .tugMaster, .goodBoat, .mate: 0.85
@@ -49,7 +49,7 @@ enum RadioPath {
         case .patrol: quality(from: s.patrol?.position ?? Place.harborEntrance, height: 3, watts: 25, seed: s.seed)
         case .harborOne: quality(from: s.harborOne?.position ?? Place.harborEntrance, height: 3, watts: 25, seed: s.seed)
         case .fishingBoat: quality(from: s.truth.kayakPosition, height: 5, watts: 25, seed: s.seed)
-        case .sailboat: quality(from: s.truth.seenPoint, height: 14, watts: 25, seed: s.seed)
+        case .sailboat: max(quality(from: s.sailer?.position ?? s.truth.seenPoint, height: 14, watts: 25, seed: s.seed), 0.6)        // she calls again until she is heard
         case .paddler: quality(from: s.truth.position, height: 0.5, watts: 5, seed: s.seed)
         }
     }

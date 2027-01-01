@@ -84,6 +84,11 @@ final class GameModel {
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
         if arguments.contains("-slowknob") { knobStays = 20 }                       // for tests on slow machines
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
+        if arguments.contains("-radar") { showsRadar = true; weatherKeysOpen = true }
+        if arguments.contains("-clouds") { showsClouds = true; weatherKeysOpen = true }
+        if arguments.contains("-seas") { showsSeas = true }
+        if arguments.contains("-hourago") { slideSky(to: 12) }
+        if arguments.contains("-airports") { showAirports() }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         openService()
@@ -133,7 +138,7 @@ final class GameModel {
         metronome?.setPace(runs && pace.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(pace.rawValue))
-        waterTime += dt; swing(game, dt); pulse += 1
+        waterTime += dt; swing(game, dt); pulse += 1; soundHorns(dt)
         // The rest of the chart and the clock redraw twenty times a second at most, to keep the phone cool.
         if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
         noticeEvents()
@@ -141,6 +146,18 @@ final class GameModel {
         if followed != nil, card == nil { closeShip() }        // back at its dock
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
+    }
+    /// The fog horns in sight on the chart and how loud each is. The chart fills it in.
+    @ObservationIgnored var hornsInSight: [String: Double] = [:]
+    /// The horns that begin a blast now. Where two would sound together, one is heard.
+    private func soundHorns(_ dt: Double) {
+        guard !settings.readsOnly, onAir == nil, !hornsInSight.isEmpty else { return }
+        var due: (length: Double, loudness: Double)?
+        for l in Art.ground.lights {
+            guard let horn = l.mark.horn, let loud = hornsInSight[l.mark.id], horn.begins(after: waterTime - dt, by: waterTime) else { continue }
+            if loud > due?.loudness ?? 0 { due = (horn.length, loud) }
+        }
+        if let due { radio.blast(due.length, loudness: due.loudness) }
     }
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
@@ -151,6 +168,7 @@ final class GameModel {
         if g.shownBoat.isOut { now[0] = g.shownBoat.heading }
         for p in g.shownHelpers { now[p.owner == .sheriff ? 1 : 2] = p.heading }
         for a in g.shownAssets { now[Self.turner(a)] = a.heading }
+        if let t = g.tugOnChart { now[Self.bargeNumber] = t.heading }
         glide(g)
         let line = follow(g, dt)
         facing = now.reduce(into: [:]) { all, e in
@@ -179,6 +197,8 @@ final class GameModel {
     static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }
     /// The boat in tow, whichever boat is towing it.
     static let towNumber = -1
+    /// The tug with the sick crewman, which turns as smoothly as the boats do.
+    static let bargeNumber = -2
     func asset(_ s: Ship) -> Asset? { game?.shownAssets.last { Ship($0.kind) == s } }
     /// The rules move helpers once every ten seconds of case time, so the chart draws each a step behind and slides it along.
     @ObservationIgnored private var steps: [Ship: (from: Vec, to: Vec, at: Double)] = [:]
@@ -317,6 +337,102 @@ final class GameModel {
     var isFollowing = false
     /// The rings around the aircraft's base: a tap on it brings them out, another puts them away.
     var showsRange = false
+
+    // MARK: Weather on the chart
+
+    /// The layers over the chart, and whether their two keys are out.
+    var showsRadar = false { didSet { if !showsWeather { restSky() } } }
+    var showsClouds = false { didSet { if !showsWeather { restSky() } } }
+    var weatherKeysOpen = false
+    /// With both layers off, the slider goes back to now.
+    private func restSky() { stopSky(); skyBack = 0; looksBack = false }
+    var showsWeather: Bool { showsRadar || showsClouds }
+    let sky = SkyPictures()
+    /// How many pictures back from the newest the time slider stands.
+    private(set) var skyBack = 0
+    private(set) var playsSky = false
+    /// Older pictures are only worked out once somebody has used the slider.
+    private var looksBack = false
+    @ObservationIgnored private var skyTurns: Task<Void, Never>?
+    /// The times on the slider, newest first: those of the radar's pictures, or of the clouds' when they are alone.
+    var skyTimes: [Double] { guard showsWeather, let g = game else { return [] }; return g.skyView.times(showsRadar ? .radar : .clouds, at: g.clock, back: 7200) }
+    func slideSky(to back: Int) { stopSky(); looksBack = true; skyBack = max(back, 0) }
+    func playSky() {
+        guard !playsSky else { stopSky(); return }
+        guard showsWeather else { return }
+        looksBack = true; playsSky = true; if skyBack == 0 { skyBack = max(skyTimes.count - 1, 0) }
+        skyTurns = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(self?.skyBack == 0 ? 1500 : 200))
+                guard !Task.isCancelled, let self else { return }
+                guard self.showsWeather, self.game != nil else { self.stopSky(); return }
+                // It waits for the next picture rather than skip it.
+                if self.skyBack == 0 { self.skyBack = max(self.skyTimes.count - 1, 0) } else if self.isNextReady { self.skyBack -= 1 }
+            }
+        }
+    }
+    private func stopSky() { skyTurns?.cancel(); skyTurns = nil; playsSky = false }
+    @ObservationIgnored private var skyArea: SkyPicture.Area?
+    private var isNextReady: Bool { skyArea.map { a in skyAsks(back: skyBack - 1, in: a).values.allSatisfy(sky.has) } ?? true }
+    private func skyAsks(back: Int, in a: SkyPicture.Area) -> [SkyPicture.Layer: SkyPictures.Ask] {
+        guard showsWeather, let g = game else { return [:] }
+        let v = g.skyView, times = skyTimes, at = times[min(max(back, 0), times.count - 1)]
+        return Dictionary(uniqueKeysWithValues: SkyPicture.Layer.allCases.filter { $0 == .radar ? showsRadar : showsClouds }.map { l in
+            (l, .init(layer: l, area: a, time: back <= 0 ? v.time(l, at: g.clock) : v.time(l, by: at, at: g.clock), seed: g.state.seed))
+        })
+    }
+    /// Which pictures the chart needs: one square of sky for each layer that is on, as new as a real one would be, and the older ones for the slider.
+    func skyWish(around p: Vec, across: Double) -> SkyPictures.Wish {
+        guard showsWeather, game != nil else { return .init() }
+        let a = SkyPicture.Area(around: p, across: across); skyArea = a
+        var w = SkyPictures.Wish(now: skyAsks(back: skyBack, in: a))
+        // The next ones it will come to are worked out first.
+        if looksBack { let n = skyTimes.count, order = stride(from: skyBack - 1, through: 0, by: -1).map { $0 } + stride(from: n - 1, to: skyBack, by: -1).map { $0 }; for b in order { for x in skyAsks(back: b, in: a).values.sorted(by: { $0.layer.rawValue < $1.layer.rawValue }) where !w.soon.contains(x) { w.soon.append(x) } } }
+        return w
+    }
+    /// Whether the water shows how high the waves are, and not the wind, while a layer is on.
+    var showsSeas = false
+    /// The map to show in place of the depths, while a layer is on: the newest, or the one there was at the time on the slider.
+    var chartWind: Winds? {
+        guard let g = game, !skyTimes.isEmpty else { return nil }
+        let v = g.skyView, back = skyBack == 0 ? nil : skyTimes[min(skyBack, skyTimes.count - 1)]
+        let time = showsSeas ? back.map { v.seasTime(by: $0, at: g.clock) } ?? v.seasTime(at: g.clock) : back.map { v.windTime(by: $0, at: g.clock) } ?? v.windTime(at: g.clock)
+        return Winds(time: time, sky: v, isSeas: showsSeas)
+    }
+    /// The wind and the waves the chart's water is drawn with. They follow the time slider too.
+    var water: Water? {
+        guard let g = game else { return nil }
+        let back = skyBack > 0 && !skyTimes.isEmpty ? skyTimes[min(skyBack, skyTimes.count - 1)] : nil
+        // Worked out every ten seconds of the case. The chart asks many times a second.
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(g.state.opened) \(Int((g.clock / 10).rounded(.down))) \(back ?? 0)"
+        if let k = keptWater, k.key == key { return k.water }
+        let w = g.skyView.water(at: g.clock, back: back); keptWater = (key, w); keptField = nil; return w
+    }
+    @ObservationIgnored private var keptWater: (key: String, water: Water)?
+    @ObservationIgnored private var keptField: SeaField?
+    /// The same for every part of the window.
+    func seaField(from a: Vec, to b: Vec) -> SeaField {
+        let w = water, f = SeaField.Frame(from: a, to: b); if let k = keptField, k.frame == f, w != nil { return k }
+        let n = SeaField(frame: f, water: w); keptField = n; return n
+    }
+    /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
+    var metars: [Metar] { game.map { reports(by: $0.clock) } ?? [] }
+    /// The reports there were at the time on the slider.
+    var chartMetars: [Metar] { let t = skyTimes; return skyBack == 0 || t.isEmpty ? metars : reports(by: t[min(skyBack, t.count - 1)]) }
+    private func reports(by t: Double) -> [Metar] {
+        guard let g = game else { return [] }
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(Int((t / 60).rounded(.down)))"
+        if let r = keptReports[key] { return r }
+        if keptReports.count > 60 { keptReports = [:] }
+        let r = g.metars(by: t); keptReports[key] = r; return r
+    }
+    @ObservationIgnored private var keptReports: [String: [Metar]] = [:]
+    /// Set by a tap on an airport, so that the weather page opens at the airports.
+    var startsAtAirports = false
+    func showAirports() {
+        guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
+        startsAtAirports = true; radioAway = false; screen = .weather
+    }
     /// The page to go back to: the plan being drawn, the boat being looked at, or the log.
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.
@@ -719,12 +835,13 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage == "storm" { while !g.isClosed, g.clock < g.state.opened + 8 * 3600, !g.skyView.hasRain(at: g.clock, within: 70_000) { if g.state.prompt != nil { g.reply(0) }; g.advance(10) }; screen = .log; return }
         if stage == "dock" {      // the tow boat getting ready, wherever that is
             for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }
             return
@@ -740,11 +857,24 @@ final class GameModel {
             }
         }
         switch stage {
-        case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 }; screen = .log
+        case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 || kind == .squall && g.clock > g.state.opened + 600 }; screen = .log
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+        case "sighting":     // another vessel's report, marked where she said, with her beside it
+            play { g.contacts.contains { $0.isHearsay } }; screen = .log
+        case "launch":     // the aircraft getting ready, with its countdown and orders
+            play { g.assetCountdowns.contains { $0.kind == .helicopter } }; screen = .orders
+        case "turn", "channel", "wharf":     // the Dorothy Kane sent in: coming round, in the channel, and tied up
+            var sent: Double?
+            for _ in 0..<4000 where !g.isClosed {
+                if let p = g.state.prompt { let i = p.replies.firstIndex { $0.label == "Head for Ludington" }; if i != nil { sent = g.clock }; g.reply(i ?? 0) }
+                if sent == nil, g.available(.meet).allowed { g.perform(.meet) }
+                g.advance(10); swing(g, 10)
+                if let at = sent, let t = g.tugOnChart, stage == "turn" ? g.clock > at + 150 : stage == "channel" ? t.speedKnots > 3.5 && t.speedKnots < 7.5 && g.clock > at + 600 : t.speedKnots == 0 { break }
+            }
+            facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }

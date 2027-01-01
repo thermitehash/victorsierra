@@ -6,6 +6,8 @@ import StationCore
 /// Latitude and longitude run along the edge of the window, and no depth is printed under them.
 struct Print: View {
     let view: Viewport, size: CGSize, full: CGSize, compass: Bool
+    /// The wind takes the place of the depths while the weather is on the chart.
+    var wind: Winds?
 
     var body: some View {
         Canvas { c, _ in
@@ -27,9 +29,19 @@ struct Print: View {
             for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
             for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }
 
+            // A light's lettering is small and full of numbers itself, so no depth is printed through it or under its tower.
+            for n in Art.names where n.mark.kind == .light && n.zoom <= view.zoom {
+                let q = at(n.at.x, n.at.y), b = CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height)
+                if window.intersects(b) { kept.append(b.insetBy(dx: -4, dy: -4)); if n.mark.isAway != true { kept.append(CGRect(x: q.x - 15, y: q.y - 24, width: 30, height: 32)) } }
+            }
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
-            for d in Sounding.all {
+            if let wind {
+                // The names were there first.
+                let names = Art.names.filter { $0.zoom <= view.zoom }.map { n in let q = at(n.at.x, n.at.y); return CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height) }
+                wind.draw(c, view, size, window, clear: kept + names)
+            }
+            for d in Sounding.all where wind == nil {
                 if d.zoom > view.zoom { break }        // they are listed in the order they appear
                 let q = at(d.x, d.y); guard window.contains(q), !kept.contains(where: { $0.contains(q) }) else { continue }
                 let a = fathoms[d.fathoms] ?? { let t = number("\(d.fathoms)", 10); return (t, t.measure(in: size).width) }(); fathoms[d.fathoms] = a
@@ -39,7 +51,11 @@ struct Print: View {
                 c.draw(a.text, at: CGPoint(x: left, y: q.y), anchor: .leading); c.draw(b.text, at: CGPoint(x: left + a.width, y: q.y + 3), anchor: .leading)
             }
             for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
-            if view.zoom > 0.15 { for l in Place.lights { light(c, view.point(l, size)) } }
+            // Close in, the towers themselves stand there (`Lights.swift`). A dark one never had a flare.
+            if view.zoom > 0.15 {
+                c.drawLayer { k in k.opacity = SeaLook.landmarks(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true { light(k, view.point(l.at, size)) } } }
+                for l in Art.ground.lights where l.mark.isAway == true { light(c, view.point(l.at, size)) }
+            }
             // The compass comes out only while there are directions to read.
             if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)

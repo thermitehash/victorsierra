@@ -18,6 +18,8 @@ struct WideChart: View, Equatable {
             p.closeSubpath()
         } }
     }()
+    /// Whether a place, in chart points, is on a lake. The printed chart knows its own water better.
+    static func isLake(_ q: CGPoint) -> Bool { land.boundingRect.contains(q) && !land.contains(q, eoFill: true) }
     static var isThere: Bool { !land.isEmpty }
     /// From where to where each name shows, by zoom.
     private static let names: [(text: String, x: Double, y: Double, from: Double, to: Double, isWater: Bool)] = [

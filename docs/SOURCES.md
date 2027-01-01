@@ -100,6 +100,10 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |
 | Call signs on the radio, "wait, out", persons on board | Radiotelephone Handbook, CGTTP 6-01.1A; Boat Crew Seamanship Manual, M16114.5C, chapter 11 |
+| Sector's "Stand by. Out." | From Heather. Radiotelephone Handbook, CGTTP 6-01.1B, section 3.m and appendix B, gives "WAIT" and "WAIT - OUT" instead, and no published example of "stand by" was found | No |
+| A tug and barge at Ludington: 8 miles an hour in the harbor, and a wharf of 1,367 feet with 23 to 27 feet of water | [Coast Pilot 6, chapter 11](https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C11_WEB.pdf). It is private, and tugs have waited their turn there ([Mason County Press, May 17, 2026](https://www.masoncountypress.com/2026/05/17/candice-elise-robert-f-deegan-waiting-in-line-at-oxy/)). The exact spot is a GUESS | Yes |
+| A "harbormaster of Ludington" | Named in [33 CFR 165.972](https://www.law.cornell.edu/cfr/text/33/165.972), only as someone to be told. Nothing published says who gives a commercial vessel a berth | Yes |
+| How fast a tug with a barge turns, 30 degrees a minute | None | Guess |
 | "Active search suspended pending further developments", search pattern letters | Addendum to the National SAR Supplement, M16130.2D, 3.8.3 and table 3 |
 | Station alarms on a launch | Station Belle Isle 2012 (military.com), Quillayute River 1997 (usni.org), Montauk (dvidshub.net 143920) |
 | Mason County Airport runways, 5,003 and 3,503 feet; the hospital's pad, 44 feet | airnav.com, KLDM and 3MI4 |
@@ -275,3 +279,51 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | How far off a floe can be made out from the beach by day, two miles | None | Guess |
 | The watch at Sector consults the duty flight surgeon, who recommends, and then sends help | https://www.news.uscg.mil/Press-Releases/Article/3427378/ | Yes |
 | The flight surgeon only recommends, and tries to answer by telephone within five minutes | Aviation Medicine Manual, 5.D.2.h, https://www.omao.noaa.gov/sites/default/files/documents/Coast%20Guard%20Aviation%20Medicine%20Manual.pdf | Yes |
+
+### Vessels at Marquette and Little Creek
+
+| What | Source | Confirmed |
+|---|---|---|
+| Ore leaves from Presque Isle Harbor, and coal comes in | Coast Pilot 6, chapter 13, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C13_WEB.pdf | Yes |
+| Thimble Shoal Channel is the deep way to Hampton Roads, and a vessel drawing under 25 feet may only cross it | Coast Pilot 3, chapter 9, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp3/CPB3_C09_WEB.pdf | Yes |
+| 10 knots or less at the bay entrance from November 1 to April 30, for vessels of 65 feet or more | The same chapter | Yes. The game keeps to it the whole way in, which is a simplification |
+| The turning points of each ship's way | Laid along the deepest water in the NOAA depth grid | The depths, yes. They are not charted tracks |
+| How many pass, other speeds, and everything about small boats | None | Guess |
+| A yacht that sends its position on AIS | 33 CFR 164.46 doesn't require it of her | Guess |
+
+## Lighthouses
+
+| What | Source |
+|---|---|
+| Place, color, rhythm, height and horn of each light | Light List, volumes 7 and 2, corrected to December 30, 2026, https://navcen.uscg.gov/sites/default/files/pdf/lightLists/weeklyUpdates/v7d09WeeklyChanges.pdf and v2d05WeeklyChanges.pdf. Each light's number is in `<coast>-marks.json` |
+| What the towers look like, and which are out of service (Little Sable Point since 2014, White River, Mission Point) | https://www.ibiblio.org/lighthouse/miwl.htm and its pages minwl, miwu, wi, widp and va |
+| South Manitou Island's steady white light, 105 feet | The same directory. The Light List has it as a private aid with no details |
+| Big Bay Point stands dark | It isn't in the Light List of December 30, 2026. The directory still gives it a flash every 6 seconds, so this may be wrong |
+| Thimble Shoal has no horn | The Light List gives none and calls it a private aid. The directory, which is older, gives one |
+| Algoma's tower is ashore for repairs, expected back in spring | https://fox11online.com/news/local/spring-return-likely-for-algoma-lighthouse-after-repairs-weather-and-equipment-concerns-pierhead-roen-salvage-sturgeon-bay |
+| Horns a mariner turns on by keying the radio five times on channel 83A, for about 45 minutes | 33 CFR 62.47, https://www.law.cornell.edu/cfr/text/33/62.47, and the Light List's remarks |
+| Short forms of light and horn descriptions | U.S. Chart No. 1, sections P and R. White is named only for lights with more than one color |
+| How long a flash lasts, where the Light List gives only the period | GUESS: a tenth of the period, and one second for Holland, Milwaukee and Rawley Point. A light that is occulting every 4 seconds is dark for one |
+| The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
+| How far apart in height the models are, roofs, doors and which way houses face | GUESS |
+
+## Weather on the chart
+
+| What | Source | Confirmed |
+|---|---|---|
+| Places and heights of the three radars | https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt | Yes |
+| Beam 0.925 degrees wide, lowest scan at half a degree, a scan every 4.3 to 6 minutes in rain and 7 to 11 without | https://roc.noaa.gov/public-documents/wsr88d/NEXRAD-Technical-Information.pdf | Yes. The 5 and 7 minutes used, and two minutes until the picture is out, are guesses |
+| What the steps of reflectivity stand for | https://www.noaa.gov/jetstream/reflectivity | Yes. The colors are from memory |
+| A beam that passes over shallow snow or rain | https://courses.ems.psu.edu/meteo101/node/1975 | Yes |
+| The satellite takes the United States every five minutes | https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/abi-scan-mode-information-and-channel-summary | Yes. Five more minutes until it arrives is a guess |
+| Fog is hard to see by heat | https://cimss.ssec.wisc.edu/satellite-blog/archives/250 | Yes |
+| The form of a METAR, its steps and when a special report goes out | Federal Meteorological Handbook No. 1, 2019, https://www.sheppardair.com/download/FCM-H1_2019.pdf | Yes |
+| AO2, and what an automated station can't tell | FAA Order JO 7900.5E, Change 1 | Yes |
+| Mason County's and Manistee's stations | https://www.airnav.com/airport/KLDM | Yes |
+| The minutes each airport reports at | One day's reports for Mason County, https://www.flightaware.com/resources/airport/KLDM/weather, and one report each for Manistee, Sawyer and Norfolk | Partly. Sawyer's three an hour is a guess |
+| VFR, MVFR, IFR and LIFR | https://www.weather.gov/zme/safety_cigvis | Yes. The dot's colors are from memory |
+| A wind map every 15 minutes, out 15 minutes later, in squares of 2.5 km | NOAA, Real-Time Mesoscale Analysis, rapid update, https://vlab.noaa.gov/web/emc/rtma-ru | Yes. How many knots it is off is a guess |
+| A Great Lakes wave model that is run every hour | Geoscientific Model Development 17, 1023 (2024), https://gmd.copernicus.org/articles/17/1023/2024/ | Yes. Out half an hour later, up to a fifth off, and the same for the Chesapeake Bay are guesses |
+| Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
+| The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
+| Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |

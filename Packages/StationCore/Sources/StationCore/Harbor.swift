@@ -25,6 +25,12 @@ enum Harbor {
     /// Little Creek: in between the jetties, then south to the basin. SOURCE: entered between jetties, with the basin 1.2 miles south of them (Coast Pilot 3,
     /// chapter 9). GUESS: the bends and the dock, which follow the deepest water in the survey.
     private static let littlecreek = [(36.9345, -76.1785), (36.9290, -76.1778), (36.9230, -76.1778), (36.9190, -76.1780), (36.9168, -76.1778)].map { SeaChart.littlecreek.position(latitude: $0.0, longitude: $0.1) }
+    /// Where a tug with a barge can tie up: a long wharf on the east side of Pere Marquette Lake, and the way to it down the middle of the channel.
+    /// SOURCE: a west wharf with a face of 1,367 feet and 23 to 27 feet of water beside it (Coast Pilot 6, chapter 11), where tugs and barges
+    /// have waited their turn (Mason County Press, May 17, 2026). It is private, so the game names no owner. GUESS: the exact spot along it, and the bends.
+    static let wharfWay = [Coast.ludington.entrance, at(43.9527, -86.4694), at(43.9524, -86.4590), at(43.95195, -86.4560), at(43.9503, -86.4533), at(43.9485, -86.4526), at(43.9465, -86.4512), at(43.9440, -86.4470), at(43.94298, -86.44298), at(43.94257, -86.44193), at(43.94209, -86.44174), wharf]
+    /// Close beside the wall and lying along it, which runs south by west there.
+    static let wharf = at(43.94078, -86.44207)
     static let slowKnots = 7.0, outKnots = 12.0
 
     /// Inside the breakwaters, where boats keep their speed down.
@@ -33,7 +39,8 @@ enum Harbor {
         // GUESS: boats keep to the same speed behind Marquette's breakwater.
         if Coast.now.id == .littlecreek { return c.longitude < -76.172 && c.longitude > -76.183 && c.latitude > 36.912 && c.latitude < 36.9315 }
         guard isLudington else { return c.longitude < -87.3752 && c.longitude > -87.396 && c.latitude > 46.5322 && c.latitude < 46.5456 }
-        return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567
+        // The lower box is the north end of Pere Marquette Lake, down to the wharf.
+        return c.longitude > -86.4694 && c.longitude < -86.445 && c.latitude > 43.946 && c.latitude < 43.9567 || c.longitude > -86.4525 && c.longitude < -86.435 && c.latitude > 43.937 && c.latitude <= 43.946
     }
     /// Home, for a boat on its way in. A case saved before build 11 ends its run at the entrance.
     static func isHome(_ p: Vec) -> Bool { contains(p) || p.distance(to: Place.harborEntrance) < 300 }

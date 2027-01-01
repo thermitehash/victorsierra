@@ -8,6 +8,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case pilot, boater, bridgePolice, cruiseShip, sportFisher, cutter, coalShip
     // Added in build 14
     case tugMaster, passenger, parent, burning, goodBoat, unknown, mate
+    // Added in build 20
+    case harbormaster
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -53,6 +55,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .goodBoat: "BLUE HERON"
         case .unknown: "UNKNOWN CALLER"
         case .mate: "THOMAS HARLAN"
+        case .harbormaster: "HARBORMASTER"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -268,6 +271,8 @@ public enum Script {
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
     static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines
+    /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
+    public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
     static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? (kind?.isBay == true ? byID[id + "@bay"]?.id : nil) ?? id }
 
@@ -409,6 +414,9 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     public let id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece]
     /// 1 is clear, 0 is gone. Pieces lost to fading are listed by index.
     public let quality: Double, lost: [Int]
+    public init(id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece], quality: Double, lost: [Int]) {
+        self.id = id; self.time = time; self.speaker = speaker; self.line = line; self.pieces = pieces; self.quality = quality; self.lost = lost
+    }
     public var text: String {
         pieces.enumerated().map { i, p in
             lost.contains(i) ? " ... " : p.text

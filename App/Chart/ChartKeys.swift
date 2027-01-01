@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rubber keys on the chart's right edge: slide the radio away or back, return to the last event, and ask the instructor.
+/// The rubber keys on the chart's right edge: slide the radio away or back, return to the last event, lay the weather over the chart, and ask the instructor.
 struct ChartKeys: View {
     @Environment(GameModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -14,7 +14,21 @@ struct ChartKeys: View {
                     key(model.radioIsAway ? "chevron.left" : "chevron.right", tone, lit: call != nil, id: "radio", name: model.radioIsAway ? "Bring the radio back" : "Slide the radio away") { model.toggleRadio() }
                 }
                 key("scope", tone, lit: !model.centered, id: "recenter", name: model.centered ? "Show the whole search" : "Return to the last event") { model.recenter() }
-                if ![.lesson, .lessons].contains(model.screen) { key("graduationcap.fill", tone, lit: false, id: "instructor", name: "Ask your instructor. Time stops") { model.openLessons() } }
+                HStack(spacing: 6) {
+                    if model.weatherKeysOpen {
+                        layer("RADAR", tone, isOn: model.showsRadar, id: "radar", name: "Weather radar on the chart") { model.showsRadar.toggle() }
+                        layer("CLOUDS", tone, isOn: model.showsClouds, id: "clouds", name: "Clouds on the chart") { model.showsClouds.toggle() }
+                    }
+                    key("cloud.rain.fill", tone, lit: model.showsWeather, id: "weather-layers", name: model.weatherKeysOpen ? "Put the radar and cloud keys away" : "Radar, clouds and airport weather") { model.weatherKeysOpen.toggle() }
+                }
+                HStack(spacing: 6) {
+                    // What the water shows in place of the depths.
+                    if model.weatherKeysOpen, model.showsWeather {
+                        layer("WIND", tone, isOn: !model.showsSeas, id: "wind", name: "Wind on the water") { model.showsSeas = false }
+                        layer("SEAS", tone, isOn: model.showsSeas, id: "seas", name: "Wave height on the water") { model.showsSeas = true }
+                    }
+                    if [.lesson, .lessons].contains(model.screen) { Color.clear.frame(width: 44, height: 44).allowsHitTesting(false) } else { key("graduationcap.fill", tone, lit: false, id: "instructor", name: "Ask your instructor. Time stops") { model.openLessons() } }
+                }
             }
             .padding(.top, 14).padding(.trailing, 10)
         }
@@ -25,6 +39,13 @@ struct ChartKeys: View {
         }
         .buttonStyle(Pressed(corner: 8)).background(rubber).frame(width: 44, height: 44)
         .accessibilityLabel(name).accessibilityIdentifier(id)
+    }
+    /// A switch for one layer of the weather, amber while it is on.
+    private func layer(_ text: String, _ tone: Tone, isOn: Bool, id: String, name: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Text(text).font(.radio(14, bold: true)).foregroundStyle(isOn ? tone.amber : tone.legend).frame(width: 60, height: 40) }
+            .buttonStyle(Pressed(corner: 8)).background(rubber)
+            .overlay { if isOn { RoundedRectangle(cornerRadius: 8).strokeBorder(tone.amber, lineWidth: 1.4).allowsHitTesting(false) } }.frame(height: 44)
+            .accessibilityLabel(name).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityIdentifier(id)
     }
     /// A small sign that somebody is on the radio. A tap brings it back.
     private func callTag(_ who: String, _ tone: Tone) -> some View {
