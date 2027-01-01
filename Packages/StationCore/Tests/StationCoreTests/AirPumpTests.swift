@@ -112,6 +112,6 @@ final class AirPumpTests: XCTestCase {
         XCTAssertEqual(a.state.truth.position, b.state.truth.position); XCTAssertEqual(a.state.story?.pumped, b.state.story?.pumped)
         a = Game(seed: s, edition: .phone, kind: .sinking); a.perform(.launch)
         while !a.isClosed, !said(a, "skAlongside") { a.advance(30) }
-        XCTAssertNil(a.airPumpOffer)
+        XCTAssertNil(a.airPumpOffer); XCTAssertNotEqual(a.sceneLabel.second, "Seen from the air", "no aircraft has been there")
     }
 }

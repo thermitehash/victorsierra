@@ -172,7 +172,7 @@ extension Game {
         let a = story.assets[i]
         guard [.coming, .searching, .waiting].contains(a.phase) || a.phase == .working && a.sighted == .powerboat, story.release?.isDown != true else { return nil }
         let m = Int((a.position.distance(to: state.truth.position) / (Tuning.heloKnots * Unit.knot) / 60).rounded())
-        return Reply(label: m < 2 ? "Have Rescue 6033 lower its pump" : "Wait for Rescue 6033's pump, \(m) min away", line: "waitAirPump", effect: .story, tag: "airpumpWait")
+        return Reply(label: m < 2 ? "Use Rescue 6033's pump" : "Wait for Rescue 6033's pump, \(m) min away", line: "waitAirPump", effect: .story, tag: "airpumpWait")
     }
     private func awaitAirPump() {
         guard airPumpOffer != nil, let i = pumper else { return }

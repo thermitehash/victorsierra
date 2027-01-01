@@ -1082,7 +1082,7 @@ extension Game {
         case .kayak: return ("KAYAK \(at)", "Found here, empty")
         case .disabled: return ("LAZY DAZE \(at)", story.holds ? "At anchor" : "Last position")
         case .breakwater: return story.known.isEmpty ? ("BREAKWATER \(at)", "Swept off near here") : ("SEEN \(at)", state.ferry?.saw == kayak.time ? "By the Wolverine" : "By the deputies")
-        case .sinking: return ("SILVER LINING \(at)", story.isLocated ? "Seen from the air" : story.known.count > 1 ? "Position from their GPS" : "Rough position")
+        case .sinking: return ("SILVER LINING \(at)", story.isLocated && story.airPump?.asked != nil ? "Seen from the air" : story.known.count > 1 ? "Position from their GPS" : "Rough position")
         case .overdue: return story.isLocated ? ("WINDROSE \(at)", "Seen from the air") : ("LEFT MANITOWOC", story.knowsDeparture ? "At \(Clock.text(story.departed)), for Ludington" : "Time not confirmed")
         case .tug, .pier, .floatie, .fire, .hoax, .overboard: return newerLabel
         case .ice: return ("ICE FLOE \(at)", story.remaining == 0 ? "Everyone is off" : (story.remaining == 1 ? "1 person" : "\(story.remaining) people") + (isInSight ? ", in sight" : ""))
