@@ -74,7 +74,7 @@ struct Display: View {
             ScrollView {
                 VStack(spacing: 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
-                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "skAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
