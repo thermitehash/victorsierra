@@ -201,7 +201,15 @@ final class GameModel {
         return normalizedDegrees(old + min(max(angleDifference(new, old), -most), most))
     }
     /// The countdowns on the chart, and where the crew each one counts for is. The chart fills it in as it draws them.
-    @ObservationIgnored var countdownSpots: [(box: CGRect, ship: Ship?, at: Vec)] = []
+    @ObservationIgnored private(set) var countdownSpots: [(box: CGRect, ship: Ship?, at: Vec)] = []
+    /// Bumped just after the countdowns moved, so that what keeps clear of them is laid out again, on a paused clock too.
+    private(set) var countdownsMoved = 0
+    func placed(_ spots: [(box: CGRect, ship: Ship?, at: Vec)]) {
+        let old = countdownSpots.map(\.box); countdownSpots = spots
+        let isSame = old.count == spots.count && zip(old, spots).allSatisfy { abs($0.minX - $1.box.minX) < 0.5 && abs($0.minY - $1.box.minY) < 0.5 && abs($0.width - $1.box.width) < 0.5 }
+        // The chart calls this while it draws, and a view may not change what it shows from there.
+        if !isSame { Task { @MainActor in self.countdownsMoved += 1 } }
+    }
     /// Which boat an asset is, to `eased`. 0 to 2 are 29500 and the two local boats.
     static func turner(_ a: Asset) -> Int { turner(Ship(a.kind)) }
     static func turner(_ s: Ship) -> Int { s == .ours ? 0 : 3 + s.number }

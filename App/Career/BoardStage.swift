@@ -88,7 +88,11 @@ struct BoardStage: View {
     @ViewBuilder private func part(_ title: String, _ lines: [String], _ head: Color, _ text: Color) -> some View {
         if !lines.isEmpty { VStack(alignment: .leading, spacing: 1) { Text(title).font(.radio(12, bold: true)).kerning(1.2).foregroundStyle(head); ForEach(lines, id: \.self) { Text($0).font(.radio(14.5)).foregroundStyle(text).fixedSize(horizontal: false, vertical: true) } } }
     }
-    private var opened: [String] { Posting.all.filter { $0.rank == letter.rank }.map { "\($0.name)\($0.isBuilt ? "" : ", in a later version")" } }
+    private var opened: [String] {
+        // What is still to come shares one line, so that the whole letter fits above the keys.
+        let all = Posting.all.filter { $0.rank == letter.rank }, later = all.filter { !$0.isBuilt }.map(\.name)
+        return all.filter(\.isBuilt).map(\.name) + (later.isEmpty ? [] : ["In later versions: \(later.count == 1 ? later[0] : later.dropLast().joined(separator: ", ") + " and " + later.last!)."])
+    }
     private func done() { model.screen = model.afterReading }
     private func key(_ title: String, main: Bool, id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { Text(title).font(.radio(17, bold: true)).kerning(1).lineLimit(1).fixedSize().foregroundStyle(.white).padding(.horizontal, 24).frame(height: 40).background(RoundedRectangle(cornerRadius: 4).fill(main ? MenuInk.orange : Tone.menu.key)) }.buttonStyle(MenuPress()).accessibilityIdentifier(id)
