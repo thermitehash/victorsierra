@@ -188,7 +188,7 @@ final class AppTests: XCTestCase {
         let s = CGSize(width: 500, height: 393), window = CGRect(origin: .zero, size: s)
         // The signs keep to the window, off the keys, the countdowns and each other, whichever way they point.
         let box = CGRect(x: 200, y: 340, width: 120, height: 40), far: [(to: CGPoint, width: CGFloat)] = [(CGPoint(x: 260, y: 4000), 120), (CGPoint(x: 300, y: 3800), 110), (CGPoint(x: -900, y: 200), 130), (CGPoint(x: -2000, y: 230), 100), (CGPoint(x: 4000, y: -3000), 90)]
-        let all = EdgeMarks.place(far, in: s, clear: [box]) + [box]
+        let all = EdgeMarks.place(far, in: s, clear: [box]).compactMap { $0 } + [box]; XCTAssertEqual(all.count, far.count + 1)
         for (i, a) in all.enumerated() { XCTAssertTrue(window.contains(a)); XCTAssertLessThanOrEqual(a.maxX, s.width - 76); for b in all.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") } }
         // A ship that answers is brought into view together with the scene.
         for seed in 1...30 as ClosedRange<UInt64> {
@@ -200,6 +200,30 @@ final class AppTests: XCTestCase {
             return
         }
         XCTFail("no ship answered")
+    }
+    /// Heather: "Those direction markers and floating under buttons. Seems wrong."
+    func testTheSignsAtTheEdgeNeverLieUnderAKey() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(.overboard)
+        // The open chart beside the radio and the whole screen, on the smallest phone, a middle one and the largest.
+        for s in [CGSize(width: 384, height: 375), CGSize(width: 667, height: 375), CGSize(width: 570, height: 402), CGSize(width: 874, height: 402), CGSize(width: 624, height: 440), CGSize(width: 956, height: 440)] {
+            for (keys, radar, clouds) in [(false, false, false), (true, false, false), (true, true, true), (false, true, true)] {
+                m.weatherKeysOpen = keys; m.showsRadar = radar; m.showsClouds = clouds
+                let glass = m.glass(s), boat = CGRect(x: s.width * 0.55, y: 8, width: 62, height: 62)
+                for turn in stride(from: 0.0, to: 360, by: 10) {
+                    let all = [0.0, 8, 16, 170].map { a in let r = (turn + a) * .pi / 180; return (to: CGPoint(x: s.width / 2 + 3000 * cos(r), y: s.height / 2 + 3000 * sin(r)), width: CGFloat(138)) }
+                    let boxes = EdgeMarks.place(all, in: s, clear: glass, pieces: [boat]), there = boxes.compactMap { $0 }
+                    if !keys, !radar { XCTAssertEqual(there.count, all.count, "\(s) \(turn)") }
+                    for (i, a) in there.enumerated() {
+                        XCTAssertTrue(CGRect(origin: .zero, size: s).contains(a)); XCTAssertFalse(glass.contains { $0.intersects(a) }, "\(a) in \(s), \(turn)")
+                        if !keys, !radar { XCTAssertFalse(a.intersects(boat), "\(a) in \(s), \(turn)") }
+                        for b in there.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") }
+                    }
+                }
+            }
+        }
+        // The aircraft's countdown in the corner makes room for the CALL sign.
+        let s = CGSize(width: 874, height: 402), at = Countdowns.place(station: CGPoint(x: 300, y: 300), lift: 41, in: s, top: 8, bottom: 12, harbor: [150], away: [190], beside: 214)
+        XCTAssertLessThan(at.away[0].maxX, s.width - 210)
     }
     func testASearchThatWasSentFillsTheChartWithItsBoat() {
         for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {

@@ -226,12 +226,14 @@ struct ChartView: View {
         .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
+        // The sheet is as wide as the phone and lies under the radio too, so the signs start from its left edge, not its middle.
+        // They come after the chart's own description, so VoiceOver finds each of them too.
+        .overlay(alignment: .topLeading) { EdgeMarks(view: view, size: size, night: model.isNight(system: scheme == .dark)) { p in move { $0.center = p; $0.settle(size) }; model.centered = false } }
     }
     private var touched: some View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
         .overlay(alignment: .topLeading) { if let q = turningAt, let d = model.draft { angle(d, q) } }
         .contentShape(Rectangle())
-        .overlay { EdgeMarks(view: view, size: size, night: model.isNight(system: scheme == .dark)) { p in move { $0.center = p; $0.settle(size) }; model.centered = false } }
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
         .onTapGesture { q in tap(q) }

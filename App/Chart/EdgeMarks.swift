@@ -10,12 +10,11 @@ struct EdgeMarks: View {
     static let height: CGFloat = 34
 
     var body: some View {
-        let signs: [Sign] = model.edgeSigns.filter { !CGRect(origin: .zero, size: size).contains(view.point($0.at, size)) }
-        let boxes: [CGRect] = Self.place(signs.map { (view.point($0.at, size), Self.width($0)) }, in: size, clear: model.countdownSpots.map(\.box))
+        let shown: [(sign: Sign, box: CGRect)] = Self.shown(model, view, size)
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
-            ForEach(Array(signs.enumerated()), id: \.element.ship) { (i: Int, s: Sign) in
-                let box: CGRect = boxes[i], q: CGPoint = view.point(s.at, size)
+            ForEach(shown, id: \.sign.ship) { (s: Sign, box: CGRect) in
+                let q: CGPoint = view.point(s.at, size)
                 Button { go(s.at) } label: { label(s, way: atan2(Double(q.y - box.midY), Double(q.x - box.midX))) }
                     .buttonStyle(.plain).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
                     .accessibilityLabel("\(s.name), \(s.far) from the scene, off the chart. Show on the chart.").accessibilityIdentifier("edge-\(s.name)")
@@ -41,23 +40,39 @@ struct EdgeMarks: View {
     /// Wide enough for its two lines.
     private static func width(_ s: Sign) -> CGFloat { max(CGFloat(s.name.count) * 7.4, CGFloat(s.far.count + (s.isCalling ? 9 : 0)) * 6) + 42 }
 
-    /// Each one where the line from the middle of the window to its boat meets the edge, clear of the camera, the keys, the countdowns and each other.
-    static func place(_ all: [(to: CGPoint, width: CGFloat)], in s: CGSize, clear: [CGRect]) -> [CGRect] {
-        var taken = clear, out: [CGRect] = []
+    /// The signs for this view and where each one stands. The lettering on the chart keeps clear of them too.
+    @MainActor static func shown(_ model: GameModel, _ view: Viewport, _ size: CGSize) -> [(sign: Sign, box: CGRect)] {
+        let window = CGRect(origin: .zero, size: size), signs = model.edgeSigns.filter { !window.contains(view.point($0.at, size)) }
+        guard !signs.isEmpty, let g = model.game else { return [] }
+        func around(_ p: Vec, _ w: CGFloat) -> CGRect { let q = view.point(p, size); return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
+        var pieces = [around(g.focus, 40)] + ([.ours] + g.helping).compactMap { g.card($0) }.map { around(model.drawn($0), 40) }
+        if let k = model.card { pieces.append(around(model.drawn(k), 62)) }        // the ring around the boat on the radio's screen
+        let boxes = place(signs.map { (view.point($0.at, size), width($0)) }, in: size, clear: model.glass(size) + model.countdownSpots.map(\.box), pieces: pieces)
+        return zip(signs, boxes).compactMap { s, b in b.map { (s, $0) } }
+    }
+
+    /// Each one where the line from the middle of the window to its boat meets the edge, or the nearest place to that which is clear of the camera, of
+    /// each other and of everything in `clear`: the keys, the legend and the countdowns. It keeps off the boats in view as well when there is room.
+    /// A sign with no clear place at all is left out, because one under a key can't be read or tapped.
+    static func place(_ all: [(to: CGPoint, width: CGFloat)], in s: CGSize, clear: [CGRect], pieces: [CGRect] = []) -> [CGRect?] {
+        var taken = clear, out: [CGRect?] = []
         for (q, w) in all {
-            let room = CGRect(x: 58, y: 10, width: max(s.width - 58 - 78 - w, 1), height: max(s.height - 24 - height - 10, 1))      // where its corner may be
+            let left: CGFloat = 58, top: CGFloat = 10, right = s.width - 78 - w, low = s.height - 24 - height - 10        // where its corner may be
+            guard right >= left, low >= top else { out.append(nil); continue }
             let middle = CGPoint(x: s.width / 2, y: s.height / 2), dx = q.x - middle.x, dy = q.y - middle.y
             let k = min(dx == 0 ? 1e9 : s.width / 2 / abs(dx), dy == 0 ? 1e9 : s.height / 2 / abs(dy), 1)
-            func corner(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(x: min(max(x, room.minX), room.maxX), y: min(max(y, room.minY), room.maxY), width: w, height: height) }
-            let first = corner(middle.x + dx * k - w / 2, middle.y + dy * k - height / 2), isSide = s.width / 2 / max(abs(dx), 1) < s.height / 2 / max(abs(dy), 1)
-            // Along its own edge if something is there already, the nearest free place first.
-            var box = first
-            if taken.contains(where: { $0.insetBy(dx: -4, dy: -4).intersects(first) }) {
-                let steps = stride(from: 6.0, through: Double(max(s.width, s.height)), by: 6).flatMap { [$0, -$0] }
-                let tries = steps.map { d in isSide ? corner(first.minX, first.minY + d) : corner(first.minX + d, first.minY) } + steps.map { d in isSide ? corner(first.minX + d, first.minY) : corner(first.minX, first.minY + d) }
-                box = tries.first { r in !taken.contains { $0.insetBy(dx: -4, dy: -4).intersects(r) } } ?? first
+            let first = CGRect(x: min(max(middle.x + dx * k - w / 2, left), right), y: min(max(middle.y + dy * k - height / 2, top), low), width: w, height: height)
+            func isFree(_ r: CGRect, _ things: [CGRect]) -> Bool { !things.contains { $0.insetBy(dx: -4, dy: -4).intersects(r) } }
+            var box: CGRect? = isFree(first, taken + pieces) ? first : nil
+            if box == nil {
+                let x = Array(stride(from: left, through: right, by: 6)) + [first.minX, right], y = Array(stride(from: top, through: low, by: 6)) + [first.minY, low]
+                let tries = y.flatMap { b in x.map { a in CGRect(x: a, y: b, width: w, height: height) } }.filter { isFree($0, taken) }
+                // Along an edge before the middle of the chart, where the case is.
+                func far(_ r: CGRect) -> CGFloat { hypot(r.minX - first.minX, r.minY - first.minY) + 2 * min(r.minX - left, right - r.minX, r.minY - top, low - r.minY) }
+                box = tries.filter { isFree($0, pieces) }.min { far($0) < far($1) } ?? tries.min { far($0) < far($1) }
             }
-            taken.append(box); out.append(box)
+            if let box { taken.append(box) }
+            out.append(box)
         }
         return out
     }
@@ -73,5 +88,19 @@ extension GameModel {
             let p = drawn(c), miles = p.distance(to: g.focus) / Unit.nm
             return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter, isCalling: s == caller)
         }
+    }
+    /// Everything that lies on the glass over a chart this size, apart from the plan's own keys: the keys on the right with what opens beside them,
+    /// the legend of the weather layers, and the weather's times along the bottom.
+    func glass(_ s: CGSize) -> [CGRect] {
+        var all = [CGRect(x: s.width - 62, y: 0, width: 62, height: 217)]
+        if weatherKeysOpen { all.append(CGRect(x: s.width - 194, y: 114, width: 194, height: showsWeather ? 156 : 104)) }
+        if showsWeather {
+            let h = WeatherLegend.height(radar: showsRadar, clouds: showsClouds), x = WeatherLegend.left(s.width, keys: weatherKeysOpen)
+            let spot = CGRect(x: x, y: 14, width: WeatherLegend.width, height: h), isLow = countdownSpots.contains { $0.box.intersects(spot) }
+            all.append(CGRect(x: x - 4, y: isLow ? s.height - h - 12 - WeatherTime.height - WeatherTime.foot : 10, width: WeatherLegend.width + 8, height: h + 8))
+            all.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height))
+        }
+        if radioIsAway, missedCall != nil { all.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign
+        return all
     }
 }
