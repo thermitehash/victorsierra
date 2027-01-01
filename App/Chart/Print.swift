@@ -37,7 +37,7 @@ struct Print: View {
                 if window.intersects(b) { kept.append(b.insetBy(dx: -4, dy: -4)); if n.mark.isAway != true { kept.append(CGRect(x: q.x - 15, y: q.y - 24, width: 30, height: 32)) } }
             }
             let names = Art.names.filter { $0.zoom <= view.zoom }.map { n in let q = at(n.at.x, n.at.y); return CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height) }
-            kept += buoys(c, window, clear: names)
+            kept += buoys(c, window, clear: names, kept)
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
             if let wind {

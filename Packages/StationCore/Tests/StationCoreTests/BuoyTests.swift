@@ -22,12 +22,12 @@ final class BuoyTests: XCTestCase {
         let lake = buoy(.ludington, "18565")        // Pere Marquette Lake Lighted Buoy 1: May 14 to October 14
         XCTAssertEqual([(5, 13), (5, 14), (7, 1), (10, 14), (10, 15), (1, 20)].map { lake.seen(month: $0.0, day: $0.1) != nil }, [false, true, true, true, false, false]); XCTAssertNotNil(lake.seen(month: 0, day: 0))
         let bell = buoy(.marquette, "14585")        // Trout Point: a nun from October 14 to May 7
-        XCTAssertEqual(bell.seen(month: 8, day: 1).flatMap(bell.lettering), "R \"2\"\nFl R 4s BELL"); XCTAssertEqual(bell.seen(month: 12, day: 31)?.looks, .nun); XCTAssertEqual(bell.seen(month: 2, day: 1).flatMap(bell.lettering), "N \"2\"")
+        XCTAssertEqual(bell.seen(month: 8, day: 1).flatMap(bell.lettering), "R “2”\nFl R 4s BELL"); XCTAssertEqual(bell.seen(month: 12, day: 31)?.looks, .nun); XCTAssertEqual(bell.seen(month: 2, day: 1).flatMap(bell.lettering), "N “2”")
     }
     func testTheChartPrintsThemLikeARealOne() {
         func says(_ c: Coast.ID, _ id: String) -> String? { let b = buoy(c, id); return b.seen(month: 7, day: 1).flatMap(b.lettering) }
-        XCTAssertEqual(says(.littlecreek, "10470"), "R \"2\"\nFl R 2.5s"); XCTAssertEqual(says(.littlecreek, "10468"), "G \"1LC\"\nQ G"); XCTAssertEqual(says(.littlecreek, "405"), "RW \"CH\"\nMo(A)")
-        XCTAssertEqual(says(.ludington, "18570"), "C \"3\""); XCTAssertEqual(says(.ludington, "18648"), "Fl Y 4s"); XCTAssertNil(says(.ludington, "18617"))
+        XCTAssertEqual(says(.littlecreek, "10470"), "R “2”\nFl R 2.5s"); XCTAssertEqual(says(.littlecreek, "10468"), "G “1LC”\nQ G"); XCTAssertEqual(says(.littlecreek, "405"), "RW “CH”\nMo(A)")
+        XCTAssertEqual(says(.ludington, "18570"), "C “3”"); XCTAssertEqual(says(.ludington, "18648"), "Fl Y 4s"); XCTAssertNil(says(.ludington, "18617"))
     }
     func testShelteredWaterIsFlatter() {
         let sea = buoy(.littlecreek, "405"), harbor = buoy(.littlecreek, "10524"), west = Vec(20, 0), east = Vec(-20, 0)

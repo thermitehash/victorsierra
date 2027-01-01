@@ -9,6 +9,8 @@ enum Floats {
     /// A coast's buoys from north to south, so a nearer one covers one behind it.
     static var all: [One] { let c = Coast.now.id; if kept?.coast != c { kept = (c, Buoy.all(c).map { b in let p = Coast.byID(c).chart.position(latitude: b.latitude, longitude: b.longitude); return One(buoy: b, at: p, phase: (p.x * 0.013 + p.y * 0.017).truncatingRemainder(dividingBy: 2 * .pi)) }.sorted { $0.at.y > $1.at.y }) }; return kept!.all }
     private static var kept: (coast: Coast.ID, all: [One])?
+    /// Whether a printed name lies where the buoy at `q` would stand. Then the buoy waits until the chart is close enough for both.
+    static func isCovered(_ q: CGPoint, by names: [CGRect]) -> Bool { let b = CGRect(x: q.x - 5, y: q.y - 11, width: 10, height: 14); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
 
     /// Each picture is a square this wide, with the middle of the waterline here in it. The same numbers as in `tools/art/buoys.py`.
     static let side: CGFloat = 32, foot = CGPoint(x: 16, y: 23)
@@ -44,18 +46,18 @@ enum Floats {
 
 extension Print {
     /// The symbols and their lettering, for the month and day of the case. Returns the places they take, which no depth is printed under.
-    /// `names` are the printed names, which were there first.
-    func buoys(_ c: GraphicsContext, _ window: CGRect, clear names: [CGRect]) -> [CGRect] {
+    /// `names` are the printed names, and `edges` the numbers along the window's edge, which were there first.
+    func buoys(_ c: GraphicsContext, _ window: CGRect, clear names: [CGRect], _ edges: [CGRect]) -> [CGRect] {
         guard view.zoom > 0.3 else { return [] }
         let printed = SeaLook.symbols(view.zoom); var taken: [CGRect] = [], symbols = c; symbols.opacity = printed
         for o in Floats.all where o.buoy.zoom <= view.zoom {
-            let q = view.point(o.at, size); guard window.contains(q), let seen = o.buoy.seen(month: day / 100, day: day % 100) else { continue }
-            let left = o.buoy.side == "left"; taken.append(CGRect(x: q.x - 8, y: q.y - 13, width: 16, height: 18))
+            let q = view.point(o.at, size); guard window.contains(q), let seen = o.buoy.seen(month: day / 100, day: day % 100), !Floats.isCovered(q, by: names) else { continue }
+            let left = o.buoy.side == "left"; taken.append(CGRect(x: q.x - 11, y: q.y - 17, width: 22, height: 26))
             if printed > 0 { Self.symbol(symbols, at: q, seen, left: left) }
             guard let from = o.buoy.letters, from <= view.zoom, let t = o.buoy.lettering(seen), let l = Floats.letters(t) else { continue }
             let r = CGRect(x: left ? q.x - 9 - l.size.width : q.x + 9, y: q.y - l.size.height / 2 - 3, width: l.size.width, height: l.size.height)
-            guard !names.contains(where: { $0.intersects(r) }) else { continue }
-            c.draw(l.image, in: r); taken.append(r.insetBy(dx: -3, dy: -2))
+            guard !names.contains(where: { $0.intersects(r) }), !edges.contains(where: { $0.intersects(r) }) else { continue }
+            c.draw(l.image, in: r); taken.append(r.insetBy(dx: -8, dy: -6))        // a depth is measured from its middle
         }
         return taken
     }
@@ -90,14 +92,16 @@ extension Plot {
         let isLit = night || fog || model.game.map { $0.state.weather.isDark($0.clock) } == true
         // While time stands still, a lamp would be stuck wherever it was, so it simply shines.
         let time = still || model.game == nil || model.rate == .paused ? nil : Optional(model.waterTime)
-        var l = c; l.opacity = shown
+        let names = printedNames(s); var l = c; l.opacity = shown
         for o in Floats.all where o.buoy.zoom <= view.zoom {
-            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), let i = Buoy.Looks.allCases.firstIndex(of: seen.looks) else { continue }
+            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), let i = Buoy.Looks.allCases.firstIndex(of: seen.looks), !Floats.isCovered(q, by: names) else { continue }
             let sea = Floats.sea(o, model), bob = still ? Bob.still : Bob(at: model.waterTime, feet: sea.feet, wind: sea.wind, current: sea.current, phase: o.phase)
             ride(&l, q, pictures[i], beam: Floats.beam(seen.looks), bob, feet: sea.feet)
             guard isLit, let lamp = seen.lamp else { continue }
             let a = bob.lean * .pi / 180, up = Floats.lantern(seen.looks), top = CGPoint(x: q.x + up * sin(a), y: q.y - bob.rise + bob.dip - up * cos(a))
-            glow(&l, top, Tower.color(lamp.color(at: time)), time.map { lamp.brightness(at: $0) } ?? 1)
+            // Each keeps its own clock, so two with the same rhythm don't flash together.
+            let own = time.map { $0 + o.phase * 7 }
+            glow(&l, top, Tower.color(lamp.color(at: own)), own.map { lamp.brightness(at: $0) } ?? 1)
         }
     }
     /// One buoy in the water. It turns about its waterline and sinks and rises through it: what is below the water isn't drawn.

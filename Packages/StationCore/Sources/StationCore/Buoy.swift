@@ -41,10 +41,10 @@ public struct Buoy: Decodable, Sendable, Identifiable, Equatable {
         let a = d[0] * 100 + d[1], b = d[2] * 100 + d[3], n = month * 100 + day
         return a <= b ? (a...b).contains(n) : n >= a || n <= b
     }
-    /// What the chart prints beside it: R "22" over Fl R 4s BELL for one with a light, and N "22" for one without.
+    /// What the chart prints beside it: R “22” over Fl R 4s BELL for one with a light, and N “22” for one without.
     /// SOURCE: NOAA Nautical Chart Manual, volume 1, 5.4.2, which gives both as its examples.
     public func lettering(_ s: Seen) -> String? {
-        let mark = tag.map { "\"\($0)\"" }, first = s.lamp != nil ? s.looks.color : s.looks.shape ?? s.looks.color
+        let mark = tag.map { "“\($0)”" }, first = s.lamp != nil ? s.looks.color : s.looks.shape ?? s.looks.color
         let one = mark.map { [first, $0].compactMap { $0 }.joined(separator: " ") }, two = [s.lamp?.short, s.sound.map { $0 == .whistle ? "WHIS" : $0.rawValue.uppercased() }].compactMap { $0 }.joined(separator: " ")
         let all = [one, two.isEmpty ? nil : two].compactMap { $0 }; return all.isEmpty ? nil : all.joined(separator: "\n")
     }
