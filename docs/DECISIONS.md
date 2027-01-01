@@ -480,3 +480,19 @@ For the build after 22. Heather, January 1, 2027: "Do more research on how coast
 | The first one goes near the top of the list while the boat has no orders and the aircraft is still searching | Heather's own case: 29500 waited 33 minutes | `Lesson.together` |
 | Both are read, not heard, until Heather has read them | The same as the other new talks, and few recording credits are left until January 30 | `isUnvoiced` |
 | How the two are ordered about has not changed. That is for Heather to pick | They asked for suggestions | |
+
+## Boats from nearby stations
+
+For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is that a real thing? Can other nearby stations send boats to aid search?" and then "Ok fix as much as possible for 23".
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| You ask Sector, and Sector picks the station that can be there first, or says it has nobody free | Sector sends boats, a station doesn't | `NearbyBoats.swift`, `askNearby` |
+| Two at most: Manistee's 47-foot motor lifeboat and a 45-foot boat from Muskegon | The next stations north and south | `Neighbor.Home` |
+| Each searches an area of its own, or takes over from 29500 where it is in its pattern. You can change your mind on the way | Heather's crew ran out of hours | `choose`, `relieve` |
+| Only in the six Ludington searches: kayak, sinking boat, overdue sailboat, children on a raft, possible hoax, person overboard | The others are over before a boat could come, or have their own help | `hasNeighbors` |
+| A boat far off leaves the best water to whoever gets there sooner, and picks its area when it is about 12 minutes out | Much can be searched in an hour | `Tuning.neighborNear` |
+| The crews lay out their own areas | You plan for 29500. Planning three boats would be too much at once | `nextArea` |
+| Gray boats, never orange | Only the station's own boat is orange | `Fleet.swift` |
+| Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
+| Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |

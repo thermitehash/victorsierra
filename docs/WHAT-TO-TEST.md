@@ -464,3 +464,17 @@ Things to tell me:
 
 - Is the wait for each rank about right?
 - Is it plain that the later ranks can't be reached yet?
+
+## Boats from nearby stations
+
+1. In a search at Ludington, such as the overdue sailboat or the person overboard, open ORDERS and tap **Ask Sector for another boat**.
+2. Sector names the boat and how long it will take. Choose whether it searches an area of its own or takes over from 29500.
+3. Watch it come down from Manistee or up from Muskegon. Tap it for its card.
+4. Ask again for a second boat. Sometimes there is no crew free.
+5. Let 29500 search until its crew is nearly out of hours, and have the other boat take over.
+
+Things to tell me:
+
+- Is it plain which boat is doing what?
+- Did you think of asking early enough for it to help?
+- Are two boats and the aircraft too much on the radio at once?

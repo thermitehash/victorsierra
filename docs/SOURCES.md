@@ -181,7 +181,7 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 ### Weekly events at Marquette
 
 - Weather of the event days: hourly records of the Stannard Rock light station (ISD 994200) from NOAA's public Integrated Surface Database, picked by `tools/events/make_days.py`. The wind is brought from 35 m down to 10 m with the usual power law, exponent 0.11.
-- The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). GUESS: two more hours of crew endurance.
+- The 45-foot boat's limits, speed, tank and range: the operator's manual's general description, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/). Two more hours of crew endurance: see "Boats from nearby stations".
 - The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
 - Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.
 
@@ -430,3 +430,16 @@ Behind the talks in `TeamSearch.swift`. The two archive copies were read in full
 | Station Ludington's 25-foot boat and a Traverse City helicopter were sent together for an overdue boater bound for Pentwater | [MarineLink, May 13, 2014](https://www.marinelink.com/news/searching-michigan368965) | Yes |
 
 The manuals above dated 2004 to 2008 have since been replaced. In October 2026 four new volumes replaced the Addendum ([ALCOAST 352/26](https://content.govdelivery.com/accounts/USDHSCG/bulletins/43113bd)); only volume III, SAR Unit Operations, was found to read.
+
+## Boats from nearby stations
+
+| What | Source | Checked |
+|---|---|---|
+| Other stations do join a search: Station Ludington's boat and a helicopter began one, and crews from Station Muskegon came to help | [MarineLink, May 13, 2014](https://www.marinelink.com/news/searching-michigan368965) | Yes |
+| Hours a crew may be under way, boats of 40 feet and over: 10 in seas under 4 feet, 8 over that, 6 in heavy weather, then 8 hours of rest. Under 40 feet: 8 and 6 | BOAT Manual volume I, CI 16114.32F, part 4 C.4, table 4-2, as two sets of crew study cards quote it ([one](https://www.brainscape.com/flashcards/1135153/packs/2205550), [two](https://www.brainscape.com/flashcards/7266070/packs/11842515)) | The manual's own page could not be read. That heavy weather starts at 8 feet is a GUESS |
+| Station Manistee has motor lifeboat 47284, and covers heavy weather as far as Ludington | [Station Manistee unit overview](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Manistee_Unit_Overview.pdf) | Yes |
+| Station Muskegon is staffed by Station Grand Haven "as able", and Grand Haven has two 45-foot boats | Station Grand Haven's published unit information | Yes. No hull number was found, so the radio says "Muskegon boat" |
+| 47-foot motor lifeboat: 394 gallons, 373 usable, 20 to 22 knots cruising and 25 at most, 200 nautical miles, 30-foot seas and 50 knots of wind | [Crew study cards](https://www.brainscape.com/flashcards/47-motor-life-boat-2988202/packs/4815934) | Cards, not the manual |
+| A search unit is ready to leave within 30 minutes | SAR readiness standard (B-0) | The 14 to 26 minutes in the game are a GUESS inside that |
+
+GUESSES: whether a crew is free (9 in 10 at Manistee, 7 in 10 at Muskegon), speed in waves, five minutes to bring people aboard, and the words of the calls. No published script for handing a search from one boat to another was found. In the game the station says how each boat is used, a simplification: Sector or the on-scene coordinator would.

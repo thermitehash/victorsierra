@@ -27,7 +27,7 @@ public struct Neighbor: Codable, Equatable, Sendable {
         var contact: Int { 11 + rawValue }
         var carrier: Int { 3 + rawValue }
     }
-    public enum Phase: String, Codable, Sendable { case preparing, transit, searching, standingBy, alongside, recovering, towing, returning, home, noBoat }
+    public enum Phase: String, Codable, Sendable { case preparing, transit, searching, standingBy, closing, alongside, recovering, towing, returning, home, noBoat }
     public let home: Home
     public internal(set) var phase = Phase.preparing, position: Vec, heading = 270.0, speedKnots = 0.0
     /// It comes to take over from 29500, not to search beside it.
@@ -40,6 +40,8 @@ public struct Neighbor: Codable, Equatable, Sendable {
     var gallons = 0.0, out = 0.0
     /// How many areas it has finished, and whether it has named the one it is going to.
     var searches = 0, told = false, saidLow = false
+    /// Whether it has looked again at where to search, now that it is nearly there, and what it is closing on.
+    var hasLookedAgain = false, sighted: Target?
     var sweeps: [Sweep] = [], trail: [Vec] = []
     init(_ h: Home, until: Double) { home = h; position = h.dock; self.until = until }
     public var isOut: Bool { ![.preparing, .home, .noBoat].contains(phase) }
@@ -55,7 +57,7 @@ extension Tuning {
     /// GUESSES. Station Manistee always has a crew on, for a larger area. Station Muskegon is manned "as able".
     static func neighborFree(_ h: Neighbor.Home) -> Double { h == .manistee ? 0.9 : 0.7 }
     /// Hours a crew may be under way in a day on a boat of 40 feet or more: 10, 8 in seas over 4 feet, 6 in heavy weather.
-    /// SOURCE: BOAT Manual volume I, table 4-2, as two sets of crew study cards give it (docs/SOURCES.md). That heavy weather begins at 8 feet is from the same cards.
+    /// SOURCE: BOAT Manual volume I, table 4-2, as two sets of crew study cards give it (docs/SOURCES.md). That heavy weather begins at 8 feet is a GUESS here.
     static func bigCrewHours(seasFeet s: Double) -> Double { s < 4 ? 10 : s < 8 ? 8 : 6 }
     /// SOURCES, 47-foot motor lifeboat: 394 gallons, of which 373 can be used; 20 to 22 knots cruising and 25 at most; 200 miles at cruising speed.
     /// The 45-foot boat has the numbers it has at the other stations. The speeds in a sea are GUESSES: the lifeboat is slower in a calm and loses less in waves.
@@ -69,6 +71,8 @@ extension Tuning {
     static func neighborLimits(_ h: Neighbor.Home) -> (seas: Double, wind: Double) { h == .manistee ? (20, 50) : (12, 45) }
     /// GUESSES: bringing people aboard, and how long before a boat with nowhere left to search looks again.
     static let neighborAlongside = 5.0 * 60, neighborWaits = 10.0 * 60
+    /// GUESS. A boat farther off than this leaves its water to whoever is there sooner, and picks its own area once it is this near.
+    static let neighborNear = 12.0 * 60
 }
 
 extension Game {
@@ -172,7 +176,7 @@ extension Game {
     /// The water that boats from other stations are about to search, with the width each sees, for the suggestion the player gets.
     func neighborWater(at t: Double, except h: Neighbor.Home? = nil) -> [(path: [Vec], width: Double)] {
         neighbors.compactMap { n in
-            guard n.home != h, n.isFree, let p = n.plan else { return nil }
+            guard n.home != h, n.isFree, let p = n.plan, n.phase == .searching || n.hasLookedAgain else { return nil }
             return (rest(p, leg: n.leg, from: placeInPlan(n), at: t), sweepWidth(at: t))
         }
     }
@@ -276,7 +280,7 @@ extension Game {
             n.out += dt; n.gallons += dt / 3600 * Tuning.neighborGallonsPerHour(n.home, 0)
             if t >= n.until { n.phase = .transit; n.plan = nil; n.offset = nil; n.relieves = false }
             keep(); if n.phase == .transit, needsNeighbors { choose(i) }; return
-        case .transit, .searching, .standingBy, .returning: break
+        case .transit, .searching, .standingBy, .closing, .returning: break
         }
         if n.phase != .returning, !needsNeighbors { sendHome(i); n = neighbors[i] }
         let fast = knots(n.home), slow = searchKnots(seasFeet: state.weather.seasFeet(t))
@@ -288,6 +292,13 @@ extension Game {
         case .returning:
             if n.follow(ran) { n.phase = .home; n.speedKnots = 0 }
             keep(); return
+        case .closing:
+            // Somebody else may have got there first.
+            guard let k = n.sighted, state.story == nil || lookedFor.contains(k) else { n.sighted = nil; n.plan = nil; keep(); choose(i); return }
+            let to = state.story == nil ? state.truth.position : place(of: k)
+            n.route = [to]; let there = n.follow(ran); if there { n.sighted = nil }; keep()
+            if there { found(i, k, at: to) }
+            return
         case .standingBy:
             keep(); if t >= n.until { state.neighbors![i].until = t + Tuning.neighborWaits; choose(i) }
         case .searching:
@@ -298,7 +309,9 @@ extension Game {
             // The last stretch may have swung across a breakwater or a shoal since it was laid out.
             if n.route.count == 1, SeaChart.now.contains(n.position), !SeaChart.now.isClear(from: n.position, to: to) { n.route = lakeWay(n.position, to) }
             let there = n.follow(ran); keep()
-            if there { arrived(i) }
+            // Much may have been searched since it left its dock.
+            if !n.hasLookedAgain, !n.relieves, n.plan != nil, ([n.position] + n.route).length < Tuning.neighborNear * fast * Unit.knot { state.neighbors![i].hasLookedAgain = true; choose(i) }
+            else if there { arrived(i) }
         }
         guard state.neighbors![i].isFree else { return }
         look(i, run: ran, factor: state.neighbors![i].phase == .searching ? 1 : 0.4)
@@ -378,11 +391,16 @@ extension Game {
         state.neighbors![i].sweeps.append(Sweep(time: t, position: n.position, run: run, width: sweepWidth(at: t) * factor, target: state.story == nil ? nil : state.sought))
         // Once 29500 is closing on something, it makes the rescue.
         guard !state.isRescued, state.boat.phase != .investigating else { return }
-        if state.story != nil { if let hit = spot(from: n.position, run: run, factor: factor, air: false) { found(i, hit.target, at: hit.position) }; return }
+        if state.story != nil { if let hit = spot(from: n.position, run: run, factor: factor, air: false) { sees(i, hit.target, at: hit.position) }; return }
         guard v.onSurface(t), !SeaChart.now.crossesBreakwater(n.position, v.position) else { return }
         let d = v.position - n.position
         let h = Spotting.hazard(distanceSquared: d.x * d.x + d.y * d.y, run: run, sweep: Spotting.sweepWidth(state.weather, t, lifeJacket: v.lifeJacket ? 1 : 0) * factor)
-        if h > 0, state.random.chance(1 - exp(-h)) { found(i, .person, at: v.position) }
+        if h > 0, state.random.chance(1 - exp(-h)) { sees(i, .person, at: v.position) }
+    }
+    /// It leaves its pattern and goes to what its lookouts have seen.
+    private func sees(_ i: Int, _ k: Target, at p: Vec) {
+        state.neighbors![i].phase = .closing; state.neighbors![i].sighted = k; state.neighbors![i].route = [p]; state.neighbors![i].relieves = false
+        if neighbors[i].position.distance(to: p) > 400 { say(neighbors[i].home.line + "Sees") }
     }
     private func found(_ i: Int, _ k: Target, at p: Vec) {
         let t = state.clock, n = neighbors[i], line = n.home.line, v = state.truth, how = !v.alive(t) ? 2 : v.exhaustion > t ? 0 : 1
@@ -435,6 +453,7 @@ extension Game {
         case .transit: state.kind == .overdue && story.isLocated ? "On the way to the sailboat" : n.relieves ? "On the way to relieve 29500" : n.searches == 0 ? "On the way to the search" : "Moving to its next area"
         case .searching: "Searching"
         case .standingBy: "Standing by"
+        case .closing: "Checking a sighting"
         case .alongside: "Taking them aboard"
         case .recovering: state.handover?.moored != nil ? "At the dock" : "Bringing them in"
         case .towing: "Towing them in"
@@ -514,6 +533,7 @@ extension Script {
             Line(id + "Scene", who, "\(s). On scene and starting our search, {pattern:pattern}, centered on {lat:#} north, {lon:#} west. Over."),
             Line(id + "Next", who, "\(s). Area complete, nothing sighted. Starting the next one, {pattern:pattern}. Over."),
             Line(id + "Done", who, "\(s). Area complete, nothing sighted. Standing by. Over."),
+            Line(id + "Sees", who, "\(s). We have something in sight and we're closing to check it. Over."),
             Line(id + "Takes", who, "\(s). We've relieved five zero zero, and we have the search. Over."),
             Line(id + "Picks", who, "\(s). We're where five zero zero left the search, and we're carrying on from here. Over."),
             Line(id + "TakeOver", .station, "\(call), Station Ludington. Take over the search from two nine five zero zero. Over."),
