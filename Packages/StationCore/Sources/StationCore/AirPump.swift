@@ -20,21 +20,25 @@ extension Story {
         var hasSwimmer = false
         /// They are being hoisted off after all.
         var isHoisting = false
+        /// When the crew last asked for an order.
+        var lastAsked: Double?
     }
 }
 
 extension Tuning {
     /// Minutes until an aircraft's pump is running, with its swimmer aboard and without. GUESSES: 29500 passes its own in six.
     static let airPumpMinutes = 10.0, airPumpAloneMinutes = 14.0
-    /// With less than this many minutes left afloat they are hoisted off at once, and the swimmer isn't put aboard. SOURCE for the idea: people come
+    /// With less than this many minutes left afloat the crew asks only to hoist them off, and the swimmer isn't put aboard. SOURCE for the idea: people come
     /// first, and nobody boards a boat that could roll or sink (Boat Crew Seamanship Manual M16114.5C, 18.H.1). The numbers are GUESSES.
     static let pumpIsTooLate = 8 * 60.0, swimmerStaysOut = 15 * 60.0
     /// People with no training, a flashlight and a sheet of instructions. GUESS.
     static let withoutSwimmer = 0.75
     /// SOURCE: two tanks of about two and a half hours (fishermensnews.com).
     static let pumpFuel = 5 * 3600.0
-    /// How long before its own fuel runs out the aircraft stops waiting for a boat, so that there is time for the hoists. GUESS.
+    /// How long before its own fuel runs out the aircraft asks to hoist them instead of waiting for a boat. GUESS.
     static let hoistReserve = 45 * 60.0
+    /// How often the crew asks again while it has no order, and when it is urgent. GUESSES.
+    static let asksAgain = 180.0, asksAgainSoon = 60.0
 }
 
 extension Game {
@@ -62,13 +66,24 @@ extension Game {
 
     // MARK: Over the boat, before 29500 is there
 
-    /// True when the player is asked. With only minutes left the crew doesn't ask.
+    /// Heather, January 1, 2027: "Should require an order and not be automatic. Aircraft crew can ask." So the crew asks, and asks again, and
+    /// neither the pump nor a hoist from the boat starts without the station's word.
     func askAirPump(_ k: Target) -> Bool {
-        let t = state.clock
-        guard k == .powerboat, state.kind == .sinking, story.pumpAt == nil, story.airPump == nil, story.sinks - t > Tuning.pumpIsTooLate else { return false }
-        story.airPump = .init(asked: t); plotBoat(); let id = say("heloAskPump")
-        ask(id, [Reply(label: "Lower the pump", line: "askAirPump", effect: .story, tag: "airpumpDown"), hoistReply]); holdOpen(id)
-        return true
+        guard k == .powerboat, state.kind == .sinking, story.airPump == nil else { return false }
+        story.airPump = .init(asked: state.clock); askForOrder(); return true
+    }
+    private var isTooLateToPump: Bool { story.pumpAt != nil || story.sinks - state.clock <= Tuning.pumpIsTooLate }
+    /// Lower the pump or hoist, or only the hoist when there is no time for a pump or it has been tried. `line` is what has just been said instead.
+    private func askForOrder(_ line: String? = nil) {
+        takeBackPump(); plotBoat(); story.airPump!.lastAsked = state.clock
+        let id = say(line ?? (isTooLateToPump ? "heloAskHoist" : "heloAskPump"))
+        ask(id, (isTooLateToPump ? [] : [Reply(label: "Lower the pump", line: "askAirPump", effect: .story, tag: "airpumpDown")]) + [hoistReply]); holdOpen(id)
+    }
+    /// Asks again after a while, and at once when it has become too late for the pump.
+    private func askAgain() {
+        let t = state.clock, late = isTooLateToPump, offered = state.isAskedAnywhere("airpumpDown")
+        guard late && offered || t >= (story.airPump!.lastAsked ?? 0) + (late ? Tuning.asksAgainSoon : Tuning.asksAgain) else { return }
+        askForOrder()
     }
     private var hoistReply: Reply { Reply(label: "Hoist everyone off, about \(Int(hoistTime / 60)) min", line: "hoistAll", effect: .story, tag: "airpumpOff") }
     private var hoistTime: Double { (3 + Tuning.hoistMinutes * Double(story.people)) * 60 }
@@ -112,20 +127,29 @@ extension Game {
             return true
         }
         if t.truncatingRemainder(dividingBy: 60) == 0 { plotBoat() }
-        guard let at = story.pumpAt else {
-            if let asked = p.asked, t >= asked + Tuning.swimmerAnswer { say("heloSeesBoat"); hoistAll(&a) }
+        // It went down before anyone gave the word. The crew sees them leave it, and turns to the people in the water.
+        if t > state.truth.separated, story.pumped != true || story.lostTouch != nil {
+            takeBackPump(); a.sighted = nil; a.phase = .searching; a.plan = nil
+            // 29500 was closing on a boat that is gone, so it isn't alongside it in a minute.
+            if state.boat.phase == .investigating, state.boat.sighted == .powerboat { state.boat.sighted = nil; state.boat.phase = .standingBy; headForKayak() }
+            if let k = lookedFor.first { overhead(&a, k, at: place(of: k)) }
             return true
         }
+        if story.pumpAt == nil, t > (a.since ?? t) + Tuning.heloHours * 3600 { takeBackPump(); say("heloBingo"); a.phase = .leaving; a.sighted = nil; return true }
+        guard let at = story.pumpAt else { askAgain(); return true }
         if story.pumped == nil {
             guard t >= at || t > story.sinks - 120 else { return true }
             if airPumpWorks() {
                 pumpRuns(); let id = say("heloPumpWorks"), m = boatMinutes(to: a.position)
                 ask(id, (m.map { [Reply(label: "\(state.boat.isOut ? "Hold over them" : "Launch and hold") for 29500, \(Int(max(1, $0).rounded())) min", line: "heloHold", effect: .story, tag: "airpumpHold")] } ?? []) + [hoistReply]); holdOpen(id)
-            } else { story.pumped = false; say("heloPumpFails"); hoistAll(&a) }
+            } else { story.pumped = false; askForOrder("heloPumpFails") }
             return true
         }
-        // It can't wait for a boat for ever.
-        if t > (a.since ?? t) + Tuning.heloHours * 3600 - Tuning.hoistReserve { say("heloSeesBoat"); hoistAll(&a); return true }
+        // The pump failed, or there is too little fuel left to wait for a boat. It leaves by itself only when it is out of fuel.
+        let out = (a.since ?? t) + Tuning.heloHours * 3600
+        if t > out { takeBackPump(); say("heloBingo"); a.phase = .leaving; a.sighted = nil; return true }
+        if story.pumped == false { askAgain(); return true }
+        if t > out - Tuning.hoistReserve { if story.airPump!.lastAsked.map({ t >= $0 + Tuning.asksAgain }) ?? true { askForOrder() } }
         guideBoat(to: .powerboat, at: a.position)
         return true
     }
@@ -179,6 +203,8 @@ extension Game {
     func metAirPump() -> Bool {
         guard story.airPump?.ordered != nil, story.pumpAt != nil else { return false }
         if story.pumped == true { story.sinks = .greatestFiniteMagnitude; askTow(say("pumpWorks")) }
+        // The pump has already lost to the water, so 29500 takes everyone off.
+        if story.pumped == false { say("pumpFails"); story.choice = .init(isTow: false, landing: .ludington, at: state.clock); state.boat.until = state.clock + Tuning.takeOffMinutes * 60 }
         return true
     }
 }

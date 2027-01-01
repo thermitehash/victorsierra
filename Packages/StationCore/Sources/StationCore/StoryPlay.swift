@@ -818,7 +818,7 @@ extension Game {
         }
     }
     /// It has them in sight and goes to work.
-    private func overhead(_ a: inout Asset, _ k: Target, at p: Vec) {
+    func overhead(_ a: inout Asset, _ k: Target, at p: Vec) {
         let t = state.clock
         a.sighted = k; a.position = p; a.phase = .working; a.speedKnots = 0; a.plan = nil
         let n = k == .raft ? raftCount : k == .person && state.kind != .floatie || isBay ? 1 : story.remaining

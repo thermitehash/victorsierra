@@ -418,7 +418,7 @@ Heather approved this on January 1, 2027.
 | Choice | Why | Change it in |
 | --- | --- | --- |
 | Nobody has to ask for the pump before the aircraft launches | The published gear list has one aboard | `AirPump.swift` |
-| Over the boat, the crew asks: lower the pump, or hoist everyone off. After 75 seconds without an answer it hoists them | People come before the boat | `AirPump.swift` |
+| Over the boat, the crew asks: lower the pump, or hoist everyone off. Neither starts without your order. It asks again every three minutes, and every minute once there is no time for a pump. If the boat goes down first, it turns to the people in the water | Heather: "Should require an order and not be automatic. Aircraft crew can ask." | `AirPump.swift` |
 | A running pump keeps the boat up, and the aircraft holds over it until 29500 is there to tow | The aircraft can't tow | `AirPump.swift` |
 | With 29500 alongside, waiting for the aircraft's pump is a third choice, in any seas | 29500 can't pass its own in seas over four feet | `AirPump.swift` |
 | The score doesn't favor the pump or the hoist | Both are sound, and which one works is partly luck | `StoryReview.swift` |

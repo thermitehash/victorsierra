@@ -23,7 +23,7 @@ final class AirPumpTests: XCTestCase {
         var asked = 0, works = 0, fails = 0
         for s in slow {
             var wasAfloat = true
-            let g = play(s, boatAfter: 75, ["airpumpDown", "airpumpHold"], each: { g in
+            let g = play(s, boatAfter: 75, ["airpumpDown", "airpumpHold", "airpumpOff"], each: { g in
                 if g.state.story!.pumped == true, g.state.story!.lostTouch != nil, !self.said(g, "skLost") { wasAfloat = false }
             })
             guard said(g, "heloAskPump") else { continue }
@@ -40,24 +40,54 @@ final class AirPumpTests: XCTestCase {
         }
         print("asked", asked, "works", works, "fails", fails); XCTAssertGreaterThan(works, 2); XCTAssertGreaterThan(fails, 0)
     }
-    func testHoistingThemInsteadAndNoAnswer() {
+    func testHoistingThemInstead() {
         var n = 0
-        for s in slow.prefix(12) { for tags in [["airpumpOff"], []] {
-            let g = play(s, boatAfter: 75, tags); guard said(g, "heloAskPump") else { continue }
-            n += 1; XCTAssertFalse(said(g, "askAirPump")); XCTAssertEqual(said(g, "hoistAll"), !tags.isEmpty)
-            XCTAssertTrue(said(g, "heloSeesBoat")); XCTAssertTrue(said(g, "heloHasAll")); XCTAssertEqual(g.state.outcome, .takenOff, "\(s) \(tags)")
+        for s in slow.prefix(12) {
+            let g = play(s, boatAfter: 75, ["airpumpOff"]); guard said(g, "heloAskPump") else { continue }
+            n += 1; XCTAssertFalse(said(g, "askAirPump")); XCTAssertTrue(said(g, "hoistAll"))
+            XCTAssertTrue(said(g, "heloSeesBoat")); XCTAssertTrue(said(g, "heloHasAll")); XCTAssertEqual(g.state.outcome, .takenOff, "\(s)")
             XCTAssertFalse(said(g, "skLost"), "nobody is left on it to go silent, \(s)"); XCTAssertFalse(g.review()!.accounts?.contains { $0.who == "THE LIFE RAFT" } == true)
-        } }
-        XCTAssertGreaterThan(n, 6)
-    }
-    /// Without 29500 the aircraft doesn't wait until it has no fuel left for the hoists.
-    func testNobodyIsLeftOnTheBoat() {
-        var n = 0
-        for s in slow where n < 3 {
-            let g = play(s, boatAfter: 1e6, ["airpumpDown"]); guard said(g, "heloPumpWorks") else { continue }
-            n += 1; XCTAssertTrue(said(g, "heloHasAll")); XCTAssertEqual(g.state.outcome, .takenOff)
         }
-        XCTAssertGreaterThan(n, 0)
+        XCTAssertGreaterThan(n, 3)
+    }
+    /// Heather, January 1, 2027: "Should require an order and not be automatic. Aircraft crew can ask."
+    func testNothingHappensWithoutAnOrder() {
+        var n = 0, late = 0
+        for s in slow.prefix(12) {
+            let g = play(s, boatAfter: 1e6, [], hours: 14); guard said(g, "heloAskPump") else { continue }
+            n += 1; XCTAssertFalse(["askAirPump", "hoistAll", "airPumpSwimmer", "airPumpAlone", "heloSeesBoat", "heloHasAll"].contains { said(g, $0) }, "\(s)")
+            XCTAssertNil(g.state.story!.pumpAt); XCTAssertGreaterThan(g.state.messages.filter { $0.line == "heloAskPump" || $0.line == "heloAskHoist" }.count, 1, "it asks again, \(s)")
+            if said(g, "heloAskHoist") { late += 1 }
+            XCTAssertTrue(said(g, "heloAskRaft") || said(g, "heloAskPerson") || said(g, "heloSeesPerson"), "it turns to the people in the water, \(s) \(g.state.messages.suffix(8).map(\.line))")
+        }
+        XCTAssertGreaterThan(n, 3); XCTAssertGreaterThan(late, 0)
+    }
+    /// The pump fails or the fuel runs low: it asks, and only leaves when it is out of fuel.
+    func testItAsksToHoistThemAfterThePump() {
+        var low = 0, failed = 0
+        for s in slow where low < 2 || failed < 2 {
+            let g = play(s, boatAfter: 1e6, ["airpumpDown"], hours: 14); guard said(g, "askAirPump") else { continue }
+            XCTAssertFalse(said(g, "hoistAll")); XCTAssertFalse(said(g, "heloHasAll"))
+            if said(g, "heloPumpWorks") { low += 1; XCTAssertTrue(said(g, "heloAskHoist")); XCTAssertTrue(said(g, "heloBingo")) } else { failed += 1 }
+            let h = play(s, boatAfter: 1e6, ["airpumpDown", "airpumpOff"]); XCTAssertEqual(h.state.outcome, .takenOff)
+        }
+        XCTAssertGreaterThan(low, 0); XCTAssertGreaterThan(failed, 0)
+    }
+    /// The pump has failed, nobody gave an order, and 29500 gets there first.
+    func testTheBoatReachesThemAfterThePumpFailed() {
+        var n = 0
+        for s in slow {
+            let g = play(s, boatAfter: 20, ["airpumpDown"]); guard said(g, "heloPumpFails"), said(g, "pumpFails") else { continue }
+            n += 1; XCTAssertTrue(g.isClosed); XCTAssertEqual(g.state.outcome, .takenOff, "\(s)")
+        }
+        XCTAssertGreaterThan(n, 1)
+    }
+    /// It went down while 29500 was closing in. Nobody is picked up twice.
+    func testNobodyIsPickedUpTwice() {
+        for s in slow { for after in [10.0, 20, 30] {
+            let g = play(s, boatAfter: after, ["airpumpDown"]), l = g.state.messages.map(\.line)
+            XCTAssertFalse(l.contains { $0.hasPrefix("offDone") } && l.contains { $0.hasPrefix("heloRaft") }, "\(s) \(after)"); XCTAssertTrue(g.isClosed, "\(s) \(after)")
+        } }
     }
     /// 29500 is there first. In seas over four feet it can't pass its own pump, and the aircraft can still lower one.
     func testTheAircraftBringsItToTheBoatAlongside() {
