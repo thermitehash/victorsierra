@@ -5,9 +5,9 @@ from PIL import Image
 from fleet import data
 TILT = math.radians(20); SUN = np.array((-.50, .52, .69)); SUN = SUN / np.linalg.norm(SUN)
 def rgb(h): return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-def draw(c, D, name, at, px, heading, roll=0, night=False):
+def draw(c, D, model, paint, at, px, heading, roll=0, night=False):
     """`px`: pixels to a meter."""
-    L = D['livery'][name]; M = D['models'][L['model']]; col = {**D['base'], **L['color']}; h, r = math.radians(heading), math.radians(roll); ch, sh, cr, sr, ct, st = math.cos(h), math.sin(h), math.cos(r), math.sin(r), math.cos(TILT), math.sin(TILT)
+    M = D['models'][model]; col = {**D['base'], **D['paint'][model][paint]}; h, r = math.radians(heading), math.radians(roll); ch, sh, cr, sr, ct, st = math.cos(h), math.sin(h), math.cos(r), math.sin(r), math.cos(TILT), math.sin(TILT)
     def world(p): x, y, z = p; x, z = x * cr + z * sr, z * cr - x * sr; return (x * ch + y * sh, -x * sh + y * ch, z)
     def scr(w): return (at[0] + w[0] * px, at[1] - (w[1] * ct + w[2] * st) * px)
     def path(P, close=True):
@@ -24,6 +24,7 @@ def draw(c, D, name, at, px, heading, roll=0, night=False):
     def dim(w): return skia.Paint(AntiAlias=True, Color4f=skia.Color4f(.02, .04, .07, w), MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, max(px * .035, .15)))
     deck = None
     for P in M['parts']:
+        if P['k'] == 'deck': deck = None; continue            # a second hull begins: the next loft with a lid is the deck its shadows fall on
         role, g = P['r'], P['g']
         if P['k'] == 'loft':
             R = [[world(p) for p in q] for q in g]
@@ -50,7 +51,10 @@ def draw(c, D, name, at, px, heading, roll=0, night=False):
             f = paint(P['t'], lit); k = [paint(P['t'], lit * v).getColor() for v in (1.10, .92)]; f.setShader(skia.GradientShader.MakeLinear([(cx - d * .7, cy - d * .7), (cx + d * .7, cy + d * .7)], k)); c.drawPath(q, f)
             if len(R) > 1 or len(T) > 20:                                     # a worn bright edge toward the light
                 e = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=max(px * .018, .2)); e.setShader(skia.GradientShader.MakeLinear([(cx - d * .7, cy - d * .7), (cx + d * .7, cy + d * .7)], [skia.Color4f(1, 1, 1, .16 if night else .42).toColor(), skia.Color4f(0, 0, 0, .25).toColor()])); c.drawPath(q, e)
-            if role == 'hull' and deck is None: deck = q
+            if role != 'bottom' and deck is None: deck = q
+        elif P['k'] == 'sheet':
+            if 'o' in P and P['o'] * (sh * cr * -1 * -st + -sr * ct) <= 0: continue            # a window on the far side
+            W = [world(p) for p in g]; nrm = np.cross(np.subtract(W[1], W[0]), np.subtract(W[-1], W[0])); nrm = nrm / max(np.linalg.norm(nrm), 1e-9); q = path([scr(w) for w in W]); f = paint(role, .66 + .42 * abs(float(np.dot(nrm, SUN)))); c.drawPath(q, f); f.setStyle(skia.Paint.kStroke_Style); f.setStrokeWidth(.5); c.drawPath(q, f)
         elif P['k'] == 'line':
             W = [world(p) for p in g]
             if 's' in P and deck: c.save(); c.clipPath(deck, skia.ClipOp.kIntersect, True); f = dim(.34); f.setStyle(skia.Paint.kStroke_Style); f.setStrokeWidth(P['w'] * px); c.drawPath(path([fall(w, P['s']) for w in W], False), f); c.restore()
@@ -62,6 +66,6 @@ def draw(c, D, name, at, px, heading, roll=0, night=False):
             f = paint(role, 1); f.setShader(skia.GradientShader.MakeRadial((x - q * .35, y - q * .35), q * 1.5, [paint(role, 1.18).getColor(), paint(role, .62).getColor()])); c.drawCircle(x, y, q, f)
             if night and 'glow' in P:
                 k = {'red': (1, .2, .12), 'green': (.15, .9, .4), 'blue': (.25, .45, 1), 'redlamp': (1, .2, .12)}.get(role, (1, .9, .65)); R_ = P['glow'] * px; f = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kPlus); f.setShader(skia.GradientShader.MakeRadial((x, y), R_, [skia.Color4f(*k, .9).toColor(), skia.Color4f(*k, .25).toColor(), skia.Color4f(*k, 0).toColor()], [0, .25, 1])); c.drawCircle(x, y, R_, f)
-def picture(D, name, size, px, heading, roll=0, night=False, over=1):
+def picture(D, model, paint, size, px, heading, roll=0, night=False, over=1):
     s = skia.Surface(size, size)
-    draw(s.getCanvas(), D, name, (size / 2, size / 2), px, heading, roll, night); return Image.fromarray(s.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType), 'RGBA')
+    draw(s.getCanvas(), D, model, paint, (size / 2, size / 2), px, heading, roll, night); return Image.fromarray(s.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType), 'RGBA')
