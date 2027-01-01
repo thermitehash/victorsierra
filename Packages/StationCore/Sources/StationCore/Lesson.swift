@@ -113,6 +113,7 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["National Weather Service, wind barbs", "NOAA Real-Time Mesoscale Analysis", "Geoscientific Model Development 17, 1023, Great Lakes waves"], kinds: Set(CaseKind.allCases), priority: { _, _ in 14 }, here: { g, _ in
             "The newest wind map is from \(Clock.text(g.skyView.windTime(at: g.clock)))."
         }, isUnvoiced: true),
+        .aircraft,
         Lesson(id: "throw", title: "Reach, throw, row, go", steps: [
             "Someone in cold, rough water may have only minutes before they can't swim. So the help that is closest comes first.",
             "Reach with a pole. Throw something that floats. Then send a boat. Going in after them comes last, and only for trained swimmers.",

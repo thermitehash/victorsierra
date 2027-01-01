@@ -21,6 +21,8 @@ public struct BoatCard: Equatable, Sendable {
     public let ship: Ship, name: String, kind: String, state: String
     public let position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?
     public let source: String
+    /// What it is searching with, for the aircraft.
+    public var look: String? = nil
     init(ship: Ship, name: String, kind: String, state: String, position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?, source: String) {
         self.ship = ship; self.name = Script.shown(name); self.kind = Script.shown(kind); self.state = Script.shown(state); self.position = position
         self.speedKnots = speedKnots; self.heading = heading; self.fuel = fuel; self.crewHours = crewHours; self.source = Script.shown(source)
@@ -105,8 +107,9 @@ extension Game {
             case .searchShip: "Lake freighter, 630 feet"
             }
             let ashore = a.phase == .waiting
-            return BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
+            var c = BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
                             source: ([.airboat, .iceTeam, .goodBoat].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
+            c.look = look(of: a)?.words; return c
         case .kayak where state.story != nil:
             guard !isClosed, SeaChart.now.contains(kayak.position) else { return nil }
             let what = switch state.kind ?? .kayak {

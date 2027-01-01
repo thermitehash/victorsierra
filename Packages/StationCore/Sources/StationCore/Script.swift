@@ -283,7 +283,8 @@ public enum Script {
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
-    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0]?.id } ?? (kind?.isBay == true ? byID[id + "@bay"]?.id : nil) ?? id }
+    /// The line as this kind of case words it. A wording that was written for another coast gives way to the plain one.
+    static func variant(_ id: String, _ kind: CaseKind?) -> String { kind.map { "\(id)@\($0.rawValue)" }.flatMap { byID[$0] }.flatMap { isHeard($0, on: Coast.now.id) ? $0.id : nil } ?? (kind?.isBay == true ? byID[id + "@bay"]?.id : nil) ?? id }
 
     enum Part { case fixed(String), list(slot: String, list: String), digits(slot: String), time(slot: String) }
     static func parts(_ template: String) -> [Part] {

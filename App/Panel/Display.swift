@@ -32,7 +32,7 @@ struct Display: View {
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1).padding(.horizontal, 9) }
     private func title(_ t: String) -> some View {
         VStack(spacing: 5) {
-            HStack { Text(t).foregroundStyle(tone.amber).lineLimit(1).minimumScaleFactor(0.7); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
+            HStack { Text(t).foregroundStyle(tone.name(t)).lineLimit(1).minimumScaleFactor(0.7); Spacer(); if let g = model.game, !g.isClosed { Text(Clock.text(g.clock)).foregroundStyle(tone.dim) } }.font(.radio(15, bold: true))
             Rectangle().fill(tone.line).frame(height: 1)
         }.padding(.horizontal, 9).padding(.top, 8)
     }
@@ -245,7 +245,7 @@ struct LogView: View {
         let isOn = e.with == model.game?.onTheRadio
         return VStack(alignment: .leading, spacing: 5) { ForEach(e.calls.filter(all.indices.contains), id: \.self) { i in call(all[i], e) } }
             .padding(.leading, 7)
-            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(isOn ? tone.amber : tone.line).frame(width: 2.5) }
+            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(isOn ? tone.name(e.title) : tone.line).frame(width: 2.5) }
             .padding(.bottom, 3)
     }
     private func call(_ m: Message, _ e: Exchange) -> some View {
@@ -255,7 +255,7 @@ struct LogView: View {
                 Text(isOurs ? "STATION TO " + e.title : m.speaker.name).lineLimit(1).minimumScaleFactor(0.75)
                 if isPlaying { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).accessibilityLabel("Playing") }
                 Spacer(); Text(Clock.text(m.time))
-            }.font(.radio(13, bold: true)).foregroundStyle(isOurs ? tone.dim : tone.amber)
+            }.font(.radio(13, bold: true)).foregroundStyle(isOurs ? tone.dim : tone.name(m.speaker.name))
             Spoken(text: m.text, said: isPlaying ? model.wordsSaid : nil, ahead: model.isReplay ? tone.dim.opacity(0.7) : .clear).font(.radio(15))
         }
         .id(m.id).contentShape(Rectangle()).onTapGesture { model.hear(m) }.accessibilityElement(children: .combine).accessibilityAction(named: "Hear again") { model.hear(m) }
@@ -273,9 +273,10 @@ struct LogView: View {
                             Text(o.ending(model.game?.state.kind)).font(.radio(15)); Text("\(r.summary): \(r.score) of 100").font(.radio(15, bold: true)); Text("The chart now shows what really happened.").font(.radio(13)).foregroundStyle(tone.dim)
                         }.id("end").frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("closed")
                     }
-                }.padding(.horizontal, 9).padding(.top, 4).padding(.bottom, 9)
+                }.padding(.horizontal, 9).padding(.vertical, 4)
                 .background(ScrollWatch { end in if follows, !end { seen = all.count }; if follows != end { follows = end } })
             }
+            .padding(.bottom, 5)        // the last line scrolls to this edge, clear of the keys below
             .accessibilityIdentifier("log")         // on the list itself, or the key below it is called "log" too
             .overlay(alignment: .bottom) {
                 if !follows {
@@ -304,7 +305,7 @@ struct HeldOrders: View {
         if let h = held.first, let g = model.game {
             HStack(spacing: 5) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("NEXT: \(h.to.name)" + (held.count > 1 ? ", \(held.count - 1) MORE" : "")).font(.radio(10.5)).foregroundStyle(tone.amber)
+                    Text("NEXT: \(h.to.name)" + (held.count > 1 ? ", \(held.count - 1) MORE" : "")).font(.radio(10.5)).foregroundStyle(tone.name(h.to.name))
                     Text(g.title(of: h)).font(.radio(13.5, bold: true))
                 }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                 Button { model.sendHeldNow(0) } label: { Text("SEND NOW").font(.radio(12, bold: true)).foregroundStyle(tone.back).padding(.horizontal, 7).frame(height: 30).background(tone.amber, in: RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle()) }.accessibilityIdentifier("sendNow")

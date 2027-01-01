@@ -5,6 +5,8 @@ import StationCore
 @MainActor
 struct Plot {
     let model: GameModel, view: Viewport, night: Bool, still: Bool
+    /// Drawing only what the searchlight falls on, see `searchlight`.
+    var isInLight = false
 
     private func path(_ pts: [Vec], _ s: CGSize, closed: Bool = false) -> Path {
         var p = Path(); p.addLines(pts.map { view.point($0, s) }); if closed { p.closeSubpath() }; return p
@@ -304,6 +306,7 @@ struct Plot {
         // and of the printed names.
         let names = printedNames(s); taken += names
         if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
+        for o in Floats.all where o.buoy.zoom <= view.zoom && o.buoy.seen(month: g.state.weather.month, day: g.state.weather.day) != nil { let q = view.point(o.at, s); if CGRect(origin: .zero, size: s).contains(q), !Floats.isCovered(q, by: names, view.zoom) { let k = Floats.size(view.zoom); block(at: CGPoint(x: q.x, y: q.y - 4 * k), 11 * k, 15 * k) } }
         let isMark = SeaLook.landmarks(view.zoom) > 0.5; block(at: stationSpot(s), isMark ? 20 : 56, isMark ? 20 : 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
@@ -338,12 +341,12 @@ struct Plot {
                     let (e, d): (CGPoint, CGFloat) = Self.reach(l.at, r)
                     let crossed: Bool = d > l.gap + 12 && Self.along(l.at, e).contains { (p: CGPoint) -> Bool in written.contains { $0.contains(p) } }
                     let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
-                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + reach
+                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + (written.contains { $0.intersects(r) } ? 300 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
                 }
             }
             guard let r = best?.0 else { continue }
-            taken.append(r); written.append(r)
+            taken.append(r.insetBy(dx: -4, dy: -1)); written.append(r.insetBy(dx: -4, dy: -1))
             let (e, d) = Self.reach(l.at, r)
             if d > l.gap + 12 {
                 let k = min(l.gap * 0.5, d) / max(d, 1)
@@ -362,7 +365,7 @@ struct Plot {
     private static func along(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
         let n = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1); return (0...n).map { let k = CGFloat($0) / CGFloat(n); return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
     }
-    private func printedNames(_ s: CGSize) -> [CGRect] {
+    func printedNames(_ s: CGSize) -> [CGRect] {
         let o = view.point(SeaChart.now.corner, s)
         return Art.names.filter { $0.zoom <= view.zoom }.map { n in CGRect(x: o.x + n.at.x * view.zoom - n.anchor.x, y: o.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height) }
     }
@@ -449,12 +452,13 @@ struct Plot {
     }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
+        buoys(&c, s)
         lighthouses(&c, s)
         stationMark(&c, s)
         airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
-        defer { _ = countdowns(&c, s, g) }
+        defer { if !isInLight { _ = countdowns(&c, s, g) } }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
@@ -506,7 +510,9 @@ struct Plot {
             }
         }
         for a in assets where a.kind == .iceTeam { onFoot(&c, at: view.point(model.position(of: a), s)) }
+        if isInLight { return }
         selection(&c, s)
+        searchlight(&c, s)
         for a in assets where a.kind == .helicopter { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
     }
     /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.

@@ -392,6 +392,31 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |
 
+## The aircraft's heat camera and searchlight
+
+| Choice | Why | Where |
+| --- | --- | --- |
+| The crew picks its own light, goggles and camera. There is no order for them | Rule 8: crews choose their own gear | `NightSearch.swift` |
+| The best single sensor counts, never two added together | The search manual favors the most effective one, and adding them would promise too much | `Spotting.airAided` |
+| "Nightsun" is a registered trademark, so the app says "searchlight". "FLIR" is used only as the crews' word for the heat camera | Rule 21 | `Lesson.aircraft` |
+| On the night chart the searchlight takes the dark away where it falls: water, shore, boats, buoys and marks show in their daytime colors. It lights only what is already on the chart | Heather, January 1, 2027: "Night sun can light up dark scenes at night". Rule 3 | `Searchlight.swift` |
+| The beam sweeps by the clock, and the heat picture shows only water until the crew has called someone in | Rule 3 | `Searchlight.swift`, `HeatPicture.swift` |
+| The talk "What the aircraft can see" is read, not heard, until Heather has read it | The same as the other new talks | `Lesson.aircraft` |
+
+## Real buoys
+
+| Decision | Why | Where |
+|---|---|---|
+| Buoys are printed symbols when zoomed out. They turn into the buoys themselves at the zoom where the lighthouses do, and bob with the waves there | Heather, January 1, 2027: "Can you also plot real buoys? Marker out and then actual buoy bobbing to wave conditions when zoomed in?" | `Buoys.swift` |
+| Each is in the water only on its real dates. Some give way to a plain can or nun in winter | The Light List has the dates, so an ice case has an emptier harbor than July | `Buoy.seen` |
+| Waves are smaller for a buoy close under the land or inside a harbor | The chart's waves don't know about shelter that small | `Buoy.waves` |
+| A crowded channel fills in as you zoom, lighted buoys first | 290 symbols at once would hide the chart | `zoom` in `<coast>-buoys.json` |
+| The floating buoys are vector models drawn in code, one for each real shape. The Light List entry sets the colors, number, lantern and bell, and the lamp keeps its real rhythm after dark and in fog | Heather, January 1, 2027: "Buoys should be vector graphics too with programmatic color and light changes as appropriate". The light is the same as on the vector boats. Heather, same day, on the first drawing: "Buoys looks much too toy like and not real and weathered." So each follows photos of the real steel types, and wears by its own number in the list | `BuoyArt.swift`; `tools/art/buoy-preview` draws them all without a Mac |
+| A buoy waits while a printed name lies on its place, until the chart is close enough for both | A buoy on top of a name hides both | `Floats.isCovered` |
+| The number painted on a buoy and the one the chart prints beside it are the same piece of data, `tag` in `<coast>-buoys.json`. A new Light List changes both, and a test compares them for every buoy | Heather, January 1, 2027: "Should be able to programmatically update letters numbers on buoys to match charts." | `BuoyArt.Plate`, `BuoyTests` |
+| No rule, route or score looks at a buoy | They were asked for as something to see | `Buoy.swift` |
+| The Light List's own file is read by a tool, never by hand | It comes out every week, so a new one takes a minute to bring in | `tools/chart/make_buoys.py` |
+
 ## Fixes from playing build 21
 
 | Decision | Why | Where |
@@ -408,6 +433,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | A find stops the search, and the player may resume where it stopped or send a new plan | Heather: "should pickup where it left off or option for new plan" | `Order.resume` |
 | Marine Patrol, Harbor One and nearby boats can be asked in the fog off the breakwater | Heather: "Why is harbor and marine boats not options in this case?" | `LudingtonPlay.swift` |
 | An event frames only what it concerns and never pulls the player out of a closer view. Whoever calls from out of view is shown, or marked at the edge | Heather: "Zoom keep zooming me out too far on this case with events." and "Maybe when they call auto zoom to show them" | `ChartView.swift` |
+| The aircraft's sign at the edge is violet all over, with black letters, like its countdown. Its name is violet on the radio too: in the log, on its page, over its replies and on the CALL sign | Heather, January 1, 2027: "The recipe arrow card should match color of all aircraft things." (read as the rescue aircraft's) |
 | The signs at the edge stand clear of every key, the weather legend, the countdowns, the radio and, where there is room, the boats in view. Lettering on the chart goes round them. One with no clear place is left out | Heather: "Those direction markers and floating under buttons. Seems wrong." They were laid out from the middle of a sheet that runs on under the radio, so they stood too far right |
 | Boats, lighthouses and the station turn into symbols at one zoom | Heather: "Why are these boats not converting to symbols on zoom out?" | `SeaLook.symbols` |
 | Orange and the other bright marks soften at night | Heather: "Orange count down should dull slightly at night. Same with similar." | `Plot.dusk` |

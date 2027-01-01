@@ -313,6 +313,20 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | The horn's sound | A real fog horn recorded in Los Angeles Harbor, with a low note and many overtones. Heather picked it on January 1, 2027, as the closest to the real horn in https://youtu.be/AkqCdBpIhhI at 0:19. All the lights share it, so for every light but Ludington's it is a GUESS. That video's own sound isn't used: it belongs to its maker |
 | How far apart in height the models are, roofs, doors and which way houses face | GUESS |
 
+## Buoys
+
+| What | Source |
+|---|---|
+| Every buoy's place, name, color, shape, light, sound and winter dates | Light List, volumes 7 and 2, corrected to December 30, 2026, the same two files as for the lighthouses. Each buoy's number is its `id` in `<coast>-buoys.json`. A few private ones in rivers too narrow for the chart are left out; `tools/chart/make_buoys.py` names them |
+| What the floating buoys look like: the towers, radar plates, hatches, lifting eyes, rust, bleaching, droppings and growth | Looked at, not copied or traced. Wikimedia Commons: "Buoy in Puget Sound", "Sea lions and birds on a buoy", "USCGC James Rankin exchanges seasonal buoys", "USCGC James Rankin sets the Francis Scott Key buoy", "Buoy arrival DVIDS1089541", "Coast Guard Cutter Anthony Petit crew conducts buoy maintenance in southeast Alaska". GUESS: exact sizes, by eye from those, the looks of the can, the information buoys and the weather buoy, and where the letters stand on those, on the mooring buoys and on the striped ones |
+| Which color and shape mean what, and which rhythm goes with which buoy | 33 CFR 62.25 to 62.45, https://www.law.cornell.edu/cfr/text/33/62.45 |
+| The printed symbol: a small circle at the place, a diamond leaning 25 degrees toward the lettering, a magenta disc under a lighted one, red printed in magenta, and lettering such as R "22" Fl R 4s BELL | NOAA Nautical Chart Manual, volume 1, 5.4.1 and 5.4.2, https://ocsdata.ncd.noaa.gov/mcs/05_ncm_vol1_pt2.pdf. N and C for nun and can: U.S. Chart No. 1, section Q |
+| How long each flash lasts | GUESS. The Light List gives only the period. Morse A is taken to repeat every 8 seconds |
+| The few whose entry names no color or shape | GUESS from the number and the purpose, by the same rules: odd is green, even is red, research is yellow |
+| Buoys replaced "when endangered by ice" stay as in summer | The list gives no dates for those |
+| How high waves get in sheltered water | Shore Protection Manual (1984), the height a wind builds over a distance. GUESS: up to half the waves of open water still reach a buoy that lies open to it some other way, and less of them through a narrow entrance |
+| How far and how fast a buoy rises and leans, and how it leans with the tide | GUESS, tuned by eye. They are drawn far larger than life, like the boats |
+
 ## Weather on the chart
 
 | What | Source | Confirmed |
@@ -351,6 +365,24 @@ Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.s
 | The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
 | The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
 | The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
+
+## What the aircraft can see
+
+Heather, January 1, 2027: "They have flir which works in fog and night sun. Make both in game. But keep to realism first." The sources say the heat camera helps in thin fog and not in thick fog, so the game does the same. `NightSearch.swift`
+
+| What | Source | Rechecked |
+| --- | --- | --- |
+| Night goggles, with and without a light: the sweep width for each thing searched for, and how moon, visibility, waves and whitecaps change it | SAR Addendum M16130.2D, tables H-32, H-32a and H-32b, pages H-60 and H-61 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf)) | Yes, 2004 edition with change 1. The table calls its values for a person estimates. The game has no moon, so it always uses the row without one |
+| Wind at which whitecaps are few or many | Beaufort scale | From memory |
+| The heat camera "is adversely affected by rain and moderate to heavy fog" | The same manual, H.5.5.9 | Yes. Rain is not counted separately in the game |
+| In thin fog a heat camera sees far past the eye. In the thickest it does no better | [FLIR, Can thermal imaging see through fog and rain?](https://www.flir.com/discover/rd-science/can-thermal-imaging-see-through-fog-and-rain/) | Text only. Its table is a picture that couldn't be read, so the distances in `heatReach` are a guess |
+| How wide a strip the heat camera covers | The same manual says there is no published figure for aircraft, and gives a way to work it out, figure H-23 | The way, yes. How far off the crew is sure to see a person, a raft or a boat is a guess |
+| The heat camera has "limited use as a pure search tool, but is effective in identifying objects detected by other means" | Air Operations Manual M3710.1F, B-5 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf)) | Yes |
+| The aircraft has a heat camera and can be fitted with a searchlight of several million candlepower. Fitting it takes off a fuel tank, about 30 minutes of fuel | The same manual, appendix B, C.3 and C.4 | Yes, for the earlier H-60. That today's gives up as much, and that every night flight carries the light, are guesses |
+| Goggle searches use the light "except under damp and/or foggy conditions (resulting in excessive backscatter)" | [DTIC ADA376017](https://apps.dtic.mil/sti/tr/pdf/ADA376017.pdf) | Yes, read through a page reader. Half a mile as the limit is a guess |
+| The beam is 4 to 20 degrees wide and reaches about a kilometer | [Spectrolab SX-16 data sheet](https://www.spectrolab.com/searchlights/pdfs/SX-16_IFCO.pdf) | Yes. Which light the aircraft carries today was not found. Its sweep on the chart is a guess |
+| An aircrew from Traverse City found a kayaker at night with the heat camera and led a boat to them | [April 2024](https://www.yahoo.com/news/watch-coast-guard-uses-infrared-162033401.html) | Yes |
+
 ## Conversations, rough weather and a burned boat
 
 | What | Source |

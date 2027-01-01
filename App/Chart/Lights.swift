@@ -9,7 +9,7 @@ enum Tower {
     /// How far above its foot the lamp is, in points. `lamp` in `tools/art/towers.py`, as the chart sees it from above.
     static let lamps: [String: CGFloat] = ["pole-red": 8.5, "pole-green": 8.5, "tower-red": 10.3, "post-red": 11.8, "post-green": 11.8, "pentwater-north-light": 9.8, "marquette-breakwater-light": 9.5, "big-sable-light": 18.8, "ludington-light": 15.7, "little-sable-light": 19.0, "manistee-light": 12.1, "manitowoc-light": 11.3, "muskegon-light": 16.4, "point-betsie-light": 9.9, "frankfort-light": 16.4, "grand-haven-light": 12.1, "holland-light": 15.0, "white-river-light": 10.7, "south-manitou-light": 18.4, "mission-point-light": 10.6, "milwaukee-light": 13.7, "port-washington-light": 15.7, "sheboygan-light": 12.3, "kewaunee-light": 13.7, "algoma-light": 13.0, "sturgeon-bay-light": 13.0, "green-bay-light": 17.1, "pentwater-south-pierhead-light": 13.3, "rawley-point-light": 18.8, "presque-isle-light": 14.0, "big-bay-point-light": 16.1, "granite-island-light": 12.0, "grand-island-light": 13.1, "thimble-shoal-light": 12.6, "old-point-comfort-light": 14.5, "cape-henry-light": 19.7, "marquette-light": 14.3]
     static func color(_ l: StationCore.Lamp.Color) -> Color {
-        switch l { case .white, .whiteAndRed: Color(red: 1, green: 0.93, blue: 0.78); case .red: Color(red: 1, green: 0.24, blue: 0.18); case .green: Color(red: 0.27, green: 0.90, blue: 0.55) }
+        switch l { case .white, .whiteAndRed: Color(red: 1, green: 0.93, blue: 0.78); case .red: Color(red: 1, green: 0.24, blue: 0.18); case .green: Color(red: 0.27, green: 0.90, blue: 0.55); case .yellow: Color(red: 1, green: 0.80, blue: 0.22) }
     }
 }
 
