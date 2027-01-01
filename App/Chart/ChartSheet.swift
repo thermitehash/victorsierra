@@ -17,6 +17,7 @@ struct ChartSheet: View, Animatable {
             if Coast.now.id == .ludington, !WideChart.isCovered(view, size, full) { WideChart(view: view, size: size, full: full).equatable().mask { SheetEdge(view: view, size: size, full: full).equatable() } }
             if Coast.now.id == .ludington { CloseChart(view: view, size: size, full: full).equatable() }
             SeaLayer(model: model, view: view, size: size, full: full, still: still)
+            WeatherLayer(model: model, view: view, size: size, full: full)
             Print(view: view, size: size, full: full, compass: model.showsCompass)
             Canvas { c, _ in Plot(model: model, view: view, night: night, still: still).drawInk(&c, size) }
             lamp

@@ -15,11 +15,11 @@ func playthrough(_ g: Game, _ h: Habits, seed: UInt64) -> Review? {
     var r = SeededRandom(seed: seed &* 977 &+ 5), planAt: Double?, answerAt: Double?, asked: Int?
     let first: [Order] = switch g.state.kind {
     case nil: [.launch, .broadcast, .county, .helicopter, .locate]
-    case .disabled: [.callBack, .forecast, .assist, .towboat, .sheriffTow, .launch]
+    case .disabled: [.callBack, .assist, .towboat, .sheriffTow, .launch]
     case .breakwater: [.launch, .deputies, .callBack, .harborOne, .patrol, .broadcast]
     case .sinking: [.launch, .helicopter, .broadcast]
     case .overdue: [.harborOffice, .county, .phoneCompany, .broadcast, .helicopter, .launch, .callBack]
-    case .tug: [.callBack, .surgeon, .helicopter, .forecast, .meet, .ambulances]
+    case .tug: [.callBack, .surgeon, .helicopter, .meet, .ambulances]
     case .pier: [.launch, .callBack, .broadcast, .deputies, .manifest]
     case .floatie: [.launch, .callBack, .helicopter, .lookout, .patrol, .harborOne, .broadcast]
     case .fire: [.callBack, .broadcast, .launch, .fireBoat, .ambulances]

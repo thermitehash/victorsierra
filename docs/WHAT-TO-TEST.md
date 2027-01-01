@@ -321,3 +321,16 @@ Things to tell me:
 
 - Is the horn too loud, too soft or tiring? Does it ever get in the way of a call?
 - Can you read the chart around the lights at night?
+
+## Weather on the chart
+
+1. Tap the cloud key on the chart's right edge, then RADAR and CLOUDS. Tap them again to take the layers off.
+2. Play the engine dead with a storm coming. Slide the time back or press play, and work out when the line of rain reaches the boat. There is no order to ask Sector for the forecast any more. Were you right?
+3. With a layer on, look at the two airports on the chart. Tap one for its full report, with the METAR as pilots read it.
+4. Try both layers at night, with the radio away, and while boats and lights are under them.
+
+Things to tell me:
+
+- Can you still read the chart under the clouds?
+- Was the cloud key easy to find?
+- Could you work out when the storm would come, or did you need more help?

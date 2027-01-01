@@ -211,7 +211,7 @@ struct ChartView: View {
         .contentShape(Rectangle())
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
-        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
+        .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if WeatherStation.all(Coast.now.id).contains(where: { $0.position.distance(to: view.position(q, size)) < 26 / view.scale }) { model.showAirports() } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
         .onChange(of: view.zoom, initial: true) { model.towLength = max(60, 48 / view.scale) }
         .onChange(of: model.followedPosition) { _, new in follow(new) }
         .onChange(of: hornsInSight, initial: true) { _, new in model.hornsInSight = new }
@@ -347,6 +347,8 @@ struct ChartView: View {
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
         if let h = Art.ground.lights.first(where: { model.hornsInSight[$0.mark.id] != nil }) { s += " Fog horn sounding at \(h.mark.name)." }
         for p in g.helpers { s += " \(p.owner.name.capitalized) is out, heading \(Int(p.heading))." }
+        if model.showsRadar, let r = model.sky.ready[.radar] { s += " Radar at \(Clock.text(r.ask.time)) shows \(r.hasRain ? "rain" : "no rain") within 100 nautical miles." }
+        if model.showsWeather { for m in model.metars { s += " \(m.station.name) at \(Clock.text(m.time)): \(m.category.words)." } }
         return s
     }
 }

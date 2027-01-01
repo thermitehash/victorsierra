@@ -34,16 +34,16 @@ final class ForecastTests: XCTestCase {
             g.advance(60); let b = g.forecast; if b.issued == a.issued { XCTAssertEqual(a, b) }
         }
     }
-    /// In the engine case it says that storms are likely but never when. That is what Sector's radar is for.
-    func testTheStormsHourIsSectorsToTell() {
+    /// In the engine case it says that storms are likely but never when. The radar on the chart shows that, to whoever reads it.
+    func testTheStormsHourIsForThePlayerToWorkOut() {
         for s in 0..<30 as Range<UInt64> {
-            let g = Game(seed: s, edition: .phone, kind: .disabled), f = g.forecast; XCTAssertNil(g.stormWord)
+            let g = Game(seed: s, edition: .phone, kind: .disabled), f = g.forecast
             XCTAssertTrue(f.periods.contains { $0.text.contains("Thunderstorms likely") }); XCTAssertNotNil(f.headline); XCTAssertNotEqual(f.headline, "Gale warning")
-            while g.state.prompt != nil, let r = g.state.prompt?.replies.indices.first { g.reply(r) }
-            for _ in 0..<60 where !g.available(.forecast).allowed { g.advance(10); if g.state.prompt != nil { g.reply(0) } }
-            g.perform(.forecast); for _ in 0..<30 { g.advance(10) }
-            XCTAssertNotNil(g.stormWord)
         }
+    }
+    /// Heather, December 31, 2026: "should be no reason to call sector for weather".
+    func testNobodyIsAskedForTheWeather() {
+        for k in CaseKind.allCases { let g = Game(seed: 1, edition: .phone, kind: k); XCTAssertFalse(g.orders.contains(.forecast), "\(k)") }
     }
     /// Off by something, but not nonsense: the first period's wind is mostly within ten knots of what comes.
     func testItIsUsefulButNotExact() {

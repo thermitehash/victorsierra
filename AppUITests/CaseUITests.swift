@@ -51,6 +51,21 @@ final class CaseUITests: XCTestCase {
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
     }
+    /// The radar, the clouds and the airports, from the key on the chart to the report itself.
+    @MainActor func testWeatherOnTheChart() {
+        let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "case-disabled"]; app.launch()
+        let key = app.buttons["weather-layers"], radar = app.buttons["radar"], clouds = app.buttons["clouds"], legend = app.descendants(matching: .any)["weather-legend"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 20)); XCTAssertFalse(radar.exists); key.tap()
+        XCTAssertTrue(radar.waitForExistence(timeout: 5)); XCTAssertFalse(legend.exists)
+        radar.tap(); XCTAssertTrue(legend.waitForExistence(timeout: 5)); XCTAssertTrue(radar.isSelected); clouds.tap(); XCTAssertTrue(clouds.isSelected)
+        let time = app.sliders["sky-time"], play = app.buttons["sky-play"]; XCTAssertTrue(time.waitForExistence(timeout: 5)); time.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertTrue((time.value as? String ?? "").contains("minutes ago"), "\(time.value ?? "")"); play.tap(); play.tap()
+        radar.tap(); clouds.tap(); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
+        key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
+        app.descendants(matching: .any)["conditions"].firstMatch.tap()
+        let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
+    }
     /// Finish a case, look it up in the record, start another kind, and answer its first call.
     @MainActor func testPickAnotherKindOfCase() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-scene", "review"]; app.launch()
@@ -83,7 +98,7 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
         XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
         app.buttons["time0"].tap(); secondary.tap()
-        XCTAssertTrue(app.buttons["order-forecast"].waitForExistence(timeout: 5)); app.buttons["order-forecast"].tap(); XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["order-towboat"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["order-forecast"].exists); app.buttons["order-towboat"].tap(); XCTAssertEqual(app.state, .runningForeground)
     }
     /// Heather, December 29: coming back from another app must not leave the case stopped.
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {

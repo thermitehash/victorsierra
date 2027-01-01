@@ -98,6 +98,29 @@ final class AppTests: XCTestCase {
         m.toggleRadio(); XCTAssertFalse(m.radioIsAway); XCTAssertNil(m.missedCall)
         m.toggleRadio(); m.suspend(); XCTAssertNotNil(m.review); XCTAssertFalse(m.radioIsAway, "the review needs it")
     }
+    func testTheWeatherLiesOverTheChart() async throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-disabled"]); XCTAssertFalse(m.showsWeather); XCTAssertTrue(m.skyWish(around: .zero, across: 50_000).now.isEmpty)
+        m.showsRadar = true; m.showsClouds = true
+        func wish() -> SkyPictures.Wish { m.skyWish(around: m.game!.kayak.position, across: 50_000) }; let ask = wish().now; XCTAssertTrue(wish().soon.isEmpty, "nothing old is made before it is asked for"); XCTAssertEqual(Set(ask.keys), Set(SkyPicture.Layer.allCases))
+        // A picture is always a little old, never from the future.
+        for a in ask.values { XCTAssertLessThan(a.time, m.game!.clock); XCTAssertGreaterThan(a.time, m.game!.clock - 900) }
+        m.sky.want(wish(), from: m.game!.skyView)
+        for _ in 0..<600 where m.sky.ready.count < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(m.sky.ready[.radar]?.ask, ask[.radar]); XCTAssertEqual(m.sky.ready[.clouds]?.ask, ask[.clouds])
+        // The slider goes back two hours and stops at now.
+        XCTAssertGreaterThan(m.skyTimes.count, 16); m.slideSky(to: 5); XCTAssertEqual(wish().now[.radar]?.time, m.skyTimes[5]); XCTAssertGreaterThan(wish().soon.count, 30)
+        XCTAssertLessThan(m.chartMetars[0].time, m.metars[0].time + 1); m.slideSky(to: -3); XCTAssertEqual(m.skyBack, 0)
+        m.playSky(); XCTAssertTrue(m.playsSky); XCTAssertEqual(m.skyBack, m.skyTimes.count - 1); m.sky.want(wish(), from: m.game!.skyView)
+        for _ in 0..<600 where m.skyBack > m.skyTimes.count - 4 { m.sky.want(wish(), from: m.game!.skyView); try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertLessThanOrEqual(m.skyBack, m.skyTimes.count - 4)
+        m.showsRadar = false; XCTAssertTrue(m.playsSky); m.showsClouds = false; XCTAssertFalse(m.playsSky); XCTAssertEqual(m.skyBack, 0)
+        m.sky.want(wish(), from: nil); XCTAssertTrue(m.sky.ready.isEmpty, "a layer that is off is gone")
+    }
+    func testATappedAirportOpensItsReport() {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-disabled"]); m.toggleRadio(); XCTAssertTrue(m.radioIsAway)
+        XCTAssertEqual(m.metars.map(\.station.code), ["KLDM", "KMBL"]); XCTAssertEqual(m.metars, m.game!.metars)
+        m.showAirports(); XCTAssertEqual(m.screen, .weather); XCTAssertFalse(m.radioIsAway); XCTAssertTrue(m.startsAtAirports)
+    }
     func testTheChartGoesToTheLastEvent() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); XCTAssertEqual(m.focus, .kayak)
         XCTAssertEqual(GameModel(store: store(), arguments: ["-scene", "phone"]).focus, .phone); XCTAssertEqual(GameModel(store: store(), arguments: ["-scene", "bearings"]).focus, .bearings)

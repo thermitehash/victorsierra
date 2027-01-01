@@ -84,6 +84,10 @@ final class GameModel {
         if let i = arguments.firstIndex(of: "-knob"), i + 1 < arguments.count, let k = RadioKnob(rawValue: arguments[i + 1]) { knob = k; holdsKnob = true }        // for pictures
         if arguments.contains("-slowknob") { knobStays = 20 }                       // for tests on slow machines
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
+        if arguments.contains("-radar") { showsRadar = true; weatherKeysOpen = true }
+        if arguments.contains("-clouds") { showsClouds = true; weatherKeysOpen = true }
+        if arguments.contains("-hourago") { slideSky(to: 12) }
+        if arguments.contains("-airports") { showAirports() }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
         openService()
@@ -332,6 +336,77 @@ final class GameModel {
     var isFollowing = false
     /// The rings around the aircraft's base: a tap on it brings them out, another puts them away.
     var showsRange = false
+
+    // MARK: Weather on the chart
+
+    /// The layers over the chart, and whether their two keys are out.
+    var showsRadar = false { didSet { if !showsWeather { restSky() } } }
+    var showsClouds = false { didSet { if !showsWeather { restSky() } } }
+    var weatherKeysOpen = false
+    /// With both layers off, the slider goes back to now.
+    private func restSky() { stopSky(); skyBack = 0; looksBack = false }
+    var showsWeather: Bool { showsRadar || showsClouds }
+    let sky = SkyPictures()
+    /// How many pictures back from the newest the time slider stands.
+    private(set) var skyBack = 0
+    private(set) var playsSky = false
+    /// Older pictures are only worked out once somebody has used the slider.
+    private var looksBack = false
+    @ObservationIgnored private var skyTurns: Task<Void, Never>?
+    /// The times on the slider, newest first: those of the radar's pictures, or of the clouds' when they are alone.
+    var skyTimes: [Double] { guard showsWeather, let g = game else { return [] }; return g.skyView.times(showsRadar ? .radar : .clouds, at: g.clock, back: 7200) }
+    func slideSky(to back: Int) { stopSky(); looksBack = true; skyBack = max(back, 0) }
+    func playSky() {
+        guard !playsSky else { stopSky(); return }
+        guard showsWeather else { return }
+        looksBack = true; playsSky = true; if skyBack == 0 { skyBack = max(skyTimes.count - 1, 0) }
+        skyTurns = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(self?.skyBack == 0 ? 1500 : 200))
+                guard !Task.isCancelled, let self else { return }
+                guard self.showsWeather, self.game != nil else { self.stopSky(); return }
+                // It waits for the next picture rather than skip it.
+                if self.skyBack == 0 { self.skyBack = max(self.skyTimes.count - 1, 0) } else if self.isNextReady { self.skyBack -= 1 }
+            }
+        }
+    }
+    private func stopSky() { skyTurns?.cancel(); skyTurns = nil; playsSky = false }
+    @ObservationIgnored private var skyArea: SkyPicture.Area?
+    private var isNextReady: Bool { skyArea.map { a in skyAsks(back: skyBack - 1, in: a).values.allSatisfy(sky.has) } ?? true }
+    private func skyAsks(back: Int, in a: SkyPicture.Area) -> [SkyPicture.Layer: SkyPictures.Ask] {
+        guard showsWeather, let g = game else { return [:] }
+        let v = g.skyView, times = skyTimes, at = times[min(max(back, 0), times.count - 1)]
+        return Dictionary(uniqueKeysWithValues: SkyPicture.Layer.allCases.filter { $0 == .radar ? showsRadar : showsClouds }.map { l in
+            (l, .init(layer: l, area: a, time: back <= 0 ? v.time(l, at: g.clock) : v.time(l, by: at, at: g.clock), seed: g.state.seed))
+        })
+    }
+    /// Which pictures the chart needs: one square of sky for each layer that is on, as new as a real one would be, and the older ones for the slider.
+    func skyWish(around p: Vec, across: Double) -> SkyPictures.Wish {
+        guard showsWeather, game != nil else { return .init() }
+        let a = SkyPicture.Area(around: p, across: across); skyArea = a
+        var w = SkyPictures.Wish(now: skyAsks(back: skyBack, in: a))
+        // The next ones it will come to are worked out first.
+        if looksBack { let n = skyTimes.count, order = stride(from: skyBack - 1, through: 0, by: -1).map { $0 } + stride(from: n - 1, to: skyBack, by: -1).map { $0 }; for b in order { for x in skyAsks(back: b, in: a).values.sorted(by: { $0.layer.rawValue < $1.layer.rawValue }) where !w.soon.contains(x) { w.soon.append(x) } } }
+        return w
+    }
+    /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
+    var metars: [Metar] { game.map { reports(by: $0.clock) } ?? [] }
+    /// The reports there were at the time on the slider.
+    var chartMetars: [Metar] { let t = skyTimes; return skyBack == 0 || t.isEmpty ? metars : reports(by: t[min(skyBack, t.count - 1)]) }
+    private func reports(by t: Double) -> [Metar] {
+        guard let g = game else { return [] }
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(Int((t / 60).rounded(.down)))"
+        if let r = keptReports[key] { return r }
+        if keptReports.count > 60 { keptReports = [:] }
+        let r = g.metars(by: t); keptReports[key] = r; return r
+    }
+    @ObservationIgnored private var keptReports: [String: [Metar]] = [:]
+    /// Set by a tap on an airport, so that the weather page opens at the airports.
+    var startsAtAirports = false
+    func showAirports() {
+        guard hasCase, !isPlanning, [.log, .ship, .weather, .orders, .reply].contains(screen) else { return }
+        startsAtAirports = true; radioAway = false; screen = .weather
+    }
     /// The page to go back to: the plan being drawn, the boat being looked at, or the log.
     private var base: Screen { draft != nil ? .plan : followed != nil ? .ship : .log }
     /// Shows a boat that was tapped, sliding the radio in if it was away.
@@ -740,6 +815,7 @@ final class GameModel {
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage == "storm" { while !g.isClosed, g.clock < g.state.opened + 8 * 3600, !g.skyView.hasRain(at: g.clock, within: 70_000) { if g.state.prompt != nil { g.reply(0) }; g.advance(10) }; screen = .log; return }
         if stage == "dock" {      // the tow boat getting ready, wherever that is
             for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }
             return

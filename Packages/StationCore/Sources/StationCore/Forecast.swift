@@ -38,12 +38,6 @@ extension Game {
                           water: "\(Int(w.waterF.rounded()))°F", visibility: w.visibilityNM < 1 ? "\(Int((w.visibilityNM * Unit.nm / 0.9144 / 50).rounded()) * 50) yd" : "\(Int(w.visibilityNM.rounded())) nm", light: up)
     }
 
-    /// When Sector said the storm would come, once it has been asked. "1630"
-    public var stormWord: String? {
-        guard let s = state.story, s.told != nil, s.stormAt > 0 else { return nil }
-        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : state.coast == .littlecreek ? "Little Creek" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
-    }
-
     public var forecast: Forecast {
         let w = state.weather, storm = state.kind == .disabled ? state.story.map(\.stormAt) : nil
         // Its own dice, thrown from the date and the hour it came out. The case's are never touched, so looking changes nothing.
@@ -74,6 +68,8 @@ extension Game {
             s += "."
             let likely = storm.map { $0 > issued && $0 / 3600 > from - 2 && $0 / 3600 < to + 2 } ?? false
             if likely { stormy = true; s += " Thunderstorms likely. Some storms may be strong." }
+            // The rain and the fog that the radar, the clouds and the airports show. GUESS: only the first period names them.
+            if n == 0, !likely { switch sky.scene { case .showers: s += " Chance of showers."; case .lowCloud: s += " Rain likely."; case .fog: s += " Areas of dense fog."; default: break } }
             if state.kind == .ice { return s + " Waves omitted because of ice cover." }
             func feet(_ h: Double) -> (Int, String) { h < 1.25 ? (0, "1 foot or less") : h < 2.5 ? (1, "1 to 2 feet") : (Int(h.rounded(.down)), "\(Int(h.rounded(.down))) to \(Int(h.rounded(.down)) + 2) feet") }
             let f = feet(a.feet), g = feet(b.feet)
@@ -98,7 +94,7 @@ extension Game {
     }
 
     /// Cases have a month and a day but no year. The days of the week are those of 2026.
-    private static func date(_ w: Weather, _ later: Int) -> (month: Int, day: Int, number: Int) {
+    static func date(_ w: Weather, _ later: Int) -> (month: Int, day: Int, number: Int) {
         let lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
         let n = ((lengths.prefix(w.month - 1).reduce(0, +) + w.day - 1 + later) % 365 + 365) % 365
         var m = 0, d = n; while d >= lengths[m] { d -= lengths[m]; m += 1 }
