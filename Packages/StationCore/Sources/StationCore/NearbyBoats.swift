@@ -183,9 +183,7 @@ extension Game {
             let isOnIt = [.searching, .investigating].contains(state.boat.phase) && state.boat.leg > 0
             all.append((rest(p, leg: isOnIt ? state.boat.leg : 0, from: isOnIt ? state.boat.halted?.offset : nil, at: t), sweepWidth(at: t)))
         }
-        if let a = state.flight?.assets.last(where: { $0.kind == .helicopter && $0.phase == .searching }), let p = a.plan {
-            all.append((rest(p, leg: a.leg, from: nil, at: t), Spotting.sweepWidth(state.weather, t, state.sought, lifeJacket: 0.5, air: true)))
-        }
+        if let a = aircraftAhead(at: t) { all.append(a) }
         return all
     }
     /// How surely a boat that runs this way would see each of these, added up over its legs. The same curve as for 29500's plans.

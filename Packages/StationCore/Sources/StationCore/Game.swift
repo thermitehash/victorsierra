@@ -25,6 +25,8 @@ public struct Boat: Codable, Equatable, Sendable {
     var sighted: Target?
     /// The search they were running, kept when something made them leave it, and whether they are on the way back to it. Added in build 22.
     var halted: Halted?, resuming: Bool?
+    /// Waiting near the aircraft because the station said so. Added after build 22.
+    var isStanding: Bool?
     /// When the crew last called itself ready to go again, and whether it still has to say it is clear of the harbor. Added in build 23.
     var readyAt: Double?, owesClear: Bool?
     var saidNext: Bool { asked == true }
@@ -558,6 +560,7 @@ public final class Game {
 
     private func moveBoat(_ dt: Double) {
         let t = state.clock, w = state.weather, seas = w.seasFeet(t)
+        moveStanding()
         if state.boat.isOut { state.boat.gallons = burned + dt / 3600 * Tuning.gallonsPerHour(state.boat.speedKnots); state.boat.fuelUsed += dt }
         let transit = transitKnots(seasFeet: seas) * Unit.knot, slow = searchKnots(seasFeet: seas) * Unit.knot
         switch state.boat.phase {
@@ -576,8 +579,8 @@ public final class Game {
             if follow(transit * dt, speed: transit) {
                 state.boat.speedKnots = 0
                 // With nowhere to go yet it only ran out of the harbor, and holds there.
-                if state.boat.position.distance(to: Place.harborEntrance) < 1, scene.map({ $0.distance(to: Place.harborEntrance) > 500 }) ?? true { headForKayak(); break }
-                if !storyArrived() { say("atKayak") } } else { look(run: transit * dt, factor: 0.4) }
+                if state.boat.isStanding != true, state.boat.position.distance(to: Place.harborEntrance) < 1, scene.map({ $0.distance(to: Place.harborEntrance) > 500 }) ?? true { headForKayak(); break }
+                if state.boat.isStanding != true, !storyArrived() { say("atKayak") } } else { look(run: transit * dt, factor: 0.4) }
         case .transit:
             if follow(transit * dt, speed: transit) {
                 if state.boat.resuming == true { backOnPattern(); break }
@@ -637,6 +640,7 @@ public final class Game {
         return Router.time(from: p, Router.route(from: p, to: Place.dock) ?? [Place.dock], speed: transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot)
     }
     func goHome() {
+        takeBackTeam(); state.boat.isStanding = nil
         state.plan = nil; state.boat.resuming = nil; state.boat.phase = .returning
         state.boat.route = Router.route(from: state.boat.position, to: Place.dock) ?? [Place.dock]
     }
@@ -664,6 +668,7 @@ public final class Game {
     private func startOf(_ p: SearchPlan) -> Vec { state.boat.resuming == true ? state.boat.halted?.offset ?? p.path[0] : p.path[0] }
     func headForSearch() {
         guard let p = state.plan else { return }
+        takeBackTeam(); state.boat.isStanding = nil
         state.boat.phase = .transit
         let start = frame(p, state.clock) + startOf(p)
         state.boat.route = Router.route(from: state.boat.position, to: start) ?? [start]
@@ -697,7 +702,7 @@ public final class Game {
             }
             state.plan = nil; state.boat.halted = nil; state.boat.phase = .standingBy; state.boat.route = []; state.boat.speedKnots = 0
             let id = say("complete", ["seas": Self.feet(state.weather.seasFeet(t))])
-            ask(id, [Reply(label: "New search plan to follow", line: "standBy", effect: .none)])
+            askAfterSearch(id)
         } else if p.passes == 2 {
             if !state.boat.saidHalfway, state.boat.leg > SearchPlan.sectorLegs { state.boat.saidHalfway = true; say("secondPass") }
             else if state.boat.leg >= path.count - 2, !state.boat.saidNext, state.kind?.isClose != true { askNext() }
@@ -719,6 +724,7 @@ public final class Game {
                 q.heading = (s?.axis ?? driftHeading).rounded()
                 q.length = nice(max((s?.along ?? 0) * 3.2, 2 * p.spacing)); q.width = max(nice(max((s?.across ?? 0) * 3.2, 2 * p.spacing)), 2 * gap)
             }
+            q.around = p.around
             while q.width >= 2 * gap { if objectionLine(q) == nil { return q }; q.width -= gap; q.length *= 0.95 }
         }
         return nil
@@ -945,10 +951,12 @@ public final class Game {
         let f = frame(p, state.clock)
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
-        state.log.plans.append(.init(time: state.clock, chance: chance(p), best: suggestion()?.chance ?? 0, kind: p.kind, isOwn: suggestion().map { !Self.isSame($0.plan, p) } ?? true))
+        let best = suggestion().map { chance($0.plan) } ?? 0       // both judged against the same water, at the same time
+        state.log.plans.append(.init(time: state.clock, chance: chance(p), best: best, kind: p.kind, isOwn: suggestion().map { !Self.isSame($0.plan, p) } ?? true))
         state.plan = flown(p); state.boat.halted = nil; state.boat.resuming = nil
         schedule(.searchRoger, in: 5)
         if state.boat.phase != .preparing { headForSearch() }
+        splitSoon(14)
         return true
     }
     static func word(_ k: PatternKind) -> String { Script.list("pattern")[PatternKind.allCases.firstIndex(of: k)!] }
@@ -966,6 +974,7 @@ public final class Game {
         if r.tag?.hasPrefix("boatTo") == true { boatReply(r); return }
         if r.tag?.hasPrefix("ferry") == true { ferryReply(r); return }
         if r.tag == "charterAgain" { say(r.line); later("charterAgain", in: answerTime() + 3); return }
+        if r.tag?.hasPrefix("team") == true { teamReply(r); return }
         if r.tag == "resume" { resumeSearch(); return }
         if r.tag == "resumeNew" { say(r.line); return }
         if r.tag?.hasPrefix("nearby") == true { nearbyReply(r); return }
@@ -991,7 +1000,7 @@ public final class Game {
     // MARK: Planning help
 
     /// Chance this plan finds a person who is in the water, and how long it takes.
-    public func chance(_ p: SearchPlan) -> Double { evaluate(p, sample: sample(at: midTime(p))) }
+    public func chance(_ p: SearchPlan) -> Double { let t = midTime(p); return evaluate(p, sample: leavesOut ? spared(sample(at: t), at: t) : sample(at: t)) }
     /// `minutes` is for one pass.
     public func estimate(_ p: SearchPlan) -> (chance: Double, onScene: Double, minutes: Double, passes: Int) {
         let t = timing(p); return (chance(p), state.clock + t.transit, t.search / 60, flown(p).passes ?? 1)
@@ -1008,14 +1017,23 @@ public final class Game {
         }
     }
     private func evaluate(_ p: SearchPlan, sample: [(Vec, Double)]) -> Double {
-        let t = midTime(p), f = frame(p, t)
-        let sweep = sweepWidth(at: t), s = sweep / Spotting.shape
+        let t = midTime(p), f = frame(p, t), hazard = hazards(p.path.map { $0 + f }, sweep: sweepWidth(at: t), sample)
+        var total = 0.0, hit = 0.0
+        for i in sample.indices { total += sample[i].1; hit += sample[i].1 * (1 - exp(-hazard[i])) }
+        return total > 0 ? hit / total : 0
+    }
+    /// The same guesses with what the aircraft is about to look over counted as if it already had.
+    private func spared(_ sample: [(Vec, Double)], at t: Double) -> [(Vec, Double)] {
+        takenWater(at: t).reduce(sample) { s, a in zip(s, hazards(a.path, sweep: a.width, s)).map { ($0.0, $0.1 * exp(-$1)) } }
+    }
+    /// How surely a run along this line would spot each of them.
+    func hazards(_ path: [Vec], sweep: Double, _ sample: [(Vec, Double)]) -> [Double] {
         var hazard = [Double](repeating: 0, count: sample.count)
-        let path = p.path, peak = Tuning.detectionPeak, k = 1 / (s * 1.4142135624)
+        let s = sweep / Spotting.shape, peak = Tuning.detectionPeak, k = 1 / (s * 1.4142135624)
         // Along a straight leg the spotting curve has a closed form.
         for (a, b) in zip(path, path.dropFirst()) {
             let l = a.distance(to: b); guard l > 1 else { continue }
-            let u = (b - a) * (1 / l), a0 = a + f
+            let u = (b - a) * (1 / l), a0 = a
             for i in sample.indices {
                 let d = sample[i].0 - a0, off = d.x * u.y - d.y * u.x
                 if abs(off) > 5 * s { continue }
@@ -1023,15 +1041,15 @@ public final class Game {
                 hazard[i] += peak * exp(-off * off / (2 * s * s)) * 0.5 * (erf((l - along) * k) + erf(along * k))
             }
         }
-        var total = 0.0, hit = 0.0
-        for i in sample.indices { total += sample[i].1; hit += sample[i].1 * (1 - exp(-hazard[i])) }
-        return total > 0 ? hit / total : 0
+        return hazard
     }
 
     func cachedSuggestionReset() { cachedSuggestion = nil }
     var likelyAxis: Double? { belief.summary()?.axis }
     /// Who the station is talking to while an order or a reply is given.
     var speakingTo: Speaker?
+    /// The last suggestion leaves out the water others are about to search.
+    private(set) var leavesOut = false
     private var cachedSuggestion: (time: Double, evidence: Int, phase: Boat.Phase, plan: SearchPlan, chance: Double)?
     /// The station's own recommendation, and the reason for it.
     /// The way a person is expected to drift over the next hour, from the wind alone, as a crew would work it out. North when
@@ -1041,12 +1059,22 @@ public final class Game {
         return d.length < 90 ? 0 : normalizedDegrees(Vec.zero.bearing(to: d).rounded())
     }
 
+    /// With the aircraft about to search too, each gets water of its own if that makes sense. Otherwise the boat is kept off what the aircraft is about to cover.
     public func suggestion() -> (plan: SearchPlan, chance: Double, why: String)? {
         if let c = cachedSuggestion, abs(c.time - state.clock) < 30, c.evidence == state.evidence.count, c.phase == state.boat.phase { return (c.plan, c.chance, why(c.plan)) }
+        leavesOut = false
+        guard var best = advise() else { return nil }
+        let t = midTime(best.plan)
+        if wouldSplit(best.plan, due: timing(best.plan).transit, sample: sample(at: t), at: t) { best.plan.around = .zero }
+        else if !takenWater(at: t).isEmpty { leavesOut = true; if let b = advise() { best = b } else { leavesOut = false } }
+        cachedSuggestion = (state.clock, state.evidence.count, state.boat.phase, best.plan, best.chance)
+        return (best.plan, best.chance, why(best.plan))
+    }
+    private func advise() -> (plan: SearchPlan, chance: Double)? {
         guard let now = belief.summary() else { return nil }
         // Aim for where they will be when the boat gets there.
         let lead = SearchPlan(kind: .victorSierra, center: now.center, reference: state.clock, heading: driftHeading, spacing: Unit.nm)
-        let t = midTime(lead), pts = sample(at: t)
+        let t = midTime(lead), pts = leavesOut ? spared(sample(at: t), at: t) : sample(at: t)
         let total = pts.reduce(0) { $0 + $1.1 }; guard total > 0 else { return nil }
         let mean = pts.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total)
         let center = Drifter.expectedOrigin(state.sought, state.weather, state.clock, t, of: mean)
@@ -1086,16 +1114,14 @@ public final class Game {
             }
             if best != nil, !near { break }
         }
-        guard let b = best else { return nil }
-        cachedSuggestion = (state.clock, state.evidence.count, state.boat.phase, b.0, b.1)
-        return (b.0, b.1, why(b.0))
+        return best.map { ($0.0, $0.1) }
     }
     func nice(_ m: Double) -> Double { max((m / (0.05 * Unit.nm)).rounded(), 1) * 0.05 * Unit.nm }
     private func why(_ p: SearchPlan) -> String {
         if state.story != nil { return storyWhy(p) }
         let s = belief.summary()
         let size = s.map { String(format: "%.1f by %.1f miles", $0.along * 4 / Unit.nm, $0.across * 4 / Unit.nm) } ?? "wide"
-        let gone = belief.unseen < 0.97 ? " Water you've already searched counts for less, so the center has moved." : ""
+        let gone = (belief.unseen < 0.97 ? " Water you've already searched counts for less, so the center has moved." : "") + teamWhy(p)
         switch p.kind {
         case .victorSierra: return "The likely area is about \(size). A Victor Sierra crosses the best estimate three times, where they are most likely to be. The first leg points the way they are drifting.\(flown(p).passes == 2 ? " The crew then turns thirty degrees right and runs it again." : "") The pattern drifts with the marker buoy, just as a person would, so it looks stretched on the chart.\(gone)"
         case .expandingSquare: return "The likely area is about \(size). An expanding square covers the middle closely first, then works outward.\(gone)"

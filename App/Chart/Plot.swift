@@ -27,7 +27,7 @@ struct Plot {
             let ink = Ink.aircraft(night)
             c.stroke(path(a.trail, s), with: .color(ink.opacity(night ? 0.65 : 0.45)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
             c.stroke(path(a.searched, s), with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-            if a.plan.count > 1 { c.stroke(path(a.plan, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5])) }
+            if a.plan.count > 1, !model.isPlanning || model.draft?.around == nil { c.stroke(path(a.plan, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5])) }
             if a.course.count > 1 {
                 c.stroke(path(a.course, s), with: .color(Ink.paper.opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
                 c.stroke(path(a.course, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round, dash: [11, 4]))
@@ -44,7 +44,12 @@ struct Plot {
         }
         // A boat coming to tow shows its course the same way, in the ink of boats that aren't yours.
         if !model.isPlanning { for a in g.shownAssets { let way = g.courseAhead(a); if way.count > 1 { course(&c, s, [model.position(of: a)] + way.dropFirst(), Ink.black.opacity(0.75)) } } }
-        if !model.isPlanning { course(&c, s, g.courseAhead, Ink.blue); planned(&c, s, g); if g.tow == nil { kayakMark(&c, view.point(g.kayak.position, s)) } }
+        if !model.isPlanning {
+            // While the aircraft guides 29500 in, its line stands for the way there unless the boat has to go around something.
+            if g.lead == nil || g.courseAhead.count > 2 { course(&c, s, g.courseAhead, Ink.blue) }
+            if let l = g.lead { guided(&c, s, l) }
+            planned(&c, s, g); if g.tow == nil { kayakMark(&c, view.point(g.kayak.position, s)) }
+        }
         if model.isPlanning, let d = model.draft { draft(&c, s, g, d) }
         if let r = g.revealed { trueStory(&c, s, r) }
         if !g.isClosed, let d = g.datum, model.isPlanning, model.draft?.center != d { datumMark(&c, view.point(d, s)) }
@@ -238,7 +243,25 @@ struct Plot {
             c.draw(Text("\(i + first)").font(.plot(9, bold: true)).foregroundColor(Ink.blue), at: q)
         }
     }
+    /// The aircraft leading 29500 to someone, in its color, with the bearing and the distance from the boat as they are now.
+    private func guided(_ c: inout GraphicsContext, _ s: CGSize, _ l: (from: Vec, to: Vec, bearing: Double, miles: Double)) {
+        let way = path([l.from, l.to], s), a = view.point(l.from, s), b = view.point(l.to, s), d = hypot(b.x - a.x, b.y - a.y)
+        c.stroke(way, with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 5)); c.stroke(way, with: .color(Ink.aircraft(night)), style: StrokeStyle(lineWidth: 2, dash: [7, 4]))
+        guard d > 90 else { return }        // the ends carry names of their own
+        let far = l.miles >= 0.55 ? String(format: "%.1f nm", l.miles) : "\(Int((l.miles * Unit.nm / 0.9144 / 100).rounded()) * 100) yards"
+        letters(&c, "\(String(format: "%03d°", Int(l.bearing.rounded()) % 360))  \(far)", CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), Ink.aircraft(night), 12)
+    }
+    /// The aircraft's water around the draft, with a ring to move it by.
+    private func aircraftDraft(_ c: inout GraphicsContext, _ s: CGSize) {
+        let p = model.aircraftDraft; guard let first = p.first else { return }
+        let ink = Ink.aircraft(night), q = view.point(first, s), ring = CGRect(x: q.x - 11, y: q.y - 11, width: 22, height: 22)
+        c.stroke(path(p, s), with: .color(Ink.paper.opacity(0.7)), style: StrokeStyle(lineWidth: 4.5, lineJoin: .round))
+        c.stroke(path(p, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round, dash: [6, 3]))
+        c.fill(Path(ellipseIn: ring), with: .color(Ink.paper.opacity(0.85))); c.stroke(Path(ellipseIn: ring), with: .color(ink), lineWidth: 1.8)
+        for k in [0.0, 90, 180, 270] { let r = k * .pi / 180; c.stroke(Path { $0.move(to: CGPoint(x: q.x + 4 * cos(r), y: q.y + 4 * sin(r))); $0.addLine(to: CGPoint(x: q.x + 17 * cos(r), y: q.y + 17 * sin(r))) }, with: .color(ink), lineWidth: 1.4) }
+    }
     private func draft(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ d: SearchPlan) {
+        aircraftDraft(&c, s)
         // The real path over the ground. Each pass starts farther down the drift.
         let plan = g.flown(d), all = g.groundTrack(plan).points, p = Array(all[...legsNow(plan, 1, all.count)])
         if p.count < all.count {
