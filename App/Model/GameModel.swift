@@ -948,7 +948,7 @@ final class GameModel {
         if stage.hasPrefix("near") {     // a boat from another station: "-nearask" when Sector offers it, "-nearready" in its harbor, "-near" while it searches, "-nearcard" with its card
             func isThere(_ g: Game) -> Bool {
                 switch stage {
-                case "nearask": g.state.prompt?.replies.contains { $0.tag == "nearbyBeside" } == true
+                case "nearask": g.state.prompt?.replies.contains { $0.label == "Search an area of their own" } == true
                 case "nearready": g.neighbors.first?.phase == .preparing && g.state.prompt == nil && g.clock > g.state.opened + 420
                 default: g.neighbors.contains { $0.phase == .searching } && g.state.boat.phase == .searching
                 }
