@@ -280,7 +280,34 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | The watch at Sector consults the duty flight surgeon, who recommends, and then sends help | https://www.news.uscg.mil/Press-Releases/Article/3427378/ | Yes |
 | The flight surgeon only recommends, and tries to answer by telephone within five minutes | Aviation Medicine Manual, 5.D.2.h, https://www.omao.noaa.gov/sites/default/files/documents/Coast%20Guard%20Aviation%20Medicine%20Manual.pdf | Yes |
 
-### Weather on the chart
+### Vessels at Marquette and Little Creek
+
+| What | Source | Confirmed |
+|---|---|---|
+| Ore leaves from Presque Isle Harbor, and coal comes in | Coast Pilot 6, chapter 13, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C13_WEB.pdf | Yes |
+| Thimble Shoal Channel is the deep way to Hampton Roads, and a vessel drawing under 25 feet may only cross it | Coast Pilot 3, chapter 9, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp3/CPB3_C09_WEB.pdf | Yes |
+| 10 knots or less at the bay entrance from November 1 to April 30, for vessels of 65 feet or more | The same chapter | Yes. The game keeps to it the whole way in, which is a simplification |
+| The turning points of each ship's way | Laid along the deepest water in the NOAA depth grid | The depths, yes. They are not charted tracks |
+| How many pass, other speeds, and everything about small boats | None | Guess |
+| A yacht that sends its position on AIS | 33 CFR 164.46 doesn't require it of her | Guess |
+
+## Lighthouses
+
+| What | Source |
+|---|---|
+| Place, color, rhythm, height and horn of each light | Light List, volumes 7 and 2, corrected to December 30, 2026, https://navcen.uscg.gov/sites/default/files/pdf/lightLists/weeklyUpdates/v7d09WeeklyChanges.pdf and v2d05WeeklyChanges.pdf. Each light's number is in `<coast>-marks.json` |
+| What the towers look like, and which are out of service (Little Sable Point since 2014, White River, Mission Point) | https://www.ibiblio.org/lighthouse/miwl.htm and its pages minwl, miwu, wi, widp and va |
+| South Manitou Island's steady white light, 105 feet | The same directory. The Light List has it as a private aid with no details |
+| Big Bay Point stands dark | It isn't in the Light List of December 30, 2026. The directory still gives it a flash every 6 seconds, so this may be wrong |
+| Thimble Shoal has no horn | The Light List gives none and calls it a private aid. The directory, which is older, gives one |
+| Algoma's tower is ashore for repairs, expected back in spring | https://fox11online.com/news/local/spring-return-likely-for-algoma-lighthouse-after-repairs-weather-and-equipment-concerns-pierhead-roen-salvage-sturgeon-bay |
+| Horns a mariner turns on by keying the radio five times on channel 83A, for about 45 minutes | 33 CFR 62.47, https://www.law.cornell.edu/cfr/text/33/62.47, and the Light List's remarks |
+| Short forms of light and horn descriptions | U.S. Chart No. 1, sections P and R. White is named only for lights with more than one color |
+| How long a flash lasts, where the Light List gives only the period | GUESS: a tenth of the period, and one second for Holland, Milwaukee and Rawley Point. A light that is occulting every 4 seconds is dark for one |
+| The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
+| How far apart in height the models are, roofs, doors and which way houses face | GUESS |
+
+## Weather on the chart
 
 | What | Source | Confirmed |
 |---|---|---|

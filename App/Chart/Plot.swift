@@ -22,8 +22,8 @@ struct Plot {
         phones(&c, s, g)
         // The aircraft's own, in its color: water it has looked over, where it has been, what it has left and where it is going.
         if let a = g.aircraftChart {
-            let ink = Ink.range
-            c.stroke(path(a.trail, s), with: .color(ink.opacity(0.35)), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+            let ink = Ink.aircraft(night)
+            c.stroke(path(a.trail, s), with: .color(ink.opacity(night ? 0.65 : 0.45)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
             c.stroke(path(a.searched, s), with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             if a.plan.count > 1 { c.stroke(path(a.plan, s), with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round, dash: [5, 3.5])) }
             if a.course.count > 1 {
@@ -277,11 +277,11 @@ struct Plot {
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
         if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
         for p in g.passing where view.zoom > 0.5 || p.note == "Coming to help" { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.name, second: p.speedKnots > 0 ? String(format: "%@  S %d", p.note, Int(p.speedKnots.rounded())) : p.note, color: Ink.black.opacity(0.75))) }
-        for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: a.kind == .helicopter ? Ink.range : Ink.black)) }
+        for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: a.kind == .helicopter ? Ink.aircraft(night) : Ink.black)) }
         if let f = g.finder, g.revealed == nil { list.append(Label(at: beside(g, s), gap: 16, title: Script.shown("SECOND WIND") + (f.isHere ? "" : " \(Clock.text(f.heard))"), second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
         if let a = g.phoneAreas.last, a.toward == nil { list.append(Label(at: view.point(a.center, s), gap: max(15, min(CGFloat(a.radius) * view.scale, 60)), title: "PHONE \(Clock.text(a.time))", second: "Somewhere in the circle", color: Ink.black)) }
         // Once the case is closed, "At the end" marks the same place as where they were found.
-        for k in g.contacts where !(k.isPaddler && (g.revealed != nil || g.isNamed)) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
+        for k in g.contacts where !(k.isPaddler && (g.revealed != nil || g.isNamed)) && !(g.isClosed && k.what == nil) { list.append(Label(at: view.point(k.position, s), gap: 11, title: k.what == nil ? "IN THE WATER \(Clock.text(k.time))" : "\(k.name) \(Clock.text(k.time))", second: k.isHearsay ? "Reported by \(k.by)" : k.isPaddler ? "Found by \(k.by)" : k.what == nil ? "\(k.by) is checking" : "Checked by \(k.by)", color: k.what == nil || k.isPaddler ? Ink.red : Ink.black.opacity(0.75))) }
         for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: g.state.kind == .overdue ? "By a ship passing it" : "Paddling", color: Ink.red)) }
 
@@ -297,12 +297,13 @@ struct Plot {
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
+        if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), 22, 30) } }
         let isMark = SeaLook.landmarks(view.zoom) > 0.5; block(at: stationSpot(s), isMark ? 20 : 56, isMark ? 20 : 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
             if SeaLook.symbols(view.zoom) < 1, b.speedKnots > 2 { block(b.position - Vec.polar(b.heading, 22 / view.scale), 18, 18) }        // the wake
         }
-        if let p = g.shipOnChart { for d in stride(from: -36.0, through: 36, by: 18) { block(p.position + Vec.polar(p.heading, d / view.scale), 20, 20) } }
+        for p in [g.shipOnChart, g.tugOnChart] { if let p { for d in stride(from: -36.0, through: 36, by: 18) { block(p.position + Vec.polar(p.heading, d / view.scale), 20, 20) } } }
         // The smoke would hide whatever is written under it.
         if let w = g.smoke { let q = view.point(g.kayak.position, s), a = w * .pi / 180; for d in stride(from: 14.0, through: 66, by: 13) { block(at: CGPoint(x: q.x + d * sin(a), y: q.y - d * cos(a)), 30, 30) } }
         for a in g.shownAssets where a.kind == .helicopter { block(model.position(of: a), 42, 42) }
@@ -406,13 +407,9 @@ struct Plot {
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
-    /// Beside its printed light, where the model hides neither the mark nor the water: seaward at Ludington until the chart is close, on the rocks at Marquette.
-    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Coast.now.id == .marquette ? Vec(-120, 40) : Vec(-60, -260)), s) }
-    /// 1 far out, 0 close in.
-    private var far: Double { 1 - SeaLook.smooth(2, 7, view.zoom) }
     /// The station keeps to its real place at every zoom. Through build 19 it slid inland as the chart got smaller, to keep clear of the harbor.
     /// Now it turns into a small symbol there instead, as the boats do.
-    static var stationHouse: Vec { Place.station + (Coast.now.id == .ludington ? Vec(257, 33) : Vec(0, 0)) }        // beside its dock at Ludington
+    static var stationHouse: Vec { Place.station + (Coast.now.id == .ludington ? Vec(257, 33) : Coast.now.id == .littlecreek ? Vec(240, 0) : .zero) }        // beside its dock at Ludington, and off the water of the basin at Little Creek
     func stationSpot(_ s: CGSize) -> CGPoint { view.point(Self.stationHouse, s) }
     private func stationMark(_ c: inout GraphicsContext, _ s: CGSize) {
         let q = stationSpot(s), small = SeaLook.landmarks(view.zoom)
@@ -421,18 +418,14 @@ struct Plot {
     }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
-        // Far out there is no room for the light's model, so only its printed mark stays.
-        c.drawLayer { l in
-            l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            let q = lightSpot(s); l.draw(Art.ground.light[night]!, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80))
-        }
+        lighthouses(&c, s)
         stationMark(&c, s)
         airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
         defer { _ = countdowns(&c, s, g) }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
-        let sym = SeaLook.symbols(view.zoom), w = g.state.weather, clock = g.clock, time = still ? nil : Optional(model.waterTime)
+        let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
         let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)

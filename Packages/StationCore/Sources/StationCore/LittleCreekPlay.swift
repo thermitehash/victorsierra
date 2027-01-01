@@ -187,8 +187,8 @@ extension Game {
             if bay.flag { say("lcvHome"); offerRoger("lcRogerDispatch", "Thank them"); return true }
             bay.heard = (max(v.separated - 900, v.launchTime + 600) / 300).rounded(.down) * 300; say(tag, ["time": Clock.text(bay.heard!)]); offerRoger("lcRogerDispatch", "Thank them"); rebuildBelief()
         case "lcvKayak":
-            let p = v.separation + v.kayak.displacement(w, v.separated, t, from: v.separation); guard SeaChart.now.isWater(p) else { return true }
-            bay.kayak = .init(position: p, radius: 100, time: t); say(tag, place(p)); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
+            let p = v.separation + v.kayak.displacement(w, v.separated, t, from: v.separation); guard SeaChart.now.isWater(p), sailerIsThere(tag) else { return true }
+            bay.kayak = .init(position: p, radius: 100, time: t); say(tag, place(p)); reported("empty kayak", at: p); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
         // Sport fisher sinks far offshore
         case "lcfPeople", "lcfRaft", "lcfBeacon":
             guard story.lostTouch == nil else { return true }
@@ -208,7 +208,7 @@ extension Game {
             let from = v.position + Vec.polar(r("cutter").uniform(20, 160), r("cutterFar").uniform(12, 20) * Unit.nm)
             story.assets.append(Asset(.cutter, at: from, until: t)); say(tag, ["eta": Self.longEta(from.distance(to: v.position) / (Tuning.cutterKnots * Unit.knot))])
         case "lcfHeard":
-            guard story.found == nil, story.raftFound == nil else { return true }
+            guard story.found == nil, story.raftFound == nil, sailerIsThere(tag) else { return true }
             let p = v.position + Vec(state.random.gaussian(0, 150), state.random.gaussian(0, 150)); story.isLocated = true; seen(p, 350); say(tag, place(p)); offerRoger("rogerKestrel", "Thank them")
             if [.standingBy, .transit, .searching].contains(state.boat.phase) { state.plan = nil; state.boat.phase = .standingBy; headForKayak() }
         // Swimmers missing at night

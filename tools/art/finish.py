@@ -1,10 +1,10 @@
 """Grade the renders like the approved pictures, and clean sprite edges.
 Usage: finish.py RENDER_DIR ART_DIR. Pictures that were not rendered are left as they are."""
-import sys, os, numpy as np
+import sys, os, glob, numpy as np
 from PIL import Image
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True)
 for m, (k, s) in dict(day=(1.17, 1.16), night=(1.12, 1.04)).items():
-    for n in ('panel', 'boat', 'kayak', 'station', 'light', 'marquette-light', 'littlecreek-light'):
+    for n in ['panel', 'boat', 'kayak', 'station'] + sorted(os.path.basename(p)[:-len(m) - 5] for p in glob.glob(f'{src}/*-light-{m}.png')):
         if not os.path.exists(f'{src}/{n}-{m}.png'): continue
         im = Image.open(f'{src}/{n}-{m}.png').convert('RGBA'); a = np.asarray(im).astype(np.float32); c, al = a[..., :3], a[..., 3]
         l = c.mean(-1, keepdims=True); c = (l + (c - l) * s) * k; c = np.where(c > 205, 205 + 50 * (1 - np.exp(-(c - 205) / 50)), c)

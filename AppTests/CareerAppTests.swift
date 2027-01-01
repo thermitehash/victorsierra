@@ -140,7 +140,7 @@ final class CareerAppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.sheet.height, 6912, accuracy: 2); let depths = Sounding.all.count
         m.playEvent(m.thisWeek); XCTAssertEqual(Coast.now.id, .marquette); XCTAssertEqual(m.game!.state.coast, .marquette)
         let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.sheet.height, accuracy: 3)
-        XCTAssertEqual(Art.names.count, 7); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
+        XCTAssertEqual(Art.names.count, 7 + 5); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
         for s in Sounding.all.prefix(300) {
             // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.
             let printed = Double(s.fathoms * 6 + s.feet), near = [(0, 0), (-0.05, -0.05), (0.05, -0.05), (-0.05, 0.05), (0.05, 0.05)].map { x, y in

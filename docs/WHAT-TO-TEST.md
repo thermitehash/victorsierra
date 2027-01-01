@@ -300,12 +300,27 @@ Things to tell me:
 2. Look at the aircraft's countdown, track and orders. They are all violet now. Can you tell them from 29500's at a glance, by day and at night?
 3. The sick crewman on the tug: call the Dorothy Kane and send her to Ludington. She should answer "Go ahead", turn bow first, call the harbormaster for a berth, and come through the channel to a wharf on Pere Marquette Lake.
 4. Zoom out and in over the harbor. The station should stay where it is, and turn into a small house when you are far out.
-5. Your open case, results and rank should all still be there.
+5. The boat taking on water, at any station: make the broadcast. The sailing vessel (Kestrel, Halcyon or Sandpiper) should be on the chart from the start. In about two cases out of three she calls about cushions and oil, and a mark appears where she says, with her beside it.
+6. Marquette and Little Creek: look for ships, tugs, fishing charters and sailboats going about their day. Tap one for its card.
+7. Your open case, results and rank should all still be there.
 
 Things to tell me:
 
+- Is there too much traffic at Little Creek, or too little?
 - Does the tug come in the way a real one would?
 - Does the small house read as the station?
+
+## Lighthouses
+
+1. Zoom in on Ludington's breakwater and on Big Sable Point. Each should look like the real one.
+2. Play a case after dark. Ludington shows green, three seconds on and three off. Big Sable Point is a steady white.
+3. Play the angler swept off the breakwater, which is in fog. Zoom in on the breakwater: you should hear two blasts every half minute and see their rings.
+4. Zoom in closer to read what each light shows, printed beside it.
+
+Things to tell me:
+
+- Is the horn too loud, too soft or tiring? Does it ever get in the way of a call?
+- Can you read the chart around the lights at night?
 
 ## Weather on the chart
 
@@ -314,10 +329,12 @@ Things to tell me:
 3. With a layer on, look at the two airports on the chart. Tap one for its full report, with the METAR as pilots read it.
 4. Try both layers at night, with the radio away, and while boats and lights are under them.
 5. With a layer on, the depth numbers give way to wind marks. Read the wind near your boat, slide the time back, and see it change as the storm comes. Then tap SEAS for the height of the waves, and WIND to go back.
+6. Take the layers off and watch the water in the same case as the storm comes, zoomed in enough to see waves. They should turn and grow where the storm is first.
 
 Things to tell me:
 
 - Can you still read the chart under the clouds?
+- Is the water still smooth on your phone, with the radio away and zoomed in and out?
 - Could you read the wind marks, and were there too many or too few?
 - Was the cloud key easy to find?
 - Could you work out when the storm would come, or did you need more help?

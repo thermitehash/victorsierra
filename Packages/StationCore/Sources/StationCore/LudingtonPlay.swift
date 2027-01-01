@@ -151,7 +151,7 @@ extension Game {
             }
         case "hxAgain": say("hxAgain"); hoaxBearing()
         case "hxGlint":
-            guard story.found == nil else { return true }
+            guard story.found == nil, sailerIsThere(tag) else { return true }
             narrow(.powerboat, 500, 1100); say("hxGlint", place(story.known.last!.position)); offerRoger("rogerKestrel", "Thank them")
         // Overboard at night
         case "obLast": offer(say("obLast", ["time": Clock.text((more.lastSeen / 300).rounded() * 300)])); rebuildBelief()
@@ -374,7 +374,7 @@ extension Game {
     /// The people who stayed together have been picked up. Whether anyone is missing depends on a number nobody has checked.
     func groupFound(byBoat: Bool) {
         let n = ["count": String(story.people - 1)]
-        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat
+        rescuedRaft(at: place(of: .raft)); more.byBoat = byBoat; if byBoat { more.pickedUp = place(of: .raft) }
         if !byBoat { story.aboard += story.people - 1 }
         state.plan = nil; if state.boat.isOut, state.boat.phase != .returning, !byBoat { state.boat.phase = .standingBy; state.boat.route = [] }
         if story.found != nil { more.countKnown = true; say(byBoat ? "prBoatRest" : "prRest", n); passedOver(story.worst ?? 0); return }
@@ -382,6 +382,15 @@ extension Game {
         let id = say(byBoat ? "prBoatAll" : "prAll", n)
         ask(id, [Reply(label: "That's everyone. Bring them in", line: byBoat ? "prBringBoat" : "prBringIn", effect: .story, tag: "prBringIn"), Reply(label: "Have them check again, by name", line: byBoat ? "prNamesBoat" : "prNames", effect: .story, tag: "prNames")])
         holdOpen(id); later("prSelf", in: 4 * 60)
+    }
+    /// The motorboat that picked the group up: beside them for ten minutes, then in to the harbor at a speed for fog. GUESSES.
+    var heronPassing: Passing? {
+        guard state.kind == .pier, !isClosed, let p = more.pickedUp, let t = story.raftFound else { return nil }
+        func at(_ p: Vec, _ h: Double, _ v: Double, _ note: String) -> Passing { Passing(id: Traffic.heron, kind: .charter, name: "BLUE HERON", position: p, heading: h, speedKnots: v, note: note) }
+        let way = [p] + (Router.route(from: p, to: Place.dock) ?? [Place.harborEntrance]); var left = (state.clock - t - 600) * 7 * Unit.knot
+        if left <= 0 { return at(p, p.bearing(to: way[1]), 0, "Taking them aboard") }
+        for (a, b) in zip(way, way.dropFirst()) { let l = a.distance(to: b); if left < l { return at(a + (b - a) * (left / l), a.bearing(to: b), 7, "Heading in with them") }; left -= l }
+        return nil
     }
     /// Now the station knows that somebody is still out there.
     private func missing(_ call: Int) {

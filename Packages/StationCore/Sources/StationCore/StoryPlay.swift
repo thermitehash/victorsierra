@@ -166,12 +166,12 @@ extension Game {
             if story.turns > 0 { offer(id) } else { later("skLost", in: 12) }
         case "skLost": loseTouch()
         case "skDebris":
-            guard story.lostTouch != nil else { return }
+            guard story.lostTouch != nil, sailerIsThere(tag) else { return }
             // What floats off goes with the water. Working that drift backward gives the place the boat went down.
             let p = v.separation + Drifter.waterDrift(w, v.separated, t, from: v.separation, extra: v.person.current)
             let back = Coast.now.tide == nil ? p - Drifter.windCurrent(w.run(story.lostTouch!, t).wind) : p + Drifter.waterDrift(w, t, story.lostTouch!, from: p)
             story.debris = .init(position: back, radius: 900, time: story.lostTouch!)
-            say("skDebris", place(p)); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
+            say("skDebris", place(p)); reported("cushions and oil", at: p); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
         // Overdue
         case "odHabit", "odBoat": if !hasSailRadio { offer(say(tag)) }
         case "odSpeed": if !hasSailRadio { offer(say("odSpeed")) }
@@ -1077,6 +1077,8 @@ extension Game {
         case .kayak: return ("IN THE WATER \(at)", "Lost the kayak here", "PADDLER")
         case .disabled: return ("ENGINE QUIT", "Began drifting here", Script.shown("LAZY DAZE"))
         case .breakwater: return ("IN THE WATER \(at)", "Swept off here", "SWIMMER")
+        // Reached in time, or pumped out. Through build 19 this gave the time it would have gone down, after the case had closed.
+        case .sinking where (state.handover?.found ?? state.closed ?? .infinity) < state.truth.separated: return ("STILL AFLOAT", "Reached before it went down", "THE BOAT")
         case .sinking: return ("SANK \(at)", "Raft and swimmer parted here", "IN THE WATER")
         case .overdue: return ("DISMASTED \(at)", "Began drifting here", "WINDROSE")
         case .tug, .pier, .floatie, .fire, .hoax, .overboard: return newerEnd

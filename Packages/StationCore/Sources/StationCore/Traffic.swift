@@ -22,7 +22,8 @@ public struct Passing: Equatable, Sendable {
     /// In metres, for the chart.
     public var length: Double { switch kind { case .freighter: 192; case .barge: 100; case .charter: 10; case .sail: 11 } }
     public var what: String {
-        switch kind { case .freighter: "Lake freighter, 630 feet"; case .barge: "Tug pushing a tank barge, 325 feet"; case .charter: "Charter fishing boat, 34 feet"; case .sail: "Sailboat, 36 feet" }
+        if id == Traffic.heron { return "Motorboat that picked them up" }
+        return switch kind { case .freighter: Coast.now.id == .littlecreek ? "Cargo ship, 630 feet" : "Lake freighter, 630 feet"; case .barge: "Tug pushing a tank barge, 325 feet"; case .charter: "Charter fishing boat, 34 feet"; case .sail: "Sailboat, 36 feet" }
     }
 }
 
@@ -35,6 +36,7 @@ struct TrafficLog: Codable, Equatable {
 struct Traffic {
     struct Vessel { let id: Int, kind: Passing.Kind, name: String, path: [Vec], start: Double, knots: Double, fish: (a: Vec, b: Vec, until: Double)? }
     let all: [Vessel]
+    static let heron = 58, sailer = 59        // their numbers on the chart, after every other vessel
     static let voyager = "LAKE VOYAGER", coho = "LUCKY COHO"
     private static let c = SeaChart.ludington
     private static func at(_ lat: Double, _ lon: Double) -> Vec { c.position(latitude: lat, longitude: lon) }
@@ -45,9 +47,9 @@ struct Traffic {
     /// How busy the charter fleet is by month, against August.
     private static let charters = [0, 0, 0, 0.01, 0.03, 0.15, 0.6, 1, 0.3, 0.02, 0, 0]
 
-    init(seed: UInt64, weather w: Weather, opened: Double) {
-        // The courses, harbor and boats below are Ludington's. Other coasts have none yet.
-        guard Coast.now.id == .ludington else { all = []; return }
+    init(seed: UInt64, weather w: Weather, opened: Double, kind: CaseKind? = nil) {
+        // The courses, harbor and boats below are Ludington's. The other coasts have their own, in OtherTraffic.swift.
+        guard Coast.now.id == .ludington else { all = Self.elsewhere(seed: seed, weather: w, opened: opened); return }
         // Dice of its own, so a case is the same whatever passes.
         var r = SeededRandom(seed: seed ^ 0x5452_4146_4649_4321), list: [Vessel] = [], names = ["HURON RANGER", "SUPERIOR CREST", "NORTHERN GRAIN", "LADY OF ESCANABA", "IRON MERIDIAN", "STRAITS PIONEER", "KEWEENAW STAR", "BAY SETTLER"]
         func add(_ k: Passing.Kind, _ n: String, _ p: [Vec], _ t: Double, _ v: Double, _ f: (Vec, Vec, Double)? = nil) { list.append(Vessel(id: list.count, kind: k, name: n, path: p, start: t, knots: v, fish: f.map { ($0.0, $0.1, $0.2) })) }
@@ -90,7 +92,25 @@ struct Traffic {
             let near = vessels.indices.filter { vessels[$0].kind == k }.compactMap { i in Self.place(vessels[i], opened + 900).map { (i, $0.position.distance(to: Place.harborEntrance)) } }.min { $0.1 < $1.1 }
             if let i = near?.0 { let v = vessels[i]; vessels[i] = Vessel(id: v.id, kind: v.kind, name: name, path: v.path, start: v.start, knots: v.knots, fish: v.fish) }
         }
-        all = vessels
+        // She may be asked about a sailboat she passed earlier, so in that case she is still on the chart for the first hours.
+        if kind == .overdue, !vessels.contains(where: { v in v.name == Self.voyager && [0, 3.0 * 3600].allSatisfy { Self.place(v, opened + $0).map { Self.c.contains($0.position) } ?? false } }) {
+            vessels = vessels.map { $0.name == Self.voyager ? Vessel(id: $0.id, kind: $0.kind, name: "LADY OF ESCANABA", path: $0.path, start: $0.start, knots: $0.knots, fish: nil) : $0 }
+            let whole = zip(Self.northbound, Self.northbound.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
+            vessels.append(Vessel(id: vessels.count, kind: .freighter, name: Self.voyager, path: Self.northbound, start: opened - 0.3 * whole / (13 * Unit.knot), knots: 13, fish: nil))
+        }
+        all = Self.distinct(vessels)
+    }
+    /// No two ships with one name are out at the same time. Only the later one is renamed, so nothing else about a case changes.
+    static func distinct(_ list: [Vessel]) -> [Vessel] {
+        let more = ["PINE RIVER", "AURELIA", "EASTERN LARCH", "ROYAL TERN", "STONE HAVEN", "COPPER RIDGE", "WESTERN ALDER", "NORTHWIND", "SILVER BIRCH", "RED GRANITE", "CALYPSO BAY", "LONG MEADOW"]
+        func end(_ v: Vessel) -> Double { v.start + zip(v.path, v.path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / (v.knots * Unit.knot) }
+        var out: [Vessel] = []
+        for v in list {
+            func isTaken(_ n: String) -> Bool { out.contains { $0.name == n && $0.start < end(v) && end($0) > v.start } || n != v.name && list.contains { $0.name == n } }
+            let n = v.kind == .freighter && isTaken(v.name) ? more.first { !isTaken($0) } ?? v.name : v.name
+            out.append(Vessel(id: v.id, kind: v.kind, name: n, path: v.path, start: v.start, knots: v.knots, fish: v.fish))
+        }
+        return out
     }
     /// Where one is by its own plans. Nil before it comes and after it has gone.
     static func place(_ v: Vessel, _ t: Double) -> (position: Vec, heading: Double, knots: Double, note: String)? {
@@ -108,7 +128,7 @@ struct Traffic {
         }
         var left = (t - v.start) * v.knots * Unit.knot
         for (a, b) in zip(v.path, v.path.dropFirst()) {
-            let l = a.distance(to: b); if left <= l { return (a + (b - a) * (left / l), a.bearing(to: b), v.knots, v.kind == .barge ? "Bound for Ludington" : "Under way") }; left -= l
+            let l = a.distance(to: b); if left <= l { return (a + (b - a) * (left / l), a.bearing(to: b), v.knots, v.kind == .barge && Coast.now.id == .ludington ? "Bound for Ludington" : "Under way") }; left -= l
         }
         return nil
     }
@@ -118,7 +138,9 @@ extension Game {
     /// What is on the chart now, from the signals they send.
     public var passing: [Passing] { isClosed ? [] : passing(at: state.clock) }
     func passing(at t: Double) -> [Passing] {
-        traffic.all.compactMap { v in
+        // In these cases the one ship in the channel is the case.
+        [sailerPassing, heronPassing].compactMap { $0 } + traffic.all.compactMap { v in
+            if v.kind == .freighter, [.crossing, .cruise, .collier].contains(state.kind) { return nil }
             if let h = state.traffic?.helps.first(where: { $0.id == v.id }) {
                 return Passing(id: v.id, kind: v.kind, name: v.name, position: h.saw == nil && state.handover == nil ? h.position + Vec.polar(h.heading, (h.there == nil ? helpKnots(v.kind) : 5) * Unit.knot * t.truncatingRemainder(dividingBy: Tuning.tick)) : h.position, heading: h.heading, speedKnots: h.saw != nil ? 0 : h.there == nil ? helpKnots(v.kind) : 5, note: h.there == nil ? "Coming to help" : h.saw != nil ? "Standing by" : "Keeping a lookout")
             }

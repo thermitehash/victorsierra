@@ -138,7 +138,7 @@ final class GameModel {
         metronome?.setPace(runs && pace.rawValue > 1 ? 60 : 20)
         guard runs, let game else { return }
         let called = game.advance(dt * Double(pace.rawValue))
-        waterTime += dt; swing(game, dt); pulse += 1
+        waterTime += dt; swing(game, dt); pulse += 1; soundHorns(dt)
         // The rest of the chart and the clock redraw twenty times a second at most, to keep the phone cool.
         if called || now.timeIntervalSince(lastBeat) > 0.045 { beat += 1; lastBeat = now }
         noticeEvents()
@@ -146,6 +146,18 @@ final class GameModel {
         if followed != nil, card == nil { closeShip() }        // back at its dock
         if game.isClosed { finish() }
         if now.timeIntervalSince(lastSave) > 5 { save() }
+    }
+    /// The fog horns in sight on the chart and how loud each is. The chart fills it in.
+    @ObservationIgnored var hornsInSight: [String: Double] = [:]
+    /// The horns that begin a blast now. Where two would sound together, one is heard.
+    private func soundHorns(_ dt: Double) {
+        guard !settings.readsOnly, onAir == nil, !hornsInSight.isEmpty else { return }
+        var due: (length: Double, loudness: Double)?
+        for l in Art.ground.lights {
+            guard let horn = l.mark.horn, let loud = hornsInSight[l.mark.id], horn.begins(after: waterTime - dt, by: waterTime) else { continue }
+            if loud > due?.loudness ?? 0 { due = (horn.length, loud) }
+        }
+        if let due { radio.blast(due.length, loudness: due.loudness) }
     }
     #if DEBUG
     private static let heldRate = UserDefaults.standard.string(forKey: "rate").flatMap { Int($0) }.flatMap(Rate.init)
@@ -823,7 +835,7 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
@@ -845,11 +857,13 @@ final class GameModel {
             }
         }
         switch stage {
-        case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 }; screen = .log
+        case "out": play { !g.shownAssets.isEmpty && g.clock > g.state.opened + 1500 || kind == .squall && g.clock > g.state.opened + 600 }; screen = .log
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+        case "sighting":     // another vessel's report, marked where she said, with her beside it
+            play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders
             play { g.assetCountdowns.contains { $0.kind == .helicopter } }; screen = .orders
         case "turn", "channel", "wharf":     // the Dorothy Kane sent in: coming round, in the channel, and tied up
@@ -860,7 +874,7 @@ final class GameModel {
                 g.advance(10); swing(g, 10)
                 if let at = sent, let t = g.tugOnChart, stage == "turn" ? g.clock > at + 150 : stage == "channel" ? t.speedKnots > 3.5 && t.speedKnots < 7.5 && g.clock > at + 600 : t.speedKnots == 0 { break }
             }
-            screen = .log
+            facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }

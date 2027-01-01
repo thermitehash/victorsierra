@@ -350,7 +350,22 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Called up, she answers "Go ahead" and nothing more | Heather: "she assume I'm going to give her such orders before I actually say them" | `LudingtonScript.swift` |
 | Once she is inside the breakwaters the aircraft is no longer offered | There is no room to turn into the wind, and the ambulance is minutes away | `LudingtonPlay.swift` (`tugIsIn`) |
 | The station keeps to its real place at every zoom, and turns into a small house when its model would cover the harbor. The house is ours, not a printed chart symbol | Heather: "Station Ludington building moves on map on zoom. Should convert to symbol like ships when zoomed out" | `Plot.swift`, `Sea.swift` (`landmarks`) |
+| Whoever calls is on the chart. The sailing vessel (Kestrel, Halcyon, Sandpiper) is out from the first minute in every case where she could report, whether or not she will, so seeing her hints at nothing. She sails to a thing before she reports it, so the call can come a little later. An empty kayak at Little Creek that has drifted beyond her is never reported | Heather, playing build 19: "When halycon reports cushions and oil location of that vessel and sighting should show on map. Vessel and other normal traffic should probably already show." | `Sailer.swift` |
+| A sighting is marked where it was reported, not where the rules know it to be, and the mark says who reported it | The same note, and rule 3 | `Game.reported` |
+| Marquette and Little Creek have ordinary traffic. It changes nothing in a case: none of it answers a broadcast yet. In the cases about one ship in the channel, other ships stay away | The same note | `OtherTraffic.swift` |
 | Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |
+
+## Lighthouses
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Every lighthouse stands on its real spot, modeled on the real tower, from the same zoom as the station's model. Farther out only the printed magenta flare shows. A lighthouse that is out of service has its tower and no light | Heather, December 31, 2026: "Would be cool if lighthouses were visible on zoom in with light and fog horn is applicable" | `Lights.swift`, `tools/art/lighthouses.py` |
+| After dark and in fog each lamp keeps its real color and rhythm, in real seconds even when the clock runs fast. While time is stopped, or with Reduce Motion or Low Power Mode on, it shines steadily | A frozen lamp would look broken half the time | `Lamp.brightness` |
+| A light with a red sector is drawn white | Which color is seen depends on where from | `Lamp.color` |
+| Horns sound when the visibility is under one nautical mile. Really a mariner has to call for most of them by radio | Rule 4: the horn is a real aid, and somebody would have called for it. GUESS: the limit | `Horn.fog` |
+| A horn is heard only when its light is on the screen and zoomed in, louder the closer the chart is, and never over a call. Other apps' music plays on. With Voices off there are only the rings | Heather: "Support background audio. Pause it for voices" | `GameModel.soundHorns`, `RadioVoice.blast` |
+| Close in, the chart prints what each light shows, such as "Iso G 6s 55ft HORN" | Heather: "Jargon is a fun game thing to learn" | `ChartMark.short` |
+| Algoma's light is only a printed mark, because the tower went ashore for repairs in June 2026. Take out `isAway` once it is back | What is really there | `ludington-marks.json` |
 
 ## Weather on the chart
 
@@ -368,6 +383,9 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The wind is a map's estimate: made every 15 minutes, out 15 minutes later, and a few knots off in patches. In a storm its wind is drawn where the line of storms is | Rules 3 and 4. How far off is a GUESS | `SkyView.wind` |
 | Two keys under RADAR and CLOUDS pick what the water shows: WIND or SEAS. Seas are wave heights in whole feet, upright, blue and with "ft", so nobody takes them for depths. The sea map is made every hour, and is blank in the ice case | Heather, December 31, 2026: "Maybe wind/sea height toggle?" Starting with the wind is ours | `ChartKeys.swift`, `Winds.swift`, `SkyView.seas` |
 | The instructor has a second short talk, on reading wind and sea marks | Rule 16 | `Lesson.swift` |
+| The moving waves run with the wind of each place and are as rough as the seas there, with or without a layer on. Boats rock with them too. The look Heather approved on December 28 hasn't changed, only what drives it | Heather, December 31, 2026: "Use that wind and wave height to drive wave simulation over map" | `Water`, `Sea.swift`, `Sea.metal` |
+| Out on the water the waves follow the two maps, late and a little off as those are. Within about 5 miles of the harbor they follow the station's own readings, which fade out by 24 | Rule 3: the water never shows weather the station couldn't know about. The distances are GUESSES | `Water.near`, `Water.far` |
+| Waves run in one of 24 directions and 7 lengths, and one set fades into the next | Waves that bend with the wind would stretch and slide all over the chart whenever it changed | `Sea.metal` |
 | The boat with the dead engine may be called in an urgency broadcast once the storm is within an hour, without saying so | The station used to learn that from Sector. Now the radar shows it. An hour is a GUESS | `isUrgentNow` |
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |

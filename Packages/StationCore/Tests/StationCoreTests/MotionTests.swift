@@ -52,6 +52,7 @@ final class MotionTests: XCTestCase {
             let said = g.state.messages.map(\.line)
             XCTAssertLessThanOrEqual(turning, Tuning.tugTurn + 0.01); XCTAssertLessThan(fast, Harbor.slowKnots + 0.1)
             XCTAssertLessThan(g.state.truth.position.distance(to: Harbor.wharf), 5, "seed \(seed)")
+            XCTAssertLessThan(abs(angleDifference(g.more.heading, 192)), 6, "lies along the wall, seed \(seed) \(g.more.heading)")
             let order = ["tgCall", "tgHere", "tgInTell", "tgInRoger", "tgHail", "tgShift", "tgShiftRoger", "tgBerth", "tgMoored", "tgDone"].map { said.firstIndex(of: $0) ?? -1 }
             XCTAssertEqual(order, order.sorted(), "seed \(seed) \(order)"); XCTAssertFalse(order.contains(-1), "seed \(seed) \(order)")
         }
