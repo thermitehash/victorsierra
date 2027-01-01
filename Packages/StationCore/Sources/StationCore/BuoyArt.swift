@@ -34,7 +34,7 @@ private final class BuoyYard {
     typealias RGB = BuoyArt.RGB; typealias Part = BuoyArt.Part; typealias Plate = BuoyArt.Plate
     var parts: [Part] = [], plate: Plate?, lantern = 0.0, beam = 2.9
     private static let flat = BuoyArt.flat, high = 0.788
-    private static let red = RGB(0xA63238), green = RGB(0x2C7355), yellow = RGB(0xC79A32), white = RGB(0xC9C6BA), orange = RGB(0xBB6638), blue = RGB(0x2F5488), steel = RGB(0x84898A), black = RGB(0x1B1D1E), bronze = RGB(0x7E6636)
+    private static let red = RGB(0xA63238), green = RGB(0x2C7355), yellow = RGB(0xC79A32), white = RGB(0xC9C6BA), orange = RGB(0xBB6638), blue = RGB(0x2F5488), steel = RGB(0x7B7D78), zinc = RGB(0xA3A49C), black = RGB(0x1B1D1E), bronze = RGB(0x7E6636)
     private static let rust = RGB(0x7A3A18), chalk = RGB(0xE2DED2), slime = RGB(0x2C3420)
     private let night: Bool
     private var k = 0.9, dice: UInt64
@@ -86,11 +86,9 @@ private final class BuoyYard {
         line([at(0, 0, deck), at(0, 0, plates)], 0.4, tower, 0.45)
         if bell { band(1.25, 1.05, 4.3, 5.0, Self.bronze); band(1.05, 0.5, 5.0, 6.1, Self.bronze); disc(0.5, 6.1, Self.bronze) }
         side(1, 0.86); side(2, 0.98); line([leg(3, deck), leg(3, plates)], 0.34, tower, 0.9)
-        // Rust where the angles are bolted together.
-        for i in 1...3 { for z in [deck + 0.2, 5.4, 7.4, 9.1] {
-            let p = leg(i, z), spot = Skin(u: -1...1, v: -1...1, foot: 1, color: tower, light: { _ in 0.85 }, on: { x, y in p + Vec(x, -y) * self.k })
-            stain(spot, roll(-0.05, 0.05), roll(-0.1, 0.1), roll(0.1, 0.22), roll(0.12, 0.3), Self.rust, 0.9); run(spot, 0, 0.1, roll(0.3, 0.9), 0.09, roll(0, 1) < 0.5 ? Self.rust : tower.lit(0.45), 0.8)
-        } }
+        // The joints, from the far leg to the near one, and the feet welded to the deck.
+        for i in [1, 3, 2] { for z in [5.4, 7.4, 9.1] { joint(leg(i, z), striped && i == 2 ? low : tower, 0.22, dim: i == 1 ? 0.75 : 0.92) } }
+        for i in 0..<4 where i != 0 { let p = leg(i, deck); grime(p, 0.55); let pad = [(-0.42, -0.1), (0.1, -0.34), (0.44, 0.02), (-0.08, 0.28)].map { (q: (Double, Double)) -> Vec in p + Vec(q.0, -q.1) * k }; flatPiece(pad, tower, 0.6, 0.85); for q in pad { bolt(q + (p - q) * 0.28) }; grime(p, 0.24); line([p, leg(i, deck + 0.5)], 0.34, tower, 0.8); grime(leg(i, deck + 0.12), 0.18) }
         // Two bays of crossed plates, the lower first. Each has a floor, and the floor above keeps it in shade.
         let mid = plates + 2.1, o = { (z: Double) in self.at(0, 0, z) }
         func edge(_ i: Int, _ z: Double) -> Vec { at(r * cos(angles[i]), r * sin(angles[i]), z) }
@@ -100,6 +98,7 @@ private final class BuoyYard {
             for i in 1...2 { let p = edge(i, z), q = edge(i + 1, z), m = o(z), floor = Skin(u: 0...1, v: 0...1, foot: 0.4, color: right, light: { _ in 1 }, on: { s, t in m + ((p - m) * (1 - s) + (q - m) * s) * t }); for _ in 0..<5 { stain(floor, roll(0.1, 0.9), roll(0.25, 0.85), roll(0.2, 0.7), roll(0.06, 0.2), Self.chalk, 0.8) } }
             wall(edge(1, z), o(z), o(up), edge(1, up), left, normal: angles[2]); wall(o(z), edge(3, z), edge(3, up), o(up), right, normal: angles[2]); wall(edge(2, z), o(z), o(up), edge(2, up), right, normal: angles[3])
             line([o(z), o(up)], 0.10, right, 0.45)
+            for (p, q) in [(edge(1, z), o(z)), (o(z), edge(3, z)), (o(z), edge(2, z)), (o(z), o(up))] { parts.append(Part(points: [p, q], width: 0.16 * k, from: .zero, to: Vec(1, 0), colors: [paint(Self.rust, 0.5)], alpha: 0.45)); for _ in 0..<3 { grime(p + (q - p) * roll(0.12, 0.85), roll(0.06, 0.14)) } }
             spill(edge(1, up), o(up), edge(1, z), left); spill(o(up), edge(3, up), o(z), right)
             line([edge(1, z), edge(2, z), edge(3, z)], 0.17, right, 1.0)
         }
@@ -108,8 +107,12 @@ private final class BuoyYard {
         flatPiece([a, b, c, d], face, 0.84, 0.98, from: a, to: c); let n = angles[2] + .pi / 4
         if !striped { let w = (b - a).length, m = (a + c) * 0.5 + Vec(0, 0.42 * Self.high * k); plate = Plate(at: m, along: (b - a) * (1 / w), up: Vec(0, -1) * Self.high, width: w * 0.8, high: 1.75 * k, color: paint(letters, 0.92), order: parts.count) }
         let front = sheet(a, b, d, 3.4, 2.8, face, Self.light(cos(n), sin(n), 0)); weather(front, rust: 2, chalk: 1.3, runs: 1.6)
+        for s in [0.12, 0.28, 0.5, 0.72, 0.88] { for p in [a + (b - a) * s + (d - a) * 0.05, a + (b - a) * s + (d - a) * 0.93] { bolt(p) } }
         for s in [0.1, 1.7, 3.3] { run(front, s, 2.8, roll(0.8, 2), 0.07, Self.rust, 0.8) }
-        for i in [1, 2, 3] { line([edge(i, plates), edge(i, crown)], 0.16, i == 3 ? (striped ? low : top) : top, i == 1 ? 0.8 : 1.12) }
+        for i in [1, 2, 3] {
+            line([edge(i, plates), edge(i, crown)], 0.16, i == 3 ? (striped ? low : top) : top, i == 1 ? 0.8 : 1.12)
+            for z in [plates, mid, crown - 0.5] { grime(edge(i, z + 0.05), 0.11); bolt(edge(i, z + 0.16)) }
+        }
         // The round plate on top, where the birds sit, and its rim.
         disc(2.6, crown, top.mixed(Self.chalk, 0.16)); wearDeck(2.5, crown, 1.7, top); rim(2.6, crown, 0.2, top)
         lamp(crown, lens, post: 0.7)
@@ -123,7 +126,7 @@ private final class BuoyYard {
         wearHull(2.5, neck, low); weather(drum(2.5, wide(split), neck, split, low), rust: 1.3); weather(drum(wide(split), 0.55, split, tip, top), rust: 1.2, chalk: 1.4, runs: 1.4); weld(2.5, neck, low); weld(wide(split), split, top); weld(wide(8), 8, top)
         let on = { (a: Double, z: Double) in self.at(wide(z) * cos(a), wide(z) * sin(a), z) }, cone = drum(2.5, 0.55, neck, tip, top)
         for _ in 0..<4 { run(cone, roll(3.5, 5.9), tip, roll(1.5, 4.5), 0.12, Self.chalk, 0.7) }
-        for s in [-1.0, 1] { let m = on(1.5 * .pi + s * 1.25, 4.4) + Vec(s * 0.12, 0); line((0...10).map { (i: Int) -> Vec in let a = Double(i) * .pi / 5; return m + Vec(0.22 * cos(a), 0.34 * sin(a)) }, 0.17, low, 0.8); run(cone, 1.5 * .pi + s * 1.2, 4.1, 1.6, 0.08, Self.rust, 0.8) }
+        for s in [-1.0, 1] { let m = on(1.5 * .pi + s * 1.25, 4.4) + Vec(s * 0.12, 0); line((0...10).map { (i: Int) -> Vec in let a = Double(i) * .pi / 5; return m + Vec(0.22 * cos(a), 0.34 * sin(a)) }, 0.17, low, 0.8); grime(m + Vec(-s * 0.16, 0.1), 0.24, flat: 1); grime(m + Vec(-s * 0.18, 0.24), 0.16, flat: 1); run(cone, 1.5 * .pi + s * 1.2, 4.1, 1.6, 0.08, Self.rust, 0.8) }
     }
     /// The can, 5 feet across: a plain drum with a raised edge, and a bail to lift it by.
     private func can(_ c: RGB, top: Double, wide r: Double = 2.5, scale: Double = 1.05, letters: RGB? = RGB(0xE9E6DA)) {
@@ -133,7 +136,8 @@ private final class BuoyYard {
         for _ in 0..<5 { run(drum(r, r, 0.3, top, c), roll(3.4, 5.9), top, roll(0.8, 3), 0.12, Self.chalk, 0.6) }
         disc(r, top, c.mixed(Self.chalk, 0.12)); wearDeck(r * 0.95, top, 1.6, c); rim(r, top, 0.2, c)
         if letters != nil {
-            line([at(-0.9, 0, top), at(-0.75, 0, top + 1.1), at(0.75, 0, top + 1.1), at(0.9, 0, top)], 0.24, c, 0.95)
+            for x in [-0.9, 0.9] { grime(at(x, 0, top), 0.34) }
+            line([at(-0.9, 0, top), at(-0.75, 0, top + 1.1), at(0.75, 0, top + 1.1), at(0.9, 0, top)], 0.24, c, 0.95); bare([at(-0.4, 0, top + 1.1), at(0.5, 0, top + 1.1)], 0.2); for x in [-0.9, 0.9] { grime(at(x, 0, top + 0.08), 0.15); bolt(at(x * 1.25, -0.1, top)) }
         }
     }
     /// White with orange bands and an open diamond, for what boaters must know. Smaller than the channel buoys.
@@ -142,14 +146,15 @@ private final class BuoyYard {
         for (z0, z1) in [(4.3, 4.8), (0.9, 1.4)] { hoop(1.91, z0, z1, Self.orange) }
         line([(0.0, 4.0), (0.52, 2.85), (0.0, 1.7), (-0.52, 2.85), (0.0, 4.0)].map { on(1.5 * .pi + $0.0, $0.1) }, 0.3, Self.orange, 0.92)
         weather(drum(1.91, 1.91, 0.9, 4.9, Self.white), rust: 1.2)
-        if let lens { lamp(5.2, lens, post: 1.0) } else { line([at(-0.3, 0, 5.2), at(0, 0, 5.8), at(0.3, 0, 5.2)], 0.18, Self.steel) }
+        if let lens { lamp(5.2, lens, post: 1.0) } else { grime(at(0, 0, 5.2), 0.42); bare([at(-0.4, 0, 5.2), at(-0.3, 0, 5.75), at(0.3, 0, 5.75), at(0.4, 0, 5.2)], 0.17); for x in [-0.4, 0.4] { grime(at(x, 0, 5.24), 0.12) } }
     }
     /// A white drum with a blue band, to tie up to. Some carry a small light on a post.
     private func mooring(_ lens: RGB?) {
         k = 0.95; beam = 3.6 * k; let top = 2.7
         band(3.6, 3.6, -5, top, Self.white); hoop(3.61, 1.1, 1.9, Self.blue); wearHull(3.6, top, Self.white)
-        disc(3.6, top, Self.white); wearDeck(3.4, top, 1.2, Self.white); rim(3.6, top, 0.3, Self.steel)
-        stain(Skin(u: -3...3, v: -3...3, foot: 1, color: Self.white, light: { _ in 1 }, on: { s, t in self.at(s, t, top) }), 0, 0, 1.4, 1.3, Self.rust, 1); disc(0.8, top + 0.1, Self.steel); line([at(-0.6, 0, top), at(-0.5, 0, top + 1), at(0.5, 0, top + 1), at(0.6, 0, top)], 0.26, Self.steel)
+        disc(3.6, top, Self.white); wearDeck(3.4, top, 1.2, Self.white); rim(3.6, top, 0.3, Self.white.mixed(Self.steel, 0.6)); let edge = Skin(u: 0...2 * .pi, v: -0.15...0.15, foot: 0.28, color: Self.steel, light: { _ in 0.95 }, on: { a, v in self.at((3.6 + v) * cos(a), (3.6 + v) * sin(a), top) }); for _ in 0..<16 { stain(edge, roll(0, 2 * .pi), roll(-0.1, 0.1), roll(0.1, 0.6), 0.14, roll(0, 1) < 0.6 ? Self.rust : Self.chalk, 0.9) }
+        stain(Skin(u: -3...3, v: -3...3, foot: 1, color: Self.white, light: { _ in 1 }, on: { s, t in self.at(s, t, top) }), 0, 0, 1.4, 1.3, Self.rust, 1); disc(0.9, top + 0.1, Self.steel.lit(0.85)); wearDeck(0.85, top + 0.1, 0.5, Self.steel); for i in 0..<8 { let a = Double(i) * .pi / 4 + 0.2; bolt(at(0.72 * cos(a), 0.72 * sin(a), top + 0.14)) }
+        bare([at(-0.5, 0, top + 0.1), at(-0.42, 0, top + 1), at(0.42, 0, top + 1), at(0.5, 0, top + 0.1)], 0.26); for x in [-0.5, 0.5] { grime(at(x, 0, top + 0.15), 0.2) }
         if let lens { lamp(top, lens, post: 3) }
     }
     /// A weather buoy: a wide round hull, and a mast with its instruments and solar panels.
@@ -158,21 +163,94 @@ private final class BuoyYard {
         band(5, 5, -3, deck - 0.3, Self.yellow); band(5, 4.5, deck - 0.3, deck, Self.yellow); disc(4.5, deck, Self.yellow.mixed(Self.chalk, 0.12)); wearHull(5, deck - 0.3, Self.yellow); wearDeck(4.4, deck, 1.2, Self.yellow); plug(-2.6, -1.4, deck, 0.7, Self.yellow); plug(2.7, -1.2, deck, 0.7, Self.yellow)
         let legs = [0.5, 2.6, 4.7]; for (i, a) in legs.enumerated() { line([at(2.6 * cos(a), 2.6 * sin(a), deck), at(0.7 * cos(a), 0.7 * sin(a), 10.5)], 0.26, Self.white, i == 2 ? 0.9 : 0.65) }
         for z in [4.6, 7.4] { let s = 2.6 - 1.9 * (z - deck) / 8.5, p = legs.map { self.at(s * cos($0), s * sin($0), z) }; line(p + [p[0]], 0.17, Self.white, 0.8) }
-        flatPiece([at(-1.7, -1.5, 4.5), at(1.5, -1.7, 4.5), at(1.3, -1.2, 7), at(-1.5, -1.0, 7)], RGB(0x27303C), 0.8, 1.25); line([at(-0.1, -1.6, 4.5), at(-0.1, -1.1, 7)], 0.08, Self.steel)
-        disc(1.1, 10.5, Self.white); line([at(-2, 0, 11.6), at(2, 0, 11.6)], 0.16, Self.steel); line([at(0, 0, 10.5), at(0, 0, 12.4)], 0.2, Self.steel); ball(12, 0.32, Self.white, x: -2); line([at(2, 0, 11.6), at(2, 0, 12.5)], 0.3, Self.black)
+        for (i, a) in legs.enumerated() { let p = at(2.6 * cos(a), 2.6 * sin(a), deck); grime(p, 0.5); if i == 2 { joint(p, Self.white, 0.3, dim: 0.85) }; for z in [4.6, 7.4] { let s = 2.6 - 1.9 * (z - deck) / 8.5; joint(at(s * cos(a), s * sin(a), z), Self.white, 0.2, dim: i == 2 ? 0.95 : 0.75, drips: false) } }
+        // The panel leans back on two struts, with its cable running down the mast.
+        for x in [-1.1, 1.0] { bare([at(x, -1.35, 4.9), at(x * 0.5, 0.3, 4.2)], 0.14) }
+        solar(at(-1.75, -1.75, 4.1), at(1.65, -1.9, 4.1), at(1.55, -1.15, 6.7), at(-1.65, -1.0, 6.7), across: 4, up: 3)
+        line([at(0.3, -1.8, 4.2), at(0.9, -1.9, 3.1), at(0.6, -1.5, deck)], 0.09, Self.black, 1); grime(at(0.6, -1.5, deck), 0.25)
+        disc(1.1, 10.5, Self.white); wearDeck(1.05, 10.5, 1.2, Self.white); bare([at(0, 0, 10.5), at(0, 0, 12.0)], 0.22); bare([at(-2, 0, 11.6), at(2, 0, 11.6)], 0.15); grime(at(0, 0, 11.6), 0.2, flat: 1); grime(at(0, 0, 10.55), 0.3)
+        ball(12, 0.32, Self.white, x: -2); grime(at(-2, 0, 11.68), 0.12); line([at(2, 0, 11.6), at(2, 0, 12.5)], 0.3, Self.black); grime(at(2, 0, 11.6), 0.13)
         lamp(11.9, lens, post: 0.4)
     }
-    /// A small lantern with a clear cover, on a short post.
+    /// A small lantern on a galvanized post: a clear cover with the lamp inside, a dull cap, and a spike against birds.
     private func lamp(_ z: Double, _ lens: RGB, post: Double) {
-        line([at(0, 0, z), at(0, 0, z + post)], 0.34, Self.steel); let b = z + post; band(0.5, 0.5, b, b + 0.25, Self.steel); band(0.4, 0.4, b + 0.25, b + 1.05, lens); disc(0.5, b + 1.05, Self.black); band(0.5, 0.42, b + 1.05, b + 1.25, Self.black); disc(0.42, b + 1.25, Self.black.lit(1.5))
-        line([at(0, 0, b + 1.25), at(0, 0, b + 1.7)], 0.07, Self.steel); lantern = (b + 0.65) * Self.high * k
+        let b = z + post, foot = circle(0.72, z)
+        parts.append(Part(points: foot, width: 0, from: .zero, to: Vec(1, 0), colors: [paint(Self.black, 1)], alpha: 0.35))
+        disc(0.62, z + 0.06, Self.steel); for i in 0..<6 { let a = Double(i) * .pi / 3 + 0.3; bolt(at(0.48 * cos(a), 0.48 * sin(a), z + 0.1)) }
+        grime(at(0, 0, z + 0.05), 0.4); bare([at(0, 0, z), at(0, 0, b)], 0.3)
+        band(0.52, 0.52, b, b + 0.24, Self.steel); weather(drum(0.52, 0.52, b, b + 0.24, Self.steel), rust: 2); disc(0.52, b + 0.24, Self.steel.lit(0.8))
+        // The cover has gone a little cloudy, and the lamp shows dark through it.
+        let glass = lens.mixed(RGB(0xB9C0BC), 0.45); band(0.42, 0.42, b + 0.24, b + 1.08, glass); parts.append(Part(points: [at(-0.17, -0.3, b + 0.34), at(0.2, -0.3, b + 0.34), at(0.2, -0.3, b + 0.98), at(-0.17, -0.3, b + 0.98)], width: 0, from: .zero, to: Vec(1, 0), colors: [paint(lens.lit(0.28), 1)], alpha: 0.75))
+        parts.append(Part(points: [at(-0.3, -0.3, b + 0.34), at(-0.24, -0.3, b + 1.0)], width: 0.08 * k, from: .zero, to: Vec(1, 0), colors: [paint(Self.chalk, 1.1)], alpha: 0.6))
+        for a in [3.5, 4.4, 5.5] { bare([at(0.46 * cos(a), 0.46 * sin(a), b + 0.2), at(0.46 * cos(a), 0.46 * sin(a), b + 1.1)], 0.06) }
+        band(0.54, 0.44, b + 1.08, b + 1.3, Self.steel.lit(0.82)); disc(0.44, b + 1.3, Self.zinc.lit(0.85)); let cap = Skin(u: -0.4...0.4, v: -0.4...0.4, foot: 1, color: Self.zinc, light: { _ in 0.95 }, on: { x, y in self.at(x * 0.75, y * 0.75, b + 1.3) })
+        for _ in 0..<3 { stain(cap, roll(-0.3, 0.3), roll(-0.3, 0.3), roll(0.1, 0.25), roll(0.1, 0.2), Self.chalk, 0.9) }; stain(cap, 0.15, -0.2, 0.16, 0.1, Self.rust, 0.7)
+        bare([at(0, 0, b + 1.3), at(0, 0, b + 1.7)], 0.06); lantern = (b + 0.65) * Self.high * k
+    }
+    /// Steel without paint, a bar of it. The zinc has gone dull and blotchy, with white bloom, and rust where water sits at its ends.
+    private func bare(_ p: [Vec], _ w: Double, old: Double = 1) {
+        func lay(_ q: [Vec], _ width: Double, _ c: RGB, _ alpha: Double = 1) { parts.append(Part(points: q, width: width * k, from: .zero, to: Vec(1, 0), colors: [paint(c, 1)], alpha: alpha)) }
+        let off = Vec(-0.2, -0.12) * (w * k); lay(p, w, Self.steel.lit(0.50)); lay(p.map { $0 + off * 0.5 }, w * 0.72, Self.steel.lit(0.86)); lay(p.map { $0 + off }, w * 0.26, Self.zinc, 0.7)
+        for (a, b) in zip(p, p.dropFirst()) {
+            let long = (b - a).length / k; guard long > 0.05 else { continue }
+            for _ in 0..<Int(2 + long * 2.5) {
+                let t = roll(0, 0.9), n = roll(0, 1), c = n < 0.4 ? Self.chalk.lit(0.85) : n < 0.7 ? Self.steel.lit(0.55) : Self.rust.lit(0.9), e = min(1, t + roll(0.05, 0.4) / max(long, 0.4))
+                let side = Vec(roll(-0.18, 0.18), roll(-0.1, 0.1)) * (w * k); lay([a + (b - a) * t + side, a + (b - a) * e + side], w * roll(0.25, 0.6), c, 0.4 * old)
+            }
+            for (q, d) in [(a, b), (b, a)] { lay([q, q + (d - q) * min(0.25, 0.35 / long)], w * 0.95, Self.rust, 0.42 * old); lay([q, q + (d - q) * min(0.12, 0.16 / long)], w, Self.rust.lit(0.6), 0.5 * old) }
+        }
+    }
+    private func bolt(_ p: Vec) {
+        for (d, r, c, alpha) in [(Vec(0.03, 0.04), 0.085, Self.black, 0.6), (.zero, 0.062, Self.rust.mixed(Self.steel, 0.35), 1.0), (Vec(-0.018, -0.018), 0.026, Self.zinc, 0.7)] {
+            parts.append(Part(points: (0..<6).map { let a = Double($0) * .pi / 3; return p + (d + Vec(r * cos(a), r * sin(a))) * k }, width: 0, from: .zero, to: Vec(1, 0), colors: [paint(c, 1)], alpha: alpha))
+        }
+    }
+    /// Dirt and rust that gather in a corner.
+    private func grime(_ p: Vec, _ r: Double, flat: Double = 0.62) {
+        let spot = Skin(u: -3...3, v: -3...3, foot: 1, color: Self.black, light: { _ in 0.9 }, on: { x, y in p + Vec(x, -y * flat) * self.k })
+        stain(spot, 0, 0, r * 1.25, r * 1.2, Self.rust.lit(0.55), 0.55); stain(spot, roll(-0.3, 0.3) * r, roll(-0.3, 0.2) * r, r * 0.8, r * 0.7, Self.rust, 0.75)
+    }
+    /// Where bars meet: a welded plate with bolts in it, chipped along its edge, with dirt in the corners and rust running down from it.
+    private func joint(_ p: Vec, _ c: RGB, _ r: Double, dim: Double, drips: Bool = true) {
+        let spot = Skin(u: -3...3, v: -3...3, foot: 1, color: c, light: { _ in dim }, on: { x, y in p + Vec(x, -y) * self.k })
+                let plate: [Vec] = [(-0.62, 1.25), (0.62, 1.25), (1.05, 0.35), (1.05, -0.35), (0.62, -1.25), (-0.62, -1.25), (-1.05, -0.35), (-1.05, 0.35)].map { (q: (Double, Double)) -> Vec in p + Vec(q.0 * r * roll(0.96, 1.04), -q.1 * r * roll(0.96, 1.04)) * k }
+        parts.append(Part(points: plate, width: 0, from: plate[1], to: plate[5], colors: [paint(c.mixed(Self.chalk, 0.18), dim * 1.05), paint(c, dim * 0.7)], alpha: 1)); parts.append(Part(points: plate + [plate[0]], width: 0.05 * k, from: .zero, to: Vec(1, 0), colors: [paint(Self.rust.lit(0.7), 1)], alpha: 0.7))
+        stain(spot, roll(-0.3, 0.3) * r, roll(-0.6, 0) * r, r * roll(0.3, 0.55), r * roll(0.25, 0.6), Self.rust, 0.7)
+        for (x, y) in [(-0.35, 0.7), (0.35, 0.7), (-0.35, -0.7), (0.35, -0.7)] { bolt(p + Vec(x * r, -y * r) * k) }
+        if drips { run(spot, roll(-0.2, 0.2) * r, -r * 1.1, roll(0.5, 1.3), 0.08, Self.rust, 0.7) }
+    }
+    /// A solar panel, its corners given from the lower left round to the upper left: cells under glass in a dull frame, hazed with salt and marked by birds.
+    private func solar(_ a: Vec, _ b: Vec, _ c: Vec, _ d: Vec, across: Int, up: Int) {
+        let on = { (u: Double, v: Double) -> Vec in let low = a + (b - a) * u, top = d + (c - d) * u; return low + (top - low) * v }, glass = RGB(0x171D28)
+        parts.append(Part(points: [a, b, c, d].map { $0 + Vec(0.12, 0.16) * k }, width: 0, from: .zero, to: Vec(1, 0), colors: [paint(Self.steel, 0.35)], alpha: 1))
+        flatPiece([a, b, c, d], Self.steel, 0.72, 1.0)
+        let m = 0.045, sx = (1 - 2 * m) / Double(across), sy = (1 - 2 * m) / Double(up)
+        parts.append(Part(points: [on(m, m), on(1 - m, m), on(1 - m, 1 - m), on(m, 1 - m)], width: 0, from: .zero, to: Vec(1, 0), colors: [paint(RGB(0x59626A), 1)], alpha: 1))
+        for i in 0..<across { for j in 0..<up {
+            // Cells with clipped corners, no two quite the same blue.
+            let x = m + sx * Double(i), y = m + sy * Double(j), e = 0.05, q = 0.16, tone = glass.mixed(RGB(0x24324E), roll(0.1, 0.6))
+            let cell: [Vec] = [(e + q, e), (1 - e - q, e), (1 - e, e + q), (1 - e, 1 - e - q), (1 - e - q, 1 - e), (e + q, 1 - e), (e, 1 - e - q), (e, e + q)].map { (c: (Double, Double)) -> Vec in on(x + sx * c.0, y + sy * c.1) }
+            parts.append(Part(points: cell, width: 0, from: cell[5], to: cell[1], colors: [paint(tone, 1.25), paint(tone, 0.85)], alpha: 1))
+            for t in [0.33, 0.67] { parts.append(Part(points: [on(x + sx * t, y + sy * e), on(x + sx * t, y + sy * (1 - e))], width: 0.022 * k, from: .zero, to: Vec(1, 0), colors: [paint(Self.zinc, 1)], alpha: 0.5)) }
+        } }
+        // The sky in the glass.
+        for (l, w, alpha) in [(0.08, 0.34, 0.13), (0.16, 0.16, 0.12), (0.62, 0.08, 0.10)] { parts.append(Part(points: [on(l, m), on(l + w, m), on(min(l + w + 0.24, 1 - m), 1 - m), on(l + 0.24, 1 - m)], width: 0, from: .zero, to: Vec(1, 0), colors: [paint(RGB(0xC9DCE8), 1)], alpha: alpha)) }
+        let wide = (b - a).length / k, tall = (d - a).length / k, face = Skin(u: 0...wide, v: 0...tall, foot: 1, color: glass, light: { _ in 1 }, on: { u, v in on(u / wide, v / tall) })
+        for _ in 0..<7 { stain(face, roll(0, wide), roll(0, tall * 0.25), roll(0.3, 0.8), roll(0.1, 0.3), Self.chalk, 0.30) }; for _ in 0..<4 { run(face, roll(0, wide), tall * roll(0.7, 1), roll(0.5, 1.6), 0.07, Self.chalk, 0.5) }
+        for _ in 0..<4 { let u = roll(0.1, 0.9) * wide, v = roll(0.4, 0.95) * tall; stain(face, u, v, roll(0.07, 0.18), roll(0.07, 0.16), Self.chalk, 1.3); run(face, u, v, roll(0.3, 0.8), 0.05, Self.chalk, 0.9) }
+        for (p, q) in [(a, b), (b, c), (c, d), (d, a)] { bare([p, q], 0.11, old: 0.7) }
+        for p in [a, b, c, d] { bolt(p + ((a + c) * 0.5 - p) * 0.05) }
     }
     private func plug(_ x: Double, _ y: Double, _ z: Double, _ r: Double, _ c: RGB) {
         let ring = { (z: Double, s: Double) in (0..<20).map { let a = Double($0) * .pi / 10; return self.at(x + s * cos(a), y + s * sin(a), z) } }
-        add(ring(z, r * 1.2), [Self.black], 0.25); add(ring(z + 0.16, r), [c.lit(0.95), c.lit(0.75)], 1, across: r); add(ring(z + 0.16, r * 0.55), [Self.rust], 0.35)
+        add(ring(z, r * 1.2), [Self.black], 0.25); add(ring(z + 0.16, r), [c.lit(0.95), c.lit(0.75)], 1, across: r); add(ring(z + 0.16, r * 0.55), [Self.rust], 0.35); for p in stride(from: 0, to: 20, by: 2) { bolt(ring(z + 0.18, r * 0.84)[p]) }; grime(at(x + r * 0.9, y - r * 0.5, z), 0.3); grime(at(x - r, y - r * 0.3, z), 0.22)
     }
-    /// A plate with a hole in it, for the crane's hook.
-    private func eye(_ x: Double, _ y: Double, _ z: Double, _ c: RGB) { line([at(x - 0.1, y - 0.4, z), at(x - 0.1, y - 0.25, z + 0.95), at(x + 0.1, y + 0.25, z + 0.95), at(x + 0.1, y + 0.4, z)], 0.3, c, 0.8) }
+    /// A plate with a hole in it, for the crane's hook. The hook has worn it bare at the top.
+    private func eye(_ x: Double, _ y: Double, _ z: Double, _ c: RGB) {
+        for s in [-0.4, 0.4] { grime(at(x + 0.25 * s, y + s, z), 0.28) }
+        line([at(x - 0.1, y - 0.4, z), at(x - 0.1, y - 0.25, z + 0.95), at(x + 0.1, y + 0.25, z + 0.95), at(x + 0.1, y + 0.4, z)], 0.3, c, 0.8); bare([at(x - 0.1, y - 0.2, z + 0.97), at(x + 0.1, y + 0.2, z + 0.97)], 0.26)
+        for s in [-0.4, 0.4] { grime(at(x + 0.25 * s, y + s, z + 0.08), 0.13) }
+    }
 
     // MARK: Steel in the light
 
