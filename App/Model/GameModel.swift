@@ -327,7 +327,9 @@ final class GameModel {
     // MARK: Weather on the chart
 
     /// The layers over the chart, and whether their two keys are out.
-    var showsRadar = false, showsClouds = false, weatherKeysOpen = false
+    var showsRadar = false
+    var showsClouds = false
+    var weatherKeysOpen = false
     var showsWeather: Bool { showsRadar || showsClouds }
     let sky = SkyPictures()
     /// Which pictures the chart needs now: one square of sky for each layer that is on, as new as a real one would be.

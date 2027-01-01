@@ -414,6 +414,9 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     public let id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece]
     /// 1 is clear, 0 is gone. Pieces lost to fading are listed by index.
     public let quality: Double, lost: [Int]
+    public init(id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece], quality: Double, lost: [Int]) {
+        self.id = id; self.time = time; self.speaker = speaker; self.line = line; self.pieces = pieces; self.quality = quality; self.lost = lost
+    }
     public var text: String {
         pieces.enumerated().map { i, p in
             lost.contains(i) ? " ... " : p.text
