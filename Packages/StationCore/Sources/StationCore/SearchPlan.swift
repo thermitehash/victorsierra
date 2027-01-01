@@ -32,6 +32,10 @@ public struct SearchPlan: Codable, Equatable, Sendable {
     public var length: Double, width: Double
     /// How many times the crew runs it. Set when the plan is sent; a Victor Sierra is normally run twice. Missing means once.
     public var passes: Int?
+    /// Set when the aircraft is to search the water around this one: how far the player has moved its area from where the station would put it. Added after build 22.
+    public var around: Vec?
+    /// The water the aircraft leaves out of its own lanes, because 29500 has it.
+    var hole: Hole?
 
     public init(kind: PatternKind, center: Vec, reference: Double, heading: Double, spacing: Double, length: Double = 0, width: Double = 0) {
         self.kind = kind; self.center = center; self.reference = reference; self.heading = heading
@@ -57,6 +61,11 @@ public struct SearchPlan: Codable, Equatable, Sendable {
         case .parallelTrack:
             let lanes = max(1, Int((width / max(spacing, 1)).rounded())), half = length / 2
             var pts: [Vec] = []
+            if let hole {
+                pts = hole.lanes((0..<lanes).map { (Double($0) - Double(lanes - 1) / 2) * spacing }, half: half, spacing: spacing)
+                if pts.count > 1 { return pts.map { $0.rotated(clockwise: heading) } }
+                pts = []
+            }
             for i in 0..<lanes {
                 let side = (Double(i) - Double(lanes - 1) / 2) * spacing
                 let a = Vec(side, -half), b = Vec(side, half)

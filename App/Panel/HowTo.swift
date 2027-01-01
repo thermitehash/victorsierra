@@ -56,7 +56,7 @@ struct TestersView: View {
                 head("MOST USEFUL TO KNOW")
                 Text("Where you didn't know what to do next. A call that came late, or made no sense. Words too small to read. Anything that made you stop playing.")
                 head("NOT FINISHED YET")
-                Text("The weekly events at Marquette are text only. So are some of the instructor's newer talks. The November storm and some places on the world map can't be played yet. Scores on the leaderboards are for testing and will be cleared before the game comes out.")
+                Text("The weekly events at Marquette are text only. So are the newest radio calls, such as the aircraft's about fuel, and some of the instructor's newer talks. The November storm and some places on the world map can't be played yet. Scores on the leaderboards are for testing and will be cleared before the game comes out.")
                 head("ONLY IN TEST COPIES")
                 Text("Pick a case, in SETTINGS, starts any case you like. It skips ahead of the usual order, so play the first few cases as they come.")
             }.font(.radio(14)).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)

@@ -18,10 +18,12 @@ struct Story: Codable, Equatable {
     // Added in build 11. Optional, so older saves still open.
     /// What the aircraft was last told: where to look, and for what. It works from this until the station updates it.
     var brief: Brief?
-    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String }
+    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String; var clear: Clear? }
     var heloTrail: [Vec]?
     /// Rescue 6033 with someone in sight, then with people aboard, and what is kept of that.
     var hold: Hold?, lift: Lift?, air: Air?
+    /// The aircraft leading 29500 in. Added after build 22.
+    var lead: Lead?
     /// The flooding boat goes down slowly enough for 29500 to get there. Then when the pump is running, and whether it is keeping up.
     var isSlow: Bool?, pumpAt: Double?, pumped: Bool?
     /// The same from the aircraft. Added in build 22.
@@ -72,7 +74,7 @@ struct Story: Codable, Equatable {
 
 /// A helper the station asks for but does not steer: a helicopter, a tow, the county's airboat, an ice team.
 public struct Asset: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter }
+    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter, lifeboat47, response45 }
     public enum Phase: String, Codable, Sendable { case getting, coming, searching, working, leaving, waiting, gone }
     public let kind: Kind
     public internal(set) var phase = Phase.getting, position: Vec, heading = 270.0, speedKnots = 0.0
@@ -81,7 +83,7 @@ public struct Asset: Codable, Equatable, Sendable {
     /// Something to draw on the chart.
     public var isOut: Bool { ![.getting, .gone].contains(phase) }
     public var name: String {
-        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL" }
+        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL"; case .lifeboat47: Neighbor.Home.manistee.name; case .response45: Neighbor.Home.muskegon.name }
     }
 }
 

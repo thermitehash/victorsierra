@@ -12,6 +12,8 @@ extension Game {
         case .fishingBoat: .finder
         case .helo: .helicopter
         case .towboat: .towboat
+        case .manisteeBoat: .lifeboat47
+        case .muskegonBoat: .response45
         case .tug: .tug
         case .cutter: .cutter
         case .mate: .searchShip

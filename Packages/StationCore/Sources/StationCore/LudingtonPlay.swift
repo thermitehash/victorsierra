@@ -437,11 +437,11 @@ extension Game {
         var v = state.truth; Story.wearOut(&v, state.weather, from: t, u: r("last").uniform(0.25, 0.9), jacket: v.lifeJacket); state.truth = v
     }
     /// Someone has reached the raft, and nobody is on it.
-    func emptyToy(at p: Vec, byAir: Bool) {
+    func emptyToy(at p: Vec, byAir: Bool, line: String? = nil) {
         more.toyFound = .init(position: p, radius: 60, time: state.clock); story.seeking = .person
         if !byAir { checked("the empty raft"); state.boat.phase = .standingBy; state.boat.route = []; state.boat.spot = nil }
         // The boat keeps its own search when it was the aircraft that looked.
-        if !byAir { state.plan = nil }; cachedSuggestionReset(); let id = say(byAir ? "heloToyEmpty" : "flEmpty", place(p)); rebuildBelief()
+        if !byAir { state.plan = nil }; cachedSuggestionReset(); let id = say(line ?? (byAir ? "heloToyEmpty" : "flEmpty"), place(p)); rebuildBelief()
         if !byAir { askResume(id) }
     }
 

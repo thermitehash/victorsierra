@@ -124,7 +124,9 @@ extension Game {
     }
     /// The aircraft holds over someone and brings 29500 straight to them.
     func guideBoat(to t: Target, at p: Vec) {
+        leadBoat(to: p)
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) || state.boat.phase == .investigating && state.falseSighting else { return }
+        takeBackTeam(); story.lead = .init(time: state.clock - Tuning.leadPause + 20)
         state.plan = nil; state.boat.sighted = t; state.falseSighting = false; state.boat.spot = p; state.boat.leftOff = nil; state.boat.phase = .investigating
         state.boat.until = state.clock + max(60, (boatMinutes(to: p) ?? 5) * 60)
         state.contacts = contacts + [Contact(boat: 0, time: state.clock, position: p)]
@@ -313,6 +315,9 @@ extension Game {
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
         }
         if let m = medevacFate { add("MEDICAL HELICOPTER", m) }
+        for n in neighbors where n.wasSent {
+            add(n.home.name, state.handover?.boat == n.home.carrier && state.handover?.moored != nil ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : n.phase == .towing ? "Brought the Windrose in to Ludington." : n.phase == .home ? "Back at \(n.home.station)." : "Released, and returning to \(n.home.station).")
+        }
         if state.log.launched != nil { add("29500", state.handover?.moored != nil && state.handover?.boat == 0 ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : state.boat.isOut && state.boat.phase != .returning ? "Released, and returning to the station." : state.boat.isOut ? "On its way back to the station." : "At its dock.") }
         return all
     }

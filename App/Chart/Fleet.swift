@@ -35,6 +35,8 @@ import StationCore
         case .fireBoat: fire
         case .searchShip: look(a.name, "laker")
         case .cutter: Look(model: "cutter")
+        case .lifeboat47: Look(model: "lifeboat47")
+        case .response45: Look(model: "response45", paint: 1)        // orange is for the station's own
         case .helicopter, .iceTeam: nil
         }
     }

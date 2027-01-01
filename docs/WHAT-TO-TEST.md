@@ -429,6 +429,27 @@ Things to tell me:
 - Was it clear what each choice would cost you?
 - Did the wait for the pump feel too long?
 
+## Boats and aircraft together
+
+1. Play the crewman overboard or the overdue sailboat, send 29500 and ask for the aircraft.
+2. While both are out, open the instructor's list. "Boats and aircraft together" and "Who is in charge out there" are on it.
+3. Let 29500 finish its search while the aircraft is still looking, and open the list again. The first talk should be near the top, and say the boat is waiting.
+
+Things to tell me:
+
+- Do the talks help you decide where to send each one?
+- Do they sound right to read aloud? They have no recordings yet.
+
+Searching as a team, new in build 23:
+
+1. Play the overdue sailboat or the hoax call, send 29500 and ask for the aircraft. Open the search plan once the aircraft is launching or out. "Aircraft searches around it" is a key on the plan, and the aircraft's lanes are violet.
+2. Drag the violet ring, then send the plan. The station tells the aircraft, and it answers.
+3. In the crewman overboard, when the aircraft finds someone it can't lift at once, have it hold for 29500. It calls bearings and distances, and a violet line shows the way.
+4. Let 29500 finish while the aircraft is still searching, and choose "Stand by near Rescue 6033". The review shouldn't count that time as waiting.
+
+- Is the violet ring easy to catch, and clear in what it does?
+- Are the aircraft's bearing calls too many, too few or about right?
+
 ## Build 23
 
 1. Launch 29500 in any case. It calls itself clear only once it is past the breakwater lights, and you can send a plan before that.
@@ -453,6 +474,20 @@ Things to tell me:
 
 - Is the wait for each rank about right?
 - Is it plain that the later ranks can't be reached yet?
+
+## Boats from nearby stations
+
+1. In a search at Ludington, such as the overdue sailboat or the person overboard, open ORDERS and tap **Ask Sector for another boat**.
+2. Sector names the boat and how long it will take. Choose whether it searches an area of its own or takes over from 29500.
+3. Watch it come down from Manistee or up from Muskegon. Tap it for its card.
+4. Ask again for a second boat. Sometimes there is no crew free.
+5. Let 29500 search until its crew is nearly out of hours, and have the other boat take over.
+
+Things to tell me:
+
+- Is it plain which boat is doing what?
+- Did you think of asking early enough for it to help?
+- Are two boats and the aircraft too much on the radio at once?
 
 ## Closer airports
 

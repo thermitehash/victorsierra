@@ -691,6 +691,24 @@ final class AppTests: XCTestCase {
             for _ in 0..<40 { m.turnFirstLeg(-1) }; XCTAssertEqual(m.draft!.heading, was, accuracy: 0.01)
         }
     }
+    /// 29500 and the aircraft share the water: the key gives the aircraft its part, its ring moves that, and promising a plan opens the planner.
+    func testABoatFromAnotherStationIsOnTheChart() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearcard"]), g = try XCTUnwrap(m.game), a = try XCTUnwrap(g.shownAssets.first { [.lifeboat47, .response45].contains($0.kind) })
+        XCTAssertEqual(a.phase, .searching); let look = try XCTUnwrap(Fleet.look(a)); XCTAssertNotNil(Fleet.card(look)); XCTAssertEqual(look.model, "lifeboat47"); XCTAssertEqual(m.followed, Ship(a.kind))
+        XCTAssertGreaterThan(g.courseAhead(a).count, 1); XCTAssertEqual(g.note(a), "Searching")
+        let ask = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearask"]); XCTAssertEqual(ask.screen, .reply); XCTAssertNotNil(ask.game?.state.prompt)
+        let n = try XCTUnwrap(GameModel(store: store(), arguments: ["-scene", "case-overdue-nearready"]).game); XCTAssertTrue(n.assetCountdowns.contains { [.lifeboat47, .response45].contains($0.kind) })
+    }
+    func testTheAircraftSearchesAroundThePlan() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-hoax-split"]); XCTAssertEqual(m.screen, .plan); XCTAssertNotNil(m.draft?.around)
+        let lanes = m.aircraftDraft; XCTAssertGreaterThan(lanes.count, 3)
+        m.moveAircraft(to: Vec(4000, 0)); XCTAssertEqual(m.draft?.around, Vec(4000, 0)); XCTAssertNotEqual(m.aircraftDraft, lanes)
+        m.setKind(.expandingSquare); XCTAssertNotNil(m.draft?.around, "another pattern keeps the split")
+        m.toggleSplit(); XCTAssertNil(m.draft?.around); XCTAssertTrue(m.aircraftDraft.isEmpty); m.useAdvice(); if m.draft?.around == nil { m.toggleSplit() }; m.sendPlan(); XCTAssertNotNil(m.game?.state.plan?.around)
+        let n = GameModel(store: store(), arguments: ["-scene", "case-overboard-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
+        n.reply(i, early: true); XCTAssertEqual(n.screen, .plan); XCTAssertNotNil(n.draft)
+        XCTAssertNotNil(GameModel(store: store(), arguments: ["-scene", "case-overboard-lead"]).game?.lead)
+    }
     func testAPlanCatchesOnTheKayakAndTurnsToAnyDegree() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"]), k = m.game!.kayak.position
         XCTAssertTrue(m.movePlan(to: k + Vec(150, 80), reach: 300)); XCTAssertEqual(m.draft!.center, k)

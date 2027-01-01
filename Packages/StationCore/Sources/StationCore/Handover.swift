@@ -20,7 +20,7 @@ public enum Landing: Int, Codable, CaseIterable, Sendable {
 /// SOURCE: crews tell the station the patient's condition, and the station calls the local emergency services (Boat Crew Seamanship
 /// Manual, COMDTINST M16114.5C, chapter 5, A.1). The order of the calls is a GUESS.
 public struct Handover: Codable, Equatable, Sendable {
-    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One.
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the boat from Manistee, 4 the one from Muskegon.
     public let boat: Int
     let found: Double, condition: Int, call: Int
     public internal(set) var landing: Landing?
@@ -37,6 +37,8 @@ public struct Handover: Codable, Equatable, Sendable {
     var given: Double?
     /// The fastest meeting the player could have picked, and the one they did pick, as clock times.
     var best: Double?, picked: Double?
+    /// The two local boats always come to the station. The others say where they are.
+    var namesPlace: Bool { boat == 0 || boat > 2 }
 }
 
 extension Game {
@@ -50,6 +52,8 @@ extension Game {
         state.handover = Handover(boat: boat, found: state.clock, condition: condition, call: call)
         state.phone?.mode = .over; state.queue = []; state.prompt = nil; state.waiting = nil; state.talk = nil
         if boat != 0 { state.handover!.course = .ludington }        // the local boats go home by themselves
+        // A boat from another station goes to whichever landing it reaches first.
+        if boat > 2, let near = Landing.allCases.compactMap({ l in runIn(to: l).map { (l, $0) } }).min(by: { $0.1 < $1.1 }) { state.handover!.course = near.0 }
         // Everyone else can stop looking.
         if boat != 0 {
             boatIsFree()
@@ -70,21 +74,22 @@ extension Game {
     func landings() -> [(landing: Landing, arrives: Double)] {
         guard let h = state.handover else { return [] }
         let all = Landing.allCases.compactMap { l in runIn(to: l).map { (landing: l, arrives: $0) } }
+        if h.boat > 2 { return all.filter { $0.landing == h.course ?? .ludington } }
         guard let home = all.first else { return [(.ludington, state.clock)] }
         guard h.boat == 0, let other = all.dropFirst().min(by: { $0.arrives < $1.arrives }) else { return [home] }
         return [home, other]
     }
     private func runIn(to l: Landing) -> Double? {
         guard let h = state.handover else { return nil }
-        let from = position(of: h.boat), seas = state.weather.seasFeet(state.clock), speed = (h.boat == 0 ? transitKnots(seasFeet: seas) : smallKnots(seasFeet: seas)) * Unit.knot
+        let from = position(of: h.boat), seas = state.weather.seasFeet(state.clock), speed = carrierSpeed(h.boat) ?? (h.boat == 0 ? transitKnots(seasFeet: seas) : smallKnots(seasFeet: seas)) * Unit.knot
         guard let r = Router.route(from: from, to: l.position) else { return nil }
         return max(state.clock, h.found + Self.aboard) + Router.time(from: from, r, speed: speed)
     }
     /// Where the boat with the patient is, as the chart draws it.
-    public var rescuer: Vec? { state.handover.map { h in h.boat == 0 ? shownBoat.position : shownHelpers.first { $0.owner == (h.boat == 1 ? .sheriff : .city) }?.position ?? position(of: h.boat) } }
+    public var rescuer: Vec? { state.handover.map { h in h.boat == 0 ? shownBoat.position : h.boat > 2 ? position(of: h.boat) : shownHelpers.first { $0.owner == (h.boat == 1 ? .sheriff : .city) }?.position ?? position(of: h.boat) } }
     /// When the ambulance is expected at the landing, from County, and whether it is there.
     public var ambulance: (landing: Landing, due: Double, isThere: Bool)? { state.handover.flatMap { h in h.landing.flatMap { l in h.ambulance.map { (l, $0, h.isThere) } } } }
-    private func position(of boat: Int) -> Vec { boat == 0 ? state.boat.position : (boat == 1 ? state.patrol : state.harborOne)?.position ?? state.boat.position }
+    private func position(of boat: Int) -> Vec { boat == 0 ? state.boat.position : boat > 2 ? carrier(boat).map { neighbors[$0].position } ?? state.boat.position : (boat == 1 ? state.patrol : state.harborOne)?.position ?? state.boat.position }
     /// Two separate orders, on one list until both are given.
     func askLanding(boat: Bool = true, medic: Bool = true) {
         guard let h = state.handover else { return }
@@ -144,7 +149,7 @@ extension Game {
             guard h.told != true, h.given == nil else { return }
             // One order at a time: 29500 answers the last one first.
             if h.boat == 0, state.queue.contains(where: { $0.tag == "boatToRoger" }) { schedule(.medicTell, in: 5); return }
-            state.handover!.told = true; say(["medicTell", "patrolMedic", "harborMedic"][h.boat], h.boat == 0 ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
+            state.handover!.told = true; say(["medicTell", "patrolMedic", "harborMedic", "manisteeMedic", "muskegonMedic"][h.boat], h.namesPlace ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
         default: say("medicHeard")
         }
     }
@@ -165,7 +170,7 @@ extension Game {
         if h.moored == nil, sail(h, dt) {
             h.moored = t
             if h.ambulance == nil || h.ambulance! > t + 60 {
-                h.waited = true; say((h.ambulance == nil ? ["dockNone", "patrolNone", "harborNone"] : ["dockWaits", "patrolWaits", "harborWaits"])[h.boat], h.boat == 0 ? ["landing": h.course!.spoken] : [:])
+                h.waited = true; say((h.ambulance == nil ? ["dockNone", "patrolNone", "harborNone", "manisteeNone", "muskegonNone"] : ["dockWaits", "patrolWaits", "harborWaits", "manisteeWaits", "muskegonWaits"])[h.boat], h.namesPlace ? ["landing": h.course!.spoken] : [:])
             }
             state.handover = h
         }
@@ -176,7 +181,7 @@ extension Game {
         }
         guard h.given == nil, let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
         // A boat that has said it is moored doesn't say so again.
-        if h.waited == true { say(["handoverThen", "patrolThen", "harborThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover"][h.boat], h.boat == 0 ? ["landing": h.landing!.spoken] : [:]) }
+        if h.waited == true { say(["handoverThen", "patrolThen", "harborThen", "manisteeThen", "muskegonThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover", "manisteeHandover", "muskegonHandover"][h.boat], h.namesPlace ? ["landing": h.landing!.spoken] : [:]) }
         let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind?.hasTwoSearches == true || state.kind == .fire || state.kind == .hoax ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
         state.handover!.given = t; finish(o)
     }
@@ -188,6 +193,7 @@ extension Game {
             guard follow(open * dt, speed: open) else { return false }
             state.boat.speedKnots = 0; return true
         }
+        if h.boat > 2 { return sailNeighbor(h.boat, to: goal, dt) }
         let place = (h.boat == 1 ? Patrol.Owner.sheriff : .city).place
         guard var p = state[keyPath: place] else { return true }
         let speed = Harbor.speed(open, at: p.position, goingIn: true)

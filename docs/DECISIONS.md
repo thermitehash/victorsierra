@@ -470,6 +470,44 @@ Heather approved this on January 1, 2027.
 | With 29500 alongside, waiting for the aircraft's pump is a third choice, in any seas | 29500 can't pass its own in seas over four feet | `AirPump.swift` |
 | The score doesn't favor the pump or the hoist | Both are sound, and which one works is partly luck | `StoryReview.swift` |
 
+## Boats and aircraft together
+
+For the build after 22. Heather, January 1, 2027: "Do more research on how coast guard boats and air assets work together and coordinate joint searches. Add findings to training and bring to me with suggestions for game."
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Two talks: "Boats and aircraft together" and "Who is in charge out there". They are listed once the aircraft is on a case with a search in it | Rule 16: teach inside real cases, when it helps | `TeamSearch.swift` |
+| The first one goes near the top of the list while the boat has no orders and the aircraft is still searching | Heather's own case: 29500 waited 33 minutes | `Lesson.together` |
+| Both are read, not heard, until Heather has read them | The same as the other new talks, and few recording credits are left until January 30 | `isUnvoiced` |
+
+Heather picked from the suggestions the same day: "Build the first three together". For build 23.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| A key on the search plan gives the aircraft the water around 29500. The aircraft's lanes show in violet, with a ring to drag them by. The player can also leave the key off, and then the aircraft searches the whole area as before | Two searchers over the same water waste one of them | `SearchPlan.around`, `JointSearch.swift` |
+| The station only suggests the split where 29500 would look over its part at least 90% as well as the aircraft. GUESS | A boat's crew often sees a head in the water only from close by. Suggesting it every time cost lives: of 300 practice cases of a person overboard, 202 were found well instead of 224. With this rule, in the finished build, it was 222 | `Tuning.splitShare` |
+| After one pass around the boat the aircraft takes the whole area, and says so | The same practice cases: the likeliest water shouldn't be left to the slower of the two for long | `Game.wentAround` |
+| With or without the split, 29500's suggested plan counts the water the aircraft is about to search as searched. A plan is graded by what it adds to the aircraft's search, and the chance in the review is the plain one | So that the two don't follow each other, and the number stays honest | `Game.takenWater`, `Game.send` |
+| The aircraft calls a bearing and a distance to 29500 at first contact and each time the distance has halved, until the crew has them in sight. The chart shows it as a violet line | How often, and the wording, are GUESSES. What it says is from the manual | `Game.leadBoat` |
+| When 29500 finishes first it asks: next area, stand by near the aircraft, or come in for fuel. Standing by on that order never counts as waiting, and the crew asks again when the aircraft is done | Heather's own case, 33 minutes without a word | `Game.askAfterSearch` |
+| "Give them the next search area" opens the planner | The player has just promised a plan | `GameModel.reply` |
+
+## Boats from nearby stations
+
+For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is that a real thing? Can other nearby stations send boats to aid search?" and then "Ok fix as much as possible for 23".
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| You ask Sector, and Sector picks the station that can be there first, or says it has nobody free | Sector sends boats, a station doesn't | `NearbyBoats.swift`, `askNearby` |
+| Two at most: Manistee's 47-foot motor lifeboat and a 45-foot boat from Muskegon | The next stations north and south | `Neighbor.Home` |
+| Each searches an area of its own, or takes over from 29500 where it is in its pattern. You can change your mind on the way | Heather's crew ran out of hours | `choose`, `relieve` |
+| Only in the six Ludington searches: kayak, sinking boat, overdue sailboat, children on a raft, possible hoax, person overboard | The others are over before a boat could come, or have their own help | `hasNeighbors` |
+| A boat far off leaves the best water to whoever gets there sooner, and picks its area when it is about 12 minutes out | Much can be searched in an hour | `Tuning.neighborNear` |
+| The crews lay out their own areas | You plan for 29500. Planning three boats would be too much at once | `nextArea` |
+| Gray boats, never orange | Only the station's own boat is orange | `Fleet.swift` |
+| Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
+| Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |
+
 ## Closer airports for fuel and ambulances
 
 Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?", then "Always add closer airports like this as an option game wide. Both for refuel and EMS". Standing rule: every new station lists its closer airports in `Airfield.here`.

@@ -93,6 +93,21 @@ extension GameModel {
             return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter, isCalling: s == caller)
         }
     }
+    /// Where the ring for the aircraft's part of the draft goes: on one of its lanes, over water, and clear of the keys, the signs and the boat's own plan.
+    func aircraftRing(_ view: Viewport, _ s: CGSize) -> CGPoint? {
+        if let p = aircraftHeld { return view.point(p, s) }        // under the finger that drags it
+        let lanes = aircraftDraft; guard let g = game, let d = draft, let first = lanes.first else { return nil }
+        let bar = radioIsAway, window = CGRect(x: 0, y: bar ? Planner.topBar : 0, width: s.width, height: s.height - (bar ? Planner.topBar + Planner.bottomBar : 0)).insetBy(dx: 30, dy: 30)
+        let inWay = (glass(s) + countdownSpots.map(\.box)).map { $0.insetBy(dx: -22, dy: -22) }, track = g.groundTrack(g.flown(d)).points
+        let boat = ([d.center] + d.corners.filter(track.indices.contains).map { track[$0] }).map { view.point($0, s) }
+        var best: (at: CGPoint, room: CGFloat)?
+        for (a, b) in zip(lanes, lanes.dropFirst()) { for k in [0.0, 0.25, 0.5, 0.75] {
+            let p = a + (b - a) * k, q = view.point(p, s)
+            guard window.contains(q), SeaChart.now.isWater(p), !inWay.contains(where: { $0.contains(q) }) else { continue }
+            let room = boat.map { hypot($0.x - q.x, $0.y - q.y) }.min() ?? 0; if room > 70 { return q }; if room > best?.room ?? 0 { best = (q, room) }
+        } }
+        return best?.at ?? view.point(first, s)
+    }
     /// Everything that lies on the glass over a chart this size, apart from the plan's own keys: the keys on the right with what opens beside them,
     /// the legend of the weather layers, and the weather's times along the bottom.
     func glass(_ s: CGSize) -> [CGRect] {

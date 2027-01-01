@@ -93,6 +93,7 @@ extension Game {
     func storyEvent(_ tag: String) {
         if !isClosed, tag == "boatToRoger", let l = state.handover?.course { say("medicRoger", ["landing": l.spoken]); return }
         if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
+        if ["splitTell", "splitRoger", "nearRoger"].contains(tag) { if !isClosed { teamEvent(tag) }; return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
         if !isClosed, tag.hasPrefix("fuel") { fuelEvent(tag); return }
         if !isClosed, tag.hasPrefix("fly") { medevacEvent(tag); return }
@@ -236,7 +237,7 @@ extension Game {
     /// Dice of their own for each question, so asking never changes what else happens.
     func r(_ name: String) -> Dice { Dice(state.seed, name) }
     func learnJacket(_ yes: Bool) { state.evidence.append(.wearsLifeJacket(yes)); rebuildBelief() }
-    private func located(_ radius: Double) { story.known.append(.init(position: state.truth.position, radius: radius, time: state.clock)); rebuildBelief() }
+    func located(_ radius: Double) { story.known.append(.init(position: state.truth.position, radius: radius, time: state.clock)); rebuildBelief() }
     private static func offshore(_ m: Double) -> String { let i = m < 500 ? 0 : m < 900 ? 1 : m < 1500 ? 2 : m < 2800 ? 3 : 4; return Script.list("offshore")[i] }
 
     // MARK: Orders
@@ -260,6 +261,8 @@ extension Game {
     /// What an order is called in this kind of case.
     public func title(of o: Order) -> String { Script.shown(orderTitle(o)) }
     private func orderTitle(_ o: Order) -> String {
+        if o == .nearby, neighbors.contains(where: \.wasSent) { return "Ask Sector for a second boat" }
+        if o == .nearbyJob { return jobTitle() }
         if isBay, let t = bayTitle(o) { return t }
         if isNewer, let n = newerTitle(o) { return n }
         return switch (o, state.kind) {
@@ -471,7 +474,7 @@ extension Game {
     }
     /// What every boat and aircraft has searched, with widths for what is being sought now.
     func logs(last: Int? = nil) -> [[Sweep]] {
-        let all = [state.sweeps, state.patrol?.sweeps ?? [], state.harborOne?.sweeps ?? []] + (state.flight.map { [$0.heloSweeps] } ?? [])
+        let all = [state.sweeps, state.patrol?.sweeps ?? [], state.harborOne?.sweeps ?? []] + (state.flight.map { [$0.heloSweeps] } ?? (state.neighbors == nil ? [] : [[]])) + neighbors.map(\.sweeps)       // the aircraft's stay in fourth place
         let cut = last.map { n in all.map { Array($0.suffix(n)) } } ?? all
         guard state.kind?.hasTwoSearches == true || state.kind == .floatie else { return cut }
         let want = state.sought
@@ -630,19 +633,21 @@ extension Game {
     var assets: [Asset] { state.flight?.assets ?? [] }
     /// Helpers that show on the chart, and when the ones still getting ready should leave. A boat coming to tow lies at its dock first.
     /// The tow boat from Muskegon starts south of the rules' chart, but the printed one goes that far.
-    public var shownAssets: [Asset] { isClosed ? [] : assets.filter { $0.isOut || $0.phase == .getting && [.towboat, .tug].contains($0.kind) } }
+    public var shownAssets: [Asset] { isClosed ? [] : assets.filter { $0.isOut || $0.phase == .getting && [.towboat, .tug].contains($0.kind) } + neighborAssets }
     /// The way a boat that comes to tow means to go: out to them, then in with the tow. It is on the AIS plot, like its position.
     /// On the way out the line ends where the station last heard the drifting boat was, not where it really is.
     public func courseAhead(_ a: Asset) -> [Vec] {
-        guard [.towboat, .tug, .sheriff].contains(a.kind), !isClosed, !a.route.isEmpty else { return [] }
+        if let n = neighbor(a.kind) { return isClosed ? [] : course(n) }
+        guard [.towboat, .tug, .sheriff, .lifeboat47, .response45].contains(a.kind), !isClosed, !a.route.isEmpty else { return [] }
         let heard = [.getting, .coming].contains(a.phase) ? story.known.last?.position : nil
         return [a.position] + a.route.dropLast() + [heard ?? a.route.last!]
     }
     public var assetCountdowns: [(kind: Asset.Kind, name: String, seconds: Double, position: Vec)] { 
-        isClosed ? [] : assets.filter { $0.phase == .getting || $0.kind == .helicopter && isRefueling }.map { ($0.kind, $0.name, max(0, ($0.phase == .getting ? $0.until : state.flight?.fuel?.until ?? 0) - state.clock), $0.position) }
+        isClosed ? [] : (assets + neighborAssets).filter { $0.phase == .getting || $0.kind == .helicopter && isRefueling }.map { ($0.kind, $0.name, max(0, ($0.phase == .getting ? $0.until : state.flight?.fuel?.until ?? 0) - state.clock), $0.position) }
     }
     /// A line under the name on the chart.
     public func note(_ a: Asset) -> String {
+        if let n = neighbor(a.kind) { return note(n) }
         if a.kind == .helicopter, isAwayForFuel { return isRefueling ? "Refueling" : "Going for fuel" }
         return switch a.phase { case .getting: "Getting ready"; case .coming: "On the way"; case .searching: state.kind == .tug ? "Over the tug" : "Searching"; case .working: a.kind == .searchShip ? "Holding a light on them" : a.kind == .fireBoat && wreckIsOpen && (more.holder != "fireBoat" || wreck?.ending != nil) ? (wreck?.isBurning == true ? "Fighting the fire" : "Standing by the boat") : [.goodBoat, .fireBoat].contains(a.kind) ? "Taking them aboard" : a.kind == .helicopter ? (state.flight?.hold != nil ? "Holding overhead" : pumpNote ?? "Hoisting") : [.towboat, .tug, .sheriff].contains(a.kind) ? "Alongside" : a.sighted == nil ? "Going out to them" : "Bringing people in"; case .leaving: a.kind != .helicopter ? "Heading in" : state.flight?.lift?.goal.map { "To \($0.name)" } ?? "Returning to base"; case .waiting: a.kind == .searchShip ? "Standing by" : a.kind == .helicopter ? state.flight?.release != nil ? "Waiting to be released" : "At \(state.flight?.lift?.goal?.name ?? "the airport")" : "Waiting on the shore"; default: "" }
     }
@@ -664,8 +669,9 @@ extension Game {
     }
     /// Where they come from. The tug is taken to lie at the municipal marina's wall. GUESS.
     private func home(_ k: Asset.Kind) -> Vec { Coast.now.id != .ludington ? Place.dock : k == .towboat ? Tuning.muskegon : k == .sheriff ? Harbor.patrolDock : Harbor.marina }
-    private func towWay(_ a: Vec, _ b: Vec) -> [Vec] {
-        let around = Place.c.position(latitude: 43.655, longitude: -86.600)       // off Little Sable Point
+    static var littleSable: Vec { Place.c.position(latitude: 43.655, longitude: -86.600) }
+    func towWay(_ a: Vec, _ b: Vec) -> [Vec] {
+        let around = Self.littleSable
         return Router.route(from: a, to: b) ?? [around] + (Router.route(from: around, to: b) ?? [b])
     }
     static func longEta(_ s: Double) -> String {
@@ -707,7 +713,7 @@ extension Game {
         switch a.kind {
         case .helicopter: moveHelo(&a, dt)
         case .cutter: moveCutter(&a, dt)
-        case .towboat, .tug, .sheriff:
+        case .towboat, .tug, .sheriff, .lifeboat47, .response45:
             let h = Tuning.towHelp(a.kind), rough = w.windKnots(t) > h.windLimit || w.seasFeet(t) > h.seaLimit
             switch a.phase {
             case .getting: if t >= a.until { a.phase = .coming }
@@ -763,7 +769,7 @@ extension Game {
         if [.coming, .searching].contains(a.phase) { noteNews(dt) }
         switch a.phase {
         case .getting:
-            if t >= a.until { a.phase = .coming; a.route = [heloGoal]; say("heloAirborne") }
+            if t >= a.until { a.phase = .coming; a.route = [heloGoal]; say("heloAirborne"); splitSoon(12) }
         case .coming:
             a.route = [heloGoal]
             // It keeps a lookout over the last few miles.
@@ -793,7 +799,7 @@ extension Game {
                 if d > left { rel += (path[a.leg] - rel) * (left / d); break }
                 rel = path[a.leg]; left -= d; a.leg += 1
             }
-            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil }
+            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil; if p.hole != nil { wentAround() } }
             let seeks = story.brief?.sought ?? state.sought, width = Spotting.sweepWidth(state.weather, t, seeks, lifeJacket: 0.5, air: true)
             story.heloSweeps.append(Sweep(time: t, position: a.position, run: run, width: width, target: seeks))
             guard let hit = spot(from: a.position, run: run, factor: 1, air: true) else { return }
@@ -842,9 +848,11 @@ extension Game {
     static func word(_ t: Target) -> String { switch t { case .person: "the person in the water"; case .raft: "the raft"; case .sailboat: "the sailboat"; case .powerboat: "the boat"; case .floe: "the ice floe"; case .ship: Coast.now.id == .littlecreek ? "the ship" : "the tug"; case .toy: "the raft"; case .rocks: "the people on the rocks" } }
     private static func key(_ t: Target) -> String { switch t { case .person, .toy: "Person"; case .raft: "Raft"; case .floe: "Floe"; case .ship where Coast.now.id == .littlecreek: "Ship"; default: "Boat" } }
     /// The case as the station knows it now, for the aircraft to work from.
-    func briefing() -> Story.Brief? {
+    func briefing() -> Story.Brief? { briefing(state.plan) }
+    /// With 29500 on this plan. If the two share the water, the aircraft leaves that part out.
+    func briefing(_ plan: SearchPlan?) -> Story.Brief? {
         guard let c = datum, let s = likelySize, let d = likelyAxis else { return nil }
-        return .init(center: c, time: state.clock, long: s.long, wide: s.wide, axis: d, sought: state.sought, news: newsKey)
+        return .init(center: c + (plan?.around ?? .zero), time: state.clock, long: s.long, wide: s.wide, axis: d, sought: state.sought, news: newsKey, clear: clearance(plan, axis: d))
     }
     /// Changes whenever the station learns something the aircraft would want to know.
     private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(tellable)" }
@@ -877,12 +885,15 @@ extension Game {
     }
     /// Where a helicopter looks: lanes over the likely area, as wide apart as it can see.
     var heloCanSearch: Bool { heloArea() != nil }
-    private func heloArea() -> SearchPlan? {
-        guard let b = story.brief ?? briefing() else { return nil }
-        let c = heloGoal, s = (long: b.long, wide: b.wide), d = b.axis
+    func heloArea() -> SearchPlan? { (story.brief ?? briefing()).map { heloArea($0, at: heloGoal, sharing: state.plan?.around != nil) } }
+    /// `sharing` is false once 29500 has left its part, and then the aircraft's next pass takes that in too.
+    func heloArea(_ b: Story.Brief, at c: Vec, sharing: Bool = true) -> SearchPlan {
+        let s = (long: b.long, wide: b.wide), d = b.axis
         let lane = max(Spotting.sweepWidth(state.weather, state.clock, b.sought, lifeJacket: 0.5, air: true), 150)
         let long = max(s.long, 2 * lane), wide = max(s.wide, 2 * lane)
-        return SearchPlan(kind: .parallelTrack, center: c, reference: state.clock, heading: d, spacing: lane, length: min(long, 60 * Unit.nm), width: min(wide, 14 * lane))
+        var p = SearchPlan(kind: .parallelTrack, center: c, reference: state.clock, heading: d, spacing: lane, length: min(long, 60 * Unit.nm), width: min(wide, 14 * lane))
+        if sharing { p.hole = hole(b, from: c) }
+        return p
     }
 
     // MARK: 29500 with them
@@ -1083,7 +1094,7 @@ extension Game {
         case .overdue: what = "They could have stopped anywhere along the route, and have drifted since. Every call you make shrinks this area."
         default: what = isBay ? bayWhy : ""
         }
-        return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "")
+        return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "") + teamWhy(p)
     }
     /// The boat in trouble has been reached, or keeps giving its position, so nobody needs an estimate of where it is.
     public var isReached: Bool { isNamed || state.story?.isSecured == true || !isLooking || state.kind == .fire && more.inWater == nil || isInSight }
