@@ -72,16 +72,16 @@ struct Display: View {
     @ViewBuilder private var replies: some View {
         if let g = model.game, let p = g.question {
             ScrollView {
-                VStack(spacing: 5) {
+                VStack(spacing: p.replies.count > 2 ? 4 : 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "skAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
-                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply) { model.reply(i) }
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply, isSnug: p.replies.count > 2) { model.reply(i) }
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
-            }
+            }.scrollIndicatorsFlash(onAppear: true)        // longer lists go on below
         } else {
             paragraph("Nobody is waiting for an answer.")
             if let back = model.game?.callingBack, !back.isEmpty { paragraph("CALLING BACK\n" + back.joined(separator: "\n")).accessibilityIdentifier("callingBack") }
@@ -175,6 +175,8 @@ struct Row: View {
     var mark: Mark?
     /// Words to the rescue aircraft, in the color of its timer and its tracks.
     var isAir = false
+    /// A little lower, so that a call and three answers fit without scrolling.
+    var isSnug = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -185,7 +187,7 @@ struct Row: View {
                 if let note { Text(note).font(.radio(11.5)).foregroundStyle(enabled && mark != nil ? .white.opacity(0.85) : tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
             }
             }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: isSnug ? 32 : 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, isSnug ? 2 : 3)
             .background(RoundedRectangle(cornerRadius: 3).fill((mark?.color ?? tone.key).opacity(enabled ? 1 : 0.45)))
             .overlay(alignment: .leading) { if isAir { RoundedRectangle(cornerRadius: 1.5).fill(Ink.air.opacity(enabled ? 1 : 0.45)).frame(width: 3).padding(.vertical, 3) } }
         }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)

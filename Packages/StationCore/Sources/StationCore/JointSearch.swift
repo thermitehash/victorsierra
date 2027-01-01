@@ -180,7 +180,7 @@ extension Game {
         guard aircraftIsBusy, isLooking else { ask(call, [Reply(label: "New search plan to follow", line: "standBy", effect: .none)]); return }
         ask(call, [next, Reply(label: "Stand by near Rescue 6033", line: "nearTell", effect: .story, tag: "teamNear"), homeReply]); holdOpen(call)
     }
-    private var homeReply: Reply { Reply(label: "Come in and refuel, \(Int((fuelLeft * 100).rounded()))% left", line: "recall", effect: .story, tag: "teamHome") }
+    private var homeReply: Reply { Reply(label: "Come in for fuel (\(Int((fuelLeft * 100).rounded()))% left)", line: "recall", effect: .story, tag: "teamHome") }
     func teamReply(_ r: Reply) {
         switch r.tag {
         case "teamNear":
