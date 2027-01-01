@@ -24,6 +24,8 @@ struct Story: Codable, Equatable {
     var hold: Hold?, lift: Lift?, air: Air?
     /// The flooding boat goes down slowly enough for 29500 to get there. Then when the pump is running, and whether it is keeping up.
     var isSlow: Bool?, pumpAt: Double?, pumped: Bool?
+    /// The same from the aircraft. Added in build 22.
+    var airPump: AirPump?
     /// When the thing in `Truth`, and the raft, were reached.
     var found: Double?, raftFound: Double?, aboard = 0, worst: Int?
     /// It is known exactly where they are, so nobody has to search.
