@@ -379,6 +379,18 @@ Things to tell me:
 - Can you read the aircraft's page with the heat picture on it?
 - Does the talk sound right to read aloud? It has no recording yet.
 
+## Real buoys
+
+1. At Ludington, zoom in on Pere Marquette Lake in a summer case. Its four buoys turn from printed symbols into floating ones. In an ice case they are gone.
+2. In PICK A CASE, open one at Little Creek and look at Thimble Shoal Channel, where there are many. Compare a calm case with a rough one.
+3. Zoom in on lighted buoys after dark. Each keeps its real color and rhythm.
+
+Things to tell me:
+
+- Do they move enough, or too much?
+- Are they the right size beside the boats?
+- Is the chart too crowded anywhere?
+
 ## The new fog horn
 
 1. Play the angler swept off the breakwater and zoom in on Ludington's breakwater. You should hear two low, rough blasts every half minute, from a real recording.
