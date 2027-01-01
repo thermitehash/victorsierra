@@ -11,9 +11,14 @@ extension Plot {
         let long = ferryLength(f)
         c.drawLayer { l in
             l.opacity = 1 - symbols
-            if CGRect(origin: .zero, size: s).insetBy(dx: -long, dy: -long).contains(q) { ferryWater(&l, q, f, long, s) }
             Self.hullShadow(&l, q, long, long * 59 / 410, f.heading); Fleet.draw(&l, Fleet.Look(model: "ferry"), at: q, long: long, heading: f.heading, night: night)
         }
+    }
+    /// The water it stirs, which goes under the dock.
+    func ferryWash(_ c: inout GraphicsContext, _ s: CGSize, _ f: Ferry, _ symbols: Double) {
+        let q = view.point(f.position, s), long = ferryLength(f)
+        guard symbols < 1, CGRect(origin: .zero, size: s).insetBy(dx: -long, dy: -long).contains(q) else { return }
+        c.drawLayer { l in l.opacity = 1 - symbols; ferryWater(&l, q, f, long, s) }
     }
     /// Its berth in Pere Marquette Lake, at its real size, once the chart is close enough for the ship to be at its own size too.
     func ferryDock(_ c: inout GraphicsContext, _ s: CGSize) {
@@ -43,7 +48,7 @@ extension Plot {
         guard SeaLook.symbols(view.zoom) < 1 else { return 0 }
         let long = ferryLength(f), a = f.heading * .pi / 180, across = abs(sin(a)), up = max(abs(cos(a)), 0.01)
         // At its dock the name goes past the walkway and the braces.
-        if view.zoom > 8, Place.ferryDocks.contains(where: { $0.distance(to: f.position) < 60 }) { return 72 * view.scale }
+        if view.zoom > 8, Place.ferryDocks.contains(where: { $0.distance(to: f.position) < 130 }) { return 72 * view.scale }
         return min(across * long / 2 + 9 * long / 125, (18 * across + 9 * long / 125) / up) + 6
     }
     /// What the ship does to the water, always the same on both sides and never on land. Under way, a soft wake behind it that grows with its speed. Backing, its
@@ -69,17 +74,19 @@ extension Plot {
                     k.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(Gradient(colors: [tone.opacity(a), tone.opacity(a * 0.5), tone.opacity(0)]), center: .zero, startRadius: 0, endRadius: 1))
                 }
             }
+            // The ship is seen a little from the south, so its hull stands in front of the water on its far side. That foam starts farther out, or the wake looks one-sided.
+            let h = f.heading * .pi / 180, aft = 3.5 * max(-cos(h), 0); func far(_ side: Double) -> Double { 4.5 * max(-side * sin(h), 0) }
             for i in 0..<7 where way > 0 {
                 let k = Double(i) / 6, sway = 0.5 * sin(time * 1.3 + Double(i) * 2)
-                foam(sway, 60 + (8 + 52 * way) * k, 5 + 5 * k, 7 + 5 * way, 0.85 * way * (1 - k * 0.85))
+                foam(sway, 60 + aft + (8 + 52 * way) * k, 5 + 5 * k, 7 + 5 * way, 0.95 * way * (1 - k * 0.85))
             }
             for i in 0..<4 {
                 let k = Double(i) / 3, pulse = 0.85 + 0.15 * sin(time * 2.1 + Double(i) * 1.9)
                 for side in [-1.0, 1] {
-                    foam(side * (11.5 + 2.5 * k), 54 - 24 * k, 5.0 - 1.2 * k, 7, 0.85 * astern * (1 - 0.75 * k) * pulse)
-                    if i < 2 { foam(side * (11 + 2 * k), 56 - 7 * k, 5, 7, 0.75 * stir * (1 - astern) * (1 - 0.5 * k) * pulse) }
+                    foam(side * (11.5 + 2.5 * k + far(side)), 54 - 24 * k, 5.0 - 1.2 * k, 7, 0.95 * astern * (1 - 0.75 * k) * pulse)
+                    if i < 2 { foam(side * (11 + 2 * k + far(side)), 56 - 7 * k, 5, 7, 0.9 * stir * (1 - astern) * (1 - 0.5 * k) * pulse) }
                 }
-                foam(0, 64 + 7 * k, 5, 6, 0.75 * start * (1 - 0.8 * k) * pulse)
+                foam(0, 64 + aft + 7 * k, 5, 6, 0.75 * start * (1 - 0.8 * k) * pulse)
             }
         }
     }

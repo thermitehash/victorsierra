@@ -464,7 +464,7 @@ struct Plot {
         for a in assets where onWater.contains(a.kind) { if let look = Fleet.look(a) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5, look: look)) } }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
-        ferryDock(&c, s); if let f = g.ferry { ferry(&c, s, f, sym) }
+        if let f = g.ferry { ferryWash(&c, s, f, sym) }; ferryDock(&c, s); if let f = g.ferry { ferry(&c, s, f, sym) }
         for a in assets where a.kind == .searchShip { passing(&c, s, Passing(id: -2, kind: .freighter, name: a.name, position: model.position(of: a), heading: a.heading, speedKnots: a.speedKnots, note: ""), sym) }
         for t in [g.tugOnChart, g.shipOnChart] { if let t { passing(&c, s, t, sym, faces: t.id == -1 ? model.eased(GameModel.bargeNumber, t.heading) : t.heading) } }
         let burned = g.tow == nil ? g.burnedBoat.map { view.point($0.position, s) } : nil
