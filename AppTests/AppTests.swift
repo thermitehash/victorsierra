@@ -33,9 +33,27 @@ final class AppTests: XCTestCase {
         let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
         let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
     }
+    /// The corners of each closed line in a path.
+    private func rings(_ p: Path) -> [[CGPoint]] {
+        var all: [[CGPoint]] = []
+        p.forEach { e in
+            switch e { case .move(let q): all.append([q]); case .line(let q): all[all.count - 1].append(q); case .closeSubpath: break; default: XCTFail("a curve in the land") }
+        }
+        return all
+    }
     func testTheFerryStaysOffTheLand() {
         // Heather: "Goes on shore." Its whole way in, its outline against the shore the chart draws close in.
-        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }; var tried = 0
+        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }.map { ($0.boundingRect, rings($0)) }; var tried = 0
+        /// Counted edge by edge. On GitHub's simulator `Path.contains` once called open water land, 112 m from the nearest shore.
+        func isLand(_ q: CGPoint) -> Bool {
+            land.contains { box, rings in
+                guard box.contains(q) else { return false }
+                var isIn = false
+                for r in rings { for (a, b) in zip(r, r.dropFirst() + r.prefix(1)) where (a.y > q.y) != (b.y > q.y) && q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x { isIn.toggle() } }
+                return isIn
+            }
+        }
+        let town = c.position(latitude: 43.955, longitude: -86.44); XCTAssertTrue(isLand(CGPoint(x: (town.x - c.corner.x) * Viewport.base, y: (c.corner.y - town.y) * Viewport.base)), "the town is land")
         for seed in 0..<40 as Range<UInt64> where tried == 0 {
             let g = Game(seed: seed, edition: .phone, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
             for _ in 0..<9000 where !g.isClosed {
@@ -43,7 +61,7 @@ final class AppTests: XCTestCase {
                 tried += 1; let h = f.heading * .pi / 180
                 for (x, y) in [(0.0, 62.0), (7, 40), (-7, 40), (9, 0), (-9, 0), (8, -58), (-8, -58)] {
                     let p = f.position + Vec(x * cos(h) + y * sin(h), y * cos(h) - x * sin(h)), q = CGPoint(x: (p.x - c.corner.x) * Viewport.base, y: (c.corner.y - p.y) * Viewport.base)
-                    XCTAssertFalse(land.contains { $0.contains(q, eoFill: true) }, "on land \(f.note) at \(f.position)")
+                    XCTAssertFalse(isLand(q), "on land \(f.note) at \(f.position)")
                 }
             }
         }

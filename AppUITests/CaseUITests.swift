@@ -14,7 +14,9 @@ final class CaseUITests: XCTestCase {
         // A first-time player sees the controls on one page. BACK leads to the menu, and START to the first call.
         XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(app.buttons["menu-map"].waitForExistence(timeout: 5)); go.tap()
         XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "START"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
-        waitUntilTheyFinish(primary); primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
+        waitUntilTheyFinish(primary); primary.tap()                        // REPLY, ask about the kayak
+        // Touched where it is drawn: on a slow simulator XCTest can call a key in plain view "not hittable".
+        let first = app.buttons["reply0"].firstMatch; XCTAssertTrue(first.waitForExistence(timeout: 5)); first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
         // With recordings, an order waits its turn behind the calls before it.
