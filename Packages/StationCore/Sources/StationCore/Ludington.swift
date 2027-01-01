@@ -22,6 +22,8 @@ extension Story {
         // Sick sailor on a tug
         var grave = false, closes: Double?, course: String?, heading = 0.0, turnTo: Double?, route: [Vec] = [], advice: Bool?, deck = false, steady: Double?, wasTurned = false, moored: Double?, diverted = false, saidWorse = 0
         // Boat hits the pier in fog
+        /// Where a passing motorboat picked the group up. Added in build 20, so optional.
+        var pickedUp: Vec?
         var said = 0, countKnown = false, phoneGone = 0.0, heard: Known?, trap = false, byBoat = false
         // Children blown out on a raft
         var offAt: Double?, isOff = false, swimmer: Drifter?, toyFound: Known?, toyAt: Vec?

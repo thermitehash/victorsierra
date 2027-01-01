@@ -176,6 +176,8 @@ enum Ink {
     /// Aircraft, and nothing else: violet, light for its launch timer and its orders on the radio, and dark enough to read on paper for its name,
     /// its tracks and the rings of its range. Through build 19 the dark one was a blue too near the ink of 29500.
     static let air = Color(red: 0.79, green: 0.65, blue: 0.98), range = Color(red: 0.46, green: 0.09, blue: 0.62)
+    /// For the aircraft's name and tracks. Darker on the dimmed paper at night, where the daytime one is hard to read.
+    static func aircraft(_ night: Bool) -> Color { night ? Color(red: 0.33, green: 0.03, blue: 0.48) : range }
     /// The ring around whatever was tapped.
     static let chosen = Color(red: 1, green: 0.82, blue: 0.25)
     static let paper = Color(red: 0.93, green: 0.88, blue: 0.78)
@@ -330,7 +332,7 @@ struct ChartView: View {
         s += "Boat \(Script.shown("29500")) is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
         if let f = g.finder { s += Script.shown(f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard)).") }
-        if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) found \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
+        if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) \(k.isHearsay ? "reported" : "found") \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
         for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
         if g.landVehicles.contains(where: { $0.kind == .deputy }) { s += " A deputy is with the paddler's car at a launch site." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }

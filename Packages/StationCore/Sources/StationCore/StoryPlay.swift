@@ -166,12 +166,12 @@ extension Game {
             if story.turns > 0 { offer(id) } else { later("skLost", in: 12) }
         case "skLost": loseTouch()
         case "skDebris":
-            guard story.lostTouch != nil else { return }
+            guard story.lostTouch != nil, sailerIsThere(tag) else { return }
             // What floats off goes with the water. Working that drift backward gives the place the boat went down.
             let p = v.separation + Drifter.waterDrift(w, v.separated, t, from: v.separation, extra: v.person.current)
             let back = Coast.now.tide == nil ? p - Drifter.windCurrent(w.run(story.lostTouch!, t).wind) : p + Drifter.waterDrift(w, t, story.lostTouch!, from: p)
             story.debris = .init(position: back, radius: 900, time: story.lostTouch!)
-            say("skDebris", place(p)); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
+            say("skDebris", place(p)); reported("cushions and oil", at: p); offerRoger("rogerKestrel", "Thank them"); rebuildBelief()
         // Overdue
         case "odHabit", "odBoat": if !hasSailRadio { offer(say(tag)) }
         case "odSpeed": if !hasSailRadio { offer(say("odSpeed")) }

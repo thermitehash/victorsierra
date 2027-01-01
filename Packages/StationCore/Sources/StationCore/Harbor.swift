@@ -28,8 +28,9 @@ enum Harbor {
     /// Where a tug with a barge can tie up: a long wharf on the east side of Pere Marquette Lake, and the way to it down the middle of the channel.
     /// SOURCE: a west wharf with a face of 1,367 feet and 23 to 27 feet of water beside it (Coast Pilot 6, chapter 11), where tugs and barges
     /// have waited their turn (Mason County Press, May 17, 2026). It is private, so the game names no owner. GUESS: the exact spot along it, and the bends.
-    static let wharfWay = [Coast.ludington.entrance, at(43.9527, -86.4694), at(43.9524, -86.4590), at(43.95195, -86.4560), at(43.9503, -86.4533), at(43.9485, -86.4526), at(43.9465, -86.4512), at(43.9440, -86.4470), at(43.9423, -86.4429), wharf]
-    static let wharf = at(43.9408, -86.4424)
+    static let wharfWay = [Coast.ludington.entrance, at(43.9527, -86.4694), at(43.9524, -86.4590), at(43.95195, -86.4560), at(43.9503, -86.4533), at(43.9485, -86.4526), at(43.9465, -86.4512), at(43.9440, -86.4470), at(43.94298, -86.44298), at(43.94257, -86.44193), at(43.94209, -86.44174), wharf]
+    /// Close beside the wall and lying along it, which runs south by west there.
+    static let wharf = at(43.94078, -86.44207)
     static let slowKnots = 7.0, outKnots = 12.0
 
     /// Inside the breakwaters, where boats keep their speed down.

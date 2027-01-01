@@ -748,6 +748,8 @@ final class GameModel {
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+        case "sighting":     // another vessel's report, marked where she said, with her beside it
+            play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders
             play { g.assetCountdowns.contains { $0.kind == .helicopter } }; screen = .orders
         case "turn", "channel", "wharf":     // the Dorothy Kane sent in: coming round, in the channel, and tied up
@@ -758,7 +760,7 @@ final class GameModel {
                 g.advance(10); swing(g, 10)
                 if let at = sent, let t = g.tugOnChart, stage == "turn" ? g.clock > at + 150 : stage == "channel" ? t.speedKnots > 3.5 && t.speedKnots < 7.5 && g.clock > at + 600 : t.speedKnots == 0 { break }
             }
-            screen = .log
+            facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
         default: play { false }
         }

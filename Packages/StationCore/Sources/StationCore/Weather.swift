@@ -2,7 +2,7 @@ import Foundation
 
 /// Wind, waves, water and light for one case. The same record drives the truth and what the player reads from the buoy.
 public struct Weather: Codable, Equatable, Sendable {
-    public let month: Int, day: Int
+    public internal(set) var month: Int, day: Int
     /// Hourly wind from midnight on the day of the case, for two days.
     let speedKnots: [Double], fromDegrees: [Double]
     public let waterC: Double

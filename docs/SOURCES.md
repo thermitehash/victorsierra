@@ -279,3 +279,14 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | How far off a floe can be made out from the beach by day, two miles | None | Guess |
 | The watch at Sector consults the duty flight surgeon, who recommends, and then sends help | https://www.news.uscg.mil/Press-Releases/Article/3427378/ | Yes |
 | The flight surgeon only recommends, and tries to answer by telephone within five minutes | Aviation Medicine Manual, 5.D.2.h, https://www.omao.noaa.gov/sites/default/files/documents/Coast%20Guard%20Aviation%20Medicine%20Manual.pdf | Yes |
+
+### Vessels at Marquette and Little Creek
+
+| What | Source | Confirmed |
+|---|---|---|
+| Ore leaves from Presque Isle Harbor, and coal comes in | Coast Pilot 6, chapter 13, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C13_WEB.pdf | Yes |
+| Thimble Shoal Channel is the deep way to Hampton Roads, and a vessel drawing under 25 feet may only cross it | Coast Pilot 3, chapter 9, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp3/CPB3_C09_WEB.pdf | Yes |
+| 10 knots or less at the bay entrance from November 1 to April 30, for vessels of 65 feet or more | The same chapter | Yes. The game keeps to it the whole way in, which is a simplification |
+| The turning points of each ship's way | Laid along the deepest water in the NOAA depth grid | The depths, yes. They are not charted tracks |
+| How many pass, other speeds, and everything about small boats | None | Guess |
+| A yacht that sends its position on AIS | 33 CFR 164.46 doesn't require it of her | Guess |

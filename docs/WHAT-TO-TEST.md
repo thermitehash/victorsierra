@@ -300,9 +300,12 @@ Things to tell me:
 2. Look at the aircraft's countdown, track and orders. They are all violet now. Can you tell them from 29500's at a glance, by day and at night?
 3. The sick crewman on the tug: call the Dorothy Kane and send her to Ludington. She should answer "Go ahead", turn bow first, call the harbormaster for a berth, and come through the channel to a wharf on Pere Marquette Lake.
 4. Zoom out and in over the harbor. The station should stay where it is, and turn into a small house when you are far out.
-5. Your open case, results and rank should all still be there.
+5. The boat taking on water, at any station: make the broadcast. The sailing vessel (Kestrel, Halcyon or Sandpiper) should be on the chart from the start. In about two cases out of three she calls about cushions and oil, and a mark appears where she says, with her beside it.
+6. Marquette and Little Creek: look for ships, tugs, fishing charters and sailboats going about their day. Tap one for its card.
+7. Your open case, results and rank should all still be there.
 
 Things to tell me:
 
+- Is there too much traffic at Little Creek, or too little?
 - Does the tug come in the way a real one would?
 - Does the small house read as the station?

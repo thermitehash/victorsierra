@@ -96,7 +96,8 @@ public enum Order: String, CaseIterable, Sendable {
 /// Something a crew has called in from the water, where they said it was. Nothing here comes from the truth: the bearing and
 /// the distance are the crew's own, and until they have looked, it says only that there is something there.
 public struct Contact: Codable, Equatable, Sendable {
-    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the aircraft, 4 the Wolverine, 5 the Lake Voyager, 6 the Lucky Coho, 7 the Thomas Harlan.
+    /// 0 is 29500, 1 the Marine Patrol, 2 Harbor One, 3 the aircraft, 4 the Wolverine, 5 the Lake Voyager, 6 the Lucky Coho, 7 the Thomas Harlan,
+    /// 8 the Petrel, 9 the sailing vessel.
     public let boat: Int
     public internal(set) var time: Double, position: Vec
     /// What it turned out to be, in the crew's words. Nil until they have looked.
@@ -104,7 +105,9 @@ public struct Contact: Codable, Equatable, Sendable {
     public internal(set) var isPaddler = false
     /// "a drifting log" is DRIFTING LOG on the chart.
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
-    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel"][min(boat, 8)]) }
+    /// Whether another vessel only reported it, and none of the crews has looked.
+    public var isHearsay: Bool { boat == 9 }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel"][min(boat, 9)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -155,6 +158,8 @@ public struct GameState: Codable, Equatable {
     public internal(set) var coast: Coast.ID?
     /// What passing vessels are doing about a broadcast. Optional so older saves still open.
     var traffic: TrafficLog?
+    /// The sailing vessel that may report something. Added in build 20, so optional.
+    var sailer: Sailer?
     /// Someone is aboard and on the way to an ambulance. Optional so older saves still open.
     public internal(set) var handover: Handover?
     /// One of the boats has the paddler.
@@ -197,7 +202,7 @@ public final class Game {
     /// Every step and corner of the last few seconds for 29500, the Marine Patrol and Harbor One, so the chart can draw between them. Never saved.
     private var steps: [[Step]] = [[], [], []]
     /// Everything passing by while the case lasts. Worked out from the seed, so it isn't saved.
-    private(set) lazy var traffic = Traffic(seed: state.seed, weather: state.weather, opened: state.opened)
+    private(set) lazy var traffic = Traffic(seed: state.seed, weather: state.weather, opened: state.opened, kind: state.kind)
     struct Step { let time: Double, position: Vec, heading: Double }
 
     // MARK: Starting and loading
@@ -209,7 +214,7 @@ public final class Game {
             let s = Story.generate(kind, &r, weather: given)
             state = GameState(seed: seed, edition: edition == .kayak ? .kayak : .radio, isFirst: false, weather: s.weather, clock: s.opened, opened: s.opened, truth: s.truth, random: r)
             state.kind = kind; state.story = s.story; state.coast = coast == .ludington ? nil : coast; belief = Belief()
-            rebuildBelief(); openStory(); return
+            rebuildBelief(); openStory(); putOutSailer(); return
         }
         var weather = given ?? Weather.generate(&r, calm: isFirst), truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst)
         while truth == nil { weather = given ?? Weather.generate(&r, calm: isFirst); truth = Truth.generate(&r, weather: weather, edition: edition, first: isFirst) }
@@ -222,6 +227,7 @@ public final class Game {
         ask(id, [Reply(label: "Ask them to check the kayak", line: "askKayak", effect: .checkKayak),
                  Reply(label: "Thank them and sign off", line: "thanks", effect: .none)])
         if edition != .kayak { scheduleRadioEvents() }
+        putOutSailer()
     }
     /// The same case from its first call, if a fault in builds 10 to 18 spoiled it. Nil for any other case, which plays on where it was left.
     /// Heather, December 31, on the ice rescue and the sick crewman: "Ok reset case with correction". Only a case still open starts again; a
@@ -445,7 +451,7 @@ public final class Game {
                 if state.truth.alive(t) { schedule(.safe, in: state.random.uniform(25, 70) * 60) }
             }
         }
-        moveFerry(); moveTraffic(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
+        moveFerry(); moveTraffic(dt); moveSailer(dt); moveBoat(dt); movePatrol(dt, .sheriff); movePatrol(dt, .city)
         moveHandover(dt); if isClosed { return }
         moveStory(dt); if isClosed { return }
         noteIdle(dt)
