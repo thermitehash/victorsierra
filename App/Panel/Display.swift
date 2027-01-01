@@ -71,14 +71,15 @@ struct Display: View {
     private var answering: String { model.game.flatMap { g in g.question.map { "REPLY TO " + g.state.messages[$0.messageID].speaker.name } } ?? "REPLY" }
     @ViewBuilder private var replies: some View {
         if let g = model.game, let p = g.question {
+            let isSnug = p.replies.count > 2 || g.state.messages[p.messageID].text.count > 110        // a long call needs the room too
             ScrollView {
-                VStack(spacing: p.replies.count > 2 ? 4 : 5) {
+                VStack(spacing: isSnug ? 4 : 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "skAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
-                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply, isSnug: p.replies.count > 2) { model.reply(i) }
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply, isSnug: isSnug) { model.reply(i) }
                     }
                 }.padding(.horizontal, 9).padding(.top, 5)
             }.scrollIndicatorsFlash(onAppear: true)        // longer lists go on below
