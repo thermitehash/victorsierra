@@ -941,8 +941,10 @@ public final class Game {
         let f = frame(p, state.clock)
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
-        let best = suggestion().map { chance($0.plan) } ?? 0       // both judged against the same water, at the same time
-        state.log.plans.append(.init(time: state.clock, chance: chance(p), best: best, kind: p.kind, isOwn: suggestion().map { !Self.isSame($0.plan, p) } ?? true))
+        // The chance is the plain one. How good the plan was is judged by what it adds to the aircraft's search, both plans at the same time.
+        let advised = suggestion(), plain = chance(p), adds = chance(p, sparing: leavesOut)
+        let best = advised.map { s in adds > 0.001 ? plain * chance(s.plan, sparing: leavesOut) / adds : chance(s.plan) } ?? 0
+        state.log.plans.append(.init(time: state.clock, chance: plain, best: best, kind: p.kind, isOwn: suggestion().map { !Self.isSame($0.plan, p) } ?? true))
         state.plan = flown(p); state.boat.halted = nil; state.boat.resuming = nil
         schedule(.searchRoger, in: 5)
         if state.boat.phase != .preparing { headForSearch() }
@@ -989,7 +991,9 @@ public final class Game {
     // MARK: Planning help
 
     /// Chance this plan finds a person who is in the water, and how long it takes.
-    public func chance(_ p: SearchPlan) -> Double { let t = midTime(p); return evaluate(p, sample: leavesOut ? spared(sample(at: t), at: t) : sample(at: t)) }
+    public func chance(_ p: SearchPlan) -> Double { chance(p, sparing: false) }
+    /// `sparing` counts only what the others searching are likely to miss.
+    private func chance(_ p: SearchPlan, sparing: Bool) -> Double { let t = midTime(p), s = sample(at: t); return evaluate(p, sample: sparing ? spared(s, at: t) : s) }
     /// `minutes` is for one pass.
     public func estimate(_ p: SearchPlan) -> (chance: Double, onScene: Double, minutes: Double, passes: Int) {
         let t = timing(p); return (chance(p), state.clock + t.transit, t.search / 60, flown(p).passes ?? 1)
