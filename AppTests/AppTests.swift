@@ -82,7 +82,9 @@ final class AppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []); m.newCase()
         XCTAssertTrue(m.game!.orders.contains(.patrol)); XCTAssertTrue(m.game!.orders.contains(.harborOne))
         m.perform(.patrol); m.perform(.harborOne)
-        XCTAssertEqual(m.screen, .log); XCTAssertFalse(m.game!.available(.patrol).allowed)
+        // The fishing boat has the radio, so both calls wait. SEND NOW makes them at once.
+        XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.heldOrders.map(\.to), [.patrol, .harborOne])
+        m.sendHeldNow(0); m.sendHeldNow(0); XCTAssertTrue(m.heldOrders.isEmpty); XCTAssertFalse(m.game!.available(.patrol).allowed)
         m.game!.advance(10); XCTAssertTrue(m.game!.state.messages.contains { $0.speaker == .harborOne || $0.speaker == .patrol })
     }
     func testAPlanIsShownBetweenTheBars() {
@@ -415,8 +417,10 @@ final class AppTests: XCTestCase {
     func testAnEntryCanBeHeardAgainWhilePaused() async throws {
         let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(2); music.plays = false; XCTAssertEqual(c.count, 2)
         radio.isHeld = true; radio.say([c[1]]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.waiting, [c[1].id])
-        var heard: [Int] = []; radio.onChange = { if let m = $0 { heard.append(m.id) } }
-        radio.stop(); radio.say([c[0], c[1]], again: c[0].id); try await Task.sleep(for: .seconds(1)); XCTAssertEqual(heard, [c[0].id]); XCTAssertEqual(radio.waiting, [c[1].id])
+        var heard: [Int] = [], isOn = false; radio.onChange = { isOn = $0 != nil; if let m = $0 { heard.append(m.id) } }
+        radio.stop(); radio.say([c[0], c[1]], again: c[0].id)
+        for _ in 0..<300 where isOn || heard.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(isOn, "it came to an end"); XCTAssertEqual(heard, [c[0].id]); XCTAssertEqual(radio.waiting, [c[1].id])
         radio.isHeld = false; XCTAssertEqual(heard, [c[0].id, c[1].id]); radio.stop()
     }
     func testReplyWaitsForTheWholeCall() {
