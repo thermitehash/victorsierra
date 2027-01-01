@@ -441,9 +441,9 @@ struct Plot {
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
         let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
-        typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)
-        var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
-        for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }
+        typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double, look: Fleet.Look)
+        var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0, look: Fleet.look($0)) }
+        for a in assets where onWater.contains(a.kind) { if let look = Fleet.look(a) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5, look: look)) } }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
         if let f = g.ferry { ferry(&c, s, f, sym) }
@@ -457,22 +457,26 @@ struct Plot {
                 let roll = SeaLook.roll(sea, g.kayak.position, heading: 315, at: time, phase: 1, gain: 1.2)
                 // The other cases have only a ring there: what was reported may be gone by now.
                 if isKayak { float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) }) }
-                // Someone else's boat is the same model in gray, so the orange one is always 29500.
+                // Every other boat has its own shape and colors. None of them is orange, so that is always the station's.
                 for p in helpers {
                     let faces = p.faces, o = view.point(p.position, s), rock = SeaLook.roll(sea, p.position, heading: faces, at: time, phase: p.phase)
-                    float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0) }, piece: { b, at in
-                        b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: at, size: SeaLook.boatFrame) }
-                    })
+                    let long = Fleet.long(p.look)
+                    float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0, long) }, piece: { Fleet.draw(&$0, p.look, at: $1, long: long, heading: faces, roll: rock, night: night) })
                 }
                 if let f = g.finder, g.revealed == nil {
                     let rock = SeaLook.roll(sea, g.kayak.position, heading: 250, at: time, phase: 4)
                     l.drawLayer { k in
                         k.opacity = f.strength
-                        float(&k, at: beside(g, s), piece: { b, at in b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: 250, roll: rock, at: at, size: SeaLook.boatFrame) } })
+                        float(&k, at: beside(g, s), piece: { Fleet.draw(&$0, Fleet.finder, at: $1, long: Fleet.long(Fleet.finder), heading: 250, roll: rock, night: night) })
                     }
                 }
                 guard boat.isOut else { return }
                 let rock = SeaLook.roll(sea, boat.position, heading: faces, at: time)
+                if let ours = Fleet.ours {
+                    let long = Fleet.long(ours)
+                    float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0, long) }, piece: { Fleet.draw(&$0, ours, at: $1, long: long, heading: faces, roll: rock, night: night) })
+                    return
+                }
                 float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: $1, size: SeaLook.boatFrame) })
             }
         }
@@ -568,12 +572,13 @@ struct Plot {
         }
         under(&c); piece(&c, q)
     }
-    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ heading: Double, _ knots: Double, _ time: Double) {
+    /// `long`: the boat from bow to stern, in points. A bigger one leaves a bigger wake.
+    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ heading: Double, _ knots: Double, _ time: Double, _ long: Double = 24) {
         let look = SeaLook.wake(knots); guard look.opacity > 0, !Art.wake.isEmpty else { return }
         c.drawLayer { l in
             l.opacity = look.opacity * (night ? 0.6 : 1)
             if night { l.addFilter(.colorMultiply(Color(red: 0.62, green: 0.68, blue: 0.75))) }
-            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading)); l.scaleBy(x: 1, y: look.length)
+            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading)); l.scaleBy(x: min(long / 24, 2.5), y: look.length * min(long / 24, 2.5))
             l.draw(Art.wake[Int(time * 12) % Art.wake.count], in: CGRect(origin: CGPoint(x: -SeaLook.wakeCentre.x, y: -SeaLook.wakeCentre.y), size: SeaLook.wakeFrame))
         }
     }

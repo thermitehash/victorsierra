@@ -13,6 +13,24 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
     }
+    /// Heather: "Why does blue heron look like harbor one?" Every boat has its own model and colors, and each of them can be drawn.
+    func testEveryBoatHasItsOwnLook() throws {
+        Coast.goHome(); let b = Fleet.book
+        for (name, m) in b.models { XCTAssertGreaterThan(m.parts.count, 15, name); for i in b.paint[name]!.indices { for night in [false, true] { XCTAssertEqual(b.render(Fleet.Look(model: name, paint: i), 96, heading: 45, roll: 3, night: night)?.width, 96, name) } } }
+        for (name, n) in b.named { XCTAssertLessThan(n.paint, try XCTUnwrap(b.paint[n.model], name).count, name) }
+        // Every part's colors are in the book, or it would show gray.
+        for (name, m) in b.models { for p in m.parts where p.kind != .deck { for role in [p.color, p.lid] { XCTAssertNotNil(b.base[role], "\(name) \(role)") } } }
+        let looks = [Fleet.look("BLUE HERON", "cruiser"), Fleet.fire, Fleet.police, Fleet.finder, Fleet.Look(model: "towboat"), Fleet.look("TUG LAKE RUNNER", "tug"), Fleet.Look(model: "cutter"), Fleet.Look(model: "ferry")]
+        XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertNil(Fleet.ours, "29500 keeps its picture")
+        XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
+        for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
+    }
+    /// A boat that turns needs a new picture at once, so making one has to be quick.
+    func testABoatIsDrawnQuickly() {
+        let start = Date(); for h in 0..<24 { _ = Fleet.book.render(Fleet.Look(model: "cruiser"), 105, heading: h * 15, roll: 0, night: false) }
+        let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
+        let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
+    }
     func testChartArtLinesUpWithTheRules() {
         // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
         let c = SeaChart.ludington, k = Viewport.base; Coast.goHome()

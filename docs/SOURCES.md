@@ -327,3 +327,21 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
 | The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |
+
+## The boats and ships on the chart
+
+Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.swift`. All colors are guesses unless a line says otherwise, private boats are invented, and nobody's emblem or lettering is copied.
+
+| What | Source |
+|---|---|
+| The ferry Wolverine: 410 feet 6 inches by 59 feet 6 inches, seven stories | https://ssbadger.com/about/ |
+| Its flush gray passenger deck, black hull with a white band and a red line, wide forward pilothouse, white lifeboats, stack with a red disc and two masts | Photographs on ssbadger.com and [SS_Badger_2025.jpg](https://commons.wikimedia.org/wiki/File:SS_Badger_2025.jpg), looked at only. What stands on its roof is a guess: no picture from above was found |
+| Its second pilothouse, aft, used for backing in | https://www.masoncountypress.com/2025/09/19/engine-error-cause-of-carferry-accident/ |
+| Harbor One: a 26-foot boat with two outboards, a water cannon and dive doors on both sides | https://www.ludington.mi.us/235/Marine-Patrol |
+| The sheriff's 25-foot boat | Length from masoncountypress.com. Its maker and looks weren't found: guess |
+| Virginia Beach's Fire Boat 12: a 38-foot boat with three outboards and two water cannons | wavy.com, metalsharkboats.com |
+| The 45-foot response boat: 44 feet 9 inches by 14 feet 8 inches, water jets | https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium |
+| The cutter: 154 by 25 feet, a 25 mm gun forward | uscg.mil fact sheet, article 1822563 |
+| The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
+| The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
+| The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |

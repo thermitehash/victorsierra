@@ -23,7 +23,9 @@ class Boat:
     def both(s, f): f(-1); f(1)
 def side(half, y0, y1, n=18, a=0, b=1, inset=0):
     """One side of a plan, stern to bow. `half` gives the half width from 0 at the stern to 1 at the bow."""
-    return [(max(half(a + (b - a) * i / n) - inset, .02), y0 + (y1 - y0) * (a + (b - a) * i / n), a + (b - a) * i / n) for i in range(n + 1)]
+    T = [a + (b - a) * i / n for i in range(n + 1)]
+    if b > .97: w = T[-1] - T[-2]; T[-1:-1] = [b - w * .5, b - w * .2, b - w * .06]            # a round stem needs more points than a straight side
+    return [(max(half(t) - inset, .02), y0 + (y1 - y0) * t, t) for t in T]
 def ring(S, z, k=1): return [(-x * k, y, z(t)) for x, y, t in S] + [(x * k, y, z(t)) for x, y, t in S[::-1]]
 def bow(half, start=.45, p=2.4, q=.75, stern=.94): return lambda t: half * max(0, 1 - max(0, (t - start) / (1 - start)) ** p) ** q * (stern + (1 - stern) * min(1, t * 4))
 def house(b, pts0, pts1, z0, z1, role='glass', top=None, shade=None, flat=True): b.loft(role, [[(x, y, z0) for x, y in pts0], [(x, y, z1) for x, y in pts1]], top, shade, flat)
