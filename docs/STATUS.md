@@ -22,6 +22,7 @@
 | 18 | A station screen between cases, with a photograph of the place, a level for each case that was played, and practice replays once all are passed | commit [`f650dde`](https://github.com/thermitehash/victorsierra/tree/f650dde0aff70c9f9f30a8d51317f79eb330d933) |
 | 19 | Fixes from playing build 18: ambulances on the chart, answers without a wait, no best estimate once they are in sight, an ice team that guides the helicopter, thank yous that say themselves, a Sector that calls the flight surgeon itself, Mason County Airport, and a fresh start for an open ice rescue or sick crewman | commit [`62825da`](https://github.com/thermitehash/victorsierra/tree/62825daf404832f0c3043e1362ba453b6fee35db) |
 | 20 | Fixes from playing build 19: "Stand by" from Sector, an alarm for every aircraft, violet for everything of the aircraft's, a tug that turns, slows and gets a berth like a real one, and a station that stays put on the chart | In a pull request. Not uploaded |
+| Next | Weather on the chart: radar, clouds and airport reports with a two-hour time slider, and no more asking Sector for the weather | In a pull request. Not uploaded |
 
 Builds 1 and 2 were approved by Heather on December 28, 2026, and so was the work in build 3.
 
