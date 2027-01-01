@@ -99,6 +99,7 @@ extension Script {
         harborNo harborNone harborRough harborAskStatus harborStatus harborLow harborIn harborHome harborMedic harborHandover harborThen harborWaits
         window rogerSector suspend suspendRoger sayAgain skThen skDocked sectorTakes towTo takeOff towStarted offDone towMoored offMoored medicEarly earlyTell earlyStay earlyStayRoger closeAdrift closeRoger
         askHelo heloYes heloWait tellHelo heloRoger heloAirborne heloThere heloSeesPerson heloPerson heloPersonPoor heloPersonLost heloClear heloFuel heloHome heloBingo heloAskPerson heloAskRaft heloDeploy heloHold
+        splitHelo splitRoger splitDone leadFirst leadFar leadNear leadSeen nearTell nearRoger nearDone
         swimRoger holdRoger heloGoes heloRaftAll heloTakes tellRelease heloFreed hoistTell liftTo liftRoger liftStay liftStayRoger liftWhere liftCounty liftCountyYes liftGoes liftUrgent liftWaits liftDone liftBingo liftBack
         """.split { " \n".contains($0) }.map(String.init))
     /// The lines that were recorded for Marquette before it had more than the kayak.

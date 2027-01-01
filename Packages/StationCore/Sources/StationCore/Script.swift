@@ -279,7 +279,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + teamLines
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
@@ -374,7 +374,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = []
+    static let unrecorded: [Line] = teamLines
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

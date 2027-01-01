@@ -108,7 +108,9 @@ extension Game {
     }
     /// The aircraft holds over someone and brings 29500 straight to them.
     func guideBoat(to t: Target, at p: Vec) {
+        leadBoat(to: p)
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) || state.boat.phase == .investigating && state.falseSighting else { return }
+        takeBackTeam(); story.lead = .init(time: state.clock - Tuning.leadPause + 20)
         state.plan = nil; state.boat.sighted = t; state.falseSighting = false; state.boat.spot = p; state.boat.leftOff = nil; state.boat.phase = .investigating
         state.boat.until = state.clock + max(60, (boatMinutes(to: p) ?? 5) * 60)
         state.contacts = contacts + [Contact(boat: 0, time: state.clock, position: p)]

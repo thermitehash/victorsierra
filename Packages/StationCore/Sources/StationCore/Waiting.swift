@@ -71,7 +71,7 @@ extension Game {
         var all: [String] = []
         let b = state.boat
         // Standing by a burned boat or a tug is an order, and so is one that waits for the radio.
-        let isAtWork = wreck != nil || state.kind == .tug || airHasThem || heldOrders.contains { $0.to == .rescue29 }
+        let isAtWork = wreck != nil || state.kind == .tug || airHasThem || standsByOnOrder || heldOrders.contains { $0.to == .rescue29 }
         if b.phase == .standingBy && b.route.isEmpty && state.handover == nil && !isAtWork && (isLooking || state.story == nil) && (available(.search).allowed || available(.recall).allowed)
             || b.phase == .moored && state.log.launched != nil && isLooking && available(.launch).allowed { all.append("boat") }
         if story.release.map({ $0.asked != nil && $0.freed == nil }) ?? sailIsDone { all.append("aircraft") }

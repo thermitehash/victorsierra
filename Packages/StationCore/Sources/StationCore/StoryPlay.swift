@@ -92,6 +92,7 @@ extension Game {
     func storyEvent(_ tag: String) {
         if !isClosed, tag == "boatToRoger", let l = state.handover?.course { say("medicRoger", ["landing": l.spoken]); return }
         if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
+        if ["splitTell", "splitRoger", "nearRoger"].contains(tag) { if !isClosed { teamEvent(tag) }; return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
         if !isClosed, tag == "airFreed" { released(); return }
         guard !isClosed, state.handover == nil else { return }
@@ -755,7 +756,7 @@ extension Game {
         if [.coming, .searching].contains(a.phase) { noteNews(dt) }
         switch a.phase {
         case .getting:
-            if t >= a.until { a.phase = .coming; a.route = [heloGoal]; say("heloAirborne") }
+            if t >= a.until { a.phase = .coming; a.route = [heloGoal]; say("heloAirborne"); splitSoon(12) }
         case .coming:
             a.route = [heloGoal]
             // It keeps a lookout over the last few miles.
@@ -784,7 +785,7 @@ extension Game {
                 if d > left { rel += (path[a.leg] - rel) * (left / d); break }
                 rel = path[a.leg]; left -= d; a.leg += 1
             }
-            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil }
+            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil; if p.hole != nil { wentAround() } }
             let seeks = story.brief?.sought ?? state.sought, width = Spotting.sweepWidth(state.weather, t, seeks, lifeJacket: 0.5, air: true)
             story.heloSweeps.append(Sweep(time: t, position: a.position, run: run, width: width, target: seeks))
             guard let hit = spot(from: a.position, run: run, factor: 1, air: true) else { return }
@@ -833,9 +834,11 @@ extension Game {
     static func word(_ t: Target) -> String { switch t { case .person: "the person in the water"; case .raft: "the raft"; case .sailboat: "the sailboat"; case .powerboat: "the boat"; case .floe: "the ice floe"; case .ship: Coast.now.id == .littlecreek ? "the ship" : "the tug"; case .toy: "the raft"; case .rocks: "the people on the rocks" } }
     private static func key(_ t: Target) -> String { switch t { case .person, .toy: "Person"; case .raft: "Raft"; case .floe: "Floe"; case .ship where Coast.now.id == .littlecreek: "Ship"; default: "Boat" } }
     /// The case as the station knows it now, for the aircraft to work from.
-    func briefing() -> Story.Brief? {
+    func briefing() -> Story.Brief? { briefing(state.plan) }
+    /// With 29500 on this plan. If the two share the water, the aircraft leaves that part out.
+    func briefing(_ plan: SearchPlan?) -> Story.Brief? {
         guard let c = datum, let s = likelySize, let d = likelyAxis else { return nil }
-        return .init(center: c, time: state.clock, long: s.long, wide: s.wide, axis: d, sought: state.sought, news: newsKey)
+        return .init(center: c + (plan?.around ?? .zero), time: state.clock, long: s.long, wide: s.wide, axis: d, sought: state.sought, news: newsKey, clear: clearance(plan, axis: d))
     }
     /// Changes whenever the station learns something the aircraft would want to know.
     private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(contacts.count)" }
@@ -864,12 +867,15 @@ extension Game {
     }
     /// Where a helicopter looks: lanes over the likely area, as wide apart as it can see.
     var heloCanSearch: Bool { heloArea() != nil }
-    private func heloArea() -> SearchPlan? {
-        guard let b = story.brief ?? briefing() else { return nil }
-        let c = heloGoal, s = (long: b.long, wide: b.wide), d = b.axis
+    func heloArea() -> SearchPlan? { (story.brief ?? briefing()).map { heloArea($0, at: heloGoal, sharing: state.plan?.around != nil) } }
+    /// `sharing` is false once 29500 has left its part, and then the aircraft's next pass takes that in too.
+    func heloArea(_ b: Story.Brief, at c: Vec, sharing: Bool = true) -> SearchPlan {
+        let s = (long: b.long, wide: b.wide), d = b.axis
         let lane = max(Spotting.sweepWidth(state.weather, state.clock, b.sought, lifeJacket: 0.5, air: true), 150)
         let long = max(s.long, 2 * lane), wide = max(s.wide, 2 * lane)
-        return SearchPlan(kind: .parallelTrack, center: c, reference: state.clock, heading: d, spacing: lane, length: min(long, 60 * Unit.nm), width: min(wide, 14 * lane))
+        var p = SearchPlan(kind: .parallelTrack, center: c, reference: state.clock, heading: d, spacing: lane, length: min(long, 60 * Unit.nm), width: min(wide, 14 * lane))
+        if sharing { p.hole = hole(b, from: c) }
+        return p
     }
 
     // MARK: 29500 with them
@@ -1070,7 +1076,7 @@ extension Game {
         case .overdue: what = "They could have stopped anywhere along the route, and have drifted since. Every call you make shrinks this area."
         default: what = isBay ? bayWhy : ""
         }
-        return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "")
+        return "The likely area is about \(size). \(what)" + (searched > 0.03 ? " Water you've already searched counts for less." : "") + teamWhy(p)
     }
     /// The boat in trouble has been reached, or keeps giving its position, so nobody needs an estimate of where it is.
     public var isReached: Bool { isNamed || state.story?.isSecured == true || !isLooking || state.kind == .fire && more.inWater == nil || isInSight }
