@@ -392,3 +392,13 @@ Things to tell me:
 - Is it always plain who you are talking to?
 - Does any wait for REPLY or FAST feel too long?
 - Is the fog horn right, and how loud should it be?
+
+## A pump from the aircraft
+
+1. Play the boat taking on water, and ask for the helicopter right away. If it gets there before the boat goes down and before 29500, it asks whether to lower its pump or hoist everyone off. Nothing happens until you answer, and it asks again if you wait.
+2. Try it with 29500 alongside too. If the aircraft is flying, waiting for its pump is one of the choices.
+
+Things to tell me:
+
+- Was it clear what each choice would cost you?
+- Did the wait for the pump feel too long?
