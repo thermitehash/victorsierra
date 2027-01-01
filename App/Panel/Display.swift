@@ -12,7 +12,7 @@ struct Display: View {
             case .log: header; rule; LogView(tone: tone); if model.review == nil { if !model.heldOrders.isEmpty { HeldOrders(tone: tone) } else if let g = model.game { conditions(g) }; speeds }
             case .ship: ShipView(tone: tone)
             case .weather: title("WEATHER"); WeatherPage(tone: tone)
-            case .reply: title(answering); replies
+            case .reply: title(answering); replies; if !model.heldOrders.isEmpty { HeldOrders(tone: tone) }
             case .orders: title("ORDERS"); OrdersList(tone: tone)
             case .plan: Planner(tone: tone)
             case .confirmSuspend: title("SUSPEND THE SEARCH?"); suspendText
@@ -315,7 +315,7 @@ struct HeldOrders: View {
         if let h = held.first, let g = model.game {
             HStack(spacing: 5) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("WAITING TO SEND TO \(h.to.name)" + (held.count > 1 ? ", \(held.count - 1) MORE" : "")).font(.radio(10.5)).foregroundStyle(tone.amber)
+                    Text("NEXT: \(h.to.name)" + (held.count > 1 ? ", \(held.count - 1) MORE" : "")).font(.radio(10.5)).foregroundStyle(tone.amber)
                     Text(g.title(of: h)).font(.radio(13.5, bold: true))
                 }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                 Button { model.sendHeldNow(0) } label: { Text("SEND NOW").font(.radio(12, bold: true)).foregroundStyle(tone.back).padding(.horizontal, 7).frame(height: 30).background(tone.amber, in: RoundedRectangle(cornerRadius: 4)).contentShape(Rectangle()) }.accessibilityIdentifier("sendNow")
