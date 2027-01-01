@@ -67,8 +67,7 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue((time.value as? String ?? "").contains("minutes ago"), "\(time.value ?? "")"); play.tap(); play.tap()
         let wind = app.buttons["wind"], seas = app.buttons["seas"]; XCTAssertTrue(wind.isSelected); seas.tap(); XCTAssertTrue(seas.isSelected); XCTAssertFalse(wind.isSelected); XCTAssertTrue(legend.label.contains("SEAS"), legend.label); wind.tap(); XCTAssertTrue(wind.isSelected)
         radar.tap(); clouds.tap(); XCTAssertFalse(wind.exists); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
-        key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
-        app.descendants(matching: .any)["conditions"].firstMatch.tap()
+        app.buttons["forecast"].tap()
         let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
     }
