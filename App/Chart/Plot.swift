@@ -338,12 +338,12 @@ struct Plot {
                     let (e, d): (CGPoint, CGFloat) = Self.reach(l.at, r)
                     let crossed: Bool = d > l.gap + 12 && Self.along(l.at, e).contains { (p: CGPoint) -> Bool in written.contains { $0.contains(p) } }
                     let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
-                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + reach
+                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + (written.contains { $0.intersects(r) } ? 300 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
                 }
             }
             guard let r = best?.0 else { continue }
-            taken.append(r); written.append(r)
+            taken.append(r.insetBy(dx: -4, dy: -1)); written.append(r.insetBy(dx: -4, dy: -1))
             let (e, d) = Self.reach(l.at, r)
             if d > l.gap + 12 {
                 let k = min(l.gap * 0.5, d) / max(d, 1)

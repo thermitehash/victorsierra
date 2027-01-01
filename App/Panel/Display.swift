@@ -273,9 +273,10 @@ struct LogView: View {
                             Text(o.ending(model.game?.state.kind)).font(.radio(15)); Text("\(r.summary): \(r.score) of 100").font(.radio(15, bold: true)); Text("The chart now shows what really happened.").font(.radio(13)).foregroundStyle(tone.dim)
                         }.id("end").frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("closed")
                     }
-                }.padding(.horizontal, 9).padding(.top, 4).padding(.bottom, 9)
+                }.padding(.horizontal, 9).padding(.vertical, 4)
                 .background(ScrollWatch { end in if follows, !end { seen = all.count }; if follows != end { follows = end } })
             }
+            .padding(.bottom, 5)        // the last line scrolls to this edge, clear of the keys below
             .accessibilityIdentifier("log")         // on the list itself, or the key below it is called "log" too
             .overlay(alignment: .bottom) {
                 if !follows {
