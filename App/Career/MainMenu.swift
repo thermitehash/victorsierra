@@ -93,7 +93,7 @@ struct MainMenu: View {
         let stationNote = model.careerCaseWaits ? (eventIsOpen ? nil : open) ?? "\(place). Your case is still open." : model.career.records.isEmpty ? "\(place). Your first watch." : model.boardAsks ?? (model.stationIsDone ? "\(place). All passed. More cases are on the way." : "\(place). Your crew is ready.")
         // Once there is something to show, the station comes before its next case.
         let isResting = !model.careerCaseWaits && !model.career.past(at: model.coast).isEmpty
-        let station = isResting ? Entry(id: eventIsOpen ? "menu-station" : "go", title: "YOUR STATION", note: stationNote) { model.screen = .career(.station) } : Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : "NEW CASE", note: stationNote) { model.playCareer() }
+        let station = isResting ? Entry(id: eventIsOpen ? "menu-station" : "go", title: "YOUR STATION", note: stationNote) { model.screen = .career(.station) } : Entry(id: eventIsOpen ? "menu-station" : "go", title: model.careerCaseWaits ? (eventIsOpen ? "STATION CASE" : "CONTINUE") : "NEW CASE", note: stationNote) { model.showHowFirst { model.playCareer() } }
         let event = eventIsOpen
             ? Entry(id: "go", title: "CONTINUE", note: open.map { (model.isTrial ? "Trial case. " : model.isPractice ? "Practice. " : "This week's event. ") + $0 } ?? "This week's event") { model.continueCase() }
             : Entry(id: "menu-event", title: "THIS WEEK'S EVENT", note: note(model.status(of: model.thisWeek), e)) { model.openEvent() }
@@ -101,7 +101,7 @@ struct MainMenu: View {
         return (eventIsOpen ? [event, station] : [station, event]) + [
             Entry(id: "menu-map", title: "WORLD MAP", note: model.mayMove && Posting.all.contains { s.status(of: $0) == .open } ? "Choose your next posting" : "Stations, ships and events") { model.screen = .career(.map) },
             Entry(id: "menu-service", title: "SERVICE RECORD", note: unread != nil ? "A letter from the promotion board" : s.rank.name, rank: unread != nil ? nil : s.rank, isNew: unread != nil) { model.screen = .career(unread.map { .letter($0) } ?? .service) },
-            Entry(id: "menu-settings", title: "SETTINGS", note: "Chart light, voices, about") { model.screen = .settings }
+            Entry(id: "menu-settings", title: "SETTINGS", note: AppInfo.isForTesting ? "How to play, send a note, voices" : "How to play, chart light, voices") { model.screen = .settings }
         ]
     }
     private func note(_ s: EventLog.Status, _ e: WeeklyEvent) -> String {
@@ -201,6 +201,8 @@ struct MenuPage: View {
         switch model.screen {
         case .settings: "SETTINGS"
         case .about: "ABOUT"
+        case .howTo: "HOW TO PLAY"
+        case .testers: "FOR TESTERS"
         case .cases: "PICK A CASE"
         case .confirmClear: "CLEAR ALL PROGRESS?"
         case .record: "PAST CASES"
@@ -225,6 +227,8 @@ struct MenuContent: View {
         case .lesson: LessonView(tone: tone)
         case .settings: SettingsView(tone: tone)
         case .about: AboutView(tone: tone)
+        case .howTo: HowToView(tone: tone)
+        case .testers: TestersView(tone: tone)
         case .cases: CasesView(tone: tone)
         case .record: RecordView(tone: tone)
         case .past: PastView(tone: tone)

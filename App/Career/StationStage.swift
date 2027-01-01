@@ -90,8 +90,8 @@ struct StationStage: View {
     private func notes(_ c: StationCase) -> (String, String, String) {
         guard let m = c.mastery else { return (note(c), note(c), note(c)) }
         let tries = c.tries > 1 ? ", \(c.tries) tries" : ""
-        if c.isSentBack { return ("\(m.name). The board asks for it again", "\(m.name), asked for again", m.name) }
-        return c.isPassed ? (m.name + tries, m.name, m.name) : ("\(m.name), not passed\(tries)", "\(m.name), not passed", m.name)
+        if c.isSentBack { return ("\(m.name). The board asks for it again", "\(m.name), asked for again", "Asked for again") }
+        return c.isPassed ? (m.name + tries, m.name, m.name) : ("\(m.name), not passed\(tries)", "\(m.name), not passed", "Not passed")
     }
     private func note(_ c: StationCase) -> String {
         guard c.kind != nil else { return "Not called in yet" }

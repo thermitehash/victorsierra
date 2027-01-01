@@ -182,7 +182,7 @@ extension GameModel {
         case .event:
             let s = status(of: thisWeek)
             return [back(eventFromMap ? .career(.map) : hub), CareerKey(id: "scores", title: "SCORES") { self.showScores() }]
-                + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.playEvent(self.thisWeek) }] : [])
+                + (canPlay(thisWeek) ? [CareerKey(id: "go", title: s == .playing ? "CONTINUE" : "PLAY", main: true) { self.showHowFirst { self.playEvent(self.thisWeek) } }] : [])
         }
     }
     func showScores(all: Bool = false) { if !center.show(all: all) { needsGameCenter = true } }

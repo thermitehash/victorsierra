@@ -148,7 +148,8 @@ struct SoftKeys: View {
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
         case .record: return [back { model.screen = .career(.service) }]
         case .past: return [back { model.closePast() }]
-        case .about: return [back { model.screen = .settings }]
+        case .about, .testers: return [back { model.screen = .settings }]
+        case .howTo: return [back { model.closeHow() }, model.afterHow == nil ? nil : go("START") { model.startAfterHow() }].compactMap { $0 }
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
         }
     }

@@ -50,6 +50,7 @@ Heather asked for and approved these on December 28, 2026.
 | An event shows only what the station was told, such as the whole phone circle | Rule 3 | `GameModel.swift` |
 | No title on the chart. The compass shows only while planning a search or while a bearing is news | Heather: "Map doesn't need title or permanent compass" | `Print.swift`, `GameModel.swift` |
 | The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
+| ORDERS stays open when someone makes a report, and closes only for a new question | Claude, January 1, 2027, for new testers: the page closed by itself about a second after a plan was sent. Easy to change back | `callArrived` in `GameModel.swift` |
 | The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 | Its log takes today's names, so one case never mixes two stations | Heather, December 29, 2026: "Mix of station sable and ludington in first mission" | `Script.swift` |
