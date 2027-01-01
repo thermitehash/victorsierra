@@ -141,6 +141,11 @@ extension Game {
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 2, 14, 16), 16)
             add("Help close by", s.used.contains("fireBoat") ? "You asked Harbor One to bring its pump." : "You didn't ask Harbor One, which carries a pump.", fade(when("fireBoat"), 4, 20, 6), 6)
             add("Ready for them ashore", (s.staged != nil ? "Ambulances were called for everyone." : "Nobody had asked for ambulances.") + (s.found == nil ? "" : m.knowsSmoke ? " You asked who had breathed smoke." : " You didn't ask who had breathed smoke. It can hurt people hours later."), (s.staged != nil ? 6 : 0) + (m.knowsSmoke ? 8 : 0), 14)
+            // Only once there was a boat left to think about, and time to do it. Which job 29500 was given isn't graded: each of them helps.
+            if let w = m.wreck, w.ending != nil {
+                let asked = s.used.contains("towboat") || s.used.contains("sheriffTow") || w.sunk != nil && w.taken == nil
+                add("The boat they left", (w.sunk != nil && w.taken == nil ? "It burned down and sank." : asked ? "You asked for a tow." : "Nobody was asked to tow it.") + (w.warned != nil ? " You had other boats warned about it." : " You didn't have other boats warned about it. A wreck or a drifting hull is hard to see at night."), (asked ? 4 : 0) + (w.warned != nil ? 4 : 0), 8)
+            }
             ending(6)
         case .hoax:
             asked([("hxReplay", "have the call played back"), ("hxCounty", "ask about overdue boats"), ("broadcast", "ask other vessels"), ("hxLight", "have the lighthouse checked")], "Finding out more", "You had the call played back, checked the ramps and the lighthouse, and asked other vessels.", 28, by: 6, 50)

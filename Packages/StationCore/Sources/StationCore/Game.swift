@@ -13,7 +13,7 @@ public struct Boat: Codable, Equatable, Sendable {
     /// Seconds under way since the crew went out.
     var fuelUsed = 0.0
     /// Gallons burned since the last fill, the fuel last reported, and whether the crew has said it is nearly time to go. Optional so older saves still open.
-    var gallons: Double?, toldFuel: Int?, saidLow: Bool?
+    var gallons: Double?, toldFuel: Int?, saidLow: Bool?, saidRough: Bool?
     /// Next corner in the search path.
     public internal(set) var leg = 0
     var saidHalfway = false, saidWeather = false
@@ -56,7 +56,7 @@ public enum Order: String, CaseIterable, Sendable {
     // Added in build 14
     case surgeon, meet, manifest, lookout, fireBoat, replay, retrace
     // Added in build 22
-    case resume
+    case resume, relieve, standBy, warn
     /// Orders about the rescue aircraft, which are shown in its own color.
     public var isForAircraft: Bool { self == .helicopter || self == .updateHelo }
     public var title: String {
@@ -65,6 +65,9 @@ public enum Order: String, CaseIterable, Sendable {
         case .launch: "Launch 29500"
         case .search: "Plan a search"
         case .resume: "Resume the search they left"
+        case .relieve: "Have 29500 take the people aboard"
+        case .standBy: "Have 29500 stand by the boat"
+        case .warn: "Ask for a broadcast notice"
         case .broadcast: "Broadcast to all vessels"
         case .county: "Ask County to check the beaches"
         case .patrol: "Call Marine Patrol"
@@ -157,6 +160,8 @@ public struct GameState: Codable, Equatable {
     var flight: Story? { story ?? wing }
     /// Calls that came in during another, and who the station is talking to. Added in build 11, so optional.
     var waiting: [Prompt]?, talk: Talk?
+    /// Orders that wait for the radio, and who owes an answer to one. Added in build 22, so optional.
+    var held: [HeldOrder]?, called: Called?
     /// The car ferry's calls. Optional so older saves still open.
     var ferry: FerryLog?
     /// Missing means Ludington.
@@ -383,10 +388,11 @@ public final class Game {
     static func fuelStep(_ share: Double) -> Int { share > 0.87 ? 0 : share > 0.62 ? 1 : share > 0.37 ? 2 : 3 }
     static func fuelWord(_ share: Double) -> [String: String] { ["fuel": Script.list("fuel")[max(fuelStep(share), 1) - 1]] }
     /// How long the boat can search before it must turn for home. SOURCE: Joint Pub 3-50 (1991), chapter 1, 137.C asks search units for it.
-    private func tellEndurance() {
+    /// It is part of the call that they are on scene (Heather: "can use one message for on scene and endurance instead of 2").
+    private func tellArrival() {
         state.boat.speedKnots = searchKnots(seasFeet: state.weather.seasFeet(state.clock))
         state.boat.toldFuel = Self.fuelStep(fuelLeft)
-        say("endurance", ["endurance": Script.list("endurance")[min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
+        say("onScene", ["endurance": Script.list("endurance")[min(max(Int(timeLeft().seconds / 3600), 0), 3)]])
     }
 
     /// The true story, only once the case is closed.
@@ -560,7 +566,7 @@ public final class Game {
             if follow(transit * dt, speed: transit) {
                 if state.boat.resuming == true { backOnPattern(); break }
                 state.boat.phase = .searching; state.boat.leg = 1; state.boat.saidHalfway = false; state.boat.asked = nil; state.boat.next = nil
-                state.track.append([state.boat.position]); say("onScene"); tellEndurance()
+                state.track.append([state.boat.position]); tellArrival()
                 state.nextFalseSighting = t - log(max(state.random.unit(), 1e-9)) / Tuning.falseSightingsPerHour * 3600
             } else { look(run: transit * dt, factor: 0.4) }
         case .searching:
@@ -580,9 +586,10 @@ public final class Game {
             }
         }
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) else { return }
-        if seas > Tuning.boatSeaLimitFeet || w.windKnots(t) > Tuning.boatWindLimitKnots {
+        if isTooRough {
             say("weather", ["seas": Self.feet(seas)]); goHome()
         } else {
+            if isPastUsual, state.boat.saidRough != true { state.boat.saidRough = true; say("roughOn", ["seas": Self.feet(seas)]) }
             let left = timeLeft()
             if left.seconds < 0 { say(left.isFuel ? "fuel" : "crewLimit"); goHome() }
             else if left.seconds < Tuning.lowWarningMinutes * 60, state.boat.saidLow != true { state.boat.saidLow = true; say("low") }
@@ -592,6 +599,10 @@ public final class Game {
             }
         }
     }
+    /// More than the boat was built to work in every day. It still goes, slower and with Sector's leave.
+    var isPastUsual: Bool { state.weather.seasFeet(state.clock) > Tuning.boatSeaLimitFeet || state.weather.windKnots(state.clock) > Tuning.boatWindLimitKnots }
+    /// More than any crew should be sent into.
+    var isTooRough: Bool { state.weather.seasFeet(state.clock) > Tuning.boatSeaMostFeet || state.weather.windKnots(state.clock) > Tuning.boatWindMostKnots }
     func timeHome(from p: Vec) -> Double {
         return Router.time(from: p, Router.route(from: p, to: Place.dock) ?? [Place.dock], speed: transitKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot)
     }
@@ -805,7 +816,7 @@ public final class Game {
         case .patrol: return patrolAvailable(.sheriff)
         case .harborOne: return patrolAvailable(.city)
         case .locate: return linkAvailable()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2: return (false, "")
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn: return (false, "")
         case .recall where state.handover != nil: return bringInAvailable()
         case .recall:
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
@@ -819,6 +830,9 @@ public final class Game {
 
     public func perform(_ o: Order) {
         guard available(o).allowed else { return }
+        addressing(o) { carryOut(o) }; if ![.seek, .suspend, .callBack].contains(o) { expectAnswer(from: owesAnswer(o)) }
+    }
+    private func carryOut(_ o: Order) {
         defer { stamp(o) }
         let t = state.clock
         if storyPerform(o) { return }
@@ -828,8 +842,9 @@ public final class Game {
             if state.log.launched == nil { state.log.launched = t }
             say("launch")
             let seas = state.weather.seasFeet(t)
-            if seas > Tuning.boatSeaLimitFeet || state.weather.windKnots(t) > Tuning.boatWindLimitKnots { say("refuseWeather", ["seas": Self.feet(seas)]); return }
-            state.boat.phase = .preparing; state.boat.until = t + Tuning.launchMinutes * 60; state.trails?[0] = []
+            if isTooRough { say("refuseWeather", ["seas": Self.feet(seas)]); return }
+            state.boat.saidRough = isPastUsual ? true : nil
+            state.boat.phase = .preparing; state.boat.until = t + (Tuning.launchMinutes + (isPastUsual ? Tuning.roughLaunchMinutes : 0)) * 60; state.trails?[0] = []
             schedule(.mustering, in: 5)
         case .resume: resumeSearch()
         case .search: break       // see `order(_:)`
@@ -843,7 +858,7 @@ public final class Game {
         case .patrol: callPatrol(.sheriff)
         case .harborOne: callPatrol(.city)
         case .locate: askForLink()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2: break
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn: break
         case .recall where state.handover != nil: askLanding(medic: false)
         case .recall:
             say("recall"); schedule(.returning, in: 5); goHome()
@@ -878,6 +893,9 @@ public final class Game {
     /// Send a search plan by radio. False if the crew refuses it.
     @discardableResult
     public func order(_ p: SearchPlan) -> Bool {
+        let taken = addressing(.search) { give(p) }; if taken { expectAnswer(from: .rescue29) }; return taken
+    }
+    private func give(_ p: SearchPlan) -> Bool {
         guard available(.search).allowed else { return false }
         let f = frame(p, state.clock)
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
@@ -892,6 +910,9 @@ public final class Game {
 
     public func reply(_ i: Int) {
         guard let p = state.prompt, p.replies.indices.contains(i) else { return }
+        addressing(state.messages[p.messageID].speaker) { answer(p, i) }
+    }
+    private func answer(_ p: Prompt, _ i: Int) {
         let r = p.replies[i]
         if isDecision(p) { noteWait(p) }
         state.prompt = nil; state.talk = nil
@@ -962,6 +983,8 @@ public final class Game {
 
     func cachedSuggestionReset() { cachedSuggestion = nil }
     var likelyAxis: Double? { belief.summary()?.axis }
+    /// Who the station is talking to while an order or a reply is given.
+    var speakingTo: Speaker?
     private var cachedSuggestion: (time: Double, evidence: Int, phase: Boat.Phase, plan: SearchPlan, chance: Double)?
     /// The station's own recommendation, and the reason for it.
     /// The way a person is expected to drift over the next hour, from the wind alone, as a crew would work it out. North when
@@ -1068,7 +1091,7 @@ public final class Game {
             offerRoger("rogerKestrel", "Thank them")
             learn(.seen(at: marks[i] + Vec.polar(Double(d) * 45, miles * Unit.nm), time: at, error: 1200))
         case .mustering:
-            if state.boat.phase == .preparing { say("mustering", ["minutes": String(max(1, Int(((state.boat.until - state.clock) / 60).rounded())))]) }
+            if state.boat.phase == .preparing { say(state.boat.saidRough == true ? "roughGo" : "mustering", (state.boat.saidRough == true ? ["seas": Self.feet(state.weather.seasFeet(state.clock))] : [:]).merging(["minutes": String(max(1, Int(((state.boat.until - state.clock) / 60).rounded())))]) { a, _ in a }) }
         case .searchRoger:
             if let p = state.plan, [.preparing, .transit].contains(state.boat.phase) { if timing(p).transit < Tuning.nearlyThere { say("searchRogerNear", ["pattern": Self.word(p.kind)]) } else { say("searchRoger", ["pattern": Self.word(p.kind), "time": Clock.text(state.clock + timing(p).transit)]) } }
         case .returning: say("returning")
@@ -1147,15 +1170,16 @@ public final class Game {
         }
         // A time that is hard to hear is read one digit at a time.
         let pieces = again || quality < 0.65 ? Script.slowly(m.pieces) : m.pieces
-        let m = Message(id: m.id, time: m.time, speaker: m.speaker, line: m.line, pieces: pieces, quality: m.quality, lost: m.lost)
+        let m = Message(id: m.id, time: m.time, speaker: m.speaker, line: m.line, pieces: pieces, quality: m.quality, lost: m.lost, to: m.speaker == .station ? Script.addressee(m.line) ?? speakingTo : nil)
         let id = state.messages.count
-        let clean = Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: 1, lost: [])
-        state.messages.append(Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: quality, lost: lost))
+        let clean = Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: 1, lost: [], to: m.to)
+        state.messages.append(Message(id: id, time: state.clock, speaker: m.speaker, line: m.line, pieces: m.pieces, quality: quality, lost: lost, to: m.to))
         if !lost.isEmpty { state.clean[id] = clean }
-        if m.speaker != .station { state.calls += 1 }
+        if m.speaker != .station { state.calls += 1; if let c = state.called, party(c.who) == party(m.speaker) { state.called = nil } }
         return id
     }
     func close(_ o: Outcome) {
+        if holdsForWreck(o) { return }
         if o != .relieved { releaseAtTheEnd() }
         closeOut(o)
         state.outcome = o; state.closed = state.clock; state.prompt = nil; state.waiting = nil; state.queue = []; state.plan = nil

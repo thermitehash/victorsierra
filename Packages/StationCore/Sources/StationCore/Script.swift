@@ -146,7 +146,7 @@ public enum Script {
         Line("search", .station, "Five zero zero, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
         Line("searchRogerNear", .rescue29, "Station, five zero zero, roger, {pattern:pattern}. Over."),
         Line("searchRoger", .rescue29, "Station, five zero zero, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
-        Line("onScene", .rescue29, "Station, five zero zero. On scene. Datum marker buoy is in the water. Starting the search. Over."),
+        Line("onScene", .rescue29, "Station, five zero zero. On scene. Datum marker buoy is in the water. Starting the search. On-scene endurance is {endurance:endurance}. Over."),
         Line("halfway", .rescue29, "Station, five zero zero. Halfway through the pattern, nothing sighted. Over."),
         Line("secondPass", .rescue29, "Station, five zero zero. First pass complete, nothing sighted. Coming right thirty degrees for a second pass. Over."),
         Line("askNext", .rescue29, "Station, five zero zero. Victor Sierra nearly complete, nothing sighted. Request your next pattern, Sierra Sierra or parallel track. Over."),
@@ -188,6 +188,8 @@ public enum Script {
         Line("weather", .rescue29, "Station, five zero zero. Seas are {seas:seas}, past our limits. Returning to station. Over."),
         Line("ready", .rescue29, "Station, five zero zero. Refueled, and the crew is relieved. Ready to launch. Over."),
         // Refusals
+        Line("roughGo", .rescue29, "Station, five zero zero, roger. Seas are {seas:seas}, more than we usually go out in. Sector has cleared us, and we'll take it slow. Underway in about {minutes:count} minutes. Over."),
+        Line("roughOn", .rescue29, "Station, five zero zero. Seas are {seas:seas} now, more than we usually work in. We're slowing down and staying with it. Over."),
         Line("refuseWeather", .rescue29, "Station, five zero zero, unable. Conditions are past our limits, with seas at {seas:seas}. We'll be ready when they ease. Over."),
         Line("refuseShoal", .rescue29, "Station, five zero zero, unable. Part of that search is on land or in water too shallow for us. Request a new plan. Over."),
         Line("refuseFuel", .rescue29, "Station, five zero zero, unable. That search is past our fuel limit. Request a shorter search. Over."),
@@ -421,8 +423,10 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     public let id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece]
     /// 1 is clear, 0 is gone. Pieces lost to fading are listed by index.
     public let quality: Double, lost: [Int]
-    public init(id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece], quality: Double, lost: [Int]) {
-        self.id = id; self.time = time; self.speaker = speaker; self.line = line; self.pieces = pieces; self.quality = quality; self.lost = lost
+    /// Who the station is talking to, `.station` for everyone. Nil for other speakers, where it isn't known, and in logs from before build 22.
+    public let to: Speaker?
+    public init(id: Int, time: Double, speaker: Speaker, line: String, pieces: [Piece], quality: Double, lost: [Int], to: Speaker? = nil) {
+        self.to = to; self.id = id; self.time = time; self.speaker = speaker; self.line = line; self.pieces = pieces; self.quality = quality; self.lost = lost
     }
     public var text: String {
         pieces.enumerated().map { i, p in
@@ -506,6 +510,6 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
                 new.append(list == "launch" && was != nil ? Piece(kind: .words, text: Script.list("launch")[was!]) : o)
             }
         }
-        return Message(id: id, time: time, speaker: speaker, line: line, pieces: new, quality: quality, lost: gone)
+        return Message(id: id, time: time, speaker: speaker, line: line, pieces: new, quality: quality, lost: gone, to: to)
     }
 }
