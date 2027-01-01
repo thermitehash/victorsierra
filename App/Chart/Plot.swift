@@ -5,6 +5,8 @@ import StationCore
 @MainActor
 struct Plot {
     let model: GameModel, view: Viewport, night: Bool, still: Bool
+    /// Drawing only what the searchlight falls on, see `searchlight`.
+    var isInLight = false
 
     private func path(_ pts: [Vec], _ s: CGSize, closed: Bool = false) -> Path {
         var p = Path(); p.addLines(pts.map { view.point($0, s) }); if closed { p.closeSubpath() }; return p
@@ -441,7 +443,7 @@ struct Plot {
         airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
-        defer { _ = countdowns(&c, s, g) }
+        defer { if !isInLight { _ = countdowns(&c, s, g) } }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
@@ -493,8 +495,9 @@ struct Plot {
             }
         }
         for a in assets where a.kind == .iceTeam { onFoot(&c, at: view.point(model.position(of: a), s)) }
+        if isInLight { return }
         selection(&c, s)
-        searchlight(&c, s, g, time)
+        searchlight(&c, s)
         for a in assets where a.kind == .helicopter { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
     }
     /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.

@@ -6,10 +6,13 @@ public struct AirLook: Equatable, Sendable {
     public let light: Bool, goggles: Bool, camera: Bool
     /// The light would only shine back at the crew.
     public let fogged: Bool
+    /// Right over someone, close enough that fog matters little.
+    public let isOver: Bool
     /// For the aircraft's page.
     public var words: String {
+        if isOver { return ([light ? "Searchlight on" : "Close enough to see them"] + (goggles ? ["night goggles"] : []) + ["heat camera on"]).joined(separator: ", ") + "." }
         let first = light ? "Searchlight on" : goggles ? (fogged ? "Searchlight off, fog throws it back" : "Searchlight off") : fogged ? "Little to see in this fog" : "Searching by eye"
-        return ([first] + (goggles ? ["night goggles"] : []) + (camera ? [fogged ? "heat camera on, but fog blinds it" : "heat camera on"] : [])).joined(separator: ", ") + "."
+        return ([first] + (goggles ? ["night goggles"] : []) + (camera ? [fogged ? "heat camera on, but this fog hides most of it" : "heat camera on"] : [])).joined(separator: ", ") + "."
     }
 }
 
@@ -90,7 +93,7 @@ extension Game {
         guard a.kind == .helicopter, !isClosed, [.searching, .working].contains(a.phase) else { return nil }
         let w = state.weather, t = state.clock, dark = w.isDark(t)
         // Over someone it lights them up in any weather: from there it is close enough.
-        return AirLook(light: a.phase == .working ? dark : NightSearch.usesLight(w, t), goggles: dark, camera: true, fogged: w.visibilityNM < NightSearch.lightNeeds)
+        return AirLook(light: a.phase == .working ? dark : NightSearch.usesLight(w, t), goggles: dark, camera: true, fogged: w.visibilityNM < NightSearch.lightNeeds, isOver: a.phase == .working)
     }
     /// What the heat camera has in its window, once the crew has reported it. Nil while there is only water, so the picture never gives anything away.
     public var heatSubject: HeatSubject? {

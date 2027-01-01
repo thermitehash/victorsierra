@@ -25,11 +25,18 @@ struct ChartSheet: View, Animatable {
         }
         .frame(width: full.width, height: full.height)
     }
+    private var isLit: Bool { _ = model.beat; return Plot.isLit(model.game) }
     /// Daylight from the window, or the desk lamp at night.
     @ViewBuilder private var lamp: some View {
         if night {
             RadialGradient(stops: [.init(color: Color(red: 0.86, green: 0.70, blue: 0.56), location: 0), .init(color: Color(red: 0.66, green: 0.56, blue: 0.50), location: 0.42), .init(color: Color(red: 0.33, green: 0.34, blue: 0.40), location: 1)],
-                           center: UnitPoint(x: 0.36 * size.width / full.width, y: 0.30), startRadius: 0, endRadius: size.width * 0.72).blendMode(.multiply).allowsHitTesting(false)
+                           center: UnitPoint(x: 0.36 * size.width / full.width, y: 0.30), startRadius: 0, endRadius: size.width * 0.72)
+                // The dark is taken away where the aircraft's searchlight falls.
+                .mask { if isLit { Canvas { c, _ in
+                    c.fill(Path(CGRect(origin: .zero, size: full)), with: .color(.white)); c.blendMode = .destinationOut
+                    Plot(model: model, view: view, night: night, still: still).lit(&c, size)
+                } } else { Rectangle() } }
+                .blendMode(.multiply).allowsHitTesting(false)
         } else {
             LinearGradient(colors: [.white, Color(red: 0.95, green: 0.94, blue: 0.93), Color(red: 0.87, green: 0.87, blue: 0.88)], startPoint: .topLeading, endPoint: .bottomTrailing).blendMode(.multiply).allowsHitTesting(false)
         }

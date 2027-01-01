@@ -351,7 +351,7 @@ Things to tell me:
 
 ## The aircraft at night and in fog
 
-1. Play a case at night, such as the crewman overboard, and ask for the aircraft. When it starts searching, zoom in on it. Its searchlight sweeps the water ahead.
+1. Play a case at night, such as the crewman overboard, and ask for the aircraft. When it starts searching, zoom in on it. Its searchlight sweeps the water ahead, and whatever it falls on shows in daytime colors.
 2. Tap the aircraft. Its page shows the heat camera's picture and says what the crew is using. Until they call someone in, it shows only water.
 3. Ask about life jackets before it arrives. Reflective tape is what the light finds best.
 4. Open the instructor's talk "What the aircraft can see".

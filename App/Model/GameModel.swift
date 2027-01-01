@@ -914,6 +914,12 @@ final class GameModel {
             play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
         case "over":     // the aircraft over whoever it found
             play { g.heatSubject != nil }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
+        case "lit":     // the aircraft holding its light on someone while our boat comes in
+            play { g.heatSubject == .person }
+            for _ in 0..<1200 where !g.isClosed && g.heatSubject != nil && g.shownBoat.position.distance(to: g.assets.last { $0.kind == .helicopter }?.position ?? .zero) > 330 {
+                if let p = g.state.prompt { g.reply(p.replies.count - 1) }; g.advance(2); swing(g, 2)
+            }
+            facing = [:]; swing(g, 10); screen = .log
         case "sighting":     // another vessel's report, marked where she said, with her beside it
             play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders

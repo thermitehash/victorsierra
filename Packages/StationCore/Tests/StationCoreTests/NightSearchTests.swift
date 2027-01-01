@@ -38,4 +38,16 @@ final class NightSearchTests: XCTestCase {
         }
         XCTAssertGreaterThan(lit, 0); XCTAssertGreaterThan(found, 0)
     }
+    /// It flies to where its search starts. It used to appear there, up to 17 miles away.
+    func testTheAircraftNeverJumps() {
+        for k in [CaseKind.overboard, .overdue] { for seed in 1...4 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: k); g.perform(.harborOffice); var last: Asset?
+            for _ in 0..<2200 where !g.isClosed {
+                if g.state.prompt != nil { g.reply(0) }; if g.available(.helicopter).allowed { g.perform(.helicopter) }; g.advance(10)
+                let a = g.assets.last { $0.kind == .helicopter }
+                if let a, let b = last, a.phase == .searching, [.coming, .searching].contains(b.phase) { XCTAssertLessThan(a.position.distance(to: b.position), Tuning.heloKnots * Unit.knot * 10 * 1.1, "\(k) \(seed)") }
+                last = a
+            }
+        } }
+    }
 }

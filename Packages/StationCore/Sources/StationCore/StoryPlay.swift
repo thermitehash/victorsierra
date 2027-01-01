@@ -763,11 +763,12 @@ extension Game {
             if t > heloLeaves(a) { say("heloFuel"); a.phase = .leaving; return }
             if a.plan == nil {
                 guard let s = heloArea() else { standBy(&a); return }
-                a.plan = s; a.leg = 1; a.position = frame(s, t) + s.path[0]
+                a.plan = s; a.leg = 0     // it flies to where the pattern starts, with a lookout on the way
             }
             let p = a.plan!, path = p.path, f0 = frame(p, t - dt), f1 = frame(p, t)
-            var rel = a.position - f0, left = Tuning.heloSearchKnots * Unit.knot * dt; let run = left
-            a.speedKnots = Tuning.heloSearchKnots
+            let knots = a.leg == 0 ? Tuning.heloKnots : Tuning.heloSearchKnots
+            var rel = a.position - f0, left = knots * Unit.knot * dt; let run = left
+            a.speedKnots = knots
             while a.leg < path.count {
                 let d = rel.distance(to: path[a.leg]); if d > 1 { a.heading = rel.bearing(to: path[a.leg]) }
                 if d > left { rel += (path[a.leg] - rel) * (left / d); break }

@@ -11,11 +11,11 @@ struct ShipView: View {
                 HStack { Text(c.name).foregroundStyle(tone.amber).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
                 rule
                 HStack(spacing: 8) {
-                    if let heat { heat.frame(width: model.callNow == nil ? 104 : 74, height: model.callNow == nil ? 70 : 42) }
+                    if let heat { heat.frame(width: model.callNow == nil ? 82 : 74, height: model.callNow == nil ? 52 : 42) }
                     else if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         // A call coming in needs the room below, so what kind of boat it is steps aside.
-                        if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(1).minimumScaleFactor(0.75) }
+                        if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(heat == nil ? 1 : 2).minimumScaleFactor(0.75) }
                         Text(c.state).font(.radio(15, bold: true)).lineLimit(2).minimumScaleFactor(0.8)
                     }.fixedSize(horizontal: false, vertical: true)
                 }
