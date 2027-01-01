@@ -20,10 +20,11 @@ struct HowToView: View {
             VStack(alignment: .leading, spacing: 9) {
                 Text("You run the station. You answer the radio, plan the search and give the orders. Your crews do the steering.").font(.radio(15.5, bold: true)).fixedSize(horizontal: false, vertical: true)
                 Text("This is a game. In a real emergency on the water, call on VHF channel 16 or dial 911.").font(.radio(13.5)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true)
-                line("REPLY", "It glows when someone is waiting for your answer. Tap it and choose what to say.")
+                line("REPLY", "It glows once they have finished and wait for your answer. Tap it and choose what to say.")
                 line("ORDERS", "Launch the boat, ask others for help, plan a search.")
-                line(symbols: ["pause.fill", "play.fill", "forward.fill"], "Pause, live and fast. Fast slows down by itself when someone calls.")
+                line(symbols: ["pause.fill", "play.fill", "forward.fill"], "Pause, live and fast. Fast waits while you are talking with someone.")
                 line(symbols: ["hand.draw.fill"], "Drag and pinch the chart. Tap a boat to see what is known about it.")
+                line(symbols: ["cloud.rain.fill"], "Radar, clouds and the forecast.")
                 line(symbols: ["chevron.right"], "Slides the radio away for more chart, and back again.")
                 line(symbols: ["graduationcap.fill"], "Your instructor. Time stops while they explain.")
                 Text("A case takes about 10 to 20 minutes. It's saved as you go, so you can leave at any time.").font(.radio(13.5)).fixedSize(horizontal: false, vertical: true)
