@@ -989,6 +989,14 @@ final class GameModel {
                 p.advance(10); swing(p, 10)
             }
             facing = [:]; swing(p, 10); if stage == "pumpdown" { screen = .log; show(.helicopter) } else { screen = .reply }; return
+        case "fuelask", "refueling", "fuelnone":     // the aircraft low on fuel: the question, on the ground at the airport, and nobody there to pump it
+            for seed in 1...40 as ClosedRange<UInt64> {
+                let p = Game(seed: seed, edition: AppInfo.edition, kind: .kayak), want = ["fuelask": "fuelAsk", "refueling": "fuelDown", "fuelnone": "fuelNone"][stage]!
+                func said(_ l: String) -> Bool { p.state.messages.contains { $0.line == l } }
+                for _ in 0..<1200 where !p.isClosed && !said(want) { if p.state.prompt != nil, !said("fuelAsk") || stage == "refueling" { p.reply(p.soundReply) }; p.perform(.helicopter); p.advance(20) }
+                guard said(want), !p.isClosed else { continue }
+                start(p); rate = .paused; facing = [:]; swing(p, 10); if stage == "fuelask" { screen = .reply } else { screen = .log; show(.helicopter) }; return
+            }
         case "sighting":     // another vessel's report, marked where she said, with her beside it
             play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders

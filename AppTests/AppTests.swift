@@ -8,7 +8,7 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
+        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 30 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }

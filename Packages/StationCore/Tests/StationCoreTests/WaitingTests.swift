@@ -18,7 +18,7 @@ final class WaitingTests: XCTestCase {
         }
         return g
     }
-    private let ownWord: Set = ["heloBingo", "heloFuel", "heloSailFuel"]
+    private let ownWord: Set = ["heloBingo", "heloFuel", "heloSailFuel", "fuelCrew"]
     func testOnlyTheStationOrTheFuelSendsTheAircraftHome() {
         var let_go = 0, waited = 0, fuel = 0
         for k in CaseKind.allCases { for seed in 0..<5 as Range<UInt64> { for frees in [true, false] {
@@ -29,7 +29,7 @@ final class WaitingTests: XCTestCase {
                 if !g.isClosed, a.phase == .waiting, g.state.flight?.release != nil { waited += 1; XCTAssertTrue(g.canRelease || g.state.flight?.release?.freed != nil) }
                 guard a.phase == .leaving, before != nil, before != .leaving, g.state.flight?.lift == nil else { return }
                 let said = Set(g.state.messages.map(\.line))
-                XCTAssertTrue(said.contains("tellRelease") || !said.isDisjoint(with: self.ownWord), "\(k) \(seed): it left without a word from the station")
+                XCTAssertTrue(said.contains("tellRelease") || said.contains("fuelGo") || !said.isDisjoint(with: self.ownWord), "\(k) \(seed): it left without a word from the station")
                 if said.contains("tellRelease") { let_go += 1 } else { fuel += 1 }
             }
             let said = g.state.messages.map(\.line)

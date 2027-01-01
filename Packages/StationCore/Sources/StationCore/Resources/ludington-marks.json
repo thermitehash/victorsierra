@@ -97,6 +97,9 @@
   {"id": "green-bay", "kind": "town", "name": "Green Bay", "label": "Green Bay", "latitude": 44.5133, "longitude": -88.0133, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "point-betsie", "kind": "point", "name": "Point Betsie", "label": "Pt. Betsie", "latitude": 44.69139, "longitude": -86.25528, "zoom": 0.3, "source": "United States Coast Pilot 6, chapter 11"},
   {"id": "sleeping-bear", "kind": "point", "name": "Sleeping Bear Point", "label": "Sleeping Bear Pt.", "latitude": 44.9083, "longitude": -86.05, "zoom": 0.3, "source": "Placed from memory, for lettering only (GUESS)"},
-  {"id": "south-manitou", "kind": "area", "name": "South Manitou Island", "label": "S. Manitou\nIsland", "latitude": 45.012, "longitude": -86.118, "zoom": 0.4, "source": "Placed from memory, for lettering only (GUESS)"}
+  {"id": "south-manitou", "kind": "area", "name": "South Manitou Island", "label": "S. Manitou\nIsland", "latitude": 45.012, "longitude": -86.118, "zoom": 0.4, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "muskegon-airport", "kind": "airport", "name": "Muskegon County Airport", "label": "Muskegon\nAirport", "latitude": 43.1677, "longitude": -86.2354, "zoom": 0.7, "source": "airnav.com/airport/KMKG"},
+  {"id": "manitowoc-airport", "kind": "airport", "name": "Manitowoc County Airport", "label": "Manitowoc\nAirport", "latitude": 44.1288, "longitude": -87.6806, "zoom": 0.7, "source": "airnav.com/airport/KMTW"},
+  {"id": "frankfort-airport", "kind": "airport", "name": "Frankfort Dow Memorial Field", "label": "Frankfort\nAirport", "latitude": 44.6252, "longitude": -86.2009, "zoom": 0.7, "source": "airnav.com/airport/KFKS"}
  ]
 }

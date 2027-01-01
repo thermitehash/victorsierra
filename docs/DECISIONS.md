@@ -507,3 +507,18 @@ For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is 
 | Gray boats, never orange | Only the station's own boat is orange | `Fleet.swift` |
 | Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
 | Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |
+
+## Closer airports for fuel and ambulances
+
+Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?", then "Always add closer airports like this as an option game wide. Both for refuel and EMS". Standing rule: every new station lists its closer airports in `Airfield.here`.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Fifteen minutes before it has to leave, the crew asks whether to refuel at the nearest open airport and come back. With no answer, or when told to go home, it searches until bingo fuel and goes home as before | Heather approved the question. Going home is the crew's own choice when nobody answers | `AirFuel.swift` |
+| Only an airport closer than the air station, and only while it is staffed. When none is open the crew says so, and the nearest open one may be another town's | Someone has to pump jet fuel | `AirFuel.swift` |
+| One stop is usually all. A crew flies 8 hours at most | The published limit | `AirFuel.swift` |
+| It isn't asked while the aircraft holds over a boat or people. It still leaves those at bingo fuel | Leaving people to fetch fuel is another decision | `StoryPlay.swift` |
+| After handing people over with someone still missing and no fuel to go back, it can refuel where it stands | The truck is already there | `deckFuel` in `AirFuel.swift` |
+| The choice isn't scored | No published rule says which is right | |
+| Survivors can go to the nearest airport, or the next one when it is no more than five minutes farther. The tug case keeps its own two | More names would crowd the page | `putLift` in `Lift.swift` |
+| An ambulance from another county is asked for through Sector | The game's County is Ludington's. GUESS | `liftEvent` in `Lift.swift` |

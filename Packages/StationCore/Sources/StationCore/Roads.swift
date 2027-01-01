@@ -128,7 +128,7 @@ extension Game {
             // 29500 is at the dock with the first ones found, waiting for it.
             add(Roads.ambulance[0], q.time - 120, home.driveMinutes, home.name)
         }
-        if let l = s?.lift, let f = l.goal, let due = l.medic, heard("liftCountyYes", "liftSectorYes", "liftWaits", since: due - (f.ambulanceMinutes + 0.6) * 60) { add(Roads.airfield(f), due, f.driveMinutes, f.name) }
+        if let l = s?.lift, let f = l.goal, let due = l.medic, heard("liftCountyYes", "liftSectorYes", "liftWaits", "farSectorYes", "farWaits", since: due - (f.ambulanceMinutes + 0.6) * 60) { add(Roads.airfield(f), due, f.driveMinutes, f.name) }
         if isBay, state.handover == nil {
             // Dispatch sends these itself, and nobody calls again to say they are there.
             if let at = said("lcxMedic") { add(Roads.ambulance[0], at + home.ambulanceMinutes * 60, home.driveMinutes, home.name) }

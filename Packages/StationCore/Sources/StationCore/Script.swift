@@ -378,7 +378,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = nearbyLines + teamLines
+    static let unrecorded: [Line] = nearbyLines + teamLines + storyLines.filter { $0.id.hasPrefix("fuel") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

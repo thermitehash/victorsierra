@@ -22,7 +22,8 @@ final class LittleCreekTests: XCTestCase {
     }
     func testNothingSaidThereNamesAnotherStation() {
         for l in Script.all where Script.isHeard(l, on: .littlecreek) { for w in elsewhere where !(w == "breakwater" && l.id.hasPrefix("bw")) && !l.id.hasSuffix("@breakwater") { XCTAssertFalse(Script.local(l.template, .littlecreek).contains(w), "\(l.id): \(w)") } }
-        for n in Script.lists.keys { XCTAssertGreaterThanOrEqual(Script.list(n, .littlecreek).count, Script.list(n, .ludington).count, n) }
+        // Each coast has as many airports as it has, and nothing picks from that list by number.
+        for n in Script.lists.keys where n != "airport" { XCTAssertGreaterThanOrEqual(Script.list(n, .littlecreek).count, Script.list(n, .ludington).count, n) }
         // Its voices are its own, and a line of its own never lands under another station's names.
         let there = Script.recordings(at: .littlecreek); XCTAssertTrue(Set(Script.recordings.map(\.name)).isSuperset(of: there.map(\.name)))
         for r in there where [.rescue29, .county, .sector, .patrol, .harborOne, .family, .witness1, .sailboat].contains(r.speaker) { XCTAssertTrue(r.name.hasPrefix("littlecreek"), r.name) }
