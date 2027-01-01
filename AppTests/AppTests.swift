@@ -8,10 +8,46 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        for night in [false, true] { XCTAssertEqual(Art.boat[night]!.count, 120); XCTAssertEqual(Art.kayak[night]!.count, 40) }; XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21)        // and what 21 of the lights show
+        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
+    }
+    /// Heather: "Why does blue heron look like harbor one?" Every boat has its own model and colors, and each of them can be drawn.
+    func testEveryBoatHasItsOwnLook() throws {
+        Coast.goHome(); let b = Fleet.book
+        for (name, m) in b.models { XCTAssertGreaterThan(m.parts.count, m.ground == true ? 3 : 10, name); for i in (b.paint[name] ?? [[:]]).indices { for night in [false, true] { XCTAssertEqual(b.render(Fleet.Look(model: name, paint: i), 96, heading: 45, roll: 3, night: night)?.width, 96, name) } } }
+        for (name, n) in b.named { XCTAssertLessThan(n.paint, try XCTUnwrap(b.paint[n.model], name).count, name) }
+        // Every part's colors are in the book, or it would show gray.
+        for (name, m) in b.models { for p in m.parts where p.kind != .deck { for role in [p.color, p.lid] where !role.hasPrefix("#") { XCTAssertNotNil(b.base[role], "\(name) \(role)") } } }
+        let looks = [Fleet.look("BLUE HERON", "cruiser"), Fleet.fire, Fleet.police, Fleet.finder, Fleet.Look(model: "towboat"), Fleet.look("TUG LAKE RUNNER", "tug"), Fleet.Look(model: "cutter"), Fleet.Look(model: "ferry")]
+        XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertEqual(Fleet.ours.model, "response29")
+        // Every lighthouse on every coast has a model.
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
+        XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
+        for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
+    }
+    /// A boat that turns needs a new picture at once, so making one has to be quick.
+    func testABoatIsDrawnQuickly() {
+        let start = Date(); for h in 0..<24 { _ = Fleet.book.render(Fleet.Look(model: "cruiser"), 105, heading: h * 15, roll: 0, night: false) }
+        let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
+        let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
+    }
+    func testTheFerryStaysOffTheLand() {
+        // Heather: "Goes on shore." Its whole way in, its outline against the shore the chart draws close in.
+        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }; var tried = 0
+        for seed in 0..<40 as Range<UInt64> where tried == 0 {
+            let g = Game(seed: seed, edition: .phone, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
+            for _ in 0..<9000 where !g.isClosed {
+                g.advance(5); guard let f = g.ferry, f.isInbound, f.position.distance(to: Place.ferryDocks[0]) < 1400 else { if tried > 0 { break }; continue }
+                tried += 1; let h = f.heading * .pi / 180
+                for (x, y) in [(0.0, 62.0), (7, 40), (-7, 40), (9, 0), (-9, 0), (8, -58), (-8, -58)] {
+                    let p = f.position + Vec(x * cos(h) + y * sin(h), y * cos(h) - x * sin(h)), q = CGPoint(x: (p.x - c.corner.x) * Viewport.base, y: (c.corner.y - p.y) * Viewport.base)
+                    XCTAssertFalse(land.contains { $0.contains(q, eoFill: true) }, "on land \(f.note) at \(f.position)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(tried, 100)
     }
     func testChartArtLinesUpWithTheRules() {
         // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
@@ -82,7 +118,9 @@ final class AppTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []); m.newCase()
         XCTAssertTrue(m.game!.orders.contains(.patrol)); XCTAssertTrue(m.game!.orders.contains(.harborOne))
         m.perform(.patrol); m.perform(.harborOne)
-        XCTAssertEqual(m.screen, .log); XCTAssertFalse(m.game!.available(.patrol).allowed)
+        // The fishing boat has the radio, so both calls wait. SEND NOW makes them at once.
+        XCTAssertEqual(m.screen, .log); XCTAssertEqual(m.heldOrders.map(\.to), [.patrol, .harborOne])
+        m.sendHeldNow(0); m.sendHeldNow(0); XCTAssertTrue(m.heldOrders.isEmpty); XCTAssertFalse(m.game!.available(.patrol).allowed)
         m.game!.advance(10); XCTAssertTrue(m.game!.state.messages.contains { $0.speaker == .harborOne || $0.speaker == .patrol })
     }
     func testAPlanIsShownBetweenTheBars() {
@@ -136,8 +174,10 @@ final class AppTests: XCTestCase {
         for q in pts { XCTAssertTrue(CGRect(origin: .zero, size: s).contains(v.point(q, s))) }
     }
     func testBoatsTurnIntoSymbolsWhenZoomedOut() {
-        XCTAssertEqual(SeaLook.symbols(1), 0); XCTAssertEqual(SeaLook.symbols(0.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(0.5), 1)
-        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
+        for z in [0.3, 0.7, 1, 2.4, 2.6, 2.8, 3, 9] { XCTAssertEqual(SeaLook.symbols(z), SeaLook.landmarks(z), "everything turns together") }
+        XCTAssertEqual(SeaLook.symbols(3), 0); XCTAssertEqual(SeaLook.symbols(2.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(2.3), 1)
+        XCTAssertEqual(SeaLook.flat(1), 0); XCTAssertEqual(SeaLook.flat(0.5), 1); XCTAssertEqual(SeaLook.vector(16, 0.5), 38.8, accuracy: 0.01); XCTAssertLessThan(SeaLook.vector(20, 9), 80)
+        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1); XCTAssertEqual(SeaLook.fine(40), 4); for z in stride(from: 1.0, to: 40, by: 0.1) { XCTAssertGreaterThanOrEqual(SeaLook.fine(z + 0.1), SeaLook.fine(z)); if z > 3 { let w = 8 * z * pow(0.5, SeaLook.fine(z)); XCTAssertTrue((7...22).contains(w), "waves \(w) points long at \(z)") } }
     }
     func testTheChartHasFinePicturesCloseIn() {
         // Everywhere the chart goes, not only near Ludington.
@@ -162,6 +202,84 @@ final class AppTests: XCTestCase {
             if let l = last { XCTAssertLessThan(hypot(at.harbor[0].midX - l.midX, at.harbor[0].midY - l.midY), 1.6, "no jump at \(i)") }
             last = at.harbor[0]
         }
+    }
+    /// Heather, playing build 21: "After assigning search zooms way to far out", and "Show full search and boat current position or timer if at station".
+    /// Heather: "Zoom keep zooming me out too far on this case with events."
+    func testEventsStayCloseWhenTheyAreCloseToTheHarbor() {
+        let s = CGSize(width: 500, height: 393)
+        for k in [CaseKind.pier, .breakwater] {
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch)
+            for _ in 0..<150 where !g.isClosed && g.state.handover == nil {
+                g.advance(10)
+                for f in [Focus.kayak, .boat, .search, .seen, .contact] { var v = Viewport(); let (p, least) = m.places(f)!; v.show(p, least: least, in: s); XCTAssertGreaterThan(v.zoom, 2.5, "\(k) \(f) \(g.state.boat.phase)") }
+            }
+        }
+        // A closer view that already shows it is left alone. One that doesn't show it moves.
+        var v = Viewport(); v.center = Place.harborEntrance; v.zoom = 20; let was = v; let p = Place.harborEntrance
+        v.turn(to: [p], least: 3000, in: s); XCTAssertEqual(v.zoom, was.zoom); XCTAssertEqual(v.center, was.center)
+        v.turn(to: [p + Vec(-9000, 0)], least: 3000, in: s); XCTAssertLessThan(v.zoom, 20); XCTAssertTrue(v.holds([p + Vec(-9000, 0)], in: s))
+    }
+    /// Heather: "Why is lake voyager calling but not on map?" and "Maybe when they call auto zoom to show them and rest of events."
+    func testWhoeverCallsFromOutOfViewCanBeFound() {
+        let s = CGSize(width: 500, height: 393), window = CGRect(origin: .zero, size: s)
+        // The signs keep to the window, off the keys, the countdowns and each other, whichever way they point.
+        let box = CGRect(x: 200, y: 340, width: 120, height: 40), far: [(to: CGPoint, width: CGFloat)] = [(CGPoint(x: 260, y: 4000), 120), (CGPoint(x: 300, y: 3800), 110), (CGPoint(x: -900, y: 200), 130), (CGPoint(x: -2000, y: 230), 100), (CGPoint(x: 4000, y: -3000), 90)]
+        let all = EdgeMarks.place(far, in: s, clear: [box]).compactMap { $0 } + [box]; XCTAssertEqual(all.count, far.count + 1)
+        for (i, a) in all.enumerated() { XCTAssertTrue(window.contains(a)); XCTAssertLessThanOrEqual(a.maxX, s.width - 76); for b in all.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") } }
+        // A ship that answers is brought into view together with the scene.
+        for seed in 1...30 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .floatie); g.perform(.broadcast); for _ in 0..<30 where !g.isClosed { g.advance(10) }
+            guard g.state.messages.contains(where: { $0.speaker == .freighter }), let ship = g.ship(of: .freighter) else { continue }
+            let m = GameModel(store: store(), arguments: []); m.begin(g, as: .career); let p = m.sceneWith(ship)!; var v = Viewport(); v.show(p, least: 700, in: s)
+            XCTAssertTrue(v.holds(p, in: s)); XCTAssertEqual(p[0].distance(to: g.card(ship)!.position), 0, accuracy: 300)
+            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns.contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
+            return
+        }
+        XCTFail("no ship answered")
+    }
+    /// Heather: "Those direction markers and floating under buttons. Seems wrong."
+    func testTheSignsAtTheEdgeNeverLieUnderAKey() {
+        let m = GameModel(store: store(), arguments: []); m.newCase(.overboard)
+        // The open chart beside the radio and the whole screen, on the smallest phone, a middle one and the largest.
+        for s in [CGSize(width: 384, height: 375), CGSize(width: 667, height: 375), CGSize(width: 570, height: 402), CGSize(width: 874, height: 402), CGSize(width: 624, height: 440), CGSize(width: 956, height: 440)] {
+            for (keys, radar, clouds) in [(false, false, false), (true, false, false), (true, true, true), (false, true, true)] {
+                m.weatherKeysOpen = keys; m.showsRadar = radar; m.showsClouds = clouds
+                let glass = m.glass(s), boat = CGRect(x: s.width * 0.55, y: 8, width: 62, height: 62)
+                for turn in stride(from: 0.0, to: 360, by: 10) {
+                    let all = [0.0, 8, 16, 170].map { a in let r = (turn + a) * .pi / 180; return (to: CGPoint(x: s.width / 2 + 3000 * cos(r), y: s.height / 2 + 3000 * sin(r)), width: CGFloat(138)) }
+                    let boxes = EdgeMarks.place(all, in: s, clear: glass, pieces: [boat]), there = boxes.compactMap { $0 }
+                    if !keys, !radar { XCTAssertEqual(there.count, all.count, "\(s) \(turn)") }
+                    for (i, a) in there.enumerated() {
+                        XCTAssertTrue(CGRect(origin: .zero, size: s).contains(a)); XCTAssertFalse(glass.contains { $0.intersects(a) }, "\(a) in \(s), \(turn)")
+                        if !keys, !radar { XCTAssertFalse(a.intersects(boat), "\(a) in \(s), \(turn)") }
+                        for b in there.dropFirst(i + 1) { XCTAssertFalse(a.intersects(b), "\(a) \(b)") }
+                    }
+                }
+            }
+        }
+        // The aircraft's countdown in the corner makes room for the CALL sign.
+        let s = CGSize(width: 874, height: 402), at = Countdowns.place(station: CGPoint(x: 300, y: 300), lift: 41, in: s, top: 8, bottom: 12, harbor: [150], away: [190], beside: 214)
+        XCTAssertLessThan(at.away[0].maxX, s.width - 210)
+    }
+    func testASearchThatWasSentFillsTheChartWithItsBoat() {
+        for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
+            for _ in 0..<6 where g.state.prompt != nil { m.reply(0, early: true) }
+            m.perform(.search); guard m.draft != nil else { XCTFail("\(k): no plan to send"); continue }; let before = m.events; m.sendPlan()
+            XCTAssertEqual(m.focus, .assigned); XCTAssertGreaterThan(m.events, before); let (p, least) = m.places(.assigned)!; XCTAssertGreaterThan(g.planPath.count, 3)
+            for s in [CGSize(width: 500, height: 393), CGSize(width: 852, height: 393), CGSize(width: 400, height: 320)] {
+                var v = Viewport(); v.show(p, least: least, in: s, top: 46); let q = v.point(Plot.stationHouse, s), plan = g.planPath.map { v.point($0, s) }
+                for a in plan + [q] { XCTAssertTrue(CGRect(origin: .zero, size: s).insetBy(dx: 12, dy: 8).contains(a), "\(k) \(a) in \(s)") }
+                // Nothing closer would hold it: it fills more than half the window one way or the other.
+                let x = (plan + [q]).map(\.x), y = (plan + [q]).map(\.y); XCTAssertTrue(x.max()! - x.min()! > s.width * 0.5 || y.max()! - y.min()! > (s.height - 46) * 0.5, "\(k) is too small in \(s)")
+            }
+        }
+    }
+    func testACountdownStepsOffTheSearch() {
+        let s = CGSize(width: 600, height: 393), q = CGPoint(x: 330, y: 230), plan = CGRect(x: 250, y: 120, width: 60, height: 80)
+        let r = Countdowns.place(station: q, lift: 30, in: s, top: 8, bottom: 12, harbor: [134, 150], away: [160], clear: plan)
+        for b in r.harbor { XCTAssertFalse(b.intersects(plan)); XCTAssertTrue(CGRect(origin: .zero, size: s).contains(b)); XCTAssertFalse(b.intersects(r.away[0])) }; XCTAssertFalse(r.harbor[0].intersects(r.harbor[1]))
+        let far = CGRect(x: 20, y: 300, width: 50, height: 50); XCTAssertEqual(Countdowns.place(station: q, lift: 30, in: s, top: 8, bottom: 12, harbor: [134], away: [], clear: far).harbor[0].maxY, 200)
     }
     func testDepthsNeverCrowdAndMatchTheRules() {
         XCTAssertGreaterThan(Sounding.all.count, 20000); XCTAssertEqual(Sounding.all.map(\.zoom), Sounding.all.map(\.zoom).sorted())
@@ -194,7 +312,7 @@ final class AppTests: XCTestCase {
     }
     func testACaseIsSavedAndComesBack() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.newCase(); m.reply(0); m.perform(.launch); m.leave()
+        m.newCase(); m.reply(0, early: true); m.perform(.launch); m.leave()
         let again = GameModel(store: s, arguments: [])
         XCTAssertTrue(again.hasCase); XCTAssertEqual(again.game?.state.messages, m.game?.state.messages); XCTAssertEqual(again.screen, .home)
     }
@@ -348,6 +466,29 @@ final class AppTests: XCTestCase {
         radio.pause(); XCTAssertFalse(radio.isAlone); XCTAssertTrue(music.plays)
         radio.resume(); XCTAssertTrue(radio.isAlone, "the call goes on, so the music waits again"); radio.stop()
     }
+    /// Heather, January 1: "Clicking pause should pause game including text and audio".
+    func testPauseHoldsTheVoiceAndItsWords() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(24_000)), c = calls(2); music.plays = false; radio.say(c)
+        for _ in 0..<200 where radio.heard ?? 0 < 0.3 { try await Task.sleep(for: .milliseconds(20)) }
+        radio.isHeld = true; let at = try XCTUnwrap(radio.heard), words = radio.wordsSaid
+        try await Task.sleep(for: .milliseconds(400)); XCTAssertEqual(radio.heard, at); XCTAssertEqual(radio.wordsSaid, words); XCTAssertEqual(radio.unheard.map(\.id), c.map(\.id), "nothing is lost")
+        radio.isHeld = false; XCTAssertEqual(try XCTUnwrap(radio.heard), max(0, at - 0.4), accuracy: 0.1, "it goes on from the same place"); radio.stop()
+    }
+    func testAnEntryCanBeHeardAgainWhilePaused() async throws {
+        let music = Music(), radio = RadioVoice(speaker: music.speaker, load: tone(1_200)), c = calls(2); music.plays = false; XCTAssertEqual(c.count, 2)
+        radio.isHeld = true; radio.say([c[1]]); try await Task.sleep(for: .milliseconds(200)); XCTAssertNil(radio.heard); XCTAssertEqual(radio.waiting, [c[1].id])
+        var heard: [Int] = [], isOn = false; radio.onChange = { isOn = $0 != nil; if let m = $0 { heard.append(m.id) } }
+        radio.stop(); radio.say([c[0], c[1]], again: c[0].id)
+        for _ in 0..<300 where isOn || heard.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(isOn, "it came to an end"); XCTAssertEqual(heard, [c[0].id]); XCTAssertEqual(radio.waiting, [c[1].id])
+        radio.isHeld = false; XCTAssertEqual(heard, [c[0].id, c[1].id]); radio.stop()
+    }
+    func testReplyWaitsForTheWholeCall() {
+        let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
+        m.settings.readsOnly = true; m.newCase(); let g = m.game!, n = g.state.messages.count
+        XCTAssertNotNil(g.question); m.reply(0); XCTAssertEqual(g.state.messages.count, n, "they are still speaking"); XCTAssertFalse(m.canReply)
+        g.advance(40); m.reply(0); XCTAssertGreaterThan(g.state.messages.count, n)
+    }
     /// "Sounds pauses but not always resumes." The phone says that something took the speaker, and never that it is free again.
     private func interrupt() { NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]) }
     func testACallGoesOnWhenNobodySaysTheInterruptionIsOver() async throws {
@@ -430,22 +571,21 @@ final class AppTests: XCTestCase {
                 XCTAssertTrue(p.contains { CGRect(origin: .zero, size: s).insetBy(dx: -1, dy: -1).contains(v.point($0, s)) }, "\(k) \(f)")
             }
             for o in g.orders { XCTAssertFalse(g.title(of: o).isEmpty) }
-            m.reply(0); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
+            m.reply(0, early: true); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
         }
     }
     /// Heather, December 29: real time during a call, then back to the speed that was set, except while something urgent waits.
     func testTheSpeedDropsForACallAndComesBack() async throws {
-        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0); m.setRate(.fast)
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0, early: true); m.setRate(.fast)
         XCTAssertEqual(m.rate, .fast)
         for _ in 0..<60 where !m.isSlowed { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(m.isSlowed); XCTAssertEqual(m.pace, .live); XCTAssertEqual(m.rate, .fast, "the player's speed is kept")
-        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0) } }
+        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0, early: true) } }
         XCTAssertFalse(m.isSlowed); XCTAssertEqual(m.pace, m.rate); XCTAssertEqual(m.rate, .fast)
     }
     func testABoatInTowIsShown() throws {
         let m = GameModel(store: store(), arguments: ["-scene", "case-disabled-tow"]), t = try XCTUnwrap(m.game?.tow)
         XCTAssertEqual(t.name, "LAZY DAZE"); XCTAssertEqual(m.game?.card(.kayak)?.state, "In tow")
-        for night in [false, true] { XCTAssertEqual(Art.lazyDaze[night]!.count, 120); XCTAssertEqual(Art.windrose[night]!.count, 120) }
     }
     func testTheAlarmsSoundAsACrewIsSent() {
         let g = Game(seed: 4, edition: .phone); g.perform(.launch)
@@ -454,6 +594,14 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
         // Every way Sector can say an aircraft is launching, at every station.
         for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(.sector, id).count, 80_000, id) }
+    }
+    func testEveryFogHornHasItsRecording() throws {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
+        for length in [1.0, 2, 3] { for name in RadioVoice.hornTakes(length) {
+            let s = try XCTUnwrap(RadioVoice.hornSound(name), name), seconds = Double(s.count) / RadioSound.sampleRate, peak = s.map(abs).max()!
+            XCTAssertGreaterThan(seconds, length, name); XCTAssertLessThan(seconds, length + 1.2, name)
+            XCTAssertGreaterThan(peak, 0.3, name); XCTAssertLessThan(peak, 1, name); XCTAssertLessThan(abs(s.last!), 0.01, name)
+        } }
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])

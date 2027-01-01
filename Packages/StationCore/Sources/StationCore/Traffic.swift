@@ -31,13 +31,15 @@ public struct Passing: Equatable, Sendable {
 struct TrafficLog: Codable, Equatable {
     struct Help: Codable, Equatable { var id: Int, from: Vec, since: Double, there: Double?, position: Vec, heading = 0.0, saw: Double? }
     var helps: [Help] = [], said: [String] = [], sweeps: [Sweep] = []
+    /// When the station's broadcast went out. Added in build 22.
+    var heard: Double?
 }
 
 struct Traffic {
     struct Vessel { let id: Int, kind: Passing.Kind, name: String, path: [Vec], start: Double, knots: Double, fish: (a: Vec, b: Vec, until: Double)? }
     let all: [Vessel]
     static let heron = 58, sailer = 59        // their numbers on the chart, after every other vessel
-    static let voyager = "LAKE VOYAGER", coho = "LUCKY COHO"
+    static let voyager = "LAKE VOYAGER", coho = "LUCKY COHO", lady = "THIRD COAST LADY"
     private static let c = SeaChart.ludington
     private static func at(_ lat: Double, _ lon: Double) -> Vec { c.position(latitude: lat, longitude: lon) }
     /// From the edge of the chart to the other. The ends run on, so a ship comes and goes at the edge.
@@ -65,6 +67,8 @@ struct Traffic {
             }
         }
         if r.chance(0.4 * busy) { add(.barge, "TUG ALMA DORAN", Self.inbound, opened + r.uniform(-4, 14) * 3600, 8) }
+        // In thick fog the yachts stay in, and so do some of the charter captains. The ones that go out feel their way.
+        let fog = w.visibilityNM < Tuning.thickFog
         // Small boats stay in when it is rough, and run for the harbor ahead of it.
         func calm(_ t: Double) -> Bool { w.seasFeet(t) < 3.6 && w.windKnots(t) < 21 }
         func out(_ a: Double, _ b: Double) -> Double? { guard calm(a), a < b else { return nil }; return stride(from: a, to: b, by: 600).first { !calm($0) }.map { $0 - 2700 } ?? b }
@@ -76,21 +80,27 @@ struct Traffic {
                     let y = Place.harborEntrance.y + r.uniform(-9000, 9500), x = Self.c.shoreX(y) - r.uniform(2800, 9500), a = Vec(x, y), b = a + Vec.polar(r.uniform(150, 200), r.uniform(1800, 3600))
                     let start = midnight + (from + r.uniform(0, 1)) * 3600
                     guard Self.c.depth(a) > 10, Self.c.depth(b) > 10, Router.route(from: Place.harborEntrance, to: a) != nil, let until = out(start, midnight + (to - r.uniform(0, 1)) * 3600), until > start + 1800 else { continue }
-                    add(.charter, i < small.count ? small[i] : small[0], [Place.harborEntrance, a], start, 16, (a, b, until))
+                    if fog, r.chance(Tuning.charterStaysIn) { continue }
+                    add(.charter, i < small.count ? small[i] : small[0], [Place.harborEntrance, a], start, fog ? Tuning.fogCharterKnots : 16, (a, b, until))
                 }
             }
             for i in 0..<([5, 6, 7, 8, 9].contains(w.month) ? Int(r.uniform(1, 3.99)) : 0) {
                 let start = midnight + r.uniform(7, 13) * 3600, north = r.chance(0.5), off = r.uniform(4500, 13000)
                 let path = stride(from: -26000.0, through: 30000, by: 8000).map { d -> Vec in let y = Place.harborEntrance.y + d; return Vec(Self.c.shoreX(y) - off, y) }
-                guard path.allSatisfy({ Self.c.depth($0) > 6 }), let until = out(start, midnight + 21 * 3600), until > start + 2 * 3600 else { continue }
+                guard path.allSatisfy({ Self.c.depth($0) > 6 }), let until = out(start, midnight + 21 * 3600), until > start + 2 * 3600, !fog else { continue }
                 add(.sail, yachts[i], north ? path : path.reversed(), start, r.uniform(4.6, 6.4), nil)
             }
         }
-        // The two that have a voice are the freighter and the charter boat nearest the harbor when the case opens.
+        // The ones that have a voice are the freighter and the two charter boats nearest the harbor when the case opens.
         var vessels = list
         for (k, name) in [(Passing.Kind.freighter, Self.voyager), (.charter, Self.coho)] {
             let near = vessels.indices.filter { vessels[$0].kind == k }.compactMap { i in Self.place(vessels[i], opened + 900).map { (i, $0.position.distance(to: Place.harborEntrance)) } }.min { $0.1 < $1.1 }
             if let i = near?.0 { let v = vessels[i]; vessels[i] = Vessel(id: v.id, kind: v.kind, name: name, path: v.path, start: v.start, knots: v.knots, fish: v.fish) }
+        }
+        // The next nearest charter boat speaks for herself too. Heather: "why would third coast lady not respond to relay mayday".
+        func rename(_ i: Int, _ n: String) { let v = vessels[i]; vessels[i] = Vessel(id: v.id, kind: v.kind, name: n, path: v.path, start: v.start, knots: v.knots, fish: v.fish) }
+        if let i = vessels.indices.filter({ vessels[$0].kind == .charter && vessels[$0].name != Self.coho }).compactMap({ i in Self.place(vessels[i], opened + 900).map { (i, $0.position.distance(to: Place.harborEntrance)) } }).min(by: { $0.1 < $1.1 })?.0, vessels[i].name != Self.lady {
+            let was = vessels[i].name; for j in vessels.indices where vessels[j].name == Self.lady { rename(j, was) }; rename(i, Self.lady)
         }
         // She may be asked about a sailboat she passed earlier, so in that case she is still on the chart for the first hours.
         if kind == .overdue, !vessels.contains(where: { v in v.name == Self.voyager && [0, 3.0 * 3600].allSatisfy { Self.place(v, opened + $0).map { Self.c.contains($0.position) } ?? false } }) {
@@ -145,24 +155,32 @@ extension Game {
                 return Passing(id: v.id, kind: v.kind, name: v.name, position: h.saw == nil && state.handover == nil ? h.position + Vec.polar(h.heading, (h.there == nil ? helpKnots(v.kind) : 5) * Unit.knot * t.truncatingRemainder(dividingBy: Tuning.tick)) : h.position, heading: h.heading, speedKnots: h.saw != nil ? 0 : h.there == nil ? helpKnots(v.kind) : 5, note: h.there == nil ? "Coming to help" : h.saw != nil ? "Standing by" : "Keeping a lookout")
             }
             guard let p = Traffic.place(v, t), SeaChart.now.contains(p.position) else { return nil }
-            return Passing(id: v.id, kind: v.kind, name: v.name, position: p.position, heading: p.heading, speedKnots: p.knots, note: p.note)
+            let heard = state.traffic?.heard
+            // Nobody leaves to go fishing past people in the water.
+            if state.kind == .pier, v.kind == .charter, let heard, v.start > heard { return nil }
+            let looks = heard.map { t > $0 } == true && p.note != "Heading in" && p.position.distance(to: helpGoal) < Tuning.relayReach
+            return Passing(id: v.id, kind: v.kind, name: v.name, position: p.position, heading: p.heading, speedKnots: p.knots, note: looks ? "Keeping a lookout" : p.note)
         }
     }
-    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, Tuning.smallKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
+    private func helpKnots(_ k: Passing.Kind) -> Double { k == .charter ? min(18, isThickFog ? Tuning.fogCharterKnots : 99, smallKnots(seasFeet: state.weather.seasFeet(state.clock))) : 13 }
     private var helpGoal: Vec { datum ?? kayak.position }
 
     // MARK: Asking them
 
     /// After a broadcast. The two with a voice answer if they are near enough to matter. The rest hear it and say nothing.
     func trafficHears() {
-        guard ![.ice, .disabled, .tug, .pier, .fire, .hoax].contains(state.kind), Coast.now.id == .ludington else { return }
-        state.traffic = state.traffic ?? TrafficLog()
+        guard ![.ice, .disabled, .tug].contains(state.kind), Coast.now.id == .ludington else { return }
+        state.traffic = state.traffic ?? TrafficLog(); state.traffic!.heard = state.clock
+        // At a fire the closest boat answers and goes, which is told in the case itself. The others keep a lookout.
+        guard state.kind != .fire else { return }
+        later("ladyAnswer", in: r("ladyWait").uniform(40, 80))
         later("shipAnswer", in: r("shipWait").uniform(50, 110)); later("charterAnswer", in: r("charterWait").uniform(130, 220))
     }
     func trafficEvent(_ tag: String) {
         switch tag {
         case "shipAnswer": answer(Traffic.voyager, "ship")
         case "charterAnswer": answer(Traffic.coho, "charter")
+        case "ladyAnswer": answer(Traffic.lady, "lady")
         case "charterAgain":
             guard let v = passing.first(where: { $0.name == Traffic.coho }) else { return }
             if r("charterAgain").chance(0.6) { if eta(v) < Tuning.nearlyThere { say("charterFineNear") } else { say("charterFine", ["eta": Self.longEta(eta(v))]) }; send(v) } else { say("charterStill"); state.traffic!.said.append("still") }
@@ -175,11 +193,24 @@ extension Game {
         let goal = helpGoal, far = v.position.distance(to: goal)
         guard far < 16 * Unit.nm, SeaChart.now.contains(goal) else { return }
         let deep = stride(from: 0.0, through: 1, by: 0.05).allSatisfy { SeaChart.now.depth(v.position + (goal - v.position) * $0) > (v.kind == .freighter ? 13 : 2) } && !SeaChart.now.crossesBreakwater(v.position, goal)
-        if state.kind == .overdue {
+        if state.kind == .overdue || state.kind == .hoax {
             // Nobody knows where to send them, so they watch the water they pass.
             say(key + "Watch"); state.traffic!.said.append("watch"); return
         }
-        let id: Int
+        let id: Int, near = eta(v) < Tuning.nearlyThere, roger = key == "ship" ? "rogerVoyager" : key == "lady" ? "rogerLady" : "rogerCoho"
+        func come() { ask(near ? say(key + "Near") : say(key + "Coming", ["eta": Self.longEta(eta(v))]), [Reply(label: "Acknowledge", line: roger, effect: .none)]); send(v) }
+        if state.kind == .pier {
+            // Nobody can see. A loaded ship keeps off the breakwater. A small boat comes at a walk if it can be there in time to matter,
+            // and if its captain will take it in among people in the water.
+            if key == "ship" { ask(say("shipCant"), [Reply(label: "Acknowledge", line: roger, effect: .none)]) }
+            else if deep, eta(v) < Tuning.fogWorthIt, key == "lady" || r("charter").chance(0.5) { come() }
+            else { ask(say(key + "Fog"), [Reply(label: "Acknowledge", line: key == "lady" ? roger : "rogerCohoNo", effect: .none)]) }
+            return
+        }
+        if key == "lady" {
+            if deep, far < Tuning.relayReach, state.weather.seasFeet(state.clock) <= 4.2 { come() } else { say("ladyWatch") }
+            return
+        }
         if key == "ship" {
             // A loaded freighter can't follow a search into the shallows.
             if deep, r("ship").chance(0.7) { id = eta(v) < Tuning.nearlyThere ? say("shipNear") : say("shipComing", ["eta": Self.longEta(eta(v))]); send(v) } else { id = say("shipCant") }
@@ -202,24 +233,33 @@ extension Game {
         let t = state.clock, w = state.weather
         for i in log.helps.indices {
             guard let v = traffic.all.first(where: { $0.id == log.helps[i].id }) else { continue }
-            var h = log.helps[i]; let key = v.kind == .freighter ? "ship" : "charter", goal = h.saw != nil ? h.position : helpGoal, knots = helpKnots(v.kind)
-            if h.saw != nil || state.handover != nil || state.isRescued && state.kind != .sinking { continue }
+            var h = log.helps[i]; let key = v.kind == .freighter ? "ship" : v.name == Traffic.lady ? "lady" : "charter", round = isThickFog ? 300.0 : 700, goal = h.saw != nil ? h.position : helpGoal, knots = helpKnots(v.kind)
+            if h.saw != nil || state.handover != nil || state.isRescued && state.kind?.hasTwoSearches != true { continue }
             if h.there == nil {
                 let d = h.position.distance(to: goal), step = knots * Unit.knot * dt
                 h.heading = h.position.bearing(to: goal)
                 if d <= max(step, 500) { h.there = t; say(key + "There") } else { let n = h.position + (goal - h.position) * (step / d); if SeaChart.now.isClear(from: h.position, to: n) { h.position = n } }
             } else {
                 // Slowly round the place where they could be, looking.
-                let a = goal.bearing(to: h.position) + 5 * Unit.knot * dt / 700 * 180 / .pi, n = goal + Vec.polar(a, 700), d = h.position.distance(to: n), k = min(5 * Unit.knot * dt / max(d, 1), 1), p = h.position + (n - h.position) * k
+                let a = goal.bearing(to: h.position) + 5 * Unit.knot * dt / round * 180 / .pi, n = goal + Vec.polar(a, round), d = h.position.distance(to: n), k = min(5 * Unit.knot * dt / max(d, 1), 1), p = h.position + (n - h.position) * k
                 if SeaChart.now.isClear(from: h.position, to: p), SeaChart.now.depth(p) > (v.kind == .freighter ? 11 : 1.5) { h.heading = h.position.bearing(to: p); h.position = p }
             }
             state.traffic!.helps[i] = h
             guard h.there != nil else { continue }
             let run = 5 * Unit.knot * dt
             state.traffic!.sweeps.append(Sweep(time: t, position: h.position, run: run, width: Spotting.sweepWidth(w, t, state.sought, lifeJacket: 0.5), target: state.sought))
-            if state.kind == .sinking { takeAboard(i, key, run) } else if (state.kind ?? .kayak).isOneSearch { sees(i, key, run) }
+            if state.kind == .sinking { takeAboard(i, key, run) } else if state.kind == .pier { hears(i, key, run) } else if (state.kind ?? .kayak).isOneSearch { sees(i, key, run) }
             if isClosed { return }
         }
+    }
+    /// Off the breakwater in fog. They stay beside whoever they find, and say where.
+    private func hears(_ i: Int, _ key: String, _ run: Double) {
+        let t = state.clock; guard let hit = spot(from: state.traffic!.helps[i].position, run: run, factor: 1, air: false), !(state.boat.phase == .investigating && state.boat.sighted == hit.target) else { return }
+        state.traffic!.helps[i].saw = t
+        let p = hit.position + Vec.polar(r("hears\(i)way").uniform(0, 360), r("hears\(i)off").uniform(0, 60))
+        state.contacts = contacts + [Contact(boat: key == "lady" ? 10 : 6, time: t, position: p, what: "someone in the water")]
+        let id = say(key + "Sees", place(p)), spot = Story.Known(position: p, radius: 90, time: t)
+        if story.raftFound == nil { story.known.append(spot); rebuildBelief(); if state.boat.phase == .standingBy { headForKayak() } } else { more.heard = spot; missing(id) }
     }
     private func sees(_ i: Int, _ key: String, _ run: Double) {
         let t = state.clock, v = state.truth, h = state.traffic!.helps[i]
@@ -229,7 +269,7 @@ extension Game {
         guard odds > 0, r.chance(1 - exp(-odds)) else { return }
         let p = v.position + Vec(r.gaussian(0, 60), r.gaussian(0, 60))
         state.traffic!.helps[i].saw = t
-        state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : 6, time: t, position: p, what: "a person in the water")]
+        state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : key == "lady" ? 10 : 6, time: t, position: p, what: "a person in the water")]
         say(key + "Sees", place(p))
         if state.kind != nil { story.known.append(.init(position: p, radius: 150, time: t)); rebuildBelief() } else { learn(.spotted(at: p, radius: 250, time: t)) }
         if state.boat.phase == .standingBy { headForKayak() }
@@ -239,7 +279,7 @@ extension Game {
         let t = state.clock
         guard let hit = spot(from: state.traffic!.helps[i].position, run: run, factor: 1, air: false), !(state.boat.phase == .investigating && state.boat.sighted == hit.target) else { return }
         guard hit.target != .powerboat else { return }        // still afloat, and 29500 is on its way
-        state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : 6, time: t, position: hit.position, what: Self.word(hit.target), isPaddler: true)]
+        state.contacts = contacts + [Contact(boat: key == "ship" ? 5 : key == "lady" ? 10 : 6, time: t, position: hit.position, what: Self.word(hit.target), isPaddler: true)]
         if hit.target == .raft { rescuedRaft(at: hit.position); say(key + "Raft", ["count": String(story.people - 1)]); passedOver(0) }
         else { story.found = t; let alive = state.truth.alive(t); say(key + (alive ? "Person" : "PersonLost")); passedOver(alive ? 0 : 2) }
     }
@@ -270,6 +310,18 @@ extension Script {
         Line("charterRaft", .charter, "Station Ludington, Lucky Coho. We found the raft. {count:count} people, and we're getting them aboard. Over."),
         Line("charterPerson", .charter, "Station Ludington, Lucky Coho. We pulled one person out of the water. Awake, and very cold. Over."),
         Line("charterPersonLost", .charter, "Station Ludington, Lucky Coho. We pulled one person out of the water. Not breathing. We're doing CPR. Over."),
+        // SOURCE for the duty and its limit: 46 U.S. Code 2304, as above. The words are GUESSES.
+        Line("charterFog", .charter, "Station Ludington, this is the charter boat Lucky Coho. We heard you. I've got passengers aboard, and I can't see past the bow. We're stopped and listening. We'll call if we hear anybody. Over."),
+        Line("ladyComing", .lady, "Station Ludington, this is the charter boat Third Coast Lady. We copied your broadcast. We're coming to help, about {eta:longEta}. Over."),
+        Line("ladyNear", .lady, "Station Ludington, this is the charter boat Third Coast Lady. We copied your broadcast, and we're close by. We're coming in slow, with everyone on lookout. Over."),
+        Line("ladyWatch", .lady, "Station Ludington, this is the charter boat Third Coast Lady. We copied your broadcast. We can't get there in time to help, but everybody aboard is watching the water. Over."),
+        Line("ladyFog", .lady, "Station Ludington, this is the charter boat Third Coast Lady. We copied your broadcast. We're too far off to get there in time in this fog. We've stopped to listen, and we'll call if we hear anyone. Over."),
+        Line("ladyThere", .lady, "Station Ludington, Third Coast Lady. We're on scene and going slow. Nothing yet. Over."),
+        Line("ladySees", .lady, "Station Ludington, Third Coast Lady! We've got somebody in the water! Position {lat:#} north, {lon:#} west. We're staying right here with them. Over."),
+        Line("ladyRaft", .lady, "Station Ludington, Third Coast Lady. We found the raft. {count:count} people, and we're helping them aboard. Over."),
+        Line("ladyPerson", .lady, "Station Ludington, Third Coast Lady. We have one person out of the water. Awake, and shivering hard. Over."),
+        Line("ladyPersonLost", .lady, "Station Ludington, Third Coast Lady. We have one person out of the water. They're not breathing. We've started CPR. Over."),
+        Line("rogerLady", .station, "Third Coast Lady, Station Ludington, roger, thank you. Report any sightings. Over."),
         Line("rogerVoyager", .station, "Lake Voyager, Station Ludington, roger, thank you. Report any sightings. Over."),
         Line("rogerCoho", .station, "Lucky Coho, Station Ludington, roger, thank you. Report any sightings. Over."),
         Line("rogerCohoNo", .station, "Lucky Coho, Station Ludington, roger. Out."),

@@ -43,7 +43,7 @@ public enum Skill: String, Codable, CaseIterable, Sendable {
             .response: ["Getting the boat out", "Asking for a tow", "Sending the right help", "Tow, or take them off", "Deciding alongside", "Help close by", "Calling for a helicopter",
                         "Asking everyone nearby", "Bringing them home", "Sending help", "Help from the shore", "On the radio", "Keeping the aircraft informed", "First things first"],
             .asking: ["Finding out more", "Sorting out the callers", "Using the last of the radio", "Knowing before going"],
-            .care: ["Something that floats", "Keeping them together", "Ready for them ashore", "Meeting the ambulance", "Once the aircraft had them"],
+            .care: ["Something that floats", "Keeping them together", "Ready for them ashore", "Meeting the ambulance", "Once the aircraft had them", "The boat they left"],
         ]
         return Skill.allCases.reduce(into: [:]) { all, s in for t in parts[s]! + [s.name] { all[t] = s } }
     }()

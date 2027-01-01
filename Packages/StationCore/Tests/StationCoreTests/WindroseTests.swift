@@ -10,7 +10,8 @@ final class WindroseTests: XCTestCase {
             g.advance(10); if let p = g.state.prompt { g.reply(p.replies.count - 1) }
             if g.available(.helicopter).allowed, g.clock > g.state.opened + 300 { g.perform(.helicopter) }
         }
-        return g.isClosed ? nil : g
+        // Some nights nobody finds her, and then there is nothing to choose.
+        return g.isClosed || g.state.story?.sail == nil ? nil : g
     }
     private func lines(_ g: Game) -> [String] { g.state.messages.map(\.line) }
     private func play(_ g: Game, _ pick: String, each: (Game) -> Void = { _ in }) {

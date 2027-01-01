@@ -189,6 +189,8 @@ struct Settings: Codable, Equatable {
     var volume = 0.8, squelch = 0.25
     /// Play by reading, with no radio sound at all.
     var readsOnly = false
+    /// The page about the controls has been read.
+    var knowsHow = false
 
     init() {}
     /// A setting that is new, or that can't be read, keeps its usual value and leaves the others alone.
@@ -197,6 +199,7 @@ struct Settings: Codable, Equatable {
         chart = c.part(ChartLight.self, .chart, &bad) ?? chart; haptics = c.part(Bool.self, .haptics, &bad) ?? haptics
         volume = c.part(Double.self, .volume, &bad) ?? volume; squelch = c.part(Double.self, .squelch, &bad) ?? squelch
         readsOnly = c.part(Bool.self, .readsOnly, &bad) ?? readsOnly
+        knowsHow = c.part(Bool.self, .knowsHow, &bad) ?? knowsHow
     }
 
     static func load() -> Settings {

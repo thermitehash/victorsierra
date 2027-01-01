@@ -65,6 +65,7 @@ final class SkyPictures {
 
 /// What the layers on the chart are, how old they are and what their colors stand for.
 struct WeatherLegend: View {
+    let tone: Tone
     @Environment(GameModel.self) private var model
     static let width: CGFloat = 178
     /// Where it starts. On a small phone it makes room for the weather keys across from it.
@@ -87,7 +88,7 @@ struct WeatherLegend: View {
                 if model.showsClouds { let s = model.sky.ready[.clouds]; part("CLOUDS", s?.ask.time, g.clock, "Satellite, by \(g.skyView.isByWarmth(s?.ask.time ?? g.clock) ? "heat" : "daylight")").frame(height: 30) }
                 if let w = model.chartWind { part(w.isSeas ? "SEAS" : "WIND", w.time, g.clock, !w.isSeas ? "Short line 5 kt, long line 10" : w.sky.isIced ? "No waves. Ice cover" : "Wave height in feet").frame(height: 30) }
             }
-            .foregroundStyle(.white).padding(.horizontal, 9).padding(.vertical, 6)
+            .foregroundStyle(tone.onChart).padding(.horizontal, 9).padding(.vertical, 6)
             .frame(width: Self.width, height: Self.height(radar: model.showsRadar, clouds: model.showsClouds), alignment: .topLeading)
             .background(Color(red: 0.085, green: 0.09, blue: 0.095).opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
             .allowsHitTesting(false).accessibilityElement(children: .combine).accessibilityIdentifier("weather-legend")
@@ -96,7 +97,7 @@ struct WeatherLegend: View {
     private func part(_ name: String, _ made: Double?, _ now: Double, _ from: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(made.map { "\(name) \(Clock.text($0))" } ?? name).font(.radio(14, bold: true)).foregroundStyle(Tone(night: false).amber)
+                Text(made.map { "\(name) \(Clock.text($0))" } ?? name).font(.radio(14, bold: true)).foregroundStyle(tone.amber)
                 Spacer(minLength: 4)
                 if let made { Text("\(max(Int((now - made) / 60), 0)) min old").font(.radio(11)).opacity(0.85) }
             }
@@ -122,8 +123,8 @@ struct WeatherTime: View {
                 Slider(value: Binding(get: { last - Double(back) }, set: { model.slideSky(to: Int((last - $0).rounded())) }), in: 0...last, step: 1).tint(tone.amber)
                     .accessibilityLabel("Time of the weather").accessibilityValue(back == 0 ? "Newest, \(Clock.text(t))" : "\(Clock.text(t)), \(old) minutes ago").accessibilityIdentifier("sky-time")
                 VStack(alignment: .trailing, spacing: -1) {
-                    Text(Clock.text(t)).font(.radio(15, bold: true)).foregroundStyle(back == 0 ? tone.amber : .white)
-                    Text(back == 0 ? "NEWEST" : "\(old) min ago").font(.radio(10.5)).foregroundStyle(.white.opacity(0.85))
+                    Text(Clock.text(t)).font(.radio(15, bold: true)).foregroundStyle(back == 0 ? tone.amber : tone.onChart)
+                    Text(back == 0 ? "NEWEST" : "\(old) min ago").font(.radio(10.5)).foregroundStyle(tone.onChart.opacity(0.85))
                 }.monospacedDigit().frame(width: 60, alignment: .trailing).accessibilityHidden(true)
             }
             .padding(.trailing, 10).frame(height: Self.height)

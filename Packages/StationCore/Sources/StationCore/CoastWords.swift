@@ -85,7 +85,7 @@ extension Script {
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
         if isLittleCreek(l.id) { return coast == .littlecreek }
         if coast == .ludington { return true }
-        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
+        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }
     private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",

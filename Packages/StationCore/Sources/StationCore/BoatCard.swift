@@ -21,6 +21,8 @@ public struct BoatCard: Equatable, Sendable {
     public let ship: Ship, name: String, kind: String, state: String
     public let position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?
     public let source: String
+    /// What it is searching with, for the aircraft.
+    public var look: String? = nil
     init(ship: Ship, name: String, kind: String, state: String, position: Vec, speedKnots: Double?, heading: Double?, fuel: Double?, crewHours: Double?, source: String) {
         self.ship = ship; self.name = Script.shown(name); self.kind = Script.shown(kind); self.state = Script.shown(state); self.position = position
         self.speedKnots = speedKnots; self.heading = heading; self.fuel = fuel; self.crewHours = crewHours; self.source = Script.shown(source)
@@ -70,9 +72,10 @@ extension Game {
             guard !isClosed, let p = shownHelpers.first(where: { $0.owner == (s == .sheriff ? .sheriff : .city) }) else { return nil }
             let doing: String
             switch p.phase {
+            case .recovering where state.kind == .pier: doing = "Taking them aboard"
             case .recovering: doing = "\((state.kind ?? .kayak).person.capitalized) aboard"
             case .returning: doing = "Heading home"
-            default: doing = p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the \(sceneName)" : "Searching along the beach"
+            default: doing = state.kind == .pier ? "Searching off the light" : p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the \(sceneName)" : "Searching along the beach"
             }
             let last = state.messages.last { $0.speaker == (s == .sheriff ? .patrol : .harborOne) }
             return BoatCard(ship: s, name: p.owner.name, kind: s == .sheriff ? "25-foot sheriff's boat, 2 aboard" : "26-foot fire and police boat", state: doing, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
@@ -85,7 +88,7 @@ extension Game {
             return BoatCard(ship: s, name: "WOLVERINE", kind: "Car ferry, 410 feet", state: f.note, position: f.position, speedKnots: f.speedKnots, heading: f.heading, fuel: nil, crewHours: nil, source: "Position from its AIS signal.")
         case .passing(let i):
             guard let p = passing.first(where: { $0.id == i }) else { return nil }
-            let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : i == Traffic.sailer ? .sailboat : nil, last = state.messages.last { $0.speaker == speaker }
+            let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : p.name == Traffic.lady ? .lady : i == Traffic.sailer ? .sailboat : nil, last = state.messages.last { $0.speaker == speaker }
             return BoatCard(ship: s, name: p.name, kind: p.what, state: p.note, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
                             source: "Position from its AIS signal. Not under your orders." + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
         case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .cutter:
@@ -104,8 +107,9 @@ extension Game {
             case .searchShip: "Lake freighter, 630 feet"
             }
             let ashore = a.phase == .waiting
-            return BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
+            var c = BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: nil, crewHours: nil,
                             source: ([.airboat, .iceTeam, .goodBoat].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
+            c.look = look(of: a)?.words; return c
         case .kayak where state.story != nil:
             guard !isClosed, SeaChart.now.contains(kayak.position) else { return nil }
             let what = switch state.kind ?? .kayak {

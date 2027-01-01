@@ -118,8 +118,8 @@ extension Game {
         case .pier:
             asked([("prCount", "ask how many were aboard"), ("prHold", "tell them to stay together"), ("prSee", "ask what they could see or hear")], "Finding out more", "You got what you needed before the phone died.", 14, by: 2, 9)
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 1, 10, 20), 20)
-            let foot = g.after("order deputies", s.deputiesAt != nil), relay = when("broadcast")
-            add("Help close by", (foot != nil && relay != nil ? "You sent deputies along the breakwater and called every boat nearby." : foot != nil ? "You sent deputies, but never called the boats nearby." : relay != nil ? "You called the boats nearby, but sent nobody out along the breakwater to listen." : "You didn't ask for the help nearby."), fade(foot, 4, 25, 8) + fade(relay, 4, 25, 8), 16)
+            let foot = g.after("order deputies", s.deputiesAt != nil), relay = [when("broadcast"), g.after("order patrol", state.patrol != nil), g.after("order harborOne", state.harborOne != nil)].compactMap { $0 }.min()
+            add("Help close by", (foot != nil && relay != nil ? "You sent deputies along the breakwater and called the boats nearby." : foot != nil ? "You sent deputies, but never called the boats nearby." : relay != nil ? "You called the boats nearby, but sent nobody out along the breakwater to listen." : "You didn't ask for the help nearby."), fade(foot, 4, 25, 8) + fade(relay, 4, 25, 8), 16)
             let m = more, checked = s.used.contains("prCount") || s.used.contains("prNames") || state.messages.contains { $0.line == "prManifest" }
             if s.raftFound != nil, m.trap || checked || s.used.contains("crewCounted") {
                 add("Deciding alongside", m.trap ? "You took a number that nobody had checked, and brought them in with one person still in the water. Count by name, crew included." : s.used.contains("crewCounted") ? "You didn't answer, so the crew counted again on its own and found one missing." : "You made sure of the count before anyone went home.", m.trap ? 0 : s.used.contains("crewCounted") ? 5 : 18, 18)
@@ -141,6 +141,11 @@ extension Game {
             add("Getting the boat out", said(launch, "launched 29500", "You never launched 29500."), fade(launch, 2, 14, 16), 16)
             add("Help close by", s.used.contains("fireBoat") ? "You asked Harbor One to bring its pump." : "You didn't ask Harbor One, which carries a pump.", fade(when("fireBoat"), 4, 20, 6), 6)
             add("Ready for them ashore", (s.staged != nil ? "Ambulances were called for everyone." : "Nobody had asked for ambulances.") + (s.found == nil ? "" : m.knowsSmoke ? " You asked who had breathed smoke." : " You didn't ask who had breathed smoke. It can hurt people hours later."), (s.staged != nil ? 6 : 0) + (m.knowsSmoke ? 8 : 0), 14)
+            // Only once there was a boat left to think about, and time to do it. Which job 29500 was given isn't graded: each of them helps.
+            if let w = m.wreck, w.ending != nil {
+                let asked = s.used.contains("towboat") || s.used.contains("sheriffTow") || w.sunk != nil && w.taken == nil
+                add("The boat they left", (w.sunk != nil && w.taken == nil ? "It burned down and sank." : asked ? "You asked for a tow." : "Nobody was asked to tow it.") + (w.warned != nil ? " You had other boats warned about it." : " You didn't have other boats warned about it. A wreck or a drifting hull is hard to see at night."), (asked ? 4 : 0) + (w.warned != nil ? 4 : 0), 8)
+            }
             ending(6)
         case .hoax:
             asked([("hxReplay", "have the call played back"), ("hxCounty", "ask about overdue boats"), ("broadcast", "ask other vessels"), ("hxLight", "have the lighthouse checked")], "Finding out more", "You had the call played back, checked the ramps and the lighthouse, and asked other vessels.", 28, by: 6, 50)

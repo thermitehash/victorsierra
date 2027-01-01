@@ -12,14 +12,14 @@ final class ChartTests: XCTestCase {
             let all = ChartMark.all(c.id); XCTAssertEqual(Set(all.map(\.id)).count, all.count)
             for m in all {
                 XCTAssertFalse(m.source.isEmpty, m.id); XCTAssertFalse(m.name.isEmpty, m.id)
-                XCTAssertEqual(m.kind == .light, m.label == nil, m.id); XCTAssertEqual(m.kind == .light, m.zoom == nil, m.id); XCTAssertTrue(m.offset == nil || m.offset?.count == 2, m.id); XCTAssertTrue(m.side == nil || m.side == "left", m.id)
+                XCTAssertEqual(m.kind == .light, m.label == nil, m.id); if m.kind != .light { XCTAssertNotNil(m.zoom, m.id); XCTAssertFalse(m.isSmall, m.id) } else if !m.isSmall { XCTAssertNil(m.zoom, m.id) }; XCTAssertTrue(m.offset == nil || m.offset?.count == 2, m.id); XCTAssertTrue(m.side == nil || m.side == "left", m.id)
                 for w in ["Coast Guard", "USCG"] { XCTAssertFalse((m.name + (m.label ?? "") + (m.looks ?? "")).contains(w), m.id) }
             }
             // The two lights that the rules know are the first two on the chart.
             XCTAssertEqual(c.lights.prefix(2).map(\.x), [c.farLight.x, c.breakwaterLight.x]); XCTAssertEqual(c.lights.prefix(2).map(\.y), [c.farLight.y, c.breakwaterLight.y])
             XCTAssertEqual(all.first { $0.kind == .light }?.feet, c.farLightFeet); XCTAssertEqual(all.filter { $0.kind == .light }[1].feet, c.breakwaterFeet)
         }
-        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [22, 6, 3]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 27)
+        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [22 + 48, 6 + 2, 3 + 10]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 27)
     }
 
     // MARK: Lights
@@ -38,22 +38,38 @@ final class ChartTests: XCTestCase {
         }
     }
     func testLightsKeepTheirRealRhythm() {
-        let l = light(.ludington, "ludington-light"); XCTAssertEqual(l.lettering, "Ludington Breakwater\nIso G 6s 55ft HORN")
+        let l = light(.ludington, "ludington-light"); XCTAssertEqual(l.lettering, "Ludington North Breakwater\nIso G 6s 55ft HORN")
         for (t, b) in [(1.5, 1.0), (4.5, 0), (7.5, 1), (10.5, 0)] { XCTAssertEqual(l.lamp!.brightness(at: t), b, "\(t)") }
         let s = light(.ludington, "big-sable-light"); XCTAssertEqual(s.lettering, "F 106ft"); XCTAssertEqual(s.lamp!.brightness(at: 77.7), 1)
         XCTAssertNil(light(.ludington, "little-sable-light").lettering); XCTAssertEqual(light(.ludington, "white-river-light").lettering, "White River")
         let h = light(.ludington, "holland-light").lamp!; XCTAssertEqual([0.5, 5.5].map { h.color(at: $0) }, [.white, .red])
         XCTAssertEqual(light(.ludington, "sturgeon-bay-light").short, "Fl R 2.5s 40ft HORN"); XCTAssertEqual(light(.littlecreek, "cape-henry-light").short, "Mo(U) WR 20s 164ft")
     }
+    /// Heather: "Ludington has a red light on the south side of breakwater opening that isn't shown". The first lists were of lighthouses, which leave small lights out.
+    func testBothSidesOfAHarborsMouthAreLit() {
+        let south = light(.ludington, "ludington-south-breakwater-light"), north = light(.ludington, "ludington-light"); XCTAssertEqual(south.lettering, "Ludington South Breakwater\nFl R 2.5s 30ft")
+        XCTAssertLessThan(south.latitude, north.latitude); XCTAssertEqual(south.longitude, north.longitude, accuracy: 0.001)
+        // Coming in from the lake or the bay, red is on the right and green on the left. SOURCE: 33 CFR 62.25.
+        for (c, pairs) in [(Coast.ID.ludington, [("ludington-light", "ludington-south-breakwater-light"), ("ludington-north-pierhead-light", "ludington-south-pierhead-light"), ("manistee-light", "manistee-south-breakwater-light"), ("pentwater-north-light", "pentwater-south-pierhead-light"), ("portage-lake-north-pierhead-light", "portage-lake-south-pierhead-light"), ("arcadia-1-light", "arcadia-2-light"), ("white-lake-north-pierhead-light", "white-lake-south-pierhead-light"), ("muskegon-north-breakwater-light", "muskegon-light"), ("grand-haven-north-pierhead-light", "grand-haven-light"), ("holland-north-breakwater-light", "holland-south-breakwater-light")]),
+                           (.littlecreek, [("little-creek-jetty-3-light", "little-creek-jetty-4-light"), ("little-creek-5-light", "little-creek-jetty-6-light"), ("lynnhaven-inlet-1l-light", "lynnhaven-inlet-2-light"), ("lynnhaven-inlet-3-light", "lynnhaven-inlet-4-light")])] { for (a, b) in pairs {
+            let g = light(c, a), r = light(c, b); XCTAssertEqual(g.lamp?.color, .green, a); XCTAssertEqual(r.lamp?.color, .red, b)
+            if c == .ludington { XCTAssertGreaterThan(g.latitude, r.latitude, a) } else { XCTAssertGreaterThan(g.longitude, r.longitude, a) }
+        } }
+        for m in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(ChartMark.all) where m.isSmall {
+            XCTAssertEqual(m.kind, .light); XCTAssertTrue(["pole-red", "pole-green", "post-red", "post-green", "tower-red"].contains(m.tower!), m.id); XCTAssertEqual(m.tower!.hasSuffix("red"), m.lamp?.color == .red, m.id); XCTAssertTrue(m.source.contains("number "), m.id)
+        }
+        XCTAssertEqual(light(.littlecreek, "little-creek-jetty-3-light").short, "Q G 25ft")
+        // None stands far from water, and none is in the middle of nowhere.
+        for c in [Coast.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c.id) where m.isSmall {
+            let p = c.chart.position(latitude: m.latitude, longitude: m.longitude); guard c.chart.contains(p) else { continue }
+            XCTAssertTrue((0..<16).contains { k in c.chart.isWater(p + Vec.polar(Double(k) * 22.5, 250)) }, m.id); XCTAssertTrue((0..<32).contains { k in !c.chart.isWater(p + Vec.polar(Double(k) * 11.25, 900)) } || m.id.contains("breakwater") || m.id.contains("shoal"), m.id)
+        } }
+    }
     func testAHornSoundsItsBlastsOnce() {
         let h = light(.ludington, "ludington-light").horn!, step = 1.0 / 60; XCTAssertEqual(h.starts, [0, 4])
         var began: [Double] = []; for i in 1...(60 * 64) { let t = 7 + Double(i) * step; if h.begins(after: t - step, by: t) { began.append(t) } }
         XCTAssertEqual(began.count, 4); for (a, b) in zip(began, [30.0, 34, 60, 64]) { XCTAssertEqual(a, b, accuracy: 0.02) }
         XCTAssertFalse(h.begins(after: 5, by: 5)); XCTAssertEqual(h.ages(at: 35).count, 2)
-    }
-    func testAHornsSoundIsCleanAndEndsQuietly() {
-        let s = Horn.sound(2), peak = s.map(abs).max()!; XCTAssertEqual(Double(s.count), 3.6 * RadioSound.sampleRate, accuracy: 1)
-        XCTAssertGreaterThan(peak, 0.3); XCTAssertLessThan(peak, 1); XCTAssertEqual(s.first!, 0, accuracy: 0.01); XCTAssertEqual(s.last!, 0, accuracy: 0.001)
     }
 
     // MARK: Curves

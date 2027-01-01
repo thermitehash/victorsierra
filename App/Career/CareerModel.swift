@@ -20,7 +20,7 @@ struct EventSave: Codable { let play: Play, state: GameState }
 
 extension Screen {
     /// Pages that belong to no case. Time stands still on them and the big keys do nothing.
-    var isMenu: Bool { if case .career = self { return true }; return [.home, .cases, .settings, .record, .past, .about, .confirmClear].contains(self) }
+    var isMenu: Bool { if case .career = self { return true }; return [.home, .cases, .settings, .record, .past, .about, .confirmClear, .howTo, .testers].contains(self) }
     var isCareer: Bool { if case .career = self { return true }; return false }
 }
 

@@ -5,6 +5,8 @@ import StationCore
 @MainActor
 struct Plot {
     let model: GameModel, view: Viewport, night: Bool, still: Bool
+    /// Drawing only what the searchlight falls on, see `searchlight`.
+    var isInLight = false
 
     private func path(_ pts: [Vec], _ s: CGSize, closed: Bool = false) -> Path {
         var p = Path(); p.addLines(pts.map { view.point($0, s) }); if closed { p.closeSubpath() }; return p
@@ -101,13 +103,15 @@ struct Plot {
     }
     /// A land vehicle where it should be by now, on the road it takes. A plain letter in a box: medical emblems are protected.
     private func vehicle(_ c: inout GraphicsContext, _ s: CGSize, _ v: LandVehicle) {
-        if v.road.count > 1 {
-            c.stroke(path(v.road, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
-            c.stroke(path(v.road, s), with: .color(Ink.red.opacity(0.75)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round, dash: [5, 3]))
+        let ink = v.kind == .ambulance ? Ink.red : Ink.black
+        // Dashes along the road, and dots for the part on foot.
+        for (way, dash) in [(v.road, [5, 3]), (v.foot, [0.1, 4])] as [([Vec], [CGFloat])] where way.count > 1 {
+            c.stroke(path(way, s), with: .color(Ink.paper.opacity(0.8)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+            c.stroke(path(way, s), with: .color(ink.opacity(0.75)), style: StrokeStyle(lineWidth: dash[0] < 1 ? 2 : 1.4, lineCap: .round, lineJoin: .round, dash: dash))
         }
-        let q = view.point(v.position, s), b = Path(roundedRect: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16), cornerRadius: 3), ink = v.kind == .ambulance ? Ink.red : Ink.black
+        let q = view.point(v.position, s), b = Path(roundedRect: CGRect(x: q.x - 8, y: q.y - 8, width: 16, height: 16), cornerRadius: 3)
         c.fill(b, with: .color(ink)); c.stroke(b, with: .color(Ink.paper), lineWidth: 1.2)
-        c.draw(Text(v.kind == .ambulance ? "A" : "D").font(.plot(12, bold: true)).foregroundColor(Ink.paper), at: q)
+        c.draw(Text(v.letter).font(.plot(12, bold: true)).foregroundColor(Ink.paper), at: q)
     }
     private func datumMark(_ c: inout GraphicsContext, _ q: CGPoint) {
         let b = CGRect(x: q.x - 4.5, y: q.y - 4.5, width: 9, height: 9)
@@ -271,11 +275,12 @@ struct Plot {
         }
         let scene = g.sceneLabel
         if let t = g.tow { list.append(Label(at: towed(t, s).at, gap: 17, title: t.name, second: "In tow", color: Ink.red)) }
+        else if let w = g.burnedBoat { list.append(Label(at: view.point(w.position, s), gap: 17, title: "STARDUST", second: w.isBurning ? "On fire, nobody aboard" : "Burned, adrift", color: Ink.red)) }
         else { list.append(Label(at: view.point(g.kayak.position, s), gap: 15, title: scene.title, second: scene.second, color: Ink.red)) }
         let b = g.shownBoat
         if b.isOut { list.append(Label(at: view.point(b.position, s), gap: 21, title: Script.shown("29500"), second: String(format: "C %03d  S %d", Int(b.heading), Int(b.speedKnots.rounded())), color: Ink.blue)) }
         for p in g.shownHelpers { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.owner.name, second: String(format: "C %03d  S %d", Int(p.heading), Int(p.speedKnots.rounded())), color: Ink.black)) }
-        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: 24, title: "WOLVERINE", second: f.note, color: Ink.black)) }
+        if let f = g.ferry { list.append(Label(at: view.point(f.position, s), gap: max(24, ferryReach(f)), title: "WOLVERINE", second: f.note, color: Ink.black)) }
         for p in g.passing where view.zoom > 0.5 || p.note == "Coming to help" { list.append(Label(at: view.point(p.position, s), gap: 16, title: p.name, second: p.speedKnots > 0 ? String(format: "%@  S %d", p.note, Int(p.speedKnots.rounded())) : p.note, color: Ink.black.opacity(0.75))) }
         for a in g.shownAssets { list.append(Label(at: view.point(model.position(of: a), s), gap: 16, title: a.name, second: a.speedKnots > 1 ? String(format: "%@  S %d", g.note(a), Int(a.speedKnots.rounded())) : g.note(a), color: a.kind == .helicopter ? Ink.aircraft(night) : Ink.black)) }
         if let f = g.finder, g.revealed == nil { list.append(Label(at: beside(g, s), gap: 16, title: Script.shown("SECOND WIND") + (f.isHere ? "" : " \(Clock.text(f.heard))"), second: f.isHere ? "With the kayak" : "Last reported here", color: Ink.black.opacity(f.strength))) }
@@ -291,13 +296,17 @@ struct Plot {
         // Lettering keeps clear of the pieces standing on the chart.
         func block(at q: CGPoint, _ w: CGFloat, _ h: CGFloat) { taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
-        taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 217))        // the keys on the glass
-        if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: model.showsWeather ? 104 : 52)) }
-        if model.showsWeather { taken.append(CGRect(x: WeatherLegend.left(s.width, keys: model.weatherKeysOpen) - 4, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height)) }
-        if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
+        taken += model.glass(s) + EdgeMarks.shown(model, view, s).map(\.box)        // the keys on the glass, and the signs at the edge
+        // and of the note along the edge, and the plan's keys above and below while the radio is away,
+        let isBarred = model.radioIsAway && model.isPlanning, foot = isBarred ? Planner.bottomBar : 0
+        taken.append(CGRect(x: s.width - 196, y: s.height - 20 - foot, width: 196, height: 20))
+        if isBarred { taken.append(CGRect(x: 0, y: s.height - foot, width: s.width, height: foot)); taken.append(CGRect(x: 0, y: 0, width: s.width, height: Planner.topBar)) }
+        // and of the camera, when the phone is turned so that it lies on the chart,
+        taken.append(CGRect(x: 0, y: s.height / 2 - 70, width: 54, height: 140))
         // and of the printed names.
         let names = printedNames(s); taken += names
-        if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), 22, 30) } }
+        if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
+        for o in Floats.all where o.buoy.zoom <= view.zoom && o.buoy.seen(month: g.state.weather.month, day: g.state.weather.day) != nil { let q = view.point(o.at, s); if CGRect(origin: .zero, size: s).contains(q), !Floats.isCovered(q, by: names, view.zoom) { let k = Floats.size(view.zoom); block(at: CGPoint(x: q.x, y: q.y - 4 * k), 11 * k, 15 * k) } }
         let isMark = SeaLook.landmarks(view.zoom) > 0.5; block(at: stationSpot(s), isMark ? 20 : 56, isMark ? 20 : 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
@@ -318,7 +327,7 @@ struct Plot {
                 taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [170]
             }
         }
-        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
+        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6); var written: [CGRect] = []
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
             let one = c.resolve(Text(l.title).font(.plot(12, bold: true)).kerning(0.3).foregroundColor(l.color)), two = c.resolve(Text(l.second).font(.plot(10.5)).kerning(0.3).foregroundColor(l.color))
@@ -328,21 +337,35 @@ struct Plot {
                 for (dx, dy) in [(1.0, 0.0), (-1, 0), (0.8, -0.8), (0.8, 0.8), (-0.8, -0.8), (-0.8, 0.8), (0, -1), (0, 1)] as [(CGFloat, CGFloat)] {
                     let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
                     let r = CGRect(x: x, y: y, width: w, height: h)
-                    let clash = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) } + (window.contains(r) ? 0 : 5000) + reach
+                    // A line to its mark may not cross other lettering.
+                    let (e, d): (CGPoint, CGFloat) = Self.reach(l.at, r)
+                    let crossed: Bool = d > l.gap + 12 && Self.along(l.at, e).contains { (p: CGPoint) -> Bool in written.contains { $0.contains(p) } }
+                    let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
+                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + (written.contains { $0.intersects(r) } ? 300 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
                 }
             }
             guard let r = best?.0 else { continue }
-            taken.append(r)
-            if abs(r.midX - l.at.x) + abs(r.midY - l.at.y) > l.gap + w / 2 + 14 {
-                let e = CGPoint(x: min(max(l.at.x, r.minX - 2), r.maxX + 2), y: min(max(l.at.y, r.minY), r.maxY)), d = hypot(e.x - l.at.x, e.y - l.at.y), k = min(l.gap * 0.5, d) / max(d, 1)
+            taken.append(r.insetBy(dx: -4, dy: -1)); written.append(r.insetBy(dx: -4, dy: -1))
+            let (e, d) = Self.reach(l.at, r)
+            if d > l.gap + 12 {
+                let k = min(l.gap * 0.5, d) / max(d, 1)
+                taken += Self.along(l.at, e).map { CGRect(x: $0.x - 3, y: $0.y - 3, width: 6, height: 6) }        // no later lettering on the line
                 c.stroke(Path { $0.move(to: CGPoint(x: l.at.x + (e.x - l.at.x) * k, y: l.at.y + (e.y - l.at.y) * k)); $0.addLine(to: e) }, with: .color(Ink.black), lineWidth: 0.6)
             }
             c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
     }
-    private func printedNames(_ s: CGSize) -> [CGRect] {
+    /// The point of a label nearest to its mark, and how far off it is.
+    private static func reach(_ q: CGPoint, _ r: CGRect) -> (CGPoint, CGFloat) {
+        let e = CGPoint(x: min(max(q.x, r.minX - 2), r.maxX + 2), y: min(max(q.y, r.minY), r.maxY)); return (e, hypot(e.x - q.x, e.y - q.y))
+    }
+    /// Points every 5 along the line between the two.
+    private static func along(_ a: CGPoint, _ b: CGPoint) -> [CGPoint] {
+        let n = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1); return (0...n).map { let k = CGFloat($0) / CGFloat(n); return CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
+    }
+    func printedNames(_ s: CGSize) -> [CGRect] {
         let o = view.point(SeaChart.now.corner, s)
         return Art.names.filter { $0.zoom <= view.zoom }.map { n in CGRect(x: o.x + n.at.x * view.zoom - n.anchor.x, y: o.y + n.at.y * view.zoom - n.anchor.y, width: n.size.width, height: n.size.height) }
     }
@@ -361,11 +384,15 @@ struct Plot {
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
-        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
+        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width), clear: searchBox(g, s), beside: model.radioIsAway && model.missedCall != nil ? 214 : 76), rects = at.harbor + at.away
         guard draws else { return rects }
+        let c = dusk(c)
         model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {
             c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(harbor[0].color))
+        } else if let r = at.harbor.first, CGRect(origin: .zero, size: s).contains(q), !r.insetBy(dx: -14, dy: -14).contains(q) {
+            // Moved off a search, it keeps a line to the station.
+            c.stroke(Path { $0.move(to: CGPoint(x: min(max(q.x, r.minX + 4), r.maxX - 4), y: min(max(q.y, r.minY + 4), r.maxY - 4))); $0.addLine(to: q) }, with: .color(harbor[0].color), lineWidth: 2)
         }
         for (item, r) in zip(all, rects) {
             let n = Int(item.left.rounded(.up)), time = c.resolve(Text(String(format: "%d:%02d", n / 60, n % 60)).font(.plot(19, bold: true)).monospacedDigit().foregroundColor(Ink.black))
@@ -374,6 +401,13 @@ struct Plot {
         }
         return rects
     }
+    /// What the search that was ordered covers on the screen. No countdown lies on it.
+    private func searchBox(_ g: Game, _ s: CGSize) -> CGRect? {
+        let p = g.planPath.map { view.point($0, s) }; guard let a = p.first else { return nil }
+        return p.reduce(CGRect(origin: a, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }.insetBy(dx: -8, dy: -8)
+    }
+    /// For the bright marks that stand on the chart above the lamp's light: at night their colors are a little duller, and by day as they are. Black letters stay black.
+    private func dusk(_ c: GraphicsContext) -> GraphicsContext { var l = c; if night { l.addFilter(.colorMultiply(Ink.dusk)) }; return l }
     private func letters(_ c: inout GraphicsContext, _ t: String, _ q: CGPoint, _ color: Color, _ size: CGFloat) {
         let r = c.resolve(Text(t).font(.plot(size, bold: true)).foregroundColor(color)), m = r.measure(in: CGSize(width: 300, height: 40))
         c.fill(Path(roundedRect: CGRect(x: q.x - m.width / 2 - 3, y: q.y - m.height / 2, width: m.width + 6, height: m.height), cornerRadius: 3), with: .color(Ink.paper.opacity(0.7)))
@@ -413,54 +447,57 @@ struct Plot {
     func stationSpot(_ s: CGSize) -> CGPoint { view.point(Self.stationHouse, s) }
     private func stationMark(_ c: inout GraphicsContext, _ s: CGSize) {
         let q = stationSpot(s), small = SeaLook.landmarks(view.zoom)
-        if small < 1 { c.drawLayer { l in l.opacity = 1 - small; l.draw(Art.station[night]!, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80)) } }
-        if small > 0 { c.drawLayer { l in l.opacity = small; l.stationSymbol(at: q) } }
+        if small < 1 { c.drawLayer { l in l.opacity = 1 - small; Fleet.draw(&l, mark: "station", at: q, night: night) } }
+        if small > 0 { c.drawLayer { l in l.opacity = small; l = dusk(l); l.stationSymbol(at: q) } }
     }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
+        buoys(&c, s)
         lighthouses(&c, s)
         stationMark(&c, s)
         airStation(&c, s)
         guard let g = model.game else { return }
         // Nothing on the chart may cover a countdown, so they go on last.
-        defer { _ = countdowns(&c, s, g) }
+        defer { if !isInLight { _ = countdowns(&c, s, g) } }
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
         let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter], isKayak = (g.state.kind ?? .kayak) == .kayak
-        typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double)
-        var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0) }
-        for a in assets where onWater.contains(a.kind) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5)) }
+        typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double, look: Fleet.Look)
+        var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0, look: Fleet.look($0)) }
+        for a in assets where onWater.contains(a.kind) { if let look = Fleet.look(a) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5, look: look)) } }
         let q = view.point(boat.position, s), empty = view.point(g.kayak.position, s)
         for p in g.passing { passing(&c, s, p, sym) }
-        if let f = g.ferry { ferry(&c, s, f, sym) }
+        if let f = g.ferry { ferryWash(&c, s, f, sym) }; ferryDock(&c, s); if let f = g.ferry { ferry(&c, s, f, sym) }
         for a in assets where a.kind == .searchShip { passing(&c, s, Passing(id: -2, kind: .freighter, name: a.name, position: model.position(of: a), heading: a.heading, speedKnots: a.speedKnots, note: ""), sym) }
         for t in [g.tugOnChart, g.shipOnChart] { if let t { passing(&c, s, t, sym, faces: t.id == -1 ? model.eased(GameModel.bargeNumber, t.heading) : t.heading) } }
-        if let w = g.smoke { smoke(&c, at: empty, toward: w, time: time) }
+        let burned = g.tow == nil ? g.burnedBoat.map { view.point($0.position, s) } : nil
+        if let b = burned { burnedBoat(&c, at: b, sym, roll: SeaLook.roll(sea, g.kayak.position, heading: 200, at: time, phase: 1)) }
+        if let w = g.smoke { smoke(&c, at: burned ?? empty, toward: w, time: time) }
         if let t = g.tow { tow(&c, s, t, sym, g, time) }        // under the boat that tows it
         if sym < 1 {
             c.drawLayer { l in
                 l.opacity = 1 - sym
                 let roll = SeaLook.roll(sea, g.kayak.position, heading: 315, at: time, phase: 1, gain: 1.2)
                 // The other cases have only a ring there: what was reported may be gone by now.
-                if isKayak { float(&l, at: empty, piece: { $0.floating(Art.kayak[night]!, headings: 8, across: 2, heading: 315, roll: roll, at: $1, size: SeaLook.kayakFrame) }) }
-                // Someone else's boat is the same model in gray, so the orange one is always 29500.
+                if isKayak { float(&l, at: empty, piece: { Fleet.draw(&$0, Fleet.Look(model: "kayak"), at: $1, long: 14.4, heading: 315, roll: roll, night: night) }) }
+                // Every other boat has its own shape and colors. None of them is orange, so that is always the station's.
                 for p in helpers {
                     let faces = p.faces, o = view.point(p.position, s), rock = SeaLook.roll(sea, p.position, heading: faces, at: time, phase: p.phase)
-                    float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0) }, piece: { b, at in
-                        b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: at, size: SeaLook.boatFrame) }
-                    })
+                    let long = Fleet.long(p.look)
+                    float(&l, at: o, under: { wake(&$0, o, faces, p.speedKnots, time ?? 0, long) }, piece: { Fleet.draw(&$0, p.look, at: $1, long: long, heading: faces, roll: rock, night: night) })
                 }
                 if let f = g.finder, g.revealed == nil {
                     let rock = SeaLook.roll(sea, g.kayak.position, heading: 250, at: time, phase: 4)
                     l.drawLayer { k in
                         k.opacity = f.strength
-                        float(&k, at: beside(g, s), piece: { b, at in b.drawLayer { $0.addFilter(.saturation(0)); $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: 250, roll: rock, at: at, size: SeaLook.boatFrame) } })
+                        float(&k, at: beside(g, s), piece: { Fleet.draw(&$0, Fleet.finder, at: $1, long: Fleet.long(Fleet.finder), heading: 250, roll: rock, night: night) })
                     }
                 }
                 guard boat.isOut else { return }
                 let rock = SeaLook.roll(sea, boat.position, heading: faces, at: time)
-                float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0) }, piece: { $0.floating(Art.boat[night]!, headings: 24, across: 4, heading: faces, roll: rock, at: $1, size: SeaLook.boatFrame) })
+                let ours = Fleet.ours, long = Fleet.long(ours)
+                float(&l, at: q, under: { wake(&$0, q, faces, boat.speedKnots, time ?? 0, long) }, piece: { Fleet.draw(&$0, ours, at: $1, long: long, heading: faces, roll: rock, night: night) })
             }
         }
         if sym > 0 {
@@ -468,12 +505,14 @@ struct Plot {
                 l.opacity = sym
                 if g.tow == nil, SeaChart.now.contains(g.kayak.position) { l.eventMark(at: empty) }
                 if let f = g.finder, g.revealed == nil { l.drawLayer { $0.opacity = f.strength; $0.otherVessel(at: beside(g, s), heading: 250, vector: 0) } }
-                for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) }
-                if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: boat.speedKnots * 0.1 * 48.5 * view.zoom) }
+                for p in helpers { l.otherVessel(at: view.point(p.position, s), heading: p.faces, vector: SeaLook.vector(p.speedKnots, view.zoom)) }
+                if boat.isOut { l.rescueVessel(at: q, heading: faces, vector: SeaLook.vector(boat.speedKnots, view.zoom)) }
             }
         }
         for a in assets where a.kind == .iceTeam { onFoot(&c, at: view.point(model.position(of: a), s)) }
+        if isInLight { return }
         selection(&c, s)
+        searchlight(&c, s)
         for a in assets where a.kind == .helicopter { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
     }
     /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.
@@ -492,7 +531,7 @@ struct Plot {
             }
         }
         guard CGRect(origin: .zero, size: s).insetBy(dx: -120, dy: -30).contains(q) else { return }
-        c.fill(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.air)); c.stroke(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.black), lineWidth: 1.2)
+        dusk(c).fill(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.air)); c.stroke(Path(ellipseIn: CGRect(x: q.x - 12, y: q.y - 12, width: 24, height: 24)), with: .color(Ink.black), lineWidth: 1.2)
         c.drawLayer { l in l.translateBy(x: q.x, y: q.y); l.scaleBy(x: 0.62, y: 0.62); l.translateBy(x: -q.x, y: -q.y); helicopter(&l, at: q, heading: 45, time: nil) }
         letters(&c, "AIR STATION TRAVERSE CITY", CGPoint(x: q.x, y: q.y + 21), Ink.black, 10)
     }
@@ -505,16 +544,25 @@ struct Plot {
             p.addEllipse(in: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r))
             for (x, y) in [(0.0, -1.0), (1, 0), (0, 1), (-1, 0)] { p.move(to: CGPoint(x: q.x + x * r, y: q.y + y * r)); p.addLine(to: CGPoint(x: q.x + x * (r + 6), y: q.y + y * (r + 6))) }
         }
-        c.stroke(ring, with: .color(Ink.black.opacity(0.75)), lineWidth: 4.2); c.stroke(ring, with: .color(Ink.chosen), lineWidth: 2.2)
+        c.stroke(ring, with: .color(Ink.black.opacity(0.75)), lineWidth: 4.2); dusk(c).stroke(ring, with: .color(Ink.chosen), lineWidth: 2.2)
     }
     /// The rescue helicopter from above, nose to its heading. The same size at every zoom, with its rotor still when motion is off.
+    /// SOURCE for its sizes: `tools/art/jayhawk.py`. The blades are 53 feet 8 inches across.
     private func helicopter(_ c: inout GraphicsContext, at q: CGPoint, heading: Double, time: Double?) {
-        let side: CGFloat = 1.45 * 40, square = CGRect(x: -side / 2, y: -side / 2, width: side, height: side)       // 40 points from nose to tail
+        let side = 58.0, m = side / 24       // 40 points from nose to tail, and points to a meter
+        let blades = Path { p in for k in 0..<4 { let a = Double(k) * .pi / 2; p.move(to: CGPoint(x: 1.2 * m * cos(a), y: 1.2 * m * sin(a))); p.addLine(to: CGPoint(x: 8.18 * m * cos(a), y: 8.18 * m * sin(a))) } }
+        let tips = Path { p in for k in 0..<4 { let a = Double(k) * .pi / 2; p.move(to: CGPoint(x: 7.5 * m * cos(a), y: 7.5 * m * sin(a))); p.addLine(to: CGPoint(x: 7.75 * m * cos(a), y: 7.75 * m * sin(a))) } }
+        let turn = Angle.degrees(heading - (time ?? 0) * 200)        // it turns to the left, seen from above
         c.drawLayer { l in
-            l.translateBy(x: q.x, y: q.y)
-            l.drawLayer { d in d.translateBy(x: side * 0.045, y: side * 0.045); d.rotate(by: .degrees(heading)); d.draw(Art.jayhawkShadow, in: square) }
-            l.drawLayer { d in d.rotate(by: .degrees(heading)); d.draw(Art.jayhawk[night]!, in: square) }
-            l.rotate(by: .degrees(heading - (time ?? 0) * 200)); l.draw(Art.rotor[night]!, in: square)        // it turns to the left, seen from above
+            // Its shadow lies well away from it, because it flies.
+            l.drawLayer { d in
+                d.opacity = 0.35; d.addFilter(.blur(radius: 1)); d.addFilter(.colorMultiply(.black)); let o = CGPoint(x: q.x + side * 0.09, y: q.y + side * 0.09)
+                Fleet.draw(&d, mark: "jayhawk", at: o, side: side, heading: heading, night: night); d.translateBy(x: o.x, y: o.y); d.rotate(by: turn); d.stroke(blades, with: .color(.black), lineWidth: 0.53 * m)
+            }
+            Fleet.draw(&l, mark: "jayhawk", at: q, side: side, heading: heading, night: night)
+            l.translateBy(x: q.x, y: q.y); l.rotate(by: turn)
+            l.stroke(blades, with: .color(Color(white: night ? 0.34 : 0.22).opacity(0.9)), lineWidth: 0.53 * m); l.stroke(tips, with: .color(Color(red: 0.78, green: 0.6, blue: 0.12)), lineWidth: 0.53 * m)
+            l.fill(Path(ellipseIn: CGRect(x: -0.6 * m, y: -0.6 * m, width: 1.2 * m, height: 1.2 * m)), with: .color(Color(white: 0.3)))
         }
     }
     /// Where a towed boat is drawn: on its line behind the tower, swinging round after it. Both are drawn larger than life, so the
@@ -522,21 +570,32 @@ struct Plot {
     private func towed(_ t: Tow, _ s: CGSize) -> (tower: CGPoint, at: CGPoint, stern: CGPoint, bow: CGPoint, faces: Double) {
         let from = model.asset(t.by).map(model.position) ?? t.position
         let a = view.point(from, s), faces = model.eased(GameModel.towNumber, t.heading), lead = model.eased(GameModel.turner(t.by), t.heading)
-        let long = max(48, 60 * view.scale), f = faces * .pi / 180, h = lead * .pi / 180, q = CGPoint(x: a.x - long * sin(f), y: a.y + long * cos(f)), nose = SeaLook.boatFrame * (t.isSail ? 0.43 : 0.29)
+        let long = max(48, 60 * view.scale), f = faces * .pi / 180, h = lead * .pi / 180, q = CGPoint(x: a.x - long * sin(f), y: a.y + long * cos(f)), nose = 32 * (t.isSail ? 0.43 : 0.29)
         return (a, q, CGPoint(x: a.x - 11 * sin(h), y: a.y + 11 * cos(h)), CGPoint(x: q.x + nose * sin(f), y: q.y - nose * cos(f)), faces)
     }
     /// The boat in tow and its line, at every zoom. Far out it becomes the plotter's symbol like the rest.
     private func tow(_ c: inout GraphicsContext, _ s: CGSize, _ t: Tow, _ sym: Double, _ g: Game, _ time: Double?) {
+        let boat = Fleet.Look(model: t.isSail ? "windrose" : "lazydaze")
         let p = towed(t, s), rock = SeaLook.roll(model.water, g.shownBoat.position, heading: p.faces, at: time, phase: 1.5, gain: 1.2)
         let line = Path { $0.move(to: p.stern); $0.addLine(to: p.bow) }
         c.stroke(line, with: .color(Ink.black.opacity(0.55)), lineWidth: 2); c.stroke(line, with: .color(Color(red: 0.96, green: 0.9, blue: 0.7)), lineWidth: 1)
-        if sym < 1 { c.drawLayer { l in l.opacity = 1 - sym; float(&l, at: p.at, piece: { $0.floating((t.isSail ? Art.windrose : Art.lazyDaze)[night]!, headings: 24, across: 4, heading: p.faces, roll: rock, at: $1, size: SeaLook.boatFrame) }) } }
+        if sym < 1 { c.drawLayer { l in l.opacity = 1 - sym; float(&l, at: p.at, piece: { Fleet.draw(&$0, boat, at: $1, long: Fleet.long(boat), heading: p.faces, roll: rock, night: night) }) } }
         if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: p.at, heading: p.faces, vector: 0) } }
     }
     /// A crew on foot: a plain letter in a box, like the vehicles.
+    /// What the fire left of a motorboat, blackened, until it is towed in or goes down.
+    private func burnedBoat(_ c: inout GraphicsContext, at q: CGPoint, _ sym: Double, roll: Double) {
+        if sym < 1 { c.drawLayer { l in
+            let look = Fleet.Look(model: "burned")
+            l.opacity = 1 - sym; float(&l, at: q, piece: { Fleet.draw(&$0, look, at: $1, long: Fleet.long(look), heading: 200, roll: roll, night: night) })
+        } }
+        if sym > 0 { c.drawLayer { l in l.opacity = sym; l.otherVessel(at: q, heading: 200, vector: 0) } }
+    }
     /// Smoke from a burning boat, blowing downwind. It is seen for miles, so it shows at every zoom.
     private func smoke(_ c: inout GraphicsContext, at q: CGPoint, toward: Double, time: Double?) {
         let a = toward * .pi / 180, drift = (time ?? 0).truncatingRemainder(dividingBy: 3) / 3
+        // Soft puffs that run together, not rings.
+        var c = c; c.addFilter(.blur(radius: 2.5))
         for i in 0..<7 {
             let k = Double(i) + drift, r = 4 + 3.4 * k, d = 6 + 9 * k, side = 3 * sin(k * 1.7)
             let p = CGPoint(x: q.x + d * sin(a) + side * cos(a), y: q.y - d * cos(a) + side * sin(a))
@@ -555,12 +614,13 @@ struct Plot {
         }
         under(&c); piece(&c, q)
     }
-    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ heading: Double, _ knots: Double, _ time: Double) {
+    /// `long`: the boat from bow to stern, in points. A bigger one leaves a bigger wake.
+    private func wake(_ c: inout GraphicsContext, _ q: CGPoint, _ heading: Double, _ knots: Double, _ time: Double, _ long: Double = 24) {
         let look = SeaLook.wake(knots); guard look.opacity > 0, !Art.wake.isEmpty else { return }
         c.drawLayer { l in
             l.opacity = look.opacity * (night ? 0.6 : 1)
             if night { l.addFilter(.colorMultiply(Color(red: 0.62, green: 0.68, blue: 0.75))) }
-            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading)); l.scaleBy(x: 1, y: look.length)
+            l.translateBy(x: q.x, y: q.y); l.rotate(by: .degrees(heading)); l.scaleBy(x: min(long / 24, 2.5), y: look.length * min(long / 24, 2.5))
             l.draw(Art.wake[Int(time * 12) % Art.wake.count], in: CGRect(origin: CGPoint(x: -SeaLook.wakeCentre.x, y: -SeaLook.wakeCentre.y), size: SeaLook.wakeFrame))
         }
     }

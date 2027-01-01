@@ -95,7 +95,12 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 |---|---|
 | Speed limit of 8 mph (7 knots) in Ludington Harbor, the station, marina, ferry terminal and anchorage | Coast Pilot 6, chapter 11, https://nauticalcharts.noaa.gov/publications/coast-pilot/files/cp6/CPB6_C11_WEB.pdf |
 | The Marine Patrol's dock at the station since 2026 | Mason County Press, May 11, 2026 |
-| The car ferry turning on its starboard anchor and backing into its dock | Professional Mariner |
+| The car ferry turning on its starboard anchor and backing into its dock: under 10 knots, port engine slow ahead and starboard slow astern, about 230 degrees round | Professional Mariner |
+| How long that takes, 10 to 15 minutes from the anchor to the dock | https://www.masoncountypress.com/?p=2793 |
+| Its real path, speed and turn, in and out | Recorded AIS positions, NOAA Marine Cadastre (public domain), https://noaaocm.blob.core.windows.net/ais/csv2/csv2025/ , 33 arrivals and 36 departures on 24 days from May 24 to September 6, 2025, medians. GUESS: the antenna is at the forward pilothouse, and what each propeller does |
+| Its dock: the wall, fenders, braces, walkway, ramp and posts | Traced from NAIP aerial imagery (USDA, public domain), August 17, 2022, through USGS The National Map, good to about a meter. GUESS: heights, lamps and materials |
+| The south side of the harbor channel, up to 65 m wider than the old chart data | USGS aerial imagery, https://basemap.nationalmap.gov/ , read January 1, 2027, `tools/chart/open_channel.py` |
+| How calm the water is behind the breakwaters and in the harbor lake | GUESS, about 40 and 12 percent of the waves outside |
 | Pro-words, relieving a unit on scene, confirming the responding unit has the object in sight, tows ending at the nearest safe haven | CI 16101.13, Volume III, 2.2.1, 2.4.1, 5.3.1, 5.3.3 and 7.1.2, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_13_VOLUME-III_SAR-UNIT-OPERATIONS.pdf |
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |
@@ -297,6 +302,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 |---|---|
 | Place, color, rhythm, height and horn of each light | Light List, volumes 7 and 2, corrected to December 30, 2026, https://navcen.uscg.gov/sites/default/files/pdf/lightLists/weeklyUpdates/v7d09WeeklyChanges.pdf and v2d05WeeklyChanges.pdf. Each light's number is in `<coast>-marks.json` |
 | What the towers look like, and which are out of service (Little Sable Point since 2014, White River, Mission Point) | https://www.ibiblio.org/lighthouse/miwl.htm and its pages minwl, miwu, wi, widp and va |
+| The shape and colors of each named tower and the house beside it | Photographs on the same pages and on Wikimedia Commons, looked at only. The list is in `tools/art/towers.py`. Which way each building faces is a guess |
 | South Manitou Island's steady white light, 105 feet | The same directory. The Light List has it as a private aid with no details |
 | Big Bay Point stands dark | It isn't in the Light List of December 30, 2026. The directory still gives it a flash every 6 seconds, so this may be wrong |
 | Thimble Shoal has no horn | The Light List gives none and calls it a private aid. The directory, which is older, gives one |
@@ -304,8 +310,22 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Horns a mariner turns on by keying the radio five times on channel 83A, for about 45 minutes | 33 CFR 62.47, https://www.law.cornell.edu/cfr/text/33/62.47, and the Light List's remarks |
 | Short forms of light and horn descriptions | U.S. Chart No. 1, sections P and R. White is named only for lights with more than one color |
 | How long a flash lasts, where the Light List gives only the period | GUESS: a tenth of the period, and one second for Holland, Milwaukee and Rawley Point. A light that is occulting every 4 seconds is dark for one |
-| The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
+| The horn's sound | A real fog horn recorded in Los Angeles Harbor, with a low note and many overtones. Heather picked it on January 1, 2027, as the closest to the real horn in https://youtu.be/AkqCdBpIhhI at 0:19. All the lights share it, so for every light but Ludington's it is a GUESS. That video's own sound isn't used: it belongs to its maker |
 | How far apart in height the models are, roofs, doors and which way houses face | GUESS |
+
+## Buoys
+
+| What | Source |
+|---|---|
+| Every buoy's place, name, color, shape, light, sound and winter dates | Light List, volumes 7 and 2, corrected to December 30, 2026, the same two files as for the lighthouses. Each buoy's number is its `id` in `<coast>-buoys.json`. A few private ones in rivers too narrow for the chart are left out; `tools/chart/make_buoys.py` names them |
+| What the floating buoys look like: the towers, radar plates, hatches, lifting eyes, rust, bleaching, droppings and growth | Looked at, not copied or traced. Wikimedia Commons: "Buoy in Puget Sound", "Sea lions and birds on a buoy", "USCGC James Rankin exchanges seasonal buoys", "USCGC James Rankin sets the Francis Scott Key buoy", "Buoy arrival DVIDS1089541", "Coast Guard Cutter Anthony Petit crew conducts buoy maintenance in southeast Alaska". GUESS: exact sizes, by eye from those, the looks of the can, the information buoys and the weather buoy, and where the letters stand on those, on the mooring buoys and on the striped ones |
+| Which color and shape mean what, and which rhythm goes with which buoy | 33 CFR 62.25 to 62.45, https://www.law.cornell.edu/cfr/text/33/62.45 |
+| The printed symbol: a small circle at the place, a diamond leaning 25 degrees toward the lettering, a magenta disc under a lighted one, red printed in magenta, and lettering such as R "22" Fl R 4s BELL | NOAA Nautical Chart Manual, volume 1, 5.4.1 and 5.4.2, https://ocsdata.ncd.noaa.gov/mcs/05_ncm_vol1_pt2.pdf. N and C for nun and can: U.S. Chart No. 1, section Q |
+| How long each flash lasts | GUESS. The Light List gives only the period. Morse A is taken to repeat every 8 seconds |
+| The few whose entry names no color or shape | GUESS from the number and the purpose, by the same rules: odd is green, even is red, research is yellow |
+| Buoys replaced "when endangered by ice" stay as in summer | The list gives no dates for those |
+| How high waves get in sheltered water | Shore Protection Manual (1984), the height a wind builds over a distance. GUESS: up to half the waves of open water still reach a buoy that lies open to it some other way, and less of them through a narrow entrance |
+| How far and how fast a buoy rises and leans, and how it leans with the tide | GUESS, tuned by eye. They are drawn far larger than life, like the boats |
 
 ## Weather on the chart
 
@@ -327,3 +347,62 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Wind barbs: 5, 10 and 50 knots, pointing to where the wind comes from | https://www.weather.gov/hfo/windbarbinfo | Yes |
 | The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |
+
+## The boats and ships on the chart
+
+Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.swift`. All colors are guesses unless a line says otherwise, private boats are invented, and nobody's emblem or lettering is copied.
+
+| What | Source |
+|---|---|
+| The ferry Wolverine: 410 feet 6 inches by 59 feet 6 inches, seven stories | https://ssbadger.com/about/ |
+| Its flush gray passenger deck, black hull with a white band and a red line, wide forward pilothouse, white lifeboats, stack with a red disc and two masts | Photographs on ssbadger.com and [SS_Badger_2025.jpg](https://commons.wikimedia.org/wiki/File:SS_Badger_2025.jpg), looked at only. What stands on its roof is a guess: no picture from above was found |
+| Its second pilothouse, aft, used for backing in | https://www.masoncountypress.com/2025/09/19/engine-error-cause-of-carferry-accident/ |
+| Harbor One: a 26-foot boat with two outboards, a water cannon and dive doors on both sides | https://www.ludington.mi.us/235/Marine-Patrol |
+| The sheriff's 25-foot boat | Length from masoncountypress.com. Its maker and looks weren't found: guess |
+| Virginia Beach's Fire Boat 12: a 38-foot boat with three outboards and two water cannons | wavy.com, metalsharkboats.com |
+| The 45-foot response boat: 44 feet 9 inches by 14 feet 8 inches, water jets | https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium |
+| The cutter: 154 by 25 feet, a 25 mm gun forward | uscg.mil fact sheet, article 1822563 |
+| The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
+| The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
+| The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
+
+## What the aircraft can see
+
+Heather, January 1, 2027: "They have flir which works in fog and night sun. Make both in game. But keep to realism first." The sources say the heat camera helps in thin fog and not in thick fog, so the game does the same. `NightSearch.swift`
+
+| What | Source | Rechecked |
+| --- | --- | --- |
+| Night goggles, with and without a light: the sweep width for each thing searched for, and how moon, visibility, waves and whitecaps change it | SAR Addendum M16130.2D, tables H-32, H-32a and H-32b, pages H-60 and H-61 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf)) | Yes, 2004 edition with change 1. The table calls its values for a person estimates. The game has no moon, so it always uses the row without one |
+| Wind at which whitecaps are few or many | Beaufort scale | From memory |
+| The heat camera "is adversely affected by rain and moderate to heavy fog" | The same manual, H.5.5.9 | Yes. Rain is not counted separately in the game |
+| In thin fog a heat camera sees far past the eye. In the thickest it does no better | [FLIR, Can thermal imaging see through fog and rain?](https://www.flir.com/discover/rd-science/can-thermal-imaging-see-through-fog-and-rain/) | Text only. Its table is a picture that couldn't be read, so the distances in `heatReach` are a guess |
+| How wide a strip the heat camera covers | The same manual says there is no published figure for aircraft, and gives a way to work it out, figure H-23 | The way, yes. How far off the crew is sure to see a person, a raft or a boat is a guess |
+| The heat camera has "limited use as a pure search tool, but is effective in identifying objects detected by other means" | Air Operations Manual M3710.1F, B-5 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf)) | Yes |
+| The aircraft has a heat camera and can be fitted with a searchlight of several million candlepower. Fitting it takes off a fuel tank, about 30 minutes of fuel | The same manual, appendix B, C.3 and C.4 | Yes, for the earlier H-60. That today's gives up as much, and that every night flight carries the light, are guesses |
+| Goggle searches use the light "except under damp and/or foggy conditions (resulting in excessive backscatter)" | [DTIC ADA376017](https://apps.dtic.mil/sti/tr/pdf/ADA376017.pdf) | Yes, read through a page reader. Half a mile as the limit is a guess |
+| The beam is 4 to 20 degrees wide and reaches about a kilometer | [Spectrolab SX-16 data sheet](https://www.spectrolab.com/searchlights/pdfs/SX-16_IFCO.pdf) | Yes. Which light the aircraft carries today was not found. Its sweep on the chart is a guess |
+| An aircrew from Traverse City found a kayaker at night with the heat camera and led a boat to them | [April 2024](https://www.yahoo.com/news/watch-coast-guard-uses-infrared-162033401.html) | Yes |
+
+## Conversations, rough weather and a burned boat
+
+| What | Source |
+|---|---|
+| Listen first, be sure nobody else is transmitting, and distress has priority | Radiotelephone Handbook, CGTTP 6-01.1B, 3.m and 8.a, https://www.cisa.gov/sites/default/files/publications/CGTTP_6-01_1B_Radiotelephone_Handbook.pdf |
+| A boat's limits can be waived, and a heavy weather coxswain works in 20 feet and 50 knots | Boat Operations and Training Manual, volume I, CI 16114.32F, part 4 C.2 and table 3-2 |
+| An aircraft may take off on a mission with a quarter mile of visibility | Air Operations Manual, CIM 3710.1F, D.2.a, https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf |
+| People first, the local fire service leads, and a boat crew fights a fire itself only to save life or when it has just begun | SAR Addendum, M16130.2F, 4.4, https://www.atlanticarea.uscg.mil/Portals/7/CG%20092%20Extract%20COMDT%20Inst%20M16130_2F%20Addendum%20SAR%20Manual_Firefighting.pdf |
+| A boat that burned to the waterline, and commercial salvage | https://www.cbsnews.com/detroit/news/five-people-rescued-from-a-pleasure-craft-on-fire-near-pictured-rocks-national-lakeshore |
+| A fire boat put the fire out while station boats kept others clear, and the owner arranged the salvage | https://www.marinelink.com/news/pleasure-aflame-craft358141 |
+| A burned boat that sank under tow | https://www.news.uscg.mil/Press-Releases/Article/3990458 |
+| A warning to vessels about a wreck | 33 CFR 72.01-25 |
+
+## The aircraft's dewatering pump
+
+| What | Source | Confirmed |
+|---|---|---|
+| This aircraft carries a pump as part of its rescue gear. The smaller Dolphin only takes one when told to | [Air Operations Manual M3710.1F](https://webarchive.library.unt.edu/web/20120928003323/http://www.uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf), table 7-2 and appendix B, C.4.f and C.5.f. SAR Addendum M16130.2D, 5.6.2 | Yes, in 2008. A newer article says it stays off routine flights because of its weight. The current manual's list could not be read |
+| It is lowered by hoist with a flashlight and instructions. If the risk is low the swimmer runs it, and if not the people aboard do. Up to 120 gallons a minute, two tanks of about two and a half hours | [Fishermen's News](https://fishermensnews.com/article/coast-guard-dewatering-pump-operations) | Yes |
+| Done by Traverse City, in 6 to 7 foot waves: swimmer and pump, then another boat to tow | [MarineLink, Lake Huron, August 26, 2015](https://www.marinelink.com/news/collaboration-sinking396897) | Yes |
+| People come first, and nobody boards a boat that could roll or sink | Boat Crew Seamanship Manual M16114.5C, 18.H.1 | Yes |
+| Ten minutes until it runs with the swimmer, fourteen without. No swimmer with under 15 minutes left afloat, and no pump with under 8. The odds that it keeps up, a quarter lower without the swimmer | None | Guess |
+| What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |

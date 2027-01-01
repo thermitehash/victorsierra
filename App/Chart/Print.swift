@@ -8,6 +8,10 @@ struct Print: View {
     let view: Viewport, size: CGSize, full: CGSize, compass: Bool
     /// The wind takes the place of the depths while the weather is on the chart.
     var wind: Winds?
+    /// The month times 100 plus the day of the case, because buoys go in for the winter. 0 when no case is open.
+    var day = 0
+    /// Room for the plan's keys, which lie along the bottom while the radio is away.
+    var foot: CGFloat = 0
 
     var body: some View {
         Canvas { c, _ in
@@ -24,7 +28,7 @@ struct Print: View {
             let rose = CGRect(x: 14, y: size.height - 110, width: 96, height: 96)
             if compass { kept.append(rose.insetBy(dx: -6, dy: -4)) }
             // The bottom corner of the phone is round, so the note moves in when the radio is away.
-            edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6), .bottomTrailing)
+            edge("Game chart. Not for navigation.", 9.5, CGPoint(x: size.width - (size.width < full.width ? 10 : 36), y: size.height - 6 - foot), .bottomTrailing)
             let every = view.zoom < 0.03 ? 300 : view.zoom < 0.12 ? 60 : view.zoom < 0.2 ? 30 : view.zoom < 0.35 ? 10 : 5
             for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
             for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }
@@ -34,11 +38,12 @@ struct Print: View {
                 let q = at(n.at.x, n.at.y), b = CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height)
                 if window.intersects(b) { kept.append(b.insetBy(dx: -4, dy: -4)); if n.mark.isAway != true { kept.append(CGRect(x: q.x - 15, y: q.y - 24, width: 30, height: 32)) } }
             }
+            let names = Art.names.filter { $0.zoom <= view.zoom }.map { n in let q = at(n.at.x, n.at.y); return CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height) }
+            kept += buoys(c, window, clear: names, kept)
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
             if let wind {
                 // The names were there first.
-                let names = Art.names.filter { $0.zoom <= view.zoom }.map { n in let q = at(n.at.x, n.at.y); return CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height) }
                 wind.draw(c, view, size, window, clear: kept + names)
             }
             for d in Sounding.all where wind == nil {
@@ -53,13 +58,15 @@ struct Print: View {
             for n in Art.names where n.zoom <= view.zoom { let q = at(n.at.x, n.at.y); if window.insetBy(dx: -130, dy: -30).contains(q) { c.draw(n.image, in: CGRect(origin: CGPoint(x: q.x - n.anchor.x, y: q.y - n.anchor.y), size: n.size)) } }
             // Close in, the towers themselves stand there (`Lights.swift`). A dark one never had a flare.
             if view.zoom > 0.15 {
-                c.drawLayer { k in k.opacity = SeaLook.landmarks(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true { light(k, view.point(l.at, size)) } } }
+                c.drawLayer { k in k.opacity = SeaLook.landmarks(view.zoom); if k.opacity > 0 { for l in Art.ground.lights where l.mark.lamp != nil && l.mark.isAway != true && (!l.mark.isSmall || view.zoom > Self.smallLights) { light(k, view.point(l.at, size)) } } }
                 for l in Art.ground.lights where l.mark.isAway == true { light(c, view.point(l.at, size)) }
             }
             // The compass comes out only while there are directions to read.
             if compass { c.draw(Art.rose, in: rose) }
         }.allowsHitTesting(false)
     }
+    /// The zoom from which the small lights of a harbor have flares. Farther out, they would lie on top of each other.
+    private static let smallLights = 1.0
     /// The magenta flare that marks a light.
     private func light(_ c: GraphicsContext, _ q: CGPoint) {
         c.fill(Path { p in

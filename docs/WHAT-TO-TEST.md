@@ -1,5 +1,22 @@
 # What to test
 
+## New here? Start with this
+
+Hold the phone sideways, turn the sound up, and tap NEW CASE. One case takes about 10 to 20 minutes, and you can leave at any time.
+
+1. Play your first two or three cases as they come, without help from anyone. Your instructor is the cap key on the chart.
+2. When something is confusing, wrong or hard to read, take a screenshot right there. Tap it, then Done, then Share Beta Feedback.
+3. In SETTINGS, **For testers** says what isn't finished yet, so you don't have to report it.
+
+Things to tell me:
+
+- Did you know what to do next at every point? Where did you get stuck?
+- Could you follow the radio, and read everything comfortably?
+- What made you stop playing?
+- Which iPhone do you have, and did it get warm or slow?
+
+The rest of this page is a history, build by build.
+
 ## Build 1, the empty kayak
 
 Hold the phone sideways. One case takes about 10 to 20 minutes, and you can leave at any time.
@@ -348,3 +365,66 @@ Things to tell me:
 
 - Can you still read the wind marks over clouds and rain?
 - Do you ever take a wave height for a depth?
+
+## The aircraft at night and in fog
+
+1. Play a case at night, such as the crewman overboard, and ask for the aircraft. When it starts searching, zoom in on it. Its searchlight sweeps the water ahead, and whatever it falls on shows in daytime colors.
+2. Tap the aircraft. Its page shows the heat camera's picture and says what the crew is using. Until they call someone in, it shows only water.
+3. Ask about life jackets before it arrives. Reflective tape is what the light finds best.
+4. Open the instructor's talk "What the aircraft can see".
+
+Things to tell me:
+
+- Is the beam easy to see by day look and by night look, and does it ever hide something you need?
+- Can you read the aircraft's page with the heat picture on it?
+- Does the talk sound right to read aloud? It has no recording yet.
+
+## Real buoys
+
+1. At Ludington, zoom in on Pere Marquette Lake in a summer case. Its four buoys turn from printed symbols into floating ones. In an ice case they are gone.
+2. In PICK A CASE, open one at Little Creek and look at Thimble Shoal Channel, where there are many. Compare a calm case with a rough one.
+3. Zoom in on lighted buoys after dark. Each keeps its real color and rhythm.
+
+Things to tell me:
+
+- Do they move enough, or too much?
+- Are they the right size beside the boats?
+- Is the chart too crowded anywhere?
+
+## The new fog horn
+
+1. Play the angler swept off the breakwater and zoom in on Ludington's breakwater. You should hear two low, rough blasts every half minute, from a real recording.
+2. Zoom out a little. The horn should get fainter, and stop when the lighthouse turns into a symbol.
+
+Things to tell me:
+
+- Does it sound like the real one at Ludington?
+- Is it too loud or too soft beside the voices?
+
+## Build 22, your notes from build 21
+
+1. Press PAUSE in the middle of a call. The voice, the words, the horn and the water stop, and go on from there.
+2. REPLY stays dark until they have finished. FAST waits until the whole conversation is over.
+3. While someone is talking with you, give an order to somebody else. It waits under the log. Try SEND NOW too.
+4. Play the boat on fire. When the Blue Heron has the people, 29500 and Harbor One ask or carry on. Then see to the burned boat.
+5. Play the charter boat in the fog. Marine Patrol, Harbor One and the aircraft can all be asked.
+6. When 29500 finds something in a search, resume the search, or send a new plan.
+7. Zoom out and in. Boats turn into symbols together. An event should never pull you far out.
+8. Tap the cloud key on the chart, then FORECAST.
+9. Zoom in with boats out of view. A small sign at the edge points to each one. A tap on it takes you there. The aircraft's is violet, like its countdown.
+
+Things to tell me:
+
+- Is it always plain who you are talking to?
+- Does any wait for REPLY or FAST feel too long?
+- Is the fog horn right, and how loud should it be?
+
+## A pump from the aircraft
+
+1. Play the boat taking on water, and ask for the helicopter right away. If it gets there before the boat goes down and before 29500, it asks whether to lower its pump or hoist everyone off. Nothing happens until you answer, and it asks again if you wait.
+2. Try it with 29500 alongside too. If the aircraft is flying, waiting for its pump is one of the choices.
+
+Things to tell me:
+
+- Was it clear what each choice would cost you?
+- Did the wait for the pump feel too long?

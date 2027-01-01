@@ -1,4 +1,4 @@
-"""Render the game's art layers from the approved A1 scene (Blender as a module, `pip install bpy`). Most lighthouses are in `lighthouses.py`.
+"""Render the game's art layers from the approved A1 scene (Blender as a module, `pip install bpy`). The chart's markers are vector art now (`fleet.py`, `markers.py`, `towers.py`); these pictures were their model.
 Usage: VS_FONTS=dir/ python render.py {panel|boat|kayak|station|marquette-light|cape-henry-light} {day|night} OUT_DIR [samples]
 The boat is drawn at 24 headings so its light and shadow stay right as it turns."""
 import sys, os
