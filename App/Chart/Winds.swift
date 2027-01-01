@@ -6,7 +6,7 @@ struct Winds {
     let time: Double, sky: SkyView
     var isSeas = false
     /// Points from one barb to the next, and how long its shaft is. GUESS, by eye.
-    static let apart: CGFloat = 74, shaft: CGFloat = 25
+    static let apart: CGFloat = 60, shaft: CGFloat = 19
     /// Metres from the harbor to the last of them. GUESS: as far as this coast's weather is told.
     static let reach = 220_000.0
 
@@ -21,31 +21,31 @@ struct Winds {
             guard !clear.contains(where: { $0.intersects(box) }), Self.isWater(p) else { continue }
             if isSeas {
                 guard let n = sky.seas(at: p, taken: time) else { continue }
-                // Upright, blue and with their unit, so nobody takes them for depths.
-                let t = feet[n] ?? { let t = Text("\(n) ft").font(.radio(17, bold: true)); return (c.resolve(t.foregroundColor(Self.pale)), c.resolve(t.foregroundColor(Ink.blue))) }(); feet[n] = t
-                for d in [CGPoint(x: -1, y: -1), CGPoint(x: 1, y: -1), CGPoint(x: -1, y: 1), CGPoint(x: 1, y: 1)] { c.draw(t.0, at: CGPoint(x: q.x + d.x, y: q.y + d.y)) }
+                // The same lettering as the depths whose place they take. The panel says that they are wave heights, in feet.
+                let t = feet[n] ?? { let t = Text("\(n)").font(.printed(10)); return (c.resolve(t.foregroundColor(Self.pale)), c.resolve(t.foregroundColor(Ink.print))) }(); feet[n] = t
+                for d in [CGPoint(x: -0.7, y: -0.7), CGPoint(x: 0.7, y: -0.7), CGPoint(x: -0.7, y: 0.7), CGPoint(x: 0.7, y: 0.7)] { c.draw(t.0, at: CGPoint(x: q.x + d.x, y: q.y + d.y)) }
                 c.draw(t.1, at: q); continue
             }
             Self.add(sky.wind(at: p, taken: time), at: q, to: &ink, &flags)
         } }
         // A pale edge keeps them readable over clouds and rain.
-        let pale = GraphicsContext.Shading.color(Self.pale), line = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-        c.stroke(ink, with: pale, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)); c.stroke(flags, with: pale, lineWidth: 3)
+        let pale = GraphicsContext.Shading.color(Self.pale), line = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+        c.stroke(ink, with: pale, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)); c.stroke(flags, with: pale, lineWidth: 2)
         c.stroke(ink, with: .color(Ink.print), style: line); c.fill(flags, with: .color(Ink.print))
     }
     private static let pale = Color(red: 0.97, green: 0.95, blue: 0.88).opacity(0.75)
     /// SOURCE: WMO, GDPFS Manual, Appendix II-4: the shaft lies along the wind, and the barbs stand on its left north of the equator, 120 degrees from it.
     static func add(_ w: WindBarb, at q: CGPoint, to ink: inout Path, _ flags: inout Path) {
-        ink.addEllipse(in: CGRect(x: q.x - 1.5, y: q.y - 1.5, width: 3, height: 3))
-        guard w.knots > 0 else { ink.addEllipse(in: CGRect(x: q.x - 5, y: q.y - 5, width: 10, height: 10)); return }
+        ink.addEllipse(in: CGRect(x: q.x - 1, y: q.y - 1, width: 2, height: 2))
+        guard w.knots > 0 else { ink.addEllipse(in: CGRect(x: q.x - 4, y: q.y - 4, width: 8, height: 8)); return }
         let r = w.from * .pi / 180, out = CGVector(dx: sin(r), dy: -cos(r)), left = CGVector(dx: -out.dy, dy: out.dx)
         func at(_ along: CGFloat, _ side: CGFloat) -> CGPoint { CGPoint(x: q.x + out.dx * along + left.dx * side, y: q.y + out.dy * along + left.dy * side) }
         ink.move(to: q); ink.addLine(to: at(shaft, 0))
         var s = shaft
-        for _ in 0..<w.pennants { flags.addLines([at(s, 0), at(s - 2.5, 10), at(s - 5, 0)]); flags.closeSubpath(); s -= 7 }
-        for _ in 0..<w.full { ink.move(to: at(s, 0)); ink.addLine(to: at(s + 5.5, 9.5)); s -= 4.5 }
+        for _ in 0..<w.pennants { flags.addLines([at(s, 0), at(s - 1.9, 7.5), at(s - 3.8, 0)]); flags.closeSubpath(); s -= 5.3 }
+        for _ in 0..<w.full { ink.move(to: at(s, 0)); ink.addLine(to: at(s + 4.2, 7.2)); s -= 3.5 }
         // A lone short one stands a little in from the end, so it can't be taken for a long one.
-        if w.half > 0 { if s == shaft { s -= 4.5 }; ink.move(to: at(s, 0)); ink.addLine(to: at(s + 2.9, 5)) }
+        if w.half > 0 { if s == shaft { s -= 3.5 }; ink.move(to: at(s, 0)); ink.addLine(to: at(s + 2.2, 3.8)) }
     }
 
     /// The chart's own grid where there is one, and the outlines of the lakes past it. Each place is looked up once.
