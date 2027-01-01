@@ -135,7 +135,7 @@ extension Game {
             if let k = lookedFor.first { overhead(&a, k, at: place(of: k)) }
             return true
         }
-        if story.pumpAt == nil, t > (a.since ?? t) + Tuning.heloHours * 3600 { takeBackPump(); say("heloBingo"); a.phase = .leaving; a.sighted = nil; return true }
+        if story.pumpAt == nil, t > heloLeaves(a) { takeBackPump(); say("heloBingo"); a.phase = .leaving; a.sighted = nil; return true }
         guard let at = story.pumpAt else { askAgain(); return true }
         if story.pumped == nil {
             guard t >= at || t > story.sinks - 120 else { return true }
@@ -146,7 +146,7 @@ extension Game {
             return true
         }
         // The pump failed, or there is too little fuel left to wait for a boat. It leaves by itself only when it is out of fuel.
-        let out = (a.since ?? t) + Tuning.heloHours * 3600
+        let out = heloLeaves(a)
         if t > out { takeBackPump(); say("heloBingo"); a.phase = .leaving; a.sighted = nil; return true }
         if story.pumped == false { askAgain(); return true }
         if t > out - Tuning.hoistReserve { if story.airPump!.lastAsked.map({ t >= $0 + Tuning.asksAgain }) ?? true { askForOrder() } }

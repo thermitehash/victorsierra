@@ -896,7 +896,7 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : kind == .overdue ? 2 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
@@ -922,7 +922,19 @@ final class GameModel {
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
-            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
+        case "over":     // the aircraft over whoever it found
+            play { g.heatSubject != nil }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
+        case "lit":     // our boat in the aircraft's searchlight, stopped where the sweep points at her. Best at zoom 3.2
+            func off() -> Double? {
+                guard let a = g.shownAssets.last(where: { $0.kind == .helicopter && $0.phase == .searching }), g.look(of: a)?.light == true else { return nil }
+                let p = g.shownBoat.position, turn: Double = (a.position.bearing(to: p) - a.heading + 540).truncatingRemainder(dividingBy: 360) - 180
+                return (500...1000).contains(a.position.distance(to: p)) && abs(turn) < 36 ? turn : nil
+            }
+            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching } }
+            for _ in 0..<6000 where !g.isClosed && off() == nil { if g.state.prompt != nil { g.reply(0) }; g.advance(2); swing(g, 2) }
+            if let o = off() { waterTime = 7 + 7 / (2 * .pi) * asin(o / 40) }
+            facing = [:]; swing(g, 10); screen = .log; show(.ours)
         case "pumpask", "pumpdown", "pumpworks", "pumpbeside":     // the aircraft's pump: the question, on its way down, running, and offered to the crew alongside
             let p = Game(seed: 23, edition: AppInfo.edition, kind: .sinking); start(p); rate = .paused
             func said(_ l: String) -> Bool { p.state.messages.contains { $0.line == l } }

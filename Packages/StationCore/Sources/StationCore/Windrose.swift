@@ -80,14 +80,14 @@ extension Game {
         }
         if s.choice == "release" { s.freed = t; go(); return }
         if s.cleared != nil { if let f = story.release?.freed, t > f + 40 { released(); a = story.assets.last { $0.kind == .helicopter }! }; return }
-        if t > (a.since ?? t) + Tuning.heloHours * 3600 { s.freed = t; say(story.found == nil ? "heloSailFuel" : "heloBingo"); go(); return }
+        if t > heloLeaves(a) { s.freed = t; say(story.found == nil ? "heloSailFuel" : "heloBingo"); go(); return }
         if story.found != nil {
             // Someone is alongside. It asks, and stays until the station lets it go.
             if s.freed == nil { s.freed = t; s.asked = t; askSail(say("heloSailDone"), done: true) }
             else if !state.isAskedAnywhere("wrRelease"), let id = state.messages.last(where: { $0.speaker == .helo })?.id { askSail(id, done: true) }
             return
         }
-        if s.asked == nil { s.asked = t; askSail(say("heloSailAsk", ["eta": Self.longEta((a.since ?? t) + Tuning.heloHours * 3600 - t)])) }
+        if s.asked == nil { s.asked = t; askSail(say("heloSailAsk", ["eta": Self.longEta(heloLeaves(a) - t)])) }
         else if s.choice == nil, t > s.asked! + 8 * 60 { s.choice = "hold"; s.chosen = t; say("heloStays") }
     }
     private func askSail(_ id: Int, done: Bool = false) {

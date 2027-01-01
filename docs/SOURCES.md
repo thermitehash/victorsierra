@@ -342,6 +342,23 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | The barbs stand on the left of the shaft north of the equator, 120 degrees from it | WMO, GDPFS Manual, Appendix II-4, https://old.wmo.int/extranet/pages/prog/www/ISS/Meetings/IPET-DRMM_Beijing2015/Documents/IPET-DRMM-III_Doc11-5_GDPFS_Manual_Appendix_II-4.pdf | Yes |
 | Size, speed and shape of storms, showers and clouds, and air temperature by month | None | Guess, shaped after ordinary examples |
 
+## What the aircraft can see
+
+Heather, January 1, 2027: "They have flir which works in fog and night sun. Make both in game. But keep to realism first." The sources say the heat camera helps in thin fog and not in thick fog, so the game does the same. `NightSearch.swift`
+
+| What | Source | Rechecked |
+| --- | --- | --- |
+| Night goggles, with and without a light: the sweep width for each thing searched for, and how moon, visibility, waves and whitecaps change it | SAR Addendum M16130.2D, tables H-32, H-32a and H-32b, pages H-60 and H-61 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf)) | Yes, 2004 edition with change 1. The table calls its values for a person estimates. The game has no moon, so it always uses the row without one |
+| Wind at which whitecaps are few or many | Beaufort scale | From memory |
+| The heat camera "is adversely affected by rain and moderate to heavy fog" | The same manual, H.5.5.9 | Yes. Rain is not counted separately in the game |
+| In thin fog a heat camera sees far past the eye. In the thickest it does no better | [FLIR, Can thermal imaging see through fog and rain?](https://www.flir.com/discover/rd-science/can-thermal-imaging-see-through-fog-and-rain/) | Text only. Its table is a picture that couldn't be read, so the distances in `heatReach` are a guess |
+| How wide a strip the heat camera covers | The same manual says there is no published figure for aircraft, and gives a way to work it out, figure H-23 | The way, yes. How far off the crew is sure to see a person, a raft or a boat is a guess |
+| The heat camera has "limited use as a pure search tool, but is effective in identifying objects detected by other means" | Air Operations Manual M3710.1F, B-5 ([2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf)) | Yes |
+| The aircraft has a heat camera and can be fitted with a searchlight of several million candlepower. Fitting it takes off a fuel tank, about 30 minutes of fuel | The same manual, appendix B, C.3 and C.4 | Yes, for the earlier H-60. That today's gives up as much, and that every night flight carries the light, are guesses |
+| Goggle searches use the light "except under damp and/or foggy conditions (resulting in excessive backscatter)" | [DTIC ADA376017](https://apps.dtic.mil/sti/tr/pdf/ADA376017.pdf) | Yes, read through a page reader. Half a mile as the limit is a guess |
+| The beam is 4 to 20 degrees wide and reaches about a kilometer | [Spectrolab SX-16 data sheet](https://www.spectrolab.com/searchlights/pdfs/SX-16_IFCO.pdf) | Yes. Which light the aircraft carries today was not found. Its sweep on the chart is a guess |
+| An aircrew from Traverse City found a kayaker at night with the heat camera and led a boat to them | [April 2024](https://www.yahoo.com/news/watch-coast-guard-uses-infrared-162033401.html) | Yes |
+
 ## Conversations, rough weather and a burned boat
 
 | What | Source |

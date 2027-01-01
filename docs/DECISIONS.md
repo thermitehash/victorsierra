@@ -392,6 +392,17 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |
 
+## The aircraft's heat camera and searchlight
+
+| Choice | Why | Where |
+| --- | --- | --- |
+| The crew picks its own light, goggles and camera. There is no order for them | Rule 8: crews choose their own gear | `NightSearch.swift` |
+| The best single sensor counts, never two added together | The search manual favors the most effective one, and adding them would promise too much | `Spotting.airAided` |
+| "Nightsun" is a registered trademark, so the app says "searchlight". "FLIR" is used only as the crews' word for the heat camera | Rule 21 | `Lesson.aircraft` |
+| On the night chart the searchlight takes the dark away where it falls: water, shore, boats, buoys and marks show in their daytime colors. It lights only what is already on the chart | Heather, January 1, 2027: "Night sun can light up dark scenes at night". Rule 3 | `Searchlight.swift` |
+| The beam sweeps by the clock, and the heat picture shows only water until the crew has called someone in | Rule 3 | `Searchlight.swift`, `HeatPicture.swift` |
+| The talk "What the aircraft can see" is read, not heard, until Heather has read it | The same as the other new talks | `Lesson.aircraft` |
+
 ## Real buoys
 
 | Decision | Why | Where |
