@@ -119,4 +119,20 @@ final class SearchUnitsTests: XCTestCase {
         g.perform(.launch); g.advance(900); g.advance(300); XCTAssertEqual(g.searchers, [.boat]); XCTAssertFalse(g.orders.contains(.pattern))
         let s = g.suggestion()!; XCTAssertEqual(g.suggestion(for: .boat)?.plan, s.plan); XCTAssertEqual(g.estimate(s.plan, for: .boat).onScene, g.estimate(s.plan).onScene)
     }
+
+    /// Calling Marine Patrol again and again gets one answer and one question at a time.
+    func testMarinePatrolAnswersBeforeItIsAskedAgain() {
+        for seed in 1...20 as ClosedRange<UInt64> {
+            let g = Game(seed: seed, edition: .phone, kind: .kayak)
+            while !g.isClosed, g.state.patrol?.phase != .searching, g.clock < g.state.opened + 7200 { if g.state.prompt != nil { g.reply(g.soundReply) }; if g.state.patrol == nil { g.perform(.patrol) }; g.advance(10) }
+            guard !g.isClosed, g.state.patrol?.phase == .searching, g.available(.patrol).allowed else { continue }
+            g.perform(.patrol); XCTAssertFalse(g.available(.patrol).allowed)
+            for _ in 0..<5 { g.advance(10) }
+            func open() -> Int { ([g.state.prompt].compactMap { $0 } + (g.state.waiting ?? [])).filter { $0.replies.first?.tag?.hasPrefix("area.") == true }.count }
+            XCTAssertEqual(open(), 1); XCTAssertTrue(g.available(.patrol).allowed)
+            g.perform(.patrol); for _ in 0..<5 { g.advance(10) }
+            XCTAssertEqual(open(), 1); return
+        }
+        XCTFail("Marine Patrol never searched")
+    }
 }

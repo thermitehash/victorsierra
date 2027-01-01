@@ -120,10 +120,10 @@ extension Game {
         if u == .aircraft {
             guard let b = briefing(nil) else { return nil }
             let p = heloArea(b, at: b.center, sharing: false)
-            return (p, chance(p, u), "The whole likely area, in lanes as far apart as they can see from the air. It's what they fly when you leave it to them.")
+            return (p, chance(p, u), "The whole likely area. It's what they fly on their own.")
         }
         guard let n = neighbors.first(where: { $0.home == u.home }), let p = nextArea(for: n) else { return nil }
-        return (p, chance(p, u), "It covers water that nobody else is about to search, and leaves them time to get home. It's what their crew would pick.")
+        return (p, chance(p, u), "Water nobody else is about to search, with time to get home.")
     }
     /// The chance that this finds them in water the others are likely to leave them in.
     private func chance(_ p: SearchPlan, _ u: Searcher) -> Double {
@@ -224,6 +224,7 @@ extension Game {
     func askArea(_ o: Patrol.Owner, _ call: Int) {
         guard let p = state[keyPath: o.place] else { return }
         let all = areas(o).filter { $0 != p.where_ }; guard !all.isEmpty else { return }
+        takeBack { $0.replies.contains { $0.tag?.hasPrefix("area.\(o.rawValue)") == true } }        // asked again before answering the last one
         ask(call, [Reply(label: "Carry on where they are", line: o.line + "On", effect: .none, tag: "area.\(o.rawValue).on")] + all.map { areaReply($0, o) })
     }
     func areaReply(_ r: Reply) {

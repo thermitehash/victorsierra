@@ -45,6 +45,8 @@ extension Game {
         guard let p = state[keyPath: o.place] else { return (true, o == .city ? state.kind == .pier ? "The city's boat. The light is close by, but the captain decides about the fog." : "The city's boat. It stays near the harbor." : "The sheriff's boat. You can ask, but they decide.") }
         switch p.phase {
         case .asked, .preparing: return (false, p.phase == .asked ? "Waiting for their answer." : "They leave the harbor at about \(Clock.text(p.until)).")
+        // One question at a time: they answer, and then the station says whether to carry on.
+        case .transit, .searching where state.queue.contains { $0.event == .patrolStatus && $0.value == o.rawValue }: return (false, "Asked. Waiting for their answer.")
         case .transit, .searching: return (true, areas(o).count > 1 ? "Ask how it's going, or send them somewhere else." : "Ask how their search is going.")
         case .recovering: return (false, state.kind == .pier ? "They have people aboard." : "They have the \((state.kind ?? .kayak).person).")
         case .returning, .home: return (false, "They have gone in for fuel.")

@@ -160,7 +160,7 @@ struct SoftKeys: View {
         case .weather: return [back { model.screen = .log }]
         case .reply: return [back { model.pressReply() }]
         case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
-        case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]
+        case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil && !model.isChoosing) { model.sendPlan() }]
         case .confirmSuspend: return [back { model.screen = .orders }, go("SUSPEND") { model.suspend() }]
         case .lessons: return [back { model.closeLessons() }]
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
@@ -432,7 +432,7 @@ struct Planner: View {
                     }
                     HStack(spacing: 6) {
                         sizes(d).environment(\.stepperHeight, 40)
-                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
+                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).disabled(model.isChoosing).opacity(model.isChoosing ? 0.4 : 1).accessibilityIdentifier("bar-send")
                     }
                 }
                 .modifier(Slab(tone: tone))

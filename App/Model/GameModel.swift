@@ -1058,7 +1058,7 @@ final class GameModel {
             play { if boats || words.contains("who"), g.orders.contains(.nearby), g.available(.nearby).allowed, g.neighbors.isEmpty { g.perform(.nearby) }; return g.state.prompt == nil && g.searchers.contains { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft } && (!words.contains("who") || g.searchers.count > 2) }
             if let u = g.searchers.first(where: { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft }) { openPlanner(for: u); if words.last == "bar" { toggleRadio() }; isChoosing = words.contains("who") }
         case "area":      // Marine Patrol says how it goes, and can be sent somewhere else
-            play { for o in [Order.patrol] where g.orders.contains(o) && g.available(o).allowed && g.state.prompt == nil { g.perform(o) }; return g.state.prompt?.replies.first?.label == "Carry on where they are" }; screen = .reply
+            play { for o in [Order.patrol] where g.state.patrol.map({ $0.phase == .searching }) ?? true && g.orders.contains(o) && g.available(o).allowed && g.state.prompt == nil { g.perform(o) }; return g.state.prompt?.replies.first?.label == "Carry on where they are" }; screen = .reply
         case "split":     // the water divided between 29500 and the aircraft, as the station suggests it. With "-bar" the radio is away
             play { g.canSplit && g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner(); if draft?.around == nil { toggleSplit() }; if words.last == "bar" { toggleRadio() } }
         case "lead": play { g.lead != nil }; facing = [:]; swing(g, 10); screen = .log      // the aircraft guiding 29500 in
