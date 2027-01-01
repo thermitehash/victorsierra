@@ -245,7 +245,7 @@ struct LogView: View {
         let isOn = e.with == model.game?.onTheRadio
         return VStack(alignment: .leading, spacing: 5) { ForEach(e.calls.filter(all.indices.contains), id: \.self) { i in call(all[i], e) } }
             .padding(.leading, 7)
-            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(isOn ? tone.amber : tone.line).frame(width: 2.5) }
+            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(isOn ? tone.name(e.title) : tone.line).frame(width: 2.5) }
             .padding(.bottom, 3)
     }
     private func call(_ m: Message, _ e: Exchange) -> some View {
