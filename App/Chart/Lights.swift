@@ -41,7 +41,11 @@ extension Plot {
     private func shine(_ c: inout GraphicsContext, _ q: CGPoint, _ color: Color, _ bright: Double) {
         func glow(_ r: CGFloat, _ inner: Color, _ a: Double) {
             guard a > 0.01 else { return }
-            let steps = stride(from: 0.0, through: 1, by: 0.125).map { Gradient.Stop(color: inner.opacity(a * pow(1 - $0, 2.2)), location: $0) }
+            // Typed out, because Xcode 26.3 can't work out this closure by itself.
+            let steps: [Gradient.Stop] = (0...8).map { (k: Int) -> Gradient.Stop in
+                let out = Double(k) / 8, left: Double = 1 - out
+                return Gradient.Stop(color: inner.opacity(a * pow(left, 2.2)), location: CGFloat(out))
+            }
             c.fill(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .radialGradient(Gradient(stops: steps), center: q, startRadius: 0, endRadius: r))
         }
         glow(night ? 75 : 26, color, (night ? 0.62 : 0.5) * bright + (night ? 0.03 : 0))
@@ -51,7 +55,8 @@ extension Plot {
     private func rings(_ c: inout GraphicsContext, _ q: CGPoint, _ horn: Horn, _ time: Double) {
         for age in horn.ages(at: time) { for k in 0..<4 {
             let a = age - Double(k) * horn.length / 4; guard a > 0, a < 2.6 else { continue }
-            let r = 10 + 26 * a; c.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color((night ? Ink.paper : Ink.blue).opacity(0.75 * (1 - a / 2.6))), lineWidth: 1.5)
+            let r = CGFloat(10 + 26 * a), fade = 0.75 * (1 - a / 2.6), ring = CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)
+            c.stroke(Path(ellipseIn: ring), with: .color((night ? Ink.paper : Ink.blue).opacity(fade)), lineWidth: 1.5)
         } }
     }
 }
