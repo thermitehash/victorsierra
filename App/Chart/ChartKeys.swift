@@ -1,4 +1,5 @@
 import SwiftUI
+import StationCore
 
 /// The rubber keys on the chart's right edge: slide the radio away or back, return to the last event, lay the weather over the chart, and ask the instructor.
 struct ChartKeys: View {
