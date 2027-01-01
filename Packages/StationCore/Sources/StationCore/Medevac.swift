@@ -30,6 +30,8 @@ extension Story {
         var field: Airfield, asked: Double
         /// When it took off and when it lands. Nil until somebody says it is coming.
         var left: Double?, due: Double?
+        /// It couldn't come.
+        var refused: Bool?
         /// When it left the airport again with the survivor.
         var taken: Double?
     }
@@ -62,15 +64,17 @@ extension Game {
         case "flyAsk": say(tag, ["airport": m.field.spoken]); later("flyAnswer", in: 120)
         case "flyAnswer":
             let t = state.clock, left = t + Tuning.medevacReady * 60, due = left + flight(way.base, m.field.position)
-            guard canFly(m.field, t), canFly(m.field, due) else { say("flyWeather"); return }
-            guard !r("medevac").chance(Tuning.medevacBusy) else { say("flyBusy"); return }
+            guard canFly(m.field, t), canFly(m.field, due) else { story.medevac!.refused = true; say("flyWeather"); return }
+            guard !r("medevac").chance(Tuning.medevacBusy) else { story.medevac!.refused = true; say("flyBusy"); return }
             say("flyYes", ["eta": Self.longEta(due - t)]); story.medevac!.left = left; story.medevac!.due = due
         default: break
         }
     }
+    /// Asked for, and it may still come or is on its way.
+    var awaitsMedevac: Bool { state.flight?.medevac.map { $0.refused == nil && $0.taken == nil } ?? false }
     /// One tick. Once it is there and the survivor is off the aircraft, it loads them and goes.
     func moveMedevac() {
-        guard let m = state.flight?.medevac, let due = m.due, m.taken == nil, story.lift == nil, let at = story.air?.at, state.clock >= max(at, due) + Tuning.medevacLoading else { return }
+        guard let m = state.flight?.medevac, let due = m.due, m.taken == nil, story.lift == nil || story.lift?.handed != nil, let at = story.air?.at, state.clock >= max(at, due) + Tuning.medevacLoading else { return }
         story.medevac!.taken = state.clock; say("flyHas", ["hospital": Script.list("hospital")[0]])
     }
     /// Where it should be by now, for the chart. The station knows only what it was told.

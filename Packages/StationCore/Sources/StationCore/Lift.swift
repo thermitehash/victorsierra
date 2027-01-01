@@ -57,6 +57,8 @@ extension Story {
         var medic: Double?
         /// How the case ends once they are handed over.
         var outcome: Outcome?
+        /// When the ambulance crew took over, with the aircraft staying until the medical helicopter has been.
+        var handed: Double?
     }
     /// What the review and the closing list need to know about it afterwards.
     struct Air: Codable, Equatable { var chose = true, held = false, cutShort = false, wait: Double?, handed: Int = 0, field: Airfield?, at: Double? }
@@ -228,8 +230,10 @@ extension Game {
                 return true
             }
             guard t >= max(down, l.medic ?? down) + Tuning.airfieldTurnover else { return true }
-            sayLift("liftDone", f, ["count": String(l.count)])
-            story.air?.handed += l.count; story.air?.at = t; story.lift = nil
+            if l.handed == nil { sayLift("liftDone", f, ["count": String(l.count)]); story.air?.handed += l.count; story.air?.at = t }
+            // With nothing else to do, it stays on the ground with them until the medical helicopter has been, and the case stays open.
+            if l.outcome != nil, awaitsMedevac { l.handed = l.handed ?? t; story.lift = l; return true }
+            story.lift = nil
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(state.kind == .tug ? tugOutcome(t) : o); return true }
             if someoneMissing, state.handover == nil, f != .traverse, t < heloLeaves(a) { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }

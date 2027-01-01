@@ -49,6 +49,7 @@ final class MedevacTests: XCTestCase {
         for k in [CaseKind.kayak, .sinking] { for seed in 8..<19 as Range<UInt64> where n < 4 {
             let a = play(k, seed, .ludington, takes: true); guard a.offered else { continue }
             let b = play(k, seed, .ludington, takes: false); n += 1
+            XCTAssertEqual(a.g.review()!.score, b.g.review()!.score, "\(k) \(seed)"); XCTAssertEqual(a.g.state.outcome, b.g.state.outcome)
             XCTAssertEqual(a.g.review()!.items.first { $0.title == "Once the aircraft had them" }?.points, b.g.review()!.items.first { $0.title == "Once the aircraft had them" }?.points, "\(k) \(seed)")
             XCTAssertFalse(lines(b.g).contains { $0.hasPrefix("fly") })
         } }
@@ -60,6 +61,19 @@ final class MedevacTests: XCTestCase {
             Coast.now = Coast.byID(id)
             let with = Airfield.here.filter { $0.medevac != nil }; XCTAssertFalse(with.isEmpty, "\(id)")
             for f in with { let nm = f.medevac!.base.distance(to: f.position) / Unit.nm; print("MEDEVAC from", id, f.name, Int(nm), "nm", Int(Tuning.medevacReady + nm / Tuning.medevacKnots * 60), "min"); XCTAssertGreaterThan(nm, 15); XCTAssertLessThan(nm, 125) }
+        }
+    }
+    /// When that is the last of the case, it stays open until the medical helicopter has them, and the aircraft waits beside them.
+    func testTheCaseWaitsForIt() {
+        for seed in [8, 17, 18] as [UInt64] {
+            var near = false, waits = false
+            let (g, _, _) = play(.kayak, seed, .ludington, takes: true) { g in
+                if let v = g.medevacShown, v.position.distance(to: Airfield.mason.position) < 12 * Unit.nm { near = true }
+                if g.state.flight?.lift?.handed != nil { waits = true; XCTAssertEqual(g.assets.last { $0.kind == .helicopter }?.phase, .waiting) }
+            }
+            let all = lines(g); XCTAssertTrue(g.isClosed); XCTAssertTrue(all.contains("flyHas"), "\(seed)"); XCTAssertTrue(near && waits, "\(seed)"); XCTAssertEqual(all.count { $0 == "liftDone" }, 1)
+            XCTAssertEqual(g.accounts().first { $0.who == "MEDICAL HELICOPTER" }?.what.hasPrefix("Took one"), true)
+            XCTAssertEqual(g.state.flight?.air?.handed, 1)
         }
     }
     /// With the case still open once the survivor is handed over, Sector says when the medical helicopter has them, and then it leaves the chart.
