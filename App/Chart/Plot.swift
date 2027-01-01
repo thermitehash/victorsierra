@@ -294,14 +294,13 @@ struct Plot {
         // Lettering keeps clear of the pieces standing on the chart.
         func block(at q: CGPoint, _ w: CGFloat, _ h: CGFloat) { taken.append(CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h)) }
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
-        taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 217))        // the keys on the glass
-        if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: model.showsWeather ? 156 : 104)) }
-        if model.showsWeather { taken.append(CGRect(x: WeatherLegend.left(s.width, keys: model.weatherKeysOpen) - 4, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - WeatherTime.foot - WeatherTime.height, width: 460, height: WeatherTime.height)) }
-        if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
+        taken += model.glass(s) + EdgeMarks.shown(model, view, s).map(\.box)        // the keys on the glass, and the signs at the edge
         // and of the note along the edge, and the plan's keys above and below while the radio is away,
         let isBarred = model.radioIsAway && model.isPlanning, foot = isBarred ? Planner.bottomBar : 0
         taken.append(CGRect(x: s.width - 196, y: s.height - 20 - foot, width: 196, height: 20))
         if isBarred { taken.append(CGRect(x: 0, y: s.height - foot, width: s.width, height: foot)); taken.append(CGRect(x: 0, y: 0, width: s.width, height: Planner.topBar)) }
+        // and of the camera, when the phone is turned so that it lies on the chart,
+        taken.append(CGRect(x: 0, y: s.height / 2 - 70, width: 54, height: 140))
         // and of the printed names.
         let names = printedNames(s); taken += names
         if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
@@ -326,7 +325,7 @@ struct Plot {
                 taken.append(CGRect(x: l, y: t, width: r - l, height: b - t).insetBy(dx: -8, dy: -8)); reaches += [170]
             }
         }
-        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6)
+        let window = CGRect(origin: .zero, size: s).insetBy(dx: 6, dy: 6); var written: [CGRect] = []
         for l in list {
             guard window.insetBy(dx: -20, dy: -20).contains(l.at) else { continue }
             let one = c.resolve(Text(l.title).font(.plot(12, bold: true)).kerning(0.3).foregroundColor(l.color)), two = c.resolve(Text(l.second).font(.plot(10.5)).kerning(0.3).foregroundColor(l.color))
@@ -336,14 +335,19 @@ struct Plot {
                 for (dx, dy) in [(1.0, 0.0), (-1, 0), (0.8, -0.8), (0.8, 0.8), (-0.8, -0.8), (-0.8, 0.8), (0, -1), (0, 1)] as [(CGFloat, CGFloat)] {
                     let x = l.at.x + dx * reach + (dx > 0 ? 0 : dx < 0 ? -w : -w / 2), y = l.at.y + dy * reach + (dy > 0 ? 0 : dy < 0 ? -h : -h / 2)
                     let r = CGRect(x: x, y: y, width: w, height: h)
-                    let clash = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) } + (window.contains(r) ? 0 : 5000) + reach
+                    // A line to its mark may not cross other lettering.
+                    let (e, d) = Self.reach(l.at, r), crossed = d > l.gap + 12 && Self.along(l.at, e).contains { p in written.contains { $0.contains(p) } }
+                    let hidden: CGFloat = taken.reduce(0) { let i = $1.intersection(r); return $0 + (i.isNull ? 0 : i.width * i.height) }
+                    let clash: CGFloat = hidden + (window.contains(r) ? 0 : 5000) + (crossed ? 600 : 0) + reach
                     if best == nil || clash < best!.1 { best = (r, clash) }
                 }
             }
             guard let r = best?.0 else { continue }
-            taken.append(r)
-            if abs(r.midX - l.at.x) + abs(r.midY - l.at.y) > l.gap + w / 2 + 14 {
-                let e = CGPoint(x: min(max(l.at.x, r.minX - 2), r.maxX + 2), y: min(max(l.at.y, r.minY), r.maxY)), d = hypot(e.x - l.at.x, e.y - l.at.y), k = min(l.gap * 0.5, d) / max(d, 1)
+            taken.append(r); written.append(r)
+            let (e, d) = Self.reach(l.at, r)
+            if d > l.gap + 12 {
+                let k = min(l.gap * 0.5, d) / max(d, 1)
+                taken += Self.along(l.at, e).map { CGRect(x: $0.x - 3, y: $0.y - 3, width: 6, height: 6) }        // no later lettering on the line
                 c.stroke(Path { $0.move(to: CGPoint(x: l.at.x + (e.x - l.at.x) * k, y: l.at.y + (e.y - l.at.y) * k)); $0.addLine(to: e) }, with: .color(Ink.black), lineWidth: 0.6)
             }
             c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
@@ -369,9 +373,9 @@ struct Plot {
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
-        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width), clear: searchBox(g, s)), rects = at.harbor + at.away
+        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + WeatherTime.foot + 6 : 12, harbor: harbor.map(width), away: away.map(width), clear: searchBox(g, s), beside: model.radioIsAway && model.missedCall != nil ? 214 : 76), rects = at.harbor + at.away
         guard draws else { return rects }
-        var c = dusk(c)
+        let c = dusk(c)
         model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {
             c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(harbor[0].color))
