@@ -32,8 +32,8 @@ final class BuoyTests: XCTestCase {
     func testEachIsDrawnInItsOwnColorsWithItsOwnLantern() {
         for b in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(Buoy.all) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
             let day = BuoyArt(s, night: false), dark = BuoyArt(s, night: true); XCTAssertEqual(day.parts.count, dark.parts.count, b.id)
-            for p in day.parts { XCTAssertGreaterThan(p.points.count, 1, b.id); XCTAssertFalse(p.colors.isEmpty, b.id); XCTAssertTrue(p.points.allSatisfy { abs($0.x) < 7 && $0.y > -14 && $0.y < 9 }, b.id) }
-            if s.lamp != nil { XCTAssertGreaterThan(day.lantern, 5, b.id) }
+            for p in day.parts { XCTAssertGreaterThan(p.points.count, 1, b.id); XCTAssertFalse(p.colors.isEmpty, b.id); XCTAssertTrue(p.points.allSatisfy { abs($0.x) < 9 && $0.y > -17 && $0.y < 10 }, b.id) }
+            if s.lamp != nil { XCTAssertGreaterThan(day.lantern, 4, b.id) }
         } }
         func main(_ id: String) -> BuoyArt.RGB { BuoyArt(buoy(.littlecreek, id).seen(month: 7, day: 1)!, night: false).parts[0].colors[4] }
         XCTAssertGreaterThan(main("10470").r, main("10470").g * 2); XCTAssertGreaterThan(main("10468").g, main("10468").r * 2)

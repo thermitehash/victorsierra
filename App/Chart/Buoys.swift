@@ -10,27 +10,49 @@ enum Floats {
     static var all: [One] { let c = Coast.now.id; if kept?.coast != c { kept = (c, Buoy.all(c).map { b in let p = Coast.byID(c).chart.position(latitude: b.latitude, longitude: b.longitude); return One(buoy: b, at: p, phase: (p.x * 0.013 + p.y * 0.017).truncatingRemainder(dividingBy: 2 * .pi)) }.sorted { $0.at.y > $1.at.y }) }; return kept!.all }
     private static var kept: (coast: Coast.ID, all: [One])?
     /// Whether a printed name lies where the buoy at `q` would stand. Then the buoy waits until the chart is close enough for both.
-    static func isCovered(_ q: CGPoint, by names: [CGRect]) -> Bool { let b = CGRect(x: q.x - 5, y: q.y - 11, width: 10, height: 14); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
+    static func isCovered(_ q: CGPoint, by names: [CGRect]) -> Bool { let b = CGRect(x: q.x - 5, y: q.y - 13, width: 10, height: 16); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
 
-    /// A buoy's drawing (`BuoyArt`) made ready for the screen. Each of the few dozen there are is made once for the day and once for the night.
-    struct Drawing {
-        let parts: [(path: Path, ink: GraphicsContext.Shading, width: CGFloat)], beam: CGFloat, lantern: CGFloat, plate: CGPoint, plateWidth: CGFloat, number: Color
-        init(_ a: BuoyArt) {
-            func color(_ c: BuoyArt.RGB) -> Color { Color(red: c.r, green: c.g, blue: c.b) }
-            var made: [(path: Path, ink: GraphicsContext.Shading, width: CGFloat)] = []
-            for p in a.parts {
-                let points: [CGPoint] = p.points.map { CGPoint(x: $0.x, y: $0.y) }
-                var path = Path(); path.addLines(points); if p.width == 0 { path.closeSubpath() }
-                let ink: GraphicsContext.Shading = p.colors.count == 1 ? .color(color(p.colors[0])) : .linearGradient(Gradient(colors: p.colors.map(color)), startPoint: CGPoint(x: p.from, y: 0), endPoint: CGPoint(x: p.to, y: 0))
-                made.append((path: path, ink: ink, width: CGFloat(p.width)))
+    /// A buoy's vector drawing (`BuoyArt`), set down once at the sharpness of the screen. It has hundreds of small pieces, so it isn't drawn anew for every frame.
+    struct Drawing { let image: Image, beam: CGFloat, lantern: CGFloat }
+    /// What an image covers, in points from the middle of the waterline.
+    static let frame = CGRect(x: -9, y: -17, width: 18, height: 27)
+    private static var drawings: [String: Drawing] = [:]
+    /// Nil when it isn't made yet and may not be made now.
+    static func drawing(_ b: Buoy, _ s: Buoy.Seen, night: Bool, large: Bool, mayMake: Bool) -> Drawing? {
+        let key = "\(b.id) \(s.looks.rawValue) \(s.lamp == nil) \(night) \(large)"; if let d = drawings[key] { return d }
+        guard mayMake else { return nil }
+        if drawings.count > 200 { drawings = [:] }
+        // Its number in the Light List picks its wear, so it always looks the same.
+        let art = BuoyArt(s, wear: Int((Double(b.id) ?? 0) * 10), night: night), d = Drawing(image: Image(uiImage: picture(art, large ? b.tag : nil, scale: large ? 5.4 : 3.6)), beam: CGFloat(art.beam), lantern: CGFloat(art.lantern))
+        drawings[key] = d; return d
+    }
+    private static func picture(_ a: BuoyArt, _ tag: String?, scale: CGFloat) -> UIImage {
+        let f = UIGraphicsImageRendererFormat(); f.scale = scale; f.opaque = false; f.preferredRange = .standard
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        func color(_ c: BuoyArt.RGB) -> CGColor { CGColor(srgbRed: CGFloat(c.r), green: CGFloat(c.g), blue: CGFloat(c.b), alpha: 1) }
+        func point(_ v: Vec) -> CGPoint { CGPoint(x: v.x, y: v.y) }
+        return UIGraphicsImageRenderer(size: frame.size, format: f).image { r in
+            let c = r.cgContext; c.translateBy(x: -frame.minX, y: -frame.minY); c.setLineJoin(.round)
+            for (i, p) in a.parts.enumerated() {
+                if let plate = a.plate, plate.order == i, let tag { letter(c, tag, plate) }
+                c.saveGState(); c.setAlpha(CGFloat(p.alpha)); c.beginPath(); c.addLines(between: p.points.map(point)); if p.width == 0 { c.closePath() }
+                if p.colors.count == 1 {
+                    if p.width > 0 { c.setStrokeColor(color(p.colors[0])); c.setLineWidth(CGFloat(p.width)); c.strokePath() } else { c.setFillColor(color(p.colors[0])); c.fillPath() }
+                } else if let g = CGGradient(colorsSpace: space, colors: p.colors.map(color) as CFArray, locations: nil) {
+                    if p.width > 0 { c.setLineWidth(CGFloat(p.width)); c.replacePathWithStrokedPath() }
+                    c.clip(); c.drawLinearGradient(g, start: point(p.from), end: point(p.to), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                c.restoreGState()
             }
-            parts = made; beam = CGFloat(a.beam); lantern = CGFloat(a.lantern); plate = CGPoint(x: a.plate.x, y: a.plate.y); plateWidth = CGFloat(a.plateWidth); number = color(a.number)
         }
     }
-    private static var drawings: [String: Drawing] = [:]
-    static func drawing(_ s: Buoy.Seen, night: Bool) -> Drawing {
-        let key = "\(s.looks.rawValue) \(s.lamp?.color.rawValue ?? "") \(s.sound?.rawValue ?? "") \(night)"; if let d = drawings[key] { return d }
-        let d = Drawing(BuoyArt(s, night: night)); drawings[key] = d; return d
+    /// The number, painted on the steel and leaning with it.
+    private static func letter(_ c: CGContext, _ tag: String, _ p: BuoyArt.Plate) {
+        guard let font = UIFont(name: "DINishVS-SemiBold", size: 20) else { assertionFailure("Missing type"); return }
+        let t = NSAttributedString(string: tag, attributes: [.font: font, .foregroundColor: UIColor(red: CGFloat(p.color.r), green: CGFloat(p.color.g), blue: CGFloat(p.color.b), alpha: 0.9)]), box = t.size()
+        let size = min(CGFloat(p.high) / font.capHeight, CGFloat(p.width) / max(box.width, 1)), middle = font.ascender - font.capHeight / 2
+        c.saveGState(); c.concatenate(CGAffineTransform(a: CGFloat(p.along.x), b: CGFloat(p.along.y), c: CGFloat(-p.up.x), d: CGFloat(-p.up.y), tx: CGFloat(p.at.x), ty: CGFloat(p.at.y))); c.scaleBy(x: size, y: size)
+        t.draw(at: CGPoint(x: -box.width / 2, y: -middle)); c.restoreGState()
     }
     /// A buoy grows a little when the chart is very close, so the number painted on it can be read.
     static func size(_ zoom: Double) -> CGFloat { 1 + 0.8 * SeaLook.smooth(4, 12, zoom) }
@@ -107,11 +129,16 @@ extension Plot {
         let isLit = night || fog || model.game.map { $0.state.weather.isDark($0.clock) } == true
         // While time stands still, a lamp would be stuck wherever it was, so it simply shines.
         let time = still || model.game == nil || model.rate == .paused ? nil : Optional(model.waterTime)
-        let names = printedNames(s); let size = Floats.size(view.zoom); var l = c; l.opacity = shown
+        let names = printedNames(s); let size = Floats.size(view.zoom), large = size > 1.15; var l = c; l.opacity = shown
+        // A few new ones a frame, so a crowded channel doesn't hold up the chart. When nothing moves there may be no next frame.
+        var left = time == nil ? Int.max : 2
         for o in Floats.all where o.buoy.zoom <= view.zoom {
             let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), !Floats.isCovered(q, by: names) else { continue }
             let sea = Floats.sea(o, model), bob = still ? Bob.still : Bob(at: model.waterTime, feet: sea.feet, wind: sea.wind, current: sea.current, phase: o.phase)
-            let d = Floats.drawing(seen, night: night); ride(l, q, size, d, size > 1.15 ? o.buoy.tag : nil, bob, feet: sea.feet)
+            var made = Floats.drawing(o.buoy, seen, night: night, large: large, mayMake: false)
+            if made == nil, left > 0 { left -= 1; made = Floats.drawing(o.buoy, seen, night: night, large: large, mayMake: true) }
+            guard let d = made else { continue }
+            ride(l, q, size, d, bob, feet: sea.feet)
             guard isLit, let lamp = seen.lamp else { continue }
             let a = bob.lean * .pi / 180, up = d.lantern, top = CGPoint(x: q.x + size * up * sin(a), y: q.y + size * (bob.dip - bob.rise - up * cos(a)))
             // Each keeps its own clock, so two with the same rhythm don't flash together.
@@ -120,9 +147,9 @@ extension Plot {
         }
     }
     /// One buoy in the water. It turns about its waterline and sinks and rises through it: what is below the water isn't drawn.
-    private func ride(_ c: GraphicsContext, _ q: CGPoint, _ size: CGFloat, _ d: Floats.Drawing, _ tag: String?, _ b: Bob, feet: Double) {
+    private func ride(_ c: GraphicsContext, _ q: CGPoint, _ size: CGFloat, _ d: Floats.Drawing, _ b: Bob, feet: Double) {
         var c = c; c.translateBy(x: q.x, y: q.y); c.scaleBy(x: size, y: size); c.translateBy(x: 0, y: -b.rise)
-        let r = d.beam, flat: CGFloat = 0.766 * r        // a round hull seen from 50 degrees above the water
+        let r = d.beam, flat: CGFloat = BuoyArt.flat * r
         // Its shade on the water, longer as the water drops away from it.
         var shade = c; shade.addFilter(.blur(radius: 1.2))
         shade.fill(Path(ellipseIn: CGRect(x: 1.2 - r, y: 1.4 - flat, width: 2 * r + 1.6, height: 2 * flat + 0.6)), with: .color(Color(red: 0.02, green: 0.12, blue: 0.16).opacity(night ? 0.5 : 0.38)))
@@ -132,14 +159,7 @@ extension Plot {
             p.addCurve(to: CGPoint(x: -r - 0.6, y: 0), control1: CGPoint(x: r + 0.6, y: flat * 1.33), control2: CGPoint(x: -r - 0.6, y: flat * 1.33)); p.addLine(to: CGPoint(x: -20, y: 0)); p.closeSubpath()
         })
         dry.translateBy(x: 0, y: b.dip); dry.rotate(by: .degrees(b.lean))
-        for p in d.parts {
-            if p.width > 0 { dry.stroke(p.path, with: p.ink, style: StrokeStyle(lineWidth: p.width, lineCap: .round, lineJoin: .round)) } else { dry.fill(p.path, with: p.ink) }
-        }
-        // Set large and drawn small, so the letters stay sharp.
-        if let tag, d.plateWidth > 0 {
-            let high = min(3.6, d.plateWidth / (0.5 * CGFloat(tag.count))) / 20
-            var l = dry; l.translateBy(x: d.plate.x, y: d.plate.y); l.scaleBy(x: high, y: high); l.draw(Text(tag).font(.plot(20, bold: true)).foregroundColor(d.number), at: .zero)
-        }
+        dry.draw(d.image, in: Floats.frame)
         // A little white water along the near side, only in a sea that would make it, and most as the buoy digs in.
         let white = min(max((feet - 1.5) / 3, 0), 1) * min(max(0.45 + b.dip * 0.5, 0), 1); guard white > 0.03 else { return }
         c.stroke(Path { p in p.move(to: CGPoint(x: r * 0.9, y: flat * 0.5)); p.addCurve(to: CGPoint(x: -r * 0.9, y: flat * 0.5), control1: CGPoint(x: r * 0.5, y: flat * 1.28), control2: CGPoint(x: -r * 0.5, y: flat * 1.28)) },
