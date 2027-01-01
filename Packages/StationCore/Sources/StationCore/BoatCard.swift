@@ -70,9 +70,10 @@ extension Game {
             guard !isClosed, let p = shownHelpers.first(where: { $0.owner == (s == .sheriff ? .sheriff : .city) }) else { return nil }
             let doing: String
             switch p.phase {
+            case .recovering where state.kind == .pier: doing = "Taking them aboard"
             case .recovering: doing = "\((state.kind ?? .kayak).person.capitalized) aboard"
             case .returning: doing = "Heading home"
-            default: doing = p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the \(sceneName)" : "Searching along the beach"
+            default: doing = state.kind == .pier ? "Searching off the light" : p.owner == .city ? "Searching near the harbor" : p.nearKayak ? "Searching around the \(sceneName)" : "Searching along the beach"
             }
             let last = state.messages.last { $0.speaker == (s == .sheriff ? .patrol : .harborOne) }
             return BoatCard(ship: s, name: p.owner.name, kind: s == .sheriff ? "25-foot sheriff's boat, 2 aboard" : "26-foot fire and police boat", state: doing, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
@@ -85,7 +86,7 @@ extension Game {
             return BoatCard(ship: s, name: "WOLVERINE", kind: "Car ferry, 410 feet", state: f.note, position: f.position, speedKnots: f.speedKnots, heading: f.heading, fuel: nil, crewHours: nil, source: "Position from its AIS signal.")
         case .passing(let i):
             guard let p = passing.first(where: { $0.id == i }) else { return nil }
-            let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : i == Traffic.sailer ? .sailboat : nil, last = state.messages.last { $0.speaker == speaker }
+            let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : p.name == Traffic.lady ? .lady : i == Traffic.sailer ? .sailboat : nil, last = state.messages.last { $0.speaker == speaker }
             return BoatCard(ship: s, name: p.name, kind: p.what, state: p.note, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
                             source: "Position from its AIS signal. Not under your orders." + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
         case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .cutter:

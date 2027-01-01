@@ -107,6 +107,17 @@ public enum Tuning {
     static func smallKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS
 
+    // MARK: Thick fog
+    /// SOURCE: Navigation Rule 6 (33 CFR 83.06): every vessel goes at a speed at which she can stop in time for what she can see, and a boat with
+    /// radar counts on small things being missed. Rule 19 (83.19) asks the same again of everyone in fog. Neither names a speed. GUESSES: the
+    /// figures, which let each boat stop well within half of an eighth of a mile, and where thick fog begins.
+    static let thickFog = 0.5, fogTransitKnots = 10.0, fogSmallKnots = 8.0, fogSearchKnots = 6.0, fogCharterKnots = 7.0
+    /// How often Harbor One's crew keeps its boat in then, and how often a charter captain stays in port. GUESSES. That a sheriff's boat does go
+    /// out is from Racine County, which brought in a 17-foot boat from a mile off in fog with under 30 feet of sight (patch.com, Mount Pleasant).
+    /// How long a small boat would be on the way in fog and still be worth sending for, and how near a boat has to be for a relay to concern it. GUESSES.
+    static let fogWorthIt = 40.0 * 60, relayReach = 6.0 * Unit.nm
+    static let harborStaysIn = 0.35, charterStaysIn = 0.5
+
     // MARK: Crew clothing, kept for when crews can be hurt. Nobody says what they wear.
     /// SOURCE, to be rechecked: the Rescue and Survival Systems Manual sets crew gear by water temperature.
     static let drysuitBelowF = 50.0

@@ -214,6 +214,8 @@ struct ChartView: View {
     @State private var grab = Grab.chart
     /// Where the finger is while it turns the plan.
     @State private var turningAt: CGPoint?
+    /// The view before the chart opened up for a caller, and the one it opened to.
+    @State private var beforeCall: (was: Viewport, now: Viewport)?
     /// Where the followed boat was when the chart last slid.
     @State private var slidFor: Vec?
 
@@ -221,6 +223,7 @@ struct ChartView: View {
         ChartSheet(view: view, size: size, full: full, model: model, night: model.isNight(system: scheme == .dark), still: still)
         .overlay(alignment: .topLeading) { if let q = turningAt, let d = model.draft { angle(d, q) } }
         .contentShape(Rectangle())
+        .overlay { EdgeMarks(view: view, size: size, night: model.isNight(system: scheme == .dark)) { p in move { $0.center = p; $0.settle(size) }; model.centered = false } }
         .gesture(drag.simultaneously(with: pinch))
         .onTapGesture(count: 2) { look(at: .search) }
         .onTapGesture { q in if model.screen == .plan { moveDraft(to: view.position(q, size)) } else if let d = model.countdownSpots.first(where: { $0.box.insetBy(dx: -4, dy: -4).contains(q) }) { goTo(d.ship, d.at) } else if let s = model.ship(near: view.position(q, size), reach: 26 / view.scale, beside: Vec(27, 9) * (1 / view.scale)) { model.show(s) } else if WeatherStation.all(Coast.now.id).contains(where: { $0.position.distance(to: view.position(q, size)) < 26 / view.scale }) { model.showAirports() } else if Coast.now.id == .ludington, view.position(q, size).distance(to: Place.airStation) < 30 / view.scale { model.showsRange.toggle() } }
@@ -233,6 +236,7 @@ struct ChartView: View {
         .onChange(of: model.recenterTaps) { look(at: model.centered ? .search : model.focus, tapped: true) }
         // An event moves the chart, but never out from under a finger or a plan being drawn. The key then glows instead.
         .onChange(of: model.events) { if model.isFollowing { model.centered = false } else if dragStart == nil, pinchStart == nil, !model.isPlanning { look(at: model.focus) } else { model.centered = false } }
+        .onChange(of: model.caller) { _, who in if let who { open(to: who) } else { closeAfterCall() } }
         .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
         // The bars along the top and bottom need room, so the plan moves between them.
         .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
@@ -273,6 +277,20 @@ struct ChartView: View {
         let top: CGFloat = f == .assigned && model.game?.launchCountdown != nil ? 46 : 0        // a countdown stands above the station
         move(slowly: slowly) { if slowly, !tapped { $0.turn(to: p, least: least, in: size, top: top) } else { $0.show(p, least: least, in: size, top: top) } }
         model.centered = f == model.focus
+    }
+    /// Someone out of view is calling, so the chart shows them and the scene together.
+    private func open(to who: Ship) {
+        guard let p = model.sceneWith(who), !model.isFollowing, dragStart == nil, pinchStart == nil, !model.isPlanning, model.review == nil, !view.holds([p[0]], in: size) else { return }
+        let was = beforeCall.flatMap { $0.now == view ? $0.was : nil } ?? view
+        var now = view; now.show(p, least: 700, in: size); move { $0 = now }; beforeCall = (was, now)
+    }
+    /// Back to the view from before, unless the chart has moved since.
+    private func closeAfterCall() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard model.caller == nil, let b = beforeCall else { return }
+            beforeCall = nil; if view == b.now, dragStart == nil, pinchStart == nil, !model.isPlanning { move { $0 = b.was } }
+        }
     }
     /// A tap on a countdown goes to the crew getting ready: to its boat and page if it has them, or else to where it will leave from.
     private func goTo(_ s: Ship?, _ p: Vec) {

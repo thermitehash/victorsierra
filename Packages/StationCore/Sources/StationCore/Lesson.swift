@@ -212,6 +212,14 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["SAR guide 070-11", "Search theory report ADA397065"], priority: { g, _ in g.state.track.isEmpty ? 0 : 80 }, here: { g, _ in
             "The hatching is thinner where the boat has already looked."
         }),
+        Lesson(id: "resume", title: "Resume, or a new plan", steps: [
+            "Before the crew left the pattern, they marked where they were. So they can go back to that spot and carry on, and no water is missed.",
+            "Resume when nothing has changed. They were only gone a few minutes, and what they found tells you nothing new.",
+            "Send a new plan when you have learned something. A find is a new place, with a new time. Work out the drift from there, and your best estimate moves.",
+            "Time matters too. The old pattern drifts along with them, but every hour makes us less sure. If a lot of time has gone by, look at the red area again first.",
+        ], sources: ["SAR guide 070-11, page 15", "IAMSAR Manual volume II, 5.9.1"], priority: { g, _ in g.canResume ? 96 : 0 }, here: { g, _ in
+            g.leftSearch.map { s in "They left leg \(s.leg) of \(s.legs) at \(Clock.text(s.time))." + (s.moved.map { " The best estimate is now \(miles($0)) miles from the middle of that search." } ?? "") }
+        }, isUnvoiced: true),
         Lesson(id: "next", title: "After the Victor Sierra", steps: [
             "After two passes, search wider. An expanding square works out from the marker buoy. Parallel tracks cover a bigger box evenly.",
         ], sources: ["Sidmouth Lifeboat procedure 57.5.4"], priority: { g, _ in g.state.boat.saidNext ? 90 : 0 }, here: { g, _ in

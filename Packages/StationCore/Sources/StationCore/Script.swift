@@ -10,6 +10,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case tugMaster, passenger, parent, burning, goodBoat, unknown, mate
     // Added in build 20
     case harbormaster
+    // Added in build 22
+    case lady
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -56,6 +58,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .unknown: "UNKNOWN CALLER"
         case .mate: "THOMAS HARLAN"
         case .harbormaster: "HARBORMASTER"
+        case .lady: "THIRD COAST LADY"
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -154,6 +157,10 @@ public enum Script {
         Line("standBy", .station, "Five zero zero, Station Ludington, roger. New search plan to follow. Wait. Out."),
         Line("rogerBoat", .station, "Five zero zero, Station Ludington, roger. Out."),
         Line("sighting", .rescue29, "Station, five zero zero. We have something in the water, bearing {bearing:#}, {range:range} yards. Closing to check it. Over."),
+        // "Resume the search" is the SAR guide's own wording (070-11, page 15). The rest is a GUESS: no published example of these calls was found.
+        Line("resumeTell", .station, "Five zero zero, Station Ludington. Return to where you left the pattern, and resume your search. Over."),
+        Line("resumeRoger", .rescue29, "Station, five zero zero, roger. Returning to where we left the pattern. Over."),
+        Line("resumed", .rescue29, "Station, five zero zero. Back on the pattern, where we left it. Resuming the search. Over."),
         Line("junk", .rescue29, "Station, five zero zero. It's {junk:junk}. Resuming the search. Over."),
         Line("foundWell", .rescue29, "Station, five zero zero. We have the paddler. Conscious and alert, shivering, signs of hypothermia. Over."),
         Line("foundPoor", .rescue29, "Station, five zero zero. We have the paddler. Semiconscious and breathing, signs of hypothermia. Request an ambulance. Over."),

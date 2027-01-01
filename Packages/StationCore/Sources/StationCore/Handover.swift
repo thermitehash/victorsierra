@@ -76,7 +76,7 @@ extension Game {
     }
     private func runIn(to l: Landing) -> Double? {
         guard let h = state.handover else { return nil }
-        let from = position(of: h.boat), seas = state.weather.seasFeet(state.clock), speed = (h.boat == 0 ? Tuning.transitKnots(seasFeet: seas) : Tuning.smallKnots(seasFeet: seas)) * Unit.knot
+        let from = position(of: h.boat), seas = state.weather.seasFeet(state.clock), speed = (h.boat == 0 ? transitKnots(seasFeet: seas) : smallKnots(seasFeet: seas)) * Unit.knot
         guard let r = Router.route(from: from, to: l.position) else { return nil }
         return max(state.clock, h.found + Self.aboard) + Router.time(from: from, r, speed: speed)
     }
@@ -182,7 +182,7 @@ extension Game {
     }
     /// One step toward the landing. True once it is there.
     private func sail(_ h: Handover, _ dt: Double) -> Bool {
-        let goal = (h.course ?? h.landing ?? .ludington).position, open = Tuning.smallKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+        let goal = (h.course ?? h.landing ?? .ludington).position, open = smallKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
         if h.boat == 0 {
             if state.boat.route.isEmpty { state.boat.route = Router.route(from: state.boat.position, to: goal) ?? [goal] }
             guard follow(open * dt, speed: open) else { return false }
