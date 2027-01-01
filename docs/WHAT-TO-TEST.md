@@ -348,3 +348,16 @@ Things to tell me:
 
 - Can you still read the wind marks over clouds and rain?
 - Do you ever take a wave height for a depth?
+
+## The aircraft at night and in fog
+
+1. Play a case at night, such as the crewman overboard, and ask for the aircraft. When it starts searching, zoom in on it. Its searchlight sweeps the water ahead.
+2. Tap the aircraft. Its page shows the heat camera's picture and says what the crew is using. Until they call someone in, it shows only water.
+3. Ask about life jackets before it arrives. Reflective tape is what the light finds best.
+4. Open the instructor's talk "What the aircraft can see".
+
+Things to tell me:
+
+- Is the beam easy to see by day look and by night look, and does it ever hide something you need?
+- Can you read the aircraft's page with the heat picture on it?
+- Does the talk sound right to read aloud? It has no recording yet.
