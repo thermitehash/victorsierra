@@ -753,7 +753,7 @@ extension Game {
             if state.kind == .tug { overTug(&a); return }
             guard !lookedFor.isEmpty || Lesson.searches.contains(state.kind ?? .kayak) else { standBy(&a); return }
             if story.found != nil && (state.kind?.hasTwoSearches != true || story.raftFound != nil) || state.handover != nil && state.kind?.hasTwoSearches != true { standBy(&a); return }
-            if t > (a.since ?? t) + Tuning.heloHours * 3600 { say("heloFuel"); a.phase = .leaving; return }
+            if t > heloLeaves(a) { say("heloFuel"); a.phase = .leaving; return }
             if a.plan == nil {
                 guard let s = heloArea() else { standBy(&a); return }
                 a.plan = s; a.leg = 1; a.position = frame(s, t) + s.path[0]

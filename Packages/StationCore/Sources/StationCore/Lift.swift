@@ -191,13 +191,13 @@ extension Game {
             story.air?.handed += l.count; story.air?.at = t; story.lift = nil
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(state.kind == .tug ? tugOutcome(t) : o); return true }
-            if someoneMissing, state.handover == nil, f != .traverse, t < (a.since ?? t) + Tuning.heloHours * 3600 { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }
+            if someoneMissing, state.handover == nil, f != .traverse, t < heloLeaves(a) { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }
             else if f != .traverse { standBy(&a, down: true) }
             return true
         }
         // Searching on with them aboard, until that is over or the fuel is.
         if l.stays {
-            if someoneMissing, t <= (a.since ?? t) + Tuning.heloHours * 3600, state.handover == nil { return false }
+            if someoneMissing, t <= heloLeaves(a), state.handover == nil { return false }
             l.stays = false; l.asked = nil; story.lift = l; say(someoneMissing && state.handover == nil ? "liftBingo" : "liftWhere")
         }
         if !isAsked(liftCall) { putLift(a) }

@@ -11,7 +11,8 @@ struct ShipView: View {
                 HStack { Text(c.name).foregroundStyle(tone.amber).accessibilityIdentifier("ship-name"); Spacer(); Text(Clock.text(model.game?.clock ?? 0)).foregroundStyle(tone.dim) }.font(.radio(15, bold: true)).padding(.top, 8)
                 rule
                 HStack(spacing: 8) {
-                    if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
+                    if let heat { heat.frame(width: model.callNow == nil ? 104 : 74, height: model.callNow == nil ? 70 : 42) }
+                    else if hasPicture(c.ship) { picture(c.ship).frame(width: 74, height: model.callNow == nil ? 60 : 42).background(Color(red: 0.15, green: 0.22, blue: 0.26), in: RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         // A call coming in needs the room below, so what kind of boat it is steps aside.
                         if model.callNow == nil { Text(c.kind).font(.radio(12)).foregroundStyle(tone.dim).lineLimit(1).minimumScaleFactor(0.75) }
@@ -25,9 +26,19 @@ struct ShipView: View {
                         cell("FUEL", c.fuel.map { "\(Int(($0 * 100).rounded()))%" }); cell("CREW", c.crewHours.map { String(format: "%.1f h", $0) })
                     }
                 }
-                if let m = model.callNow { call(m) } else { Text(c.source).font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true) }
+                if let m = model.callNow { call(m) } else {
+                    if let look = c.look { Text(look).font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("ship-look") }
+                    Text(c.source).font(.radio(12)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                }
             }.padding(.horizontal, 9).accessibilityElement(children: .contain).accessibilityIdentifier("ship")
         }
+    }
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// The aircraft's own camera takes the place of its portrait while it is looking.
+    private var heat: HeatPicture? {
+        guard model.card?.ship == .helicopter, let g = model.game, let a = g.shownAssets.last(where: { $0.kind == .helicopter }), let look = g.look(of: a) else { return nil }
+        _ = model.beat
+        return HeatPicture(subject: g.heatSubject, look: look, seasFeet: g.state.weather.seasFeet(g.clock), time: still ? 0 : model.waterTime)
     }
     private var rule: some View { Rectangle().fill(tone.line).frame(height: 1) }
     @ViewBuilder private func cell(_ a: String, _ b: String?) -> some View {

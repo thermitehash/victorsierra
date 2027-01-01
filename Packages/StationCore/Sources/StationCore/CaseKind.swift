@@ -125,8 +125,9 @@ extension Spotting {
         let m = max(fade(wind, 12, 17), fade(seas, 2, 3.5)), rough = max(fade(wind, 22, 27), fade(seas, 4.5, 5.5))
         // SOURCE: table H-10: half and a quarter for people, rafts and boats under 30 feet, nine tenths for anything larger.
         s *= isSmall ? 1 - (1 - Tuning.sweepModerate) * m - (Tuning.sweepModerate - Tuning.sweepRough) * rough : 1 - 0.1 * m
-        // GUESS: at night a helicopter has night glasses and a heat camera, a boat its searchlight.
-        if w.isDark(t) { s *= air ? 0.5 : target == .sailboat ? 0.2 : Tuning.sweepNight }
+        if air { return airAided(s, target, w, t, lifeJacket: lifeJacket) }
+        // GUESS: at night a boat has its searchlight.
+        if w.isDark(t) { s *= target == .sailboat ? 0.2 : Tuning.sweepNight }
         // In thick fog nobody sees farther than the fog lets them, but a group can be heard.
         return w.visibilityNM < 1 ? max(min(s, 1.4 * w.visibilityNM * Unit.nm), Tuning.fogHearing) : s
     }

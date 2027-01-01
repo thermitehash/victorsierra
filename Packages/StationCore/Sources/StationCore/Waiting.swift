@@ -33,7 +33,7 @@ extension Game {
         a.speedKnots = 0
         if let f = r.freed { if t > f + 40 { leave(&a) }; return }
         func done() { takeBack { $0.replies.contains { $0.tag == "airRelease" } } }
-        if r.isDown == nil, t > (a.since ?? t) + Tuning.heloHours * 3600 { done(); r.freed = t; story.release = r; say("heloBingo"); a.phase = .leaving; return }
+        if r.isDown == nil, t > heloLeaves(a) { done(); r.freed = t; story.release = r; say("heloBingo"); a.phase = .leaving; return }
         // Something new to look for keeps it on the case.
         if r.isDown == nil, isLooking, !lookedFor.isEmpty, heloCanSearch { done(); story.release = nil; a.phase = .searching; return }
         // A handover wipes the screen clean, so the question comes back.

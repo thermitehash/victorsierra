@@ -389,3 +389,13 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | The boat with the dead engine may be called in an urgency broadcast once the storm is within an hour, without saying so | The station used to learn that from Sector. Now the radar shows it. An hour is a GUESS | `isUrgentNow` |
 | The instructor has a talk on reading radar, clouds and airport reports, in every kind of case | Rule 16 | `Lesson.swift` |
 | The forecast's first period now names showers, rain or dense fog when the case has them | Otherwise it would disagree with the radar | `Forecast.swift` |
+
+## The aircraft's heat camera and searchlight
+
+| Choice | Why | Where |
+| --- | --- | --- |
+| The crew picks its own light, goggles and camera. There is no order for them | Rule 8: crews choose their own gear | `NightSearch.swift` |
+| The best single sensor counts, never two added together | The search manual favors the most effective one, and adding them would promise too much | `Spotting.airAided` |
+| "Nightsun" is a registered trademark, so the app says "searchlight". "FLIR" is used only as the crews' word for the heat camera | Rule 21 | `Lesson.aircraft` |
+| The beam sweeps by the clock, and the heat picture shows only water until the crew has called someone in | Rule 3 | `Searchlight.swift`, `HeatPicture.swift` |
+| The talk "What the aircraft can see" is read, not heard, until Heather has read it | The same as the other new talks | `Lesson.aircraft` |
