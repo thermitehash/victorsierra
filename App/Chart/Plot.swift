@@ -305,7 +305,7 @@ struct Plot {
         // and of the printed names.
         let names = printedNames(s); taken += names
         if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), l.mark.isSmall ? 12 : 22, l.mark.isSmall ? 24 : 30) } }
-        for o in Floats.all where o.buoy.zoom <= view.zoom && o.buoy.seen(month: g.state.weather.month, day: g.state.weather.day) != nil { let q = view.point(o.at, s); if CGRect(origin: .zero, size: s).contains(q), !Floats.isCovered(q, by: names) { block(at: CGPoint(x: q.x, y: q.y - 4), 11, 15) } }
+        for o in Floats.all where o.buoy.zoom <= view.zoom && o.buoy.seen(month: g.state.weather.month, day: g.state.weather.day) != nil { let q = view.point(o.at, s); if CGRect(origin: .zero, size: s).contains(q), !Floats.isCovered(q, by: names, view.zoom) { let k = Floats.size(view.zoom); block(at: CGPoint(x: q.x, y: q.y - 4 * k), 11 * k, 15 * k) } }
         let isMark = SeaLook.landmarks(view.zoom) > 0.5; block(at: stationSpot(s), isMark ? 20 : 56, isMark ? 20 : 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)

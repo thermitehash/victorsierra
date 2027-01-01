@@ -31,12 +31,26 @@ final class BuoyTests: XCTestCase {
     }
     func testEachIsDrawnInItsOwnColorsWithItsOwnLantern() {
         for b in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(Buoy.all) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
-            let day = BuoyArt(s, night: false), dark = BuoyArt(s, night: true); XCTAssertEqual(day.parts.count, dark.parts.count, b.id)
+            let day = BuoyArt(b, s, night: false), dark = BuoyArt(b, s, night: true); XCTAssertEqual(day.parts.count, dark.parts.count, b.id)
             for p in day.parts { XCTAssertGreaterThan(p.points.count, 1, b.id); XCTAssertFalse(p.colors.isEmpty, b.id); XCTAssertTrue(p.points.allSatisfy { abs($0.x) < 9 && $0.y > -17 && $0.y < 10 }, b.id) }
             if s.lamp != nil { XCTAssertGreaterThan(day.lantern, 4, b.id) }
         } }
-        func main(_ id: String) -> BuoyArt.RGB { BuoyArt(buoy(.littlecreek, id).seen(month: 7, day: 1)!, night: false).parts[0].colors[4] }
+        func main(_ id: String) -> BuoyArt.RGB { BuoyArt(buoy(.littlecreek, id), buoy(.littlecreek, id).seen(month: 7, day: 1)!, night: false).parts[0].colors[4] }
         XCTAssertGreaterThan(main("10470").r, main("10470").g * 2); XCTAssertGreaterThan(main("10468").g, main("10468").r * 2)
+    }
+    /// What stands between the quotes on the chart is what is painted on the steel, for every buoy, in summer and in winter.
+    func testThePaintedNumberIsTheOneOnTheChart() throws {
+        func printed(_ b: Buoy, _ s: Buoy.Seen) -> String? { b.lettering(s).flatMap { $0.contains("“") ? $0.components(separatedBy: "“")[1].components(separatedBy: "”")[0] : nil } }
+        var painted = 0
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for b in Buoy.all(c) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
+            let p = BuoyArt(b, s, night: false).plate; XCTAssertEqual(p?.text, printed(b, s), "\(c) \(b.id) \(b.name)"); XCTAssertEqual(p?.text, b.tag, b.id); if p != nil { painted += 1 }
+        } } }
+        XCTAssertGreaterThan(painted, 570)
+        // A new number in the list changes both.
+        for n in ["7", "12A"] {
+            let b = try JSONDecoder().decode(Buoy.self, from: Data(#"{"id":"1","name":"Test Buoy","latitude":44,"longitude":-86,"looks":"can-green","tag":"\#(n)","fetch":[1,1,1,1,1,1,1,1,1,1,1,1],"zoom":1,"letters":1}"#.utf8)), s = b.seen(month: 7, day: 1)!
+            XCTAssertEqual(b.lettering(s), "C “\(n)”"); XCTAssertEqual(BuoyArt(b, s, night: false).plate?.text, n)
+        }
     }
     func testShelteredWaterIsFlatter() {
         let sea = buoy(.littlecreek, "405"), harbor = buoy(.littlecreek, "10524"), west = Vec(20, 0), east = Vec(-20, 0)

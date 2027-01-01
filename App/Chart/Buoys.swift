@@ -10,7 +10,7 @@ enum Floats {
     static var all: [One] { let c = Coast.now.id; if kept?.coast != c { kept = (c, Buoy.all(c).map { b in let p = Coast.byID(c).chart.position(latitude: b.latitude, longitude: b.longitude); return One(buoy: b, at: p, phase: (p.x * 0.013 + p.y * 0.017).truncatingRemainder(dividingBy: 2 * .pi)) }.sorted { $0.at.y > $1.at.y }) }; return kept!.all }
     private static var kept: (coast: Coast.ID, all: [One])?
     /// Whether a printed name lies where the buoy at `q` would stand. Then the buoy waits until the chart is close enough for both.
-    static func isCovered(_ q: CGPoint, by names: [CGRect]) -> Bool { let b = CGRect(x: q.x - 5, y: q.y - 13, width: 10, height: 16); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
+    static func isCovered(_ q: CGPoint, by names: [CGRect], _ zoom: Double) -> Bool { let k = size(zoom), b = CGRect(x: q.x - 5 * k, y: q.y - 13 * k, width: 10 * k, height: 16 * k); return names.contains { $0.insetBy(dx: 1, dy: 2).intersects(b) } }
 
     /// A buoy's vector drawing (`BuoyArt`), set down once at the sharpness of the screen. It has hundreds of small pieces, so it isn't drawn anew for every frame.
     struct Drawing { let image: Image, beam: CGFloat, lantern: CGFloat }
@@ -19,14 +19,13 @@ enum Floats {
     private static var drawings: [String: Drawing] = [:]
     /// Nil when it isn't made yet and may not be made now.
     static func drawing(_ b: Buoy, _ s: Buoy.Seen, night: Bool, large: Bool, mayMake: Bool) -> Drawing? {
-        let key = "\(b.id) \(s.looks.rawValue) \(s.lamp == nil) \(night) \(large)"; if let d = drawings[key] { return d }
+        let key = "\(b.id) \(s.looks.rawValue) \(s.lamp == nil) \(b.tag ?? "") \(night) \(large)"; if let d = drawings[key] { return d }
         guard mayMake else { return nil }
         if drawings.count > 200 { drawings = [:] }
-        // Its number in the Light List picks its wear, so it always looks the same.
-        let art = BuoyArt(s, wear: Int((Double(b.id) ?? 0) * 10), night: night), d = Drawing(image: Image(uiImage: picture(art, large ? b.tag : nil, scale: large ? 5.4 : 3.6)), beam: CGFloat(art.beam), lantern: CGFloat(art.lantern))
+        let art = BuoyArt(b, s, night: night), d = Drawing(image: Image(uiImage: picture(art, numbered: large, scale: large ? 6.6 : 3.6)), beam: CGFloat(art.beam), lantern: CGFloat(art.lantern))
         drawings[key] = d; return d
     }
-    private static func picture(_ a: BuoyArt, _ tag: String?, scale: CGFloat) -> UIImage {
+    private static func picture(_ a: BuoyArt, numbered: Bool, scale: CGFloat) -> UIImage {
         let f = UIGraphicsImageRendererFormat(); f.scale = scale; f.opaque = false; f.preferredRange = .standard
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         func color(_ c: BuoyArt.RGB) -> CGColor { CGColor(srgbRed: CGFloat(c.r), green: CGFloat(c.g), blue: CGFloat(c.b), alpha: 1) }
@@ -34,7 +33,7 @@ enum Floats {
         return UIGraphicsImageRenderer(size: frame.size, format: f).image { r in
             let c = r.cgContext; c.translateBy(x: -frame.minX, y: -frame.minY); c.setLineJoin(.round)
             for (i, p) in a.parts.enumerated() {
-                if let plate = a.plate, plate.order == i, let tag { letter(c, tag, plate) }
+                if numbered, let plate = a.plate, plate.order == i { letter(c, plate) }
                 c.saveGState(); c.setAlpha(CGFloat(p.alpha)); c.beginPath(); c.addLines(between: p.points.map(point)); if p.width == 0 { c.closePath() }
                 if p.colors.count == 1 {
                     if p.width > 0 { c.setStrokeColor(color(p.colors[0])); c.setLineWidth(CGFloat(p.width)); c.strokePath() } else { c.setFillColor(color(p.colors[0])); c.fillPath() }
@@ -47,15 +46,15 @@ enum Floats {
         }
     }
     /// The number, painted on the steel and leaning with it.
-    private static func letter(_ c: CGContext, _ tag: String, _ p: BuoyArt.Plate) {
+    private static func letter(_ c: CGContext, _ p: BuoyArt.Plate) {
         guard let font = UIFont(name: "DINishVS-SemiBold", size: 20) else { assertionFailure("Missing type"); return }
-        let t = NSAttributedString(string: tag, attributes: [.font: font, .foregroundColor: UIColor(red: CGFloat(p.color.r), green: CGFloat(p.color.g), blue: CGFloat(p.color.b), alpha: 0.9)]), box = t.size()
+        let t = NSAttributedString(string: p.text, attributes: [.font: font, .foregroundColor: UIColor(red: CGFloat(p.color.r), green: CGFloat(p.color.g), blue: CGFloat(p.color.b), alpha: 0.9)]), box = t.size()
         let size = min(CGFloat(p.high) / font.capHeight, CGFloat(p.width) / max(box.width, 1)), middle = font.ascender - font.capHeight / 2
         c.saveGState(); c.concatenate(CGAffineTransform(a: CGFloat(p.along.x), b: CGFloat(p.along.y), c: CGFloat(-p.up.x), d: CGFloat(-p.up.y), tx: CGFloat(p.at.x), ty: CGFloat(p.at.y))); c.scaleBy(x: size, y: size)
         t.draw(at: CGPoint(x: -box.width / 2, y: -middle)); c.restoreGState()
     }
-    /// A buoy grows a little when the chart is very close, so the number painted on it can be read.
-    static func size(_ zoom: Double) -> CGFloat { 1 + 0.8 * SeaLook.smooth(4, 12, zoom) }
+    /// A buoy grows as the chart comes close, so the number painted on it can be read. It is full size at the nearest zoom a chart has, which is 5 for some, and from 10 on the others.
+    static func size(_ zoom: Double) -> CGFloat { 1 + 1.2 * SeaLook.smooth(3.2, min(Viewport.closest, 10), zoom) }
 
     /// The waves and the wind at each buoy. They are asked for dozens of times a second and change slowly, so each answer is kept for ten seconds of the case.
     private static var seas: [String: (feet: Double, wind: Vec, current: Vec)] = [:], seasKey = ""
@@ -88,11 +87,11 @@ extension Print {
         guard view.zoom > 0.3 else { return [] }
         let printed = SeaLook.symbols(view.zoom); var taken: [CGRect] = [], symbols = c; symbols.opacity = printed
         for o in Floats.all where o.buoy.zoom <= view.zoom {
-            let q = view.point(o.at, size); guard window.contains(q), let seen = o.buoy.seen(month: day / 100, day: day % 100), !Floats.isCovered(q, by: names) else { continue }
-            let left = o.buoy.side == "left"; taken.append(CGRect(x: q.x - 11, y: q.y - 17, width: 22, height: 26))
+            let q = view.point(o.at, size); guard window.contains(q), let seen = o.buoy.seen(month: day / 100, day: day % 100), !Floats.isCovered(q, by: names, view.zoom) else { continue }
+            let left = o.buoy.side == "left", grown = Floats.size(view.zoom), gap = 9 + 5 * (grown - 1); taken.append(CGRect(x: q.x - 11 * grown, y: q.y - 17 * grown, width: 22 * grown, height: 26 * grown))
             if printed > 0 { Self.symbol(symbols, at: q, seen, left: left) }
             guard let from = o.buoy.letters, from <= view.zoom, let t = o.buoy.lettering(seen), let l = Floats.letters(t) else { continue }
-            let r = CGRect(x: left ? q.x - 9 - l.size.width : q.x + 9, y: q.y - l.size.height / 2 - 3, width: l.size.width, height: l.size.height)
+            let r = CGRect(x: left ? q.x - gap - l.size.width : q.x + gap, y: q.y - l.size.height / 2 - 3, width: l.size.width, height: l.size.height)
             guard !names.contains(where: { $0.intersects(r) }), !edges.contains(where: { $0.intersects(r) }) else { continue }
             c.draw(l.image, in: r); taken.append(r.insetBy(dx: -8, dy: -6))        // a depth is measured from its middle
         }
@@ -133,7 +132,7 @@ extension Plot {
         // A few new ones a frame, so a crowded channel doesn't hold up the chart. When nothing moves there may be no next frame.
         var left = time == nil ? Int.max : 2
         for o in Floats.all where o.buoy.zoom <= view.zoom {
-            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), !Floats.isCovered(q, by: names) else { continue }
+            let q = view.point(o.at, s); guard window.contains(q), let seen = o.buoy.seen(month: w?.month ?? 0, day: w?.day ?? 0), !Floats.isCovered(q, by: names, view.zoom) else { continue }
             let sea = Floats.sea(o, model), bob = still ? Bob.still : Bob(at: model.waterTime, feet: sea.feet, wind: sea.wind, current: sea.current, phase: o.phase)
             var made = Floats.drawing(o.buoy, seen, night: night, large: large, mayMake: false)
             if made == nil, left > 0 { left -= 1; made = Floats.drawing(o.buoy, seen, night: night, large: large, mayMake: true) }

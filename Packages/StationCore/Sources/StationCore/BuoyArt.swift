@@ -16,8 +16,8 @@ public struct BuoyArt: Sendable {
     }
     /// One outline. It is filled, or drawn as a line when it has a width. Its colors run evenly from `from` to `to`.
     public struct Part: Sendable { public let points: [Vec], width: Double, from: Vec, to: Vec, colors: [RGB], alpha: Double }
-    /// Where the number is painted: its middle, the direction it runs and the direction its letters stand, and how wide and high it may be. It goes on after the first `order` parts, and the rest is wear on top of it.
-    public struct Plate: Sendable { public let at: Vec, along: Vec, up: Vec, width: Double, high: Double, color: RGB, order: Int }
+    /// What is painted on the steel, and where: its middle, the direction it runs and the direction its letters stand, and how wide and high it may be. It goes on after the first `order` parts, and the rest is wear on top of it.
+    public struct Plate: Sendable { public let text: String, at: Vec, along: Vec, up: Vec, width: Double, high: Double, color: RGB, order: Int }
     public let parts: [Part], plate: Plate?
     /// How high the lantern is above the waterline, and half the width of the hull in the water.
     public let lantern: Double, beam: Double
@@ -25,8 +25,8 @@ public struct BuoyArt: Sendable {
     /// The eye is 38 degrees above the water here, lower than for the boats, or a can and a nun would both be dots. A flat circle is `flat` as deep as it is wide.
     public static let flat = 0.616
 
-    /// `wear` picks how this one has weathered, so neighbors don't have the same stains.
-    public init(_ seen: Buoy.Seen, wear: Int = 0, night: Bool) { let y = BuoyYard(seen, wear: wear, night: night); parts = y.parts; plate = y.plate; lantern = y.lantern; beam = y.beam }
+    /// The number comes from the buoy's own data, the same `tag` the chart prints, so the two can't differ. Its number in the Light List picks how it has weathered, so neighbors don't have the same stains and each always looks the same.
+    public init(_ buoy: Buoy, _ seen: Buoy.Seen, night: Bool) { let y = BuoyYard(seen, tag: buoy.tag, wear: Int((Double(buoy.id) ?? 0) * 10), night: night); parts = y.parts; plate = y.plate; lantern = y.lantern; beam = y.beam }
 }
 
 /// Builds one buoy, piece by piece, from the far side to the near one.
@@ -36,11 +36,11 @@ private final class BuoyYard {
     private static let flat = BuoyArt.flat, high = 0.788
     private static let red = RGB(0xA63238), green = RGB(0x2C7355), yellow = RGB(0xC79A32), white = RGB(0xC9C6BA), orange = RGB(0xBB6638), blue = RGB(0x2F5488), steel = RGB(0x7B7D78), zinc = RGB(0xA3A49C), black = RGB(0x1B1D1E), bronze = RGB(0x7E6636)
     private static let rust = RGB(0x7A3A18), chalk = RGB(0xE2DED2), slime = RGB(0x2C3420)
-    private let night: Bool
+    private let night: Bool, tag: String?
     private var k = 0.9, dice: UInt64
 
-    init(_ seen: Buoy.Seen, wear: Int, night: Bool) {
-        self.night = night; dice = UInt64(wear + 1) &* 0x9E37_79B9_7F4A_7C15
+    init(_ seen: Buoy.Seen, tag: String?, wear: Int, night: Bool) {
+        self.night = night; self.tag = tag; dice = UInt64(wear + 1) &* 0x9E37_79B9_7F4A_7C15
         let lens: RGB = switch seen.lamp?.color { case .red: RGB(0xB8453C); case .green: RGB(0x4FA27C); case .yellow: RGB(0xC9A64E); default: RGB(0xC9CCC6) }
         let bell = seen.sound == .bell || seen.sound == .gong
         switch seen.looks {
@@ -59,6 +59,10 @@ private final class BuoyYard {
         case .mooring: mooring(seen.lamp == nil ? nil : lens)
         case .data: data(lens)
         }
+    }
+    /// Paints the buoy's number here. The wear that follows goes over it.
+    private func number(_ p: Vec, along: Vec = Vec(1, 0), up: Vec = Vec(0, -0.788), width: Double, high: Double, _ c: RGB) {
+        if let tag { plate = Plate(text: tag, at: p, along: along, up: up, width: width, high: high, color: paint(c, 0.9), order: parts.count) }
     }
 
     // MARK: The models, in feet
@@ -105,7 +109,7 @@ private final class BuoyYard {
         // The flat panel with the number covers the near bay at the top.
         let a = edge(2, mid + 0.1), b = edge(3, mid + 0.1), c = edge(3, crown - 0.1), d = edge(2, crown - 0.1), face = striped ? Self.white : top
         flatPiece([a, b, c, d], face, 0.84, 0.98, from: a, to: c); let n = angles[2] + .pi / 4
-        if !striped { let w = (b - a).length, m = (a + c) * 0.5 + Vec(0, 0.42 * Self.high * k); plate = Plate(at: m, along: (b - a) * (1 / w), up: Vec(0, -1) * Self.high, width: w * 0.8, high: 1.75 * k, color: paint(letters, 0.92), order: parts.count) }
+        let w = (b - a).length; number((a + c) * 0.5 + Vec(0, 0.42 * Self.high * k), along: (b - a) * (1 / w), width: w * 0.84, high: 1.95 * k, striped ? Self.black : letters)
         let front = sheet(a, b, d, 3.4, 2.8, face, Self.light(cos(n), sin(n), 0)); weather(front, rust: 2, chalk: 1.3, runs: 1.6)
         for s in [0.1, 1.7, 3.3] { run(front, s, 2.8, roll(0.8, 2), 0.07, Self.rust, 0.8) }
         for i in [1, 2, 3] {
@@ -121,7 +125,7 @@ private final class BuoyYard {
     private func nun(_ top: RGB, _ low: RGB, letters: RGB = RGB(0xE9E6DA)) {
         k = 0.95; beam = 2.5 * k; let split = 5.6, neck = 2.3, tip = 10.6, wide = { (z: Double) in 2.5 + (0.55 - 2.5) * (z - 2.3) / 8.3 }
         band(2.5, 2.5, -6, neck, low); band(2.5, wide(split), neck, split, low); band(wide(split), 0.55, split, tip, top); band(0.55, 0.38, tip, tip + 0.25, top); disc(0.38, tip + 0.25, top.mixed(Self.chalk, 0.5))
-        plate = Plate(at: at(0, -wide(3.9), 3.9), along: Vec(1, 0), up: Vec(0, -0.98), width: 2.6 * k, high: 1.9 * k, color: paint(letters, 0.9), order: parts.count)
+        number(at(0, -wide(3.9), 3.9), up: Vec(0, -0.98), width: 2.6 * k, high: 1.9 * k, letters)
         wearHull(2.5, neck, low); weather(drum(2.5, wide(split), neck, split, low), rust: 1.3); weather(drum(wide(split), 0.55, split, tip, top), rust: 1.2, chalk: 1.4, runs: 1.4); weld(2.5, neck, low); weld(wide(split), split, top); weld(wide(8), 8, top)
         let on = { (a: Double, z: Double) in self.at(wide(z) * cos(a), wide(z) * sin(a), z) }, cone = drum(2.5, 0.55, neck, tip, top)
         for _ in 0..<4 { run(cone, roll(3.5, 5.9), tip, roll(1.5, 4.5), 0.12, Self.chalk, 0.7) }
@@ -130,7 +134,7 @@ private final class BuoyYard {
     /// The can, 5 feet across: a plain drum with a raised edge, and a bail to lift it by.
     private func can(_ c: RGB, top: Double, wide r: Double = 2.5, scale: Double = 1.05, letters: RGB? = RGB(0xE9E6DA)) {
         k = scale; beam = r * k; band(r, r, -6, top, c)
-        if let letters { plate = Plate(at: at(0, -r, top * 0.56), along: Vec(1, 0), up: Vec(0, -Self.high), width: 3.2 * k, high: 2.1 * k, color: paint(letters, 0.9), order: parts.count) }
+        if let letters { number(at(0, -r, top * 0.56), width: 3.2 * k, high: 2.1 * k, letters) }
         wearHull(r, top, c); weather(drum(r, r, 2.4, top, c), rust: 1.3, chalk: 1.3, runs: 1.3); weld(r, top * 0.5, c)
         for _ in 0..<5 { run(drum(r, r, 0.3, top, c), roll(3.4, 5.9), top, roll(0.8, 3), 0.12, Self.chalk, 0.6) }
         disc(r, top, c.mixed(Self.chalk, 0.12)); wearDeck(r * 0.95, top, 1.6, c); rim(r, top, 0.2, c)
@@ -143,14 +147,15 @@ private final class BuoyYard {
     private func notice(_ lens: RGB?) {
         can(Self.white, top: 5.2, wide: 1.9, scale: 1.15, letters: nil); let on = { (a: Double, z: Double) in self.at(1.91 * cos(a), 1.91 * sin(a), z) }
         for (z0, z1) in [(4.3, 4.8), (0.9, 1.4)] { hoop(1.91, z0, z1, Self.orange) }
-        line([(0.0, 4.0), (0.52, 2.85), (0.0, 1.7), (-0.52, 2.85), (0.0, 4.0)].map { on(1.5 * .pi + $0.0, $0.1) }, 0.3, Self.orange, 0.92)
+        line((tag == nil ? [(0.0, 4.0), (0.52, 2.85), (0.0, 1.7), (-0.52, 2.85), (0.0, 4.0)] : [(0.0, 4.15), (0.4, 3.35), (0.0, 2.55), (-0.4, 3.35), (0.0, 4.15)]).map { on(1.5 * .pi + $0.0, $0.1) }, tag == nil ? 0.3 : 0.24, Self.orange, 0.92)
         weather(drum(1.91, 1.91, 0.9, 4.9, Self.white), rust: 1.2)
+        number(on(1.5 * .pi, 1.95), width: 2.3 * k, high: 0.8 * k, Self.black)
         if let lens { lamp(5.2, lens, post: 1.0) } else { grime(at(0, 0, 5.2), 0.28); bare([at(-0.4, 0, 5.2), at(-0.3, 0, 5.75), at(0.3, 0, 5.75), at(0.4, 0, 5.2)], 0.17); for x in [-0.4, 0.4] { grime(at(x, 0, 5.24), 0.12) } }
     }
     /// A white drum with a blue band, to tie up to. Some carry a small light on a post.
     private func mooring(_ lens: RGB?) {
         k = 0.95; beam = 3.6 * k; let top = 2.7
-        band(3.6, 3.6, -5, top, Self.white); hoop(3.61, 1.1, 1.9, Self.blue); wearHull(3.6, top, Self.white)
+        band(3.6, 3.6, -5, top, Self.white); hoop(3.61, 0.9, 1.9, Self.blue); wearHull(3.6, top, Self.white); number(at(0, -3.61, 1.4), width: 3.6 * k, high: 0.75 * k, Self.white)
         disc(3.6, top, Self.white); wearDeck(3.4, top, 1.2, Self.white); rim(3.6, top, 0.3, Self.white.mixed(Self.steel, 0.6)); let edge = Skin(u: 0...2 * .pi, v: -0.15...0.15, foot: 0.28, color: Self.steel, light: { _ in 0.95 }, on: { a, v in self.at((3.6 + v) * cos(a), (3.6 + v) * sin(a), top) }); for _ in 0..<16 { stain(edge, roll(0, 2 * .pi), roll(-0.1, 0.1), roll(0.1, 0.6), 0.14, roll(0, 1) < 0.6 ? Self.rust : Self.chalk, 0.9) }
         stain(Skin(u: -3...3, v: -3...3, foot: 1, color: Self.white, light: { _ in 1 }, on: { s, t in self.at(s, t, top) }), 0, 0, 1.4, 1.3, Self.rust, 1); disc(0.9, top + 0.1, Self.steel.lit(0.85)); wearDeck(0.85, top + 0.1, 0.5, Self.steel)
         bare([at(-0.5, 0, top + 0.1), at(-0.42, 0, top + 1), at(0.42, 0, top + 1), at(0.5, 0, top + 0.1)], 0.26); for x in [-0.5, 0.5] { grime(at(x, 0, top + 0.15), 0.2) }
@@ -159,7 +164,7 @@ private final class BuoyYard {
     /// A weather buoy: a wide round hull, and a mast with its instruments and solar panels.
     private func data(_ lens: RGB) {
         k = 0.9; beam = 5 * k; let deck = 2.0
-        band(5, 5, -3, deck - 0.3, Self.yellow); band(5, 4.5, deck - 0.3, deck, Self.yellow); disc(4.5, deck, Self.yellow.mixed(Self.chalk, 0.12)); wearHull(5, deck - 0.3, Self.yellow); wearDeck(4.4, deck, 1.2, Self.yellow); plug(-2.6, -1.4, deck, 0.7, Self.yellow); plug(2.7, -1.2, deck, 0.7, Self.yellow)
+        band(5, 5, -3, deck - 0.3, Self.yellow); band(5, 4.5, deck - 0.3, deck, Self.yellow); disc(4.5, deck, Self.yellow.mixed(Self.chalk, 0.12)); wearHull(5, deck - 0.3, Self.yellow); number(at(0, -5, 1.15), width: 4 * k, high: 0.95 * k, Self.black); wearDeck(4.4, deck, 1.2, Self.yellow); plug(-2.6, -1.4, deck, 0.7, Self.yellow); plug(2.7, -1.2, deck, 0.7, Self.yellow)
         let legs = [0.5, 2.6, 4.7]; for (i, a) in legs.enumerated() { line([at(2.6 * cos(a), 2.6 * sin(a), deck), at(0.7 * cos(a), 0.7 * sin(a), 10.5)], 0.26, Self.white, i == 2 ? 0.9 : 0.65) }
         for z in [4.6, 7.4] { let s = 2.6 - 1.9 * (z - deck) / 8.5, p = legs.map { self.at(s * cos($0), s * sin($0), z) }; line(p + [p[0]], 0.17, Self.white, 0.8) }
         for (i, a) in legs.enumerated() { let p = at(2.6 * cos(a), 2.6 * sin(a), deck); grime(p, 0.3); if i == 2 { joint(p, Self.white, 0.2) }; for z in [4.6, 7.4] { let s = 2.6 - 1.9 * (z - deck) / 8.5; joint(at(s * cos(a), s * sin(a), z), Self.white, 0.15, drips: false) } }
