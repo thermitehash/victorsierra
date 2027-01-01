@@ -400,7 +400,7 @@ struct Plot {
                 taken += Self.along(l.at, e).map { CGRect(x: $0.x - 3, y: $0.y - 3, width: 6, height: 6) }        // no later lettering on the line
                 c.stroke(Path { $0.move(to: CGPoint(x: l.at.x + (e.x - l.at.x) * k, y: l.at.y + (e.y - l.at.y) * k)); $0.addLine(to: e) }, with: .color(Ink.black), lineWidth: 0.6)
             }
-            c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.55)))
+            c.fill(Path(roundedRect: r.insetBy(dx: -3, dy: -1), cornerRadius: 3), with: .color(Ink.paper.opacity(0.8)))        // a depth under it must not read as part of it
             c.draw(one, at: CGPoint(x: r.minX, y: r.minY), anchor: .topLeading); c.draw(two, at: CGPoint(x: r.minX, y: r.minY + 12.5), anchor: .topLeading)
         }
     }
@@ -435,7 +435,7 @@ struct Plot {
             else if [.towboat, .tug, .lifeboat47, .response45].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
             else { harbor.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
         }
-        let all = harbor + away; guard !all.isEmpty else { if draws { model.countdownSpots = [] }; return [] }
+        let all = harbor + away; guard !all.isEmpty else { if draws { model.placed([]) }; return [] }
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
@@ -451,7 +451,7 @@ struct Plot {
         let rects = at.harbor + at.away
         guard draws else { return rects }
         let c = dusk(c)
-        model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
+        model.placed(zip(all, rects).map { ($1, $0.ship, $0.at) })
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {
             c.fill(Path { $0.move(to: CGPoint(x: q.x - 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x + 6, y: r.maxY - 1)); $0.addLine(to: CGPoint(x: q.x, y: r.maxY + 19)) }, with: .color(harbor[0].color))
         } else if let r = at.harbor.first, CGRect(origin: .zero, size: s).contains(q), !r.insetBy(dx: -14, dy: -14).contains(q) {

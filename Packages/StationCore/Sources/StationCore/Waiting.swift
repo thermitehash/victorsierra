@@ -126,7 +126,10 @@ extension Grading {
             return t.isEmpty ? "" : t.count == 1 ? ", \(t[0])" : ": \(t.dropLast().joined(separator: ", ")) and \(t.last!)"
         }
         var note: [String] = []
-        if let x = m("boat") { note.append("29500 waited \(x) for orders\(when("boat")). Have the next plan ready before it finishes.") }
+        if let x = m("boat") {
+            let places = (log.left ?? []).filter { $0.who == "boat" && $0.to - $0.from >= 60 }.map(\.place), atStation = places.contains("at the station"), atSea = places.isEmpty || places.contains { $0 != "at the station" }
+            note.append("29500 waited \(x) for orders\(when("boat")).\(atSea ? " Have the next plan ready before it finishes." : "")\(atStation ? " At the station, it was ready to go out again." : "")")
+        }
         if let x = m("aircraft") { note.append("Rescue 6033 waited \(x) to be released\(when("aircraft")). Someone else may need it.") }
         if let x = m("answer") { note.append("A call waited \(x) for you\(when("answer")).") }
         add("Nobody left waiting", note.isEmpty ? "No crew was left without orders." : note.joined(separator: " "), fade(all, 0.5, 25, outOf), outOf)

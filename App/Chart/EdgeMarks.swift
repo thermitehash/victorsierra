@@ -45,6 +45,7 @@ struct EdgeMarks: View {
     /// The signs for this view and where each one stands. The lettering on the chart keeps clear of them too.
     /// A boat just past the edge still has its name on the chart, so it needs no sign.
     @MainActor static func shown(_ model: GameModel, _ view: Viewport, _ size: CGSize) -> [(sign: Sign, box: CGRect)] {
+        _ = model.countdownsMoved
         let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), middle = view.position(CGPoint(x: size.width / 2, y: size.height / 2), size), signs = model.edgeSigns(from: middle).filter { !window.contains(view.point($0.at, size)) }
         guard !signs.isEmpty, let g = model.game else { return [] }
         func around(_ p: Vec, _ w: CGFloat) -> CGRect { let q = view.point(p, size); return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
