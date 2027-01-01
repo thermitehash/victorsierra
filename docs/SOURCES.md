@@ -97,7 +97,10 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 | The Marine Patrol's dock at the station since 2026 | Mason County Press, May 11, 2026 |
 | The car ferry turning on its starboard anchor and backing into its dock: under 10 knots, port engine slow ahead and starboard slow astern, about 230 degrees round | Professional Mariner |
 | How long that takes, 10 to 15 minutes from the anchor to the dock | https://www.masoncountypress.com/?p=2793 |
-| Its path in the harbor | Fitted to the surveyed shoreline, at least five metres clear. How fast it turns, how it leaves and the anchor's spot are guesses |
+| Its real path, speed and turn, in and out | Recorded AIS positions, NOAA Marine Cadastre (public domain), https://noaaocm.blob.core.windows.net/ais/csv2/csv2025/ , 33 arrivals and 36 departures on 24 days from May 24 to September 6, 2025, medians. GUESS: the antenna is at the forward pilothouse, and what each propeller does |
+| Its dock: the wall, fenders, braces, walkway, ramp and posts | Traced from NAIP aerial imagery (USDA, public domain), August 17, 2022, through USGS The National Map, good to about a meter. GUESS: heights, lamps and materials |
+| The south side of the harbor channel, up to 65 m wider than the old chart data | USGS aerial imagery, https://basemap.nationalmap.gov/ , read January 1, 2027, `tools/chart/open_channel.py` |
+| How calm the water is behind the breakwaters and in the harbor lake | GUESS, about 40 and 12 percent of the waves outside |
 | Pro-words, relieving a unit on scene, confirming the responding unit has the object in sight, tows ending at the nearest safe haven | CI 16101.13, Volume III, 2.2.1, 2.4.1, 5.3.1, 5.3.3 and 7.1.2, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_13_VOLUME-III_SAR-UNIT-OPERATIONS.pdf |
 | Recommending life jackets, waiting about 10 minutes for an answer, arrival normally within an hour | CI 16101.12, Volume II, 2.1.3 and 2.6.3, https://home.cgaux.org/wp/wp-content/uploads/2026/12/CI_16101_12_Volume-II_SAR-MISSION-COORDINATION.pdf |
 | Patient reports, missed check-ins | CI 16101.14, Volume IV, https://media.defense.gov/2026/Oct/30/2004021475/-1/-1/0/CI_16101_14.PDF |

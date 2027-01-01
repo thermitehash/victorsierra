@@ -57,6 +57,43 @@ def windrose():
     b.line('sail', [(0, 2.4, 1.3), (-.1, 3.1, 1.34), (.06, 3.9, 1.34)], .42, shade=1.1); b.line('metal', [(-.6, 3.2, 1.55), (.1, 2.5, 1.5), (.8, 2.1, 1.55)], .025); b.line('metal', [(1.0, -1.4, 1.6), (1.38, 0, 1.1), (.9, .9, 1.6)], .025); [b.box('#d9571c', x, y, .22, .08, 1.5, 1.62) for x, y in ((-.95, -2.9), (-.82, -.6), (-.70, 1.6), (1.04, -3.4), (.94, -.9), (.84, 1.3))]
     b.line('#d9571c', [*circle(-.8, -4.15, 1.35, .22), (-.58, -4.15, 1.35)], .12, shade=1.05); b.line('rope', [(0, 4.1, 1.3), (0, 4.7, 1.24)], .06); return b
 
+def ferrydock():
+    """The car ferry's berth in Pere Marquette Lake, at its real size in meters, north up, with the middle at 43.94945 N, 86.45156 W. Traced from an aerial photo
+    (NAIP, USDA, August 17, 2022, 0.6 m a pixel, read January 1, 2027), good to about a meter: the long wall the ship lies against with its timber fenders, the braces
+    behind it, the walkway from shore, the ramp its cars drive over, and the round posts. GUESS: every height, the lamps and what each part is made of."""
+    b = Boat(130, 60, 0); b.ground = True; at = lambda p: (p[0] - 3.5, p[1] - 39)
+    wall = [(-45.8, 82.3), (-39.8, 75.1), (-33.0, 66.4), (-24.9, 61.0), (-14.9, 55.6), (-3.7, 48.6), (9.5, 40.0), (18.8, 34.0), (26.3, 29.9), (32.5, 24.7), (38.8, 17.6)]
+    fenders = [[(-34.9, 64.9), (-30.5, 61.7), (-26.4, 59.3)], [(-18.7, 54.3), (-12.4, 50.8)], [(-4.6, 46.2), (3.8, 41.1), (12.6, 35.6)], [(13.8, 35.0), (26.3, 27.8), (31.9, 22.8), (36.2, 17.6)]]
+    braces = [[(-24.9, 75.1), (-31.5, 67.7)], [(-22.0, 73.7), (-29.5, 66.0)], [(-19.2, 71.3), (-24.9, 62.9)], [(-10.3, 65.8), (-14.9, 57.4)], [(-7.5, 64.1), (-12.4, 55.8)], [(-4.8, 62.9), (-9.9, 53.9)], [(5.0, 56.8), (-0.3, 48.3)], [(7.5, 55.2), (2.6, 46.7)], [(10.3, 53.6), (5.0, 45.0)], [(13.1, 52.3), (7.8, 43.3)], [(15.7, 50.6), (10.3, 41.9)], [(21.3, 47.7), (15.7, 38.3)], [(23.6, 46.1), (18.4, 37.1)], [(25.9, 43.0), (21.3, 35.0)], [(34.4, 32.8), (30.6, 29.7)], [(36.2, 30.7), (32.3, 27.6)], [(38.4, 28.8), (34.4, 25.6)], [(40.6, 25.6), (37.1, 22.8)], [(43.4, 23.0), (39.1, 20.0)]]
+    gangway, ramp, plate = [(31.9, 47.7), (36.2, 45.2), (26.9, 31.8), (22.8, 34.7)], [(36.5, 16.0), (43.1, 11.6), (58.1, 3.1), (53.5, -4.9), (39.4, 5.1), (36.2, 9.7), (34.8, 6.9), (31.3, 8.4)], [(60.2, 6.3), (62.8, 4.3), (55.6, -5.6), (53.5, -4.9), (58.1, 3.1)]
+    def strip(side, top, P, wide, z0, z1, edge=None):
+        """A beam of one width along a line, its corners mitered."""
+        P = [at(q) for q in P]; L, R = [], []
+        for i, (x, y) in enumerate(P):
+            (ax, ay), (bx, by) = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]; n = math.hypot(bx - ax, by - ay); u, v = (bx - ax) / n * wide / 2, (by - ay) / n * wide / 2
+            L.append((x - v, y + u)); R.append((x + v, y - u))
+        for i in range(len(P) - 1): Q = [L[i], L[i + 1], R[i + 1], R[i]]; b.loft(side, [[(*q, z0) for q in Q], [(*q, z1) for q in Q]], top, shade=0 if z0 < 1 else None)
+        if edge: [b.line(edge, [(*q, z1 + .05) for q in S], .3) for S in (L, R)]
+    def slab(P, top, side, z0, z1): P = [at(q) for q in P]; b.loft(side, [[(*q, z0) for q in P], [(*q, z1) for q in P]], top, shade=0)
+    for P in braces: strip('#5b3a28', '#8a5a3e', P, .9, 0, 1.3)
+    slab(gangway, '#c9c2b2', '#8b8577', 1.6, 2.3)
+    for k in range(1, 8): t = k / 8; A, B, C, D = map(at, gangway); b.line('#a39c8c', [(A[0] + (D[0] - A[0]) * t, A[1] + (D[1] - A[1]) * t, 2.35), (B[0] + (C[0] - B[0]) * t, B[1] + (C[1] - B[1]) * t, 2.35)], .18)
+    for P in fenders: strip('#2c231d', '#4a3a2f', P, 1.2, 0, 2.2)
+    strip('#77756f', '#a9a8a1', wall, 2.4, 0, 2.6, '#86847d')
+    for (x, y), r in (((-47.4, 83.2), 3.4), ((23.4, 5.3), 1.7), ((36.0, -11.8), 1.2)):
+        x, y = at((x, y)); O = lambda k, z: [(x + r * k * math.cos(i * math.tau / 20), y + r * k * math.sin(i * math.tau / 20), z) for i in range(20)]
+        b.loft('#5a4334', [O(1, 0), O(1, 3.0)], '#7d6250', shade=0); b.line('#5f4a3b', [*[(q[0], q[1], 3.05) for q in O(.84, 0)], (x + r * .84, y, 3.05)], .25)
+    for x, y in (wall[2], wall[5], wall[8]): x, y = at((x, y)); b.line('#4b4f52', [(x, y, 2.6), (x, y, 6.4)], .22, shade=2.6); b.ball('lamp', x, y, 6.5, .42, glow=.8)
+    # the ramp, a steel bridge from the yard down to the ship's stern, and the two towers that lift it
+    slab(plate, '#7e868a', '#5c6468', 0, 2.2); slab(ramp, '#a3abad', '#5c6468', 1.4, 2.4)
+    near, far = [at((38.5, 12.6)), at((57.0, 2.4))], [at((39.6, 6.6)), at((53.6, -3.6))]
+    L = lambda s, t, z=2.5: tuple((near[0][k] * (1 - s) + near[1][k] * s) * (1 - t) + (far[0][k] * (1 - s) + far[1][k] * s) * t for k in (0, 1)) + (z,)
+    for t in (.02, .98): b.line('#5a6266', [L(0, t, 3.0), L(1, t, 3.0)], .5)
+    b.line('#d8d2bf', [L(.04, .5), L(.96, .5)], .22)
+    for i in range(1, 10): b.line('#8b9396', [L(i / 10, .06), L(i / 10, .94)], .14)
+    for x, y in ((49.4, 11.6), (41.8, -.9)): x, y = at((x, y)); b.box('#9a917f', x, y, 3.5, 3.5, 0, 7.0, '#c9bfa9', shade=0, rz=-.55); b.box('#6a6458', x, y, 1.4, 1.4, 7.0, 7.6, '#8b8475', rz=-.55)
+    return b
+
 def jayhawk():
     """The MH-60T from above without its blades, its rotor mast at the middle. Sizes from `jayhawk.py`. No emblem, no stripe, no lettering."""
     b = Boat(17.76, 4.4, 0); orange, white, glass = '#cf4a16', '#dedcd3', '#12202a'
@@ -119,4 +156,4 @@ def tower(d):
     return b
 def real(f):
     b = Mark(); f(b); return b
-MARKERS = {**dict(response29=response29, kayak=kayak, lazydaze=lazydaze, windrose=windrose, jayhawk=jayhawk, station=station), **{k: (lambda d=d: tower(d)) for k, d in LIGHTS.items() if k not in towers.TOWERS}, **{k: (lambda f=f: real(f)) for k, f in towers.TOWERS.items()}}
+MARKERS = {**dict(response29=response29, ferrydock=ferrydock, kayak=kayak, lazydaze=lazydaze, windrose=windrose, jayhawk=jayhawk, station=station), **{k: (lambda d=d: tower(d)) for k, d in LIGHTS.items() if k not in towers.TOWERS}, **{k: (lambda f=f: real(f)) for k, f in towers.TOWERS.items()}}

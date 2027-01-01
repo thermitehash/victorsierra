@@ -36,8 +36,7 @@ final class FerryTests: XCTestCase {
         XCTAssertEqual(times(5, 13), []); XCTAssertEqual(times(5, 14), ["0900 out", "1900 in"]); XCTAssertEqual(times(10, 10), ["0900 out", "1900 in"]); XCTAssertEqual(times(10, 11), [])
         XCTAssertEqual(times(7, 4), ["0630 in", "0900 out", "1900 in", "2045 out"]); XCTAssertEqual(times(8, 21), ["0630 in", "0900 out", "1900 in"])
         // About four hours to Manitowoc.
-        let whole = zip(FerryTimes.route, FerryTimes.route.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
-        XCTAssertEqual(FerryTimes.seconds(to: whole) / 3600, 4, accuracy: 0.35)
+        XCTAssertEqual(FerryTimes.crossing / 3600, 4, accuracy: 0.35)
     }
     func testOutOfSeasonItIsLaidUp() {
         for s in 0..<4 {
@@ -68,34 +67,36 @@ final class FerryTests: XCTestCase {
             var last: Ferry?, turned = 0.0, notes: Set<String> = []
             while g.clock < g.state.opened + 14 * 3600, !g.isClosed {
                 g.advance(10); let f = g.ferry!
-                if let a = last, a.isInbound, f.position.distance(to: FerryTimes.dock) < 900 { XCTAssertLessThan(a.position.distance(to: f.position), 60); turned += angleDifference(f.heading, a.heading); notes.insert(f.note) }
-                if notes.contains("Backing into its dock"), f.note == "At its dock", f.speedKnots == 0 { XCTAssertEqual(turned, 230, accuracy: 15); XCTAssertEqual(f.position, FerryTimes.dock); XCTAssertTrue(notes.contains("Dropping anchor to turn")); return }
+                if let a = last, a.isInbound, f.position.distance(to: FerryTimes.dock) < 900 { XCTAssertLessThan(a.position.distance(to: f.position), 75); turned += angleDifference(f.heading, a.heading); notes.insert(f.note) }
+                if notes.contains("Backing into its dock"), f.note == "At its dock", f.speedKnots == 0 { XCTAssertEqual(turned, 205, accuracy: 15); XCTAssertEqual(f.position, FerryTimes.dock); XCTAssertTrue(notes.contains("Dropping anchor to turn")); return }
                 last = f
             }
         }
         XCTFail("it never came in")
     }
-    /// Heather: "Need to show it realistically docking and spinning on anchor." It loses its way turning in, swings about its anchor and not about thin air,
-    /// backs straight along its keel, and never jumps or spins faster than a long ship can.
-    func testItDocksLikeAShip() {
-        typealias F = FerryTimes; let all = F.docking, knot = Unit.knot
-        XCTAssertEqual(all.last!.position, F.dock); XCTAssertEqual(all[0].ahead, F.slow, accuracy: 0.01)
-        XCTAssertEqual(angleDifference(all.last!.heading, F.point(F.turnAt + 1, inbound: true).heading + 180) + 360, 230, accuracy: 6)
-        for (a, b) in zip(all, all.dropFirst()) {
-            let d = b.position - a.position, h = (a.heading + b.heading) / 2 * .pi / 180, along = d.x * sin(h) + d.y * cos(h), turn = b.heading - a.heading
-            XCTAssertLessThan(d.length, 7.2 * knot); XCTAssertTrue((0...1.75).contains(turn), "\(turn)")
-            // Whatever it moves sideways comes from swinging about a point between its middle and its bow.
-            XCTAssertEqual(along, (a.ahead + b.ahead) / 2, accuracy: 0.12, a.note); XCTAssertLessThan(abs(d.x * cos(h) - d.y * sin(h)), (F.arm + 1) * turn * .pi / 180 + 0.02, a.note)
-        }
-        let swing = all.filter { $0.note == "Swinging on its anchor" }, drop = all.firstIndex { $0.note == "Dropping anchor to turn" }!
-        for s in swing { XCTAssertEqual(s.position.distance(to: F.anchor), F.arm, accuracy: 0.1) }
-        // SOURCE: 10 to 15 minutes from the anchor to the dock (Mason County Press).
-        XCTAssertTrue((600...900).contains(all.count - drop), "\(all.count - drop) seconds")
-        // In and out meet the turn and the dock without a jump.
-        XCTAssertLessThan(F.point(F.turnAt, inbound: true).position.distance(to: F.turnPoint), 3)
-        var last = F.point(F.along(0))
-        for t in 1..<1200 { let p = F.point(F.along(Double(t))); XCTAssertLessThan(p.position.distance(to: last.position), F.along(Double(t)) <= F.clearAt ? 3.9 : 7.3, "\(t)"); XCTAssertLessThan(abs(angleDifference(p.heading, last.heading)), 1.2, "\(t)"); last = p }
-        for s in stride(from: 0, to: F.clearAt, by: 50) { XCTAssertEqual(F.along(F.seconds(to: s)), s, accuracy: 0.01) }
+    /// Heather: "Need to show it realistically docking and spinning on anchor", then "Can you check real ais data". It follows the real ship's tracks:
+    /// it loses its way turning in, swings about its bow, backs along its keel, and never jumps or spins faster than a long ship can.
+    func testItMovesLikeTheRealShip() {
+        typealias F = FerryTimes; let knot = Unit.knot
+        func run(_ r: ClosedRange<Int>, inbound: Bool) -> [F.Spot] { r.map { F.at(Double($0), inbound: inbound) } }
+        let into = run(-600...1120, inbound: true), out = run(0...1200, inbound: false)
+        XCTAssertLessThan(into.last!.position.distance(to: F.dock), 1); XCTAssertEqual(into.last!.heading, F.dockHeading, accuracy: 0.5)
+        XCTAssertEqual(out[0].position, F.dock); XCTAssertEqual(out[0].heading, F.dockHeading, accuracy: 0.01)
+        for (name, all) in [("in", into), ("out", out)] { for (i, (a, b)) in zip(all, all.dropFirst()).enumerated() {
+            let d = b.position - a.position, turn = angleDifference(b.heading, a.heading), h = (a.heading + turn / 2) * .pi / 180, side = abs(d.x * cos(h) - d.y * sin(h))
+            XCTAssertLessThan(d.length, 14.2 * knot, "\(name) \(i)"); XCTAssertLessThan(abs(turn), 1.1, "\(name) \(i)")
+            // Sideways it goes only as its stern swings round, with a little of the skid every ship has in a turn.
+            XCTAssertLessThan(side, 1.5, "\(name) \(i)"); if abs(turn) < 0.05, i > 700 { XCTAssertLessThan(side, 0.6, "\(name) \(i)") }
+            XCTAssertLessThan(abs(b.ahead - a.ahead), 0.25, "\(name) \(i)")
+        } }
+        // Around ten minutes from the anchor to the dock. SOURCE: 10 to 15 in the Mason County Press, a median of 11 in the tracks.
+        let drop = into.firstIndex { $0.note == "Dropping anchor to turn" }!, fast = into.firstIndex { $0.position.distance(to: F.dock) < 15 }!
+        XCTAssertTrue((420...900).contains(fast - drop), "\(fast - drop) seconds")
+        // Real speeds at the breakwaters: about 12 knots in, and 10 out.
+        XCTAssertEqual(into.first { $0.position.x > F.dock.x - 1300 }!.ahead / knot, 11.8, accuracy: 1); XCTAssertEqual(out.first { $0.position.x < F.dock.x - 1300 }!.ahead / knot, 10, accuracy: 1)
+        XCTAssertTrue(into.allSatisfy { $0.note != "Backing into its dock" || $0.ahead < 0.05 })
+        // Small boats keep out of the channel for a few minutes each time.
+        for c in [F.inChannel, F.outChannel] { XCTAssertTrue((240...600).contains(c.upperBound - c.lowerBound), "\(c)") }
     }
     func testAskingItToWaitOpensTheChannel() {
         let (s, k) = Self.met; print("FERRY met", s, k)

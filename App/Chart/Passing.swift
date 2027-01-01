@@ -24,7 +24,7 @@ extension Plot {
                     w.fill(wake, with: .linearGradient(Gradient(colors: [.white.opacity(night ? 0.3 : 0.5), .clear]), startPoint: CGPoint(x: 0, y: long * 0.48), endPoint: CGPoint(x: 0, y: long * 0.5 + run)))
                 }
             }
-            l.drawLayer { d in d.opacity = 0.5; d.addFilter(.blur(radius: 1.4)); d.addFilter(.colorMultiply(.black)); Fleet.draw(&d, look, at: CGPoint(x: q.x + 1, y: q.y + 1), long: long, heading: faces, night: night) }
+            if long > 70 { Self.hullShadow(&l, q, long, wide, faces) } else { l.drawLayer { d in d.opacity = 0.5; d.addFilter(.blur(radius: 1.4)); d.addFilter(.colorMultiply(.black)); Fleet.draw(&d, look, at: CGPoint(x: q.x + 1, y: q.y + 1), long: long, heading: faces, night: night) } }
             Fleet.draw(&l, look, at: q, long: long, heading: faces, night: night)
         }
     }

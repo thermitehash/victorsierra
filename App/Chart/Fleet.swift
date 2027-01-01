@@ -56,7 +56,7 @@ import StationCore
         return switch l.model { case "tug": 40; case "cutter": 60; default: max(m * 24 / 8.5, 15) }
     }
     private struct Key: Hashable { let look: Look, night: Bool, heading: Int, roll: Int, pixels: Int }
-    private static var kept: [Key: Image] = [:], weight = 0, making: Set<Key> = []
+    private static var kept: [Key: Image] = [:], weight = 0, making: Set<Key> = [], turn = 0, used: [Key: Int] = [:]
     /// How much of the picture's side the boat takes up. The rest is for what stands tall or reaches out.
     nonisolated private static let share = 0.74
 
@@ -67,25 +67,48 @@ import StationCore
         let pixels = isBig ? Int(pow(1.2, (log(side * 3) / log(1.2)).rounded(.up))) : Int((side * 3).rounded(.up))
         let r = min(max(roll, -6), 6) / 3 + 2, a = min(Int(r), 3), f = r - Double(a)
         func frame(_ k: Int) -> Image? { image(Key(look: l, night: night, heading: h * (360 / n), roll: (k - 2) * 3, pixels: pixels)) }
+        if isBig { big(&c, l, at: q, side: side, heading: heading, step: step, pixels: pixels, night: night); return }
         c.drawLayer { c in
             c.translateBy(x: q.x, y: q.y); c.rotate(by: .degrees(heading - Double(i) * step))
             let b = CGRect(x: -side / 2, y: -side / 2, width: side, height: side)
-            guard !isBig, roll != 0 else { if let level = frame(2) { c.draw(level, in: b) }; return }
+            guard roll != 0 else { if let level = frame(2) { c.draw(level, in: b) }; return }
             if let one = frame(a) { c.draw(one, in: b) }
             if f > 0.02, let two = frame(a + 1) { c.opacity *= f; c.draw(two, in: b) }
         }
+    }
+    /// A big ship turns slowly in plain sight, so its light goes smoothly from one heading's picture to the next. They are made ahead of time in the background:
+    /// one takes longer than a frame, and making it while the ship turned made it stutter (Heather: "Not smooth").
+    private static func big(_ c: inout GraphicsContext, _ l: Look, at q: CGPoint, side: Double, heading: Double, step: Double, pixels: Int, night: Bool) {
+        let n = Int(360 / step), x = heading / step, i = Int(x.rounded(.down)), f = x - Double(i), b = CGRect(x: -side / 2, y: -side / 2, width: side, height: side)
+        func key(_ i: Int) -> Key { Key(look: l, night: night, heading: ((i % n) + n) % n * Int(step), roll: 0, pixels: pixels) }
+        func lay(_ i: Image, _ h: Double, _ opacity: Double) { var k = c; k.opacity *= opacity; k.translateBy(x: q.x, y: q.y); k.rotate(by: .degrees(heading - h)); k.draw(i, in: b) }
+        let turns = f > 0.01
+        if let one = kept[key(i)] { use(key(i)); lay(one, Double(i) * step, 1) }
+        else if let (k, near) = nearest(key(i)) { make(key(i)); lay(near, Double(k.heading), 1) }
+        else if let one = image(key(i)) { lay(one, Double(i) * step, 1) }
+        guard turns else { return }
+        if let two = kept[key(i + 1)] { use(key(i + 1)); lay(two, Double(i + 1) * step, f) } else { make(key(i + 1)) }
+        for k in [key(i + 2), key(i - 1)] where kept[k] == nil { make(k) }
+    }
+    /// The closest picture there is of the same ship, a little turned or of another size, to stand in for one that is being made.
+    private static func nearest(_ k: Key) -> (Key, Image)? {
+        func off(_ o: Key) -> Int { let d = abs(o.heading - k.heading) % 360; return min(d, 360 - d) * 1000 + abs(o.pixels - k.pixels) }
+        return kept.filter { $0.key.look == k.look && $0.key.night == k.night && $0.key.roll == 0 && off($0.key) < 21_000 }.min { off($0.key) < off($1.key) }.map { ($0.key, $0.value) }
+    }
+    private static func use(_ k: Key) { turn += 1; used[k] = turn }
+    private static func make(_ k: Key) {
+        guard making.insert(k).inserted else { return }
+        let book = book
+        Task.detached(priority: .userInitiated) { let p = Picture(book.render(k.look, k.pixels, heading: k.heading, roll: k.roll, night: k.night)); await MainActor.run { making.remove(k); keep(p.image, k) } }
     }
     /// For the page of a boat that was tapped, by day.
     static func card(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 60, roll: 0, pixels: 300)) }
 
     /// A level picture is made at once, so nothing is ever missing. The rolled ones are made in the background, with the level one in their place until then.
     private static func image(_ k: Key) -> Image? {
-        if let i = kept[k] { return i }
+        if let i = kept[k] { use(k); return i }
         if k.roll != 0 {
-            if making.insert(k).inserted {
-                let book = book
-                Task.detached(priority: .userInitiated) { let p = Picture(book.render(k.look, k.pixels, heading: k.heading, roll: k.roll, night: k.night)); await MainActor.run { making.remove(k); keep(p.image, k) } }
-            }
+            make(k)
             return image(Key(look: k.look, night: k.night, heading: k.heading, roll: 0, pixels: k.pixels))
         }
         keep(book.render(k.look, k.pixels, heading: k.heading, roll: 0, night: k.night), k)
@@ -93,8 +116,10 @@ import StationCore
     }
     private static func keep(_ i: CGImage?, _ k: Key) {
         guard let i else { return }
-        if weight > 48_000_000 { kept = [:]; weight = 0 }        // about 48 MB; what is still on the chart is made again
-        kept[k] = Image(decorative: i, scale: 3); weight += 4 * k.pixels * k.pixels
+        if weight > 48_000_000 {        // about 48 MB. The half that was drawn longest ago goes.
+            for old in kept.keys.sorted(by: { used[$0, default: 0] < used[$1, default: 0] }).prefix(kept.count / 2) { kept[old] = nil; used[old] = nil; weight -= 4 * old.pixels * old.pixels }
+        }
+        use(k); kept[k] = Image(decorative: i, scale: 3); weight += 4 * k.pixels * k.pixels
     }
     /// What stands on land, or flies: a picture `side` points across with the piece's own middle at `q`. Its models are in points, or the aircraft's in meters.
     static func draw(_ c: inout GraphicsContext, mark: String, at q: CGPoint, side: Double = 80, heading: Double = 0, night: Bool) {

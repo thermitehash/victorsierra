@@ -159,7 +159,7 @@ final class AppTests: XCTestCase {
         for z in [0.3, 0.7, 1, 2.4, 2.6, 2.8, 3, 9] { XCTAssertEqual(SeaLook.symbols(z), SeaLook.landmarks(z), "everything turns together") }
         XCTAssertEqual(SeaLook.symbols(3), 0); XCTAssertEqual(SeaLook.symbols(2.7), 0.5, accuracy: 0.01); XCTAssertEqual(SeaLook.symbols(2.3), 1)
         XCTAssertEqual(SeaLook.flat(1), 0); XCTAssertEqual(SeaLook.flat(0.5), 1); XCTAssertEqual(SeaLook.vector(16, 0.5), 38.8, accuracy: 0.01); XCTAssertLessThan(SeaLook.vector(20, 9), 80)
-        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1)
+        XCTAssertEqual(SeaLook.fine(1.3), 0); XCTAssertEqual(SeaLook.fine(2.5), 1); XCTAssertEqual(SeaLook.fine(40), 4); for z in stride(from: 1.0, to: 40, by: 0.1) { XCTAssertGreaterThanOrEqual(SeaLook.fine(z + 0.1), SeaLook.fine(z)); if z > 3 { let w = 8 * z * pow(0.5, SeaLook.fine(z)); XCTAssertTrue((7...22).contains(w), "waves \(w) points long at \(z)") } }
     }
     func testTheChartHasFinePicturesCloseIn() {
         // Everywhere the chart goes, not only near Ludington.
