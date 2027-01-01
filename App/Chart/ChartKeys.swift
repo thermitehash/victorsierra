@@ -1,4 +1,5 @@
 import SwiftUI
+import StationCore
 
 /// The rubber keys on the chart's right edge: slide the radio away or back, return to the last event, lay the weather over the chart, and ask the instructor.
 struct ChartKeys: View {
@@ -55,7 +56,7 @@ struct ChartKeys: View {
         Button { model.toggleRadio() } label: {
             VStack(alignment: .trailing, spacing: 0) {
                 Text("CALL").font(.radio(11, bold: true)).foregroundStyle(tone.amber)
-                Text(who).font(.radio(14, bold: true)).foregroundStyle(tone.legend).lineLimit(1)
+                Text(who).font(.radio(14, bold: true)).foregroundStyle(who == StationCore.Speaker.helo.name ? Ink.air : tone.legend).lineLimit(1)
             }
             .padding(.horizontal, 10).frame(height: 40)
         }

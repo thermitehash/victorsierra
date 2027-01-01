@@ -23,17 +23,19 @@ struct EdgeMarks: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
     private func label(_ s: Sign, way: Double) -> some View {
-        let light: Color = s.isAircraft ? Ink.air : s.ship == .ours ? Ink.orange : Ink.gray
+        // An aircraft's whole sign is violet with black letters, like its countdown. The others are dark with a colored arrow and edge.
+        let isAir = s.isAircraft, light: Color = isAir ? Ink.air : s.ship == .ours ? Ink.orange : Ink.gray, letters: Color = isAir ? Ink.black : Ink.paper
+        let back: Color = isAir ? Ink.air : Color(red: 0.09, green: 0.10, blue: 0.11).opacity(0.9), edge: Color = isAir ? (s.isCalling ? .white : Ink.black.opacity(0.7)) : s.isCalling ? light : light.opacity(0.45)
         return HStack(spacing: 6) {
-            Image(systemName: "arrow.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(light).rotationEffect(.radians(way)).frame(width: 16)
+            Image(systemName: "arrow.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(isAir ? Ink.black : light).rotationEffect(.radians(way)).frame(width: 16)
             VStack(alignment: .leading, spacing: 0) {
-                Text(s.name).font(.plot(11.5, bold: true)).foregroundStyle(Ink.paper)
-                Text(s.isCalling ? "Calling, \(s.far)" : s.far).font(.plot(10.5)).foregroundStyle(Ink.paper.opacity(0.8))
+                Text(s.name).font(.plot(11.5, bold: true)).foregroundStyle(letters)
+                Text(s.isCalling ? "Calling, \(s.far)" : s.far).font(.plot(10.5)).foregroundStyle(letters.opacity(isAir ? 1 : 0.8))
             }.lineLimit(1).fixedSize()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 7).fill(Color(red: 0.09, green: 0.10, blue: 0.11).opacity(0.9)))
-        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(s.isCalling ? light : light.opacity(0.45), lineWidth: s.isCalling ? 1.5 : 0.75))
+        .background(RoundedRectangle(cornerRadius: 7).fill(back))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(edge, lineWidth: s.isCalling ? 1.5 : 0.75))
         .colorMultiply(night ? Ink.dusk : .white)
         .contentShape(Rectangle())
     }
