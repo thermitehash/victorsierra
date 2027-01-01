@@ -49,7 +49,7 @@ extension Plot {
         // The air and the spray glow a little too.
         c.drawLayer { l in
             l.blendMode = night ? .plusLighter : .normal
-            for r in all { fall(&l, r, Self.warm, beam: night ? 0.2 : 0.4, pool: night ? 0.1 : 0.5) }
+            for r in all { fall(&l, r, Self.warm, beam: night ? 0.2 : 0.4, pool: night ? 0.04 : 0.5) }
         }
     }
     private func fall(_ c: inout GraphicsContext, _ r: Ray, _ color: Color, beam: Double, pool: Double) {
