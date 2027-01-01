@@ -33,6 +33,22 @@ final class AppTests: XCTestCase {
         let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
         let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
     }
+    func testTheFerryStaysOffTheLand() {
+        // Heather: "Goes on shore." Its whole way in, its outline against the shore the chart draws close in.
+        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }; var tried = 0
+        for seed in 0..<40 as Range<UInt64> where tried == 0 {
+            let g = Game(seed: seed, edition: .phone, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
+            for _ in 0..<9000 where !g.isClosed {
+                g.advance(5); guard let f = g.ferry, f.isInbound, f.position.distance(to: Place.ferryDocks[0]) < 1400 else { if tried > 0 { break }; continue }
+                tried += 1; let h = f.heading * .pi / 180
+                for (x, y) in [(0.0, 62.0), (7, 40), (-7, 40), (9, 0), (-9, 0), (8, -58), (-8, -58)] {
+                    let p = f.position + Vec(x * cos(h) + y * sin(h), y * cos(h) - x * sin(h)), q = CGPoint(x: (p.x - c.corner.x) * Viewport.base, y: (c.corner.y - p.y) * Viewport.base)
+                    XCTAssertFalse(land.contains { $0.contains(q, eoFill: true) }, "on land \(f.note) at \(f.position)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(tried, 100)
+    }
     func testChartArtLinesUpWithTheRules() {
         // The art covers the rules' grid and everywhere a boat or an aircraft comes from.
         let c = SeaChart.ludington, k = Viewport.base; Coast.goHome()
