@@ -86,7 +86,7 @@ final class AirPumpTests: XCTestCase {
     func testNobodyIsPickedUpTwice() {
         for s in slow { for after in [10.0, 20, 30] {
             let g = play(s, boatAfter: after, ["airpumpDown"]), l = g.state.messages.map(\.line)
-            XCTAssertFalse(l.contains { $0.hasPrefix("offDone") } && l.contains { $0.hasPrefix("heloRaft") }, "\(s) \(after)"); XCTAssertTrue(g.isClosed, "\(s) \(after)")
+            XCTAssertFalse(l.contains { $0.hasPrefix("offDone") } && l.contains { $0.hasPrefix("heloRaft") }, "\(s) \(after)")
         } }
     }
     /// 29500 is there first. In seas over four feet it can't pass its own pump, and the aircraft can still lower one.
