@@ -36,7 +36,7 @@ final class RadioVoice {
     private let hiss = AVAudioPlayerNode()
     /// The nearest lighthouse's fog horn, heard at the station between calls. It is never on the radio.
     private let horn = AVAudioPlayerNode()
-    private var hornSounds: [Double: AVAudioPCMBuffer] = [:]
+    private var hornSounds: [String: AVAudioPCMBuffer] = [:], blasts = 0
     private lazy var hissSound = Self.buffer(RadioSound.openStatic(), format)
     private let format = AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
@@ -205,8 +205,10 @@ final class RadioVoice {
     private func rest() { isHissing = false; if isReady { hiss.stop(); horn.stop(); player.stop(); engine.stop() } }
     /// One blast. A call always comes first, and other apps' music plays on.
     func blast(_ length: Double, loudness: Double) {
-        guard !isPaused, !isSpeaking, playing == nil, let b = hornSounds[length] ?? Self.buffer(Horn.sound(length), format), start() else { return }
-        hornSounds[length] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
+        let takes = Self.hornTakes(length); guard !takes.isEmpty else { return }
+        let name = takes[blasts % takes.count]
+        guard !isPaused, !isSpeaking, playing == nil, let b = hornSounds[name] ?? Self.hornSound(name).flatMap({ Self.buffer($0, format) }), start() else { return }
+        blasts += 1; hornSounds[name] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
     }
 
     private func start(voice: Bool = false) -> Bool {
@@ -328,6 +330,10 @@ final class RadioVoice {
     nonisolated static func sound(for m: Message, clips: [[[Float]]], squelch: Double) -> [Float] {
         RadioSound.render(.init(pieces: clips, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(bitPattern: Int64(m.id)) &* 977 &+ 5))
     }
+    /// The recordings of a blast this many seconds long. A real horn never sounds quite the same twice, so the common length has two, which
+    /// take turns. They are cut from one real recording by `tools/sound/foghorn.py`.
+    nonisolated static func hornTakes(_ length: Double) -> [String] { length == 1 ? ["fog-horn-1"] : length == 2 ? ["fog-horn-2a", "fog-horn-2b"] : length == 3 ? ["fog-horn-3"] : [] }
+    nonisolated static func hornSound(_ name: String) -> [Float]? { Bundle.main.url(forResource: name, withExtension: "m4a").flatMap { samples($0) } }
     /// The alarm that sounds in the building as a crew is sent out: the station's own before the order to launch, and the air station's
     /// as Sector says the aircraft is launching. The sounds are made by `tools/sound/alarms.py`. Hearing the second one over the
     /// telephone line is for the game: nobody at the station would.

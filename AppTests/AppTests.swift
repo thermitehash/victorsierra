@@ -455,6 +455,14 @@ final class AppTests: XCTestCase {
         // Every way Sector can say an aircraft is launching, at every station.
         for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(.sector, id).count, 80_000, id) }
     }
+    func testEveryFogHornHasItsRecording() throws {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
+        for length in [1.0, 2, 3] { for name in RadioVoice.hornTakes(length) {
+            let s = try XCTUnwrap(RadioVoice.hornSound(name), name), seconds = Double(s.count) / RadioSound.sampleRate, peak = s.map(abs).max()!
+            XCTAssertGreaterThan(seconds, length, name); XCTAssertLessThan(seconds, length + 1.2, name)
+            XCTAssertGreaterThan(peak, 0.3, name); XCTAssertLessThan(peak, 1, name); XCTAssertLessThan(abs(s.last!), 0.01, name)
+        } }
+    }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])
         XCTAssertEqual(m.screen, .plan); XCTAssertLessThan(m.reach.radius, 0.25 * Unit.nm)
