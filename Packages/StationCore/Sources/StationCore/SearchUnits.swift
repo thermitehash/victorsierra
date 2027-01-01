@@ -233,7 +233,7 @@ extension Game {
         p.area = a; p.nearKayak = a == .scene
         // Already out there: they turn for it from where they are.
         if [.transit, .searching].contains(p.phase) {
-            let path = patrolPath(a, o, from: p.position); if !path.isEmpty { p.path = path; p.leg = 0; p.phase = .transit }
+            let way = patrolWay(a, o, from: p.position); if !way.path.isEmpty { p.path = way.path; p.outbound = way.outbound; p.leg = 0; p.phase = .transit }
         }
         state[keyPath: o.place] = p; later(o.line + "Roger", in: answerTime())
     }
@@ -258,6 +258,8 @@ extension Script {
         Line("heloNoFuel", .helo, "Station Ludington, Rescue six zero three three, unable. We don't have the fuel to search that far out. Over."),
         Line("patrolPier", .station, "Marine Patrol, Station Ludington, roger. Request you search around the breakwaters. Report any sightings. Over."),
         Line("patrolOn", .station, "Marine Patrol, Station Ludington, roger. Carry on with your search. Out."),
+        Line("patrolWay", .patrol, "Station Ludington, Marine Patrol. En route to the search area. Over."),
+        Line("harborWay", .harborOne, "Station Ludington, Harbor One. En route to the search area. Over."),
         Line("harborBeach", .station, "Harbor One, Station Ludington, roger. Request you search the beaches near the harbor. Report any sightings. Over."),
         Line("harborPier", .station, "Harbor One, Station Ludington, roger. Request you search around the breakwaters. Report any sightings. Over."),
         Line("harborOn", .station, "Harbor One, Station Ludington, roger. Carry on with your search. Out."),

@@ -20,6 +20,9 @@ public struct Patrol: Codable, Equatable, Sendable {
     var nearKayak = false
     /// The same in plain words, and later ones too. Added after build 23.
     var area: Area?
+    /// How many points of the path come before the water they search. Nil once they are there. Added after build 23.
+    var outbound: Int?
+    var isOnTheWay: Bool { [.transit, .searching].contains(phase) && outbound != nil }
     /// The boat has been out on other work, so the tank is not full.
     var gallons = 0.0
     /// Set once they have said their time is short. Older saves have no value.
@@ -61,7 +64,7 @@ extension Game {
     func handlePatrol(_ e: Scheduled.Event, _ value: Int) {
         guard let o = Patrol.Owner(rawValue: value), var p = state[keyPath: o.place] else { return }
         if e == .patrolStatus {
-            if [.transit, .searching].contains(p.phase) { askArea(o, say(o.line + "Status")) } else if p.phase == .returning { say(o.line + "In") }
+            if [.transit, .searching].contains(p.phase) { askArea(o, say(o.line + (p.isOnTheWay ? "Way" : "Status"))) } else if p.phase == .returning { say(o.line + "In") }
             return
         }
         // Its own dice, so asking never changes what else happens in the case. The first case always has a crew, to meet them.
@@ -80,7 +83,9 @@ extension Game {
     /// Where the patrol looks: two lanes along the beach, or a square around where the kayak was found. Harbor One
     /// keeps to the beaches beside the harbor. Only water deep enough for it.
     func patrolPath(nearKayak: Bool, _ o: Patrol.Owner = .sheriff) -> [Vec] { patrolPath(nearKayak ? .scene : .shore, o) }
-    func patrolPath(_ area: Patrol.Area, _ o: Patrol.Owner, from: Vec? = nil) -> [Vec] {
+    func patrolPath(_ area: Patrol.Area, _ o: Patrol.Owner, from: Vec? = nil) -> [Vec] { patrolWay(area, o, from: from).path }
+    /// The path, and how much of it is the way out to where the search begins.
+    func patrolWay(_ area: Patrol.Area, _ o: Patrol.Owner, from: Vec? = nil) -> (path: [Vec], outbound: Int?) {
         let c = SeaChart.now, isStraight = Coast.now.id == .ludington
         var want: [Vec] = []
         if state.kind == .pier {
@@ -103,9 +108,9 @@ extension Game {
                 }
             }
         }
-        var path: [Vec] = []
-        for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(from ?? o.dock), let r = Router.route(from: last, to: q) { path += r } }
-        return path
+        var path: [Vec] = [], outbound: Int?
+        for q in want where c.depth(q) >= 1.5 { if let last = path.last ?? Optional(from ?? o.dock), let r = Router.route(from: last, to: q) { path += r; outbound = outbound ?? path.count } }
+        return (path, outbound)
     }
 
     /// Points 700 m apart that follow a bending shore, this far off it.
@@ -129,7 +134,7 @@ extension Game {
         case .asked, .home, .noCrew, .tooRough: return
         case .preparing:
             guard t >= p.until else { return }
-            p.path = patrolPath(p.where_, o); p.leg = 0; p.position = o.dock
+            (p.path, p.outbound) = patrolWay(p.where_, o); p.leg = 0; p.position = o.dock
             p.phase = p.path.isEmpty ? .home : .transit
             state[keyPath: place] = p
             guard o == .sheriff else { return }
@@ -162,7 +167,7 @@ extension Game {
             p.position = goal; left -= d
             note(o == .sheriff ? 1 : 2, true, goal, p.heading, at: t - left / (p.speedKnots * Unit.knot))
             if p.phase == .returning { p.route.removeFirst(); continue }
-            p.phase = .searching; p.leg += 1
+            p.phase = .searching; p.leg += 1; if let n = p.outbound, p.leg >= n { p.outbound = nil }
             if p.leg >= p.path.count { p.path.reverse(); p.leg = min(1, p.path.count - 1); if p.path.count < 2 { break } }     // back the way they came
         }
         state[keyPath: place] = p

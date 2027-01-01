@@ -77,7 +77,7 @@ extension Game {
             case .recovering where state.kind == .pier: doing = "Taking them aboard"
             case .recovering: doing = "\((state.kind ?? .kayak).person.capitalized) aboard"
             case .returning: doing = "Heading home"
-            default: doing = state.kind == .pier ? "Searching off the light" : areaWords(p)
+            default: doing = p.isOnTheWay ? "On the way to the search" : state.kind == .pier ? "Searching off the light" : areaWords(p)
             }
             let last = state.messages.last { $0.speaker == (s == .sheriff ? .patrol : .harborOne) }
             return BoatCard(ship: s, name: p.owner.name, kind: s == .sheriff ? "25-foot sheriff's boat, 2 aboard" : "26-foot fire and police boat", state: doing, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,

@@ -524,6 +524,7 @@ For the build after 23. Heather, January 1, 2027: "Allow user to set search patt
 | The aircraft takes a pattern longer than its fuel, and the planner says how much of it there is fuel for | Its usual lanes over a big area are often longer than one tank. It flies until it has to leave | `Game.caution` |
 | These plans are graded with 29500's, by the chance that they find somebody the others would miss, against what the station would have suggested. The suggestion as it stands costs nothing here | Rule 14: graded on decisions. Leaving the crews to it is never marked down | `Grade.plans` |
 | Marine Patrol gets an area in plain words: close to the beach, around the kayak or whatever was last seen, or around the breakwaters. It can be sent somewhere else while it is out. Harbor One chooses between the beaches by the harbor and the breakwaters | Heather's idea. They aren't the station's crews, so they are asked, and lay it out themselves | `Game.areas` |
+| Until they reach the water they search, Marine Patrol and Harbor One answer "En route to the search area", and their cards say so | They said "still searching" while still in the harbor. The wording is a GUESS | `Patrol.isOnTheWay` |
 | To move them, call them: they say how it goes, and the places are the answers | No new orders on the list | `Game.askArea` |
 | Passing boats keep watch and come to help, and get no pattern | They can be asked, but published guidance is to use them "sparingly" for long searches and to watch closely how those without training do. Left out until Heather wants it | |
 

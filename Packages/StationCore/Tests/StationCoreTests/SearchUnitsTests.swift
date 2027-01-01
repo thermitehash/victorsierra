@@ -135,4 +135,28 @@ final class SearchUnitsTests: XCTestCase {
         }
         XCTFail("Marine Patrol never searched")
     }
+
+    /// Nobody says they are "still searching" before they are where they search. Sent somewhere else, they are on their way again.
+    func testAHelperOnItsWaySaysSo() {
+        var ways = 0, searches = 0, resent = 0
+        for seed in 1...8 as ClosedRange<UInt64> { for (o, w) in [(Order.patrol, Patrol.Owner.sheriff), (.harborOne, .city)] {
+            let g = Game(seed: seed, edition: .phone, kind: .kayak); var start: Vec?, last: Patrol.Area?
+            for _ in 0..<700 where !g.isClosed {
+                if let p = g.state.prompt { g.reply(p.replies.firstIndex { $0.tag?.hasPrefix("area.") == true && $0.tag?.hasSuffix(".on") == false && resent < 8 } ?? g.soundReply) }
+                if let q = g.state[keyPath: w.place], q.isOut {
+                    if last != q.where_ { if last != nil { resent += 1; XCTAssertTrue(q.isOnTheWay) }; last = q.where_ }
+                    if let n = q.outbound { start = q.path[n - 1] } else if let s = start, q.phase == .searching { XCTAssertLessThan(q.position.distance(to: s), 1500, "\(seed)"); start = nil }
+                }
+                let was = g.state.messages.count, before = g.state[keyPath: w.place]
+                if g.orders.contains(o), g.available(o).allowed { g.perform(o) }
+                g.advance(10); let after = g.state[keyPath: w.place]
+                guard let a = before, let b = after, a.isOnTheWay == b.isOnTheWay, a.where_ == b.where_, a.phase == .searching, b.phase == .searching else { continue }
+                for m in g.state.messages.dropFirst(was) {
+                    if m.line == w.line + "Way" { ways += 1; XCTAssertTrue(a.isOnTheWay); XCTAssertEqual(g.card(w == .sheriff ? .sheriff : .city)?.state, "On the way to the search") }
+                    if m.line == w.line + "Status" { searches += 1; XCTAssertFalse(a.isOnTheWay) }
+                }
+            }
+        } }
+        print("ways", ways, "searches", searches, "resent", resent); XCTAssertGreaterThan(ways, 3); XCTAssertGreaterThan(searches, 3); XCTAssertGreaterThan(resent, 1)
+    }
 }
