@@ -41,8 +41,9 @@ struct EdgeMarks: View {
     private static func width(_ s: Sign) -> CGFloat { max(CGFloat(s.name.count) * 7.4, CGFloat(s.far.count + (s.isCalling ? 9 : 0)) * 6) + 42 }
 
     /// The signs for this view and where each one stands. The lettering on the chart keeps clear of them too.
+    /// A boat just past the edge still has its name on the chart, so it needs no sign.
     @MainActor static func shown(_ model: GameModel, _ view: Viewport, _ size: CGSize) -> [(sign: Sign, box: CGRect)] {
-        let window = CGRect(origin: .zero, size: size), signs = model.edgeSigns.filter { !window.contains(view.point($0.at, size)) }
+        let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), signs = model.edgeSigns.filter { !window.contains(view.point($0.at, size)) }
         guard !signs.isEmpty, let g = model.game else { return [] }
         func around(_ p: Vec, _ w: CGFloat) -> CGRect { let q = view.point(p, size); return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
         var pieces = [around(g.focus, 40)] + ([.ours] + g.helping).compactMap { g.card($0) }.map { around(model.drawn($0), 40) }
