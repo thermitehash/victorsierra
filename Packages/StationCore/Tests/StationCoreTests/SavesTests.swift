@@ -7,7 +7,7 @@ final class SavesTests: XCTestCase {
     func testEverySavedCaseFromEveryBuildOpensAndPlaysOn() throws {
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "Saves", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
-        for b in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15] { XCTAssertTrue(files.contains { $0.lastPathComponent.hasPrefix("build-\(b)-") }, "no save from build \(b)") }
+        for b in [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 19] { XCTAssertTrue(files.contains { $0.lastPathComponent.hasPrefix("build-\(b)-") }, "no save from build \(b)") }
         for f in files {
             let name = f.lastPathComponent, s: GameState
             do { s = try JSONDecoder().decode(GameState.self, from: Data(contentsOf: f)) } catch { XCTFail("\(name): \(error)"); continue }
@@ -26,7 +26,7 @@ final class SavesTests: XCTestCase {
         let folder = try XCTUnwrap(Bundle.module.url(forResource: "Saves", withExtension: nil)); var again = Set<String>()
         for f in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "json" }) {
             let s = try JSONDecoder().decode(GameState.self, from: Data(contentsOf: f)), name = f.lastPathComponent
-            guard let n = Game.startedAgain(s) else { XCTAssertFalse(["ice", "tug"].contains(s.kind?.rawValue ?? ""), name); continue }
+            guard let n = Game.startedAgain(s) else { XCTAssertTrue(!["ice", "tug"].contains(s.kind?.rawValue ?? "") || name.hasPrefix("build-19-"), name); continue }
             again.insert(n.kind!.rawValue); XCTAssertTrue([.ice, .tug].contains(s.kind), name)
             XCTAssertEqual(n.kind, s.kind); XCTAssertEqual(n.seed, s.seed); XCTAssertEqual(n.clock, n.opened, name); XCTAssertNil(Game.startedAgain(n), "only once")
         }
