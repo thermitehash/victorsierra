@@ -115,7 +115,9 @@ extension Game {
         }
         func heard(_ lines: String..., since: Double = 0) -> Bool { state.messages.contains { $0.time >= since && lines.contains($0.line) } }
         let s = state.flight, home = Landing.ludington
-        if let a = ambulance {
+        if wreck?.ending != nil || state.handover?.given != nil {
+            // The medics have everyone, and the ambulance has left. A burned boat can keep the case open long after that.
+        } else if let a = ambulance {
             if heard("medicYes", "medicThere", "staged") { add(Roads.ambulance[a.landing.rawValue], a.due, a.landing.driveMinutes, there: a.isThere, a.landing.name) }
         } else if state.kind == .ice {
             // County sends two to the beach, as near as the road goes to where the ice was first reported.

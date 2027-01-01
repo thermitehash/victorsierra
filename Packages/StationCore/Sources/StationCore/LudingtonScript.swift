@@ -269,6 +269,17 @@ extension Script {
         Line("askStage@fire", .station, "County, Station Ludington. We have five people coming in from a boat fire. Please send ambulances to the Station Ludington dock, and check all of them for smoke."),
         Line("staged@fire", .county, "Station Ludington, County. Two ambulances are on the way to your dock."),
         Line("medicAsk@fire", .station, "County, Station Ludington. Request ambulances at {landing:landing}, for five people from a boat fire. Please check all of them for smoke. The boat will be there in about {eta:eta}."),
+        // More than one person aboard.
+        Line("boatTo@fire", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. Over."),
+        Line("boatToMedic@fire", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("boatTo@pier", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. Over."),
+        Line("boatToMedic@pier", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("boatTo@floatie", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. Over."),
+        Line("boatToMedic@floatie", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("boatTo@hoax", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. Over."),
+        Line("boatToMedic@hoax", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. An ambulance will meet you there. Over."),
+        Line("boatTo@sinking", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. Over."),
+        Line("boatToMedic@sinking", .station, "Two nine five zero zero, Station Ludington. Bring your survivors to {landing:landing}. An ambulance will meet you there. Over."),
         Line("handover@fire", .rescue29, "Station, five zero zero. Moored at {landing:landing}. The medics have everyone. Over."),
         Line("handoverThen@fire", .rescue29, "Station, five zero zero. The medics have everyone. Over."),
 
