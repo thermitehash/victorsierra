@@ -945,6 +945,29 @@ final class GameModel {
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage.hasPrefix("near") {     // a boat from another station: "-nearask" when Sector offers it, "-nearready" in its harbor, "-near" while it searches, "-nearcard" with its card
+            func isThere(_ g: Game) -> Bool {
+                switch stage {
+                case "nearask": g.state.prompt?.replies.contains { $0.tag == "nearbyBeside" } == true
+                case "nearready": g.neighbors.first?.phase == .preparing && g.state.prompt == nil && g.clock > g.state.opened + 420
+                default: g.neighbors.contains { $0.phase == .searching } && g.state.boat.phase == .searching
+                }
+            }
+            for seed in 1..<40 as Range<UInt64> {
+                let g = Game(seed: seed, edition: AppInfo.edition, kind: kind, coast: coast)
+                for _ in 0..<1800 where !g.isClosed && !isThere(g) {
+                    if g.state.prompt != nil { g.reply(0) }
+                    for o in [Order.nearby, .harborOffice, .launch] where (o != .nearby || g.neighbors.isEmpty) && g.orders.contains(o) && g.available(o).allowed { g.perform(o) }
+                    if g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, let s = g.suggestion() { g.order(s.plan) }
+                    g.advance(10)
+                }
+                guard isThere(g) else { continue }
+                start(g); rate = .paused; screen = stage == "nearask" ? .reply : .log
+                if stage == "nearcard", let a = g.shownAssets.first(where: { [.lifeboat47, .response45].contains($0.kind) }) { show(Ship(a.kind)) }
+                return
+            }
+            return
+        }
         if stage == "storm" { while !g.isClosed, g.clock < g.state.opened + 8 * 3600, !g.skyView.hasRain(at: g.clock, within: 70_000) { if g.state.prompt != nil { g.reply(0) }; g.advance(10) }; screen = .log; return }
         if stage == "dock" {      // the tow boat getting ready, wherever that is
             for _ in 0..<200 where !g.shownAssets.contains(where: { $0.kind == .towboat }) { if g.state.prompt != nil { g.reply(0) } else if g.available(.towboat).allowed { g.perform(.towboat) }; g.advance(10) }

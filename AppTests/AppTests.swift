@@ -692,6 +692,13 @@ final class AppTests: XCTestCase {
         }
     }
     /// 29500 and the aircraft share the water: the key gives the aircraft its part, its ring moves that, and promising a plan opens the planner.
+    func testABoatFromAnotherStationIsOnTheChart() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearcard"]), g = try XCTUnwrap(m.game), a = try XCTUnwrap(g.shownAssets.first { [.lifeboat47, .response45].contains($0.kind) })
+        XCTAssertEqual(a.phase, .searching); let look = try XCTUnwrap(Fleet.look(a)); XCTAssertNotNil(Fleet.card(look)); XCTAssertEqual(look.model, "lifeboat47"); XCTAssertEqual(m.followed, Ship(a.kind))
+        XCTAssertGreaterThan(g.courseAhead(a).count, 1); XCTAssertEqual(g.note(a), "Searching")
+        let ask = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearask"]); XCTAssertEqual(ask.screen, .reply); XCTAssertNotNil(ask.game?.state.prompt)
+        let n = try XCTUnwrap(GameModel(store: store(), arguments: ["-scene", "case-overdue-nearready"]).game); XCTAssertTrue(n.assetCountdowns.contains { [.lifeboat47, .response45].contains($0.kind) })
+    }
     func testTheAircraftSearchesAroundThePlan() throws {
         let m = GameModel(store: store(), arguments: ["-scene", "case-hoax-split"]); XCTAssertEqual(m.screen, .plan); XCTAssertNotNil(m.draft?.around)
         let lanes = m.aircraftDraft; XCTAssertGreaterThan(lanes.count, 3)
