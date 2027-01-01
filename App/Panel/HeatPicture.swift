@@ -13,7 +13,7 @@ struct HeatPicture: View {
             if let subject { c.drawLayer { l in l.opacity = look.fogged ? 0.6 : 1; warm(&l, s, subject) } }
             marks(&c, s)
         }
-        .overlay(alignment: .topLeading) { Text("HEAT").font(.radio(9.5, bold: true)).foregroundStyle(Color(white: 0.95)).padding(.horizontal, 4).padding(.vertical, 2) }
+        .overlay(alignment: .bottomLeading) { Text("HEAT").font(.radio(9.5, bold: true)).foregroundStyle(Color(white: 0.95)).padding(.leading, 4).padding(.bottom, 1) }
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .accessibilityElement().accessibilityLabel(subject == nil ? "Heat camera: only water" : "Heat camera: something warm in the middle").accessibilityIdentifier("heat-picture")
     }
@@ -47,7 +47,7 @@ struct HeatPicture: View {
     }
     /// The four corners of the camera's aiming mark.
     private func marks(_ c: inout GraphicsContext, _ s: CGSize) {
-        let m = CGPoint(x: s.width / 2, y: s.height / 2), w: CGFloat = 20, h: CGFloat = 15, l: CGFloat = 5
+        let m = CGPoint(x: s.width / 2, y: s.height / 2), w: CGFloat = s.width * 0.17, h: CGFloat = s.height * 0.17, l: CGFloat = 5
         var p = Path()
         for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] as [(CGFloat, CGFloat)] {
             let q = CGPoint(x: m.x + x * w, y: m.y + y * h)

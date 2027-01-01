@@ -864,7 +864,7 @@ final class GameModel {
     /// chart, "-with" once a crew is alongside, "-plan", "-end" and "-review".
     private func showCase(_ words: [String], at coast: Coast.ID = .ludington) {
         guard let kind = CaseKind(rawValue: words.first ?? "") else { return }
-        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
+        let stage = words.count > 1 ? words[1] : "open", g = Game(seed: stage == "sighting" ? 2 : kind == .disabled ? 3 : [.breakwater, .fire].contains(kind) ? 2 : kind == .hoax ? 4 : kind == .overdue ? 2 : 1, edition: AppInfo.edition, kind: kind, coast: coast)
         waterTime = 7; start(g); rate = .paused
         if stage == "open" { return }
         if stage == "reply" { screen = .reply; return }
@@ -890,7 +890,9 @@ final class GameModel {
         case "with": play { g.state.boat.phase == .assisting || g.state.handover != nil || g.contacts.contains { $0.isPaddler } }; screen = g.state.prompt == nil ? .log : .reply
         case "tow": play { g.tow != nil }; for _ in 0..<30 where !g.isClosed { g.advance(10) }; facing = [:]; swing(g, 10); screen = .log
         case "air":     // the aircraft at work, on its card
-            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; screen = .log; show(.helicopter)
+            play { g.shownAssets.contains { $0.kind == .helicopter && $0.phase == .searching || $0.kind == .helicopter && $0.phase == .working } }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
+        case "over":     // the aircraft over whoever it found
+            play { g.heatSubject != nil }; facing = [:]; swing(g, 10); screen = .log; show(.helicopter)
         case "sighting":     // another vessel's report, marked where she said, with her beside it
             play { g.contacts.contains { $0.isHearsay } }; screen = .log
         case "launch":     // the aircraft getting ready, with its countdown and orders

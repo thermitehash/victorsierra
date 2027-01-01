@@ -1,7 +1,7 @@
 import SwiftUI
 import StationCore
 
-/// The aircraft's searchlight on the water. Searching, it sweeps from side to side ahead of the nose, and over someone it holds still on them. The sweep follows
+/// The aircraft's searchlight on the water. Searching, it sweeps from side to side ahead of the nose, and over someone it holds still on their mark. The sweep follows
 /// the clock alone, so it never points at anything the crew hasn't called in. `Game.look` says when it is on.
 extension Plot {
     /// SOURCE for the beam: 4 to 20 degrees wide, about a kilometer of reach (Spectrolab SX-16 data sheet). How far ahead it points and how fast it sweeps are GUESSES.
@@ -16,11 +16,13 @@ extension Plot {
             let way: Double = (faces + swing) * .pi / 180
             // The aircraft is drawn larger than life, so the light keeps clear of its nose until the chart is close enough for the true distance.
             let far: CGFloat = isOver ? 0 : max(46, CGFloat(Self.ahead * view.scale)), wide: CGFloat = isOver ? 27 : max(13, CGFloat(Self.across * view.scale))
-            let spot = CGPoint(x: q.x + far * CGFloat(sin(way)), y: q.y - far * CGFloat(cos(way)))
+            // Someone in the water or in a raft is where the crew called them in. A boat or a floe is right below.
+            let called: CGPoint? = isOver && [.person, .raft].contains(g.heatSubject) ? g.contacts.last { $0.isPaddler && $0.position.distance(to: a.position) < 0.5 * Unit.nm }.map { view.point($0.position, s) } : nil
+            let spot = called ?? CGPoint(x: q.x + far * CGFloat(sin(way)), y: q.y - far * CGFloat(cos(way)))
             let strength: Double = look.fogged ? 0.45 : 1
             c.drawLayer { l in
                 l.blendMode = night ? .plusLighter : .normal
-                if !isOver { beam(&l, from: q, to: spot, wide: wide, strength) }
+                if !isOver || called != nil { beam(&l, from: q, to: spot, wide: wide, strength) }
                 pool(&l, spot, wide * (look.fogged ? 1.7 : 1), strength)
             }
         }
