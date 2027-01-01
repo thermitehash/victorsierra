@@ -66,6 +66,19 @@ final class SkyTests: XCTestCase {
         for a in 0..<360 { for (km, k) in [(60.0, 0), (330, 1), (480, 2)] { if v.echo(o + Vec.polar(Double(a), km * 1000), g.clock) >= SkyView.least { if k == 0 { near += 1 } else if k == 1 { far += 1 } else { past += 1 } } } }
         XCTAssertGreaterThan(near, 60); XCTAssertEqual(far, 0); XCTAssertEqual(past, 0)
     }
+    /// Looking back shows the pictures there were, at their own spacing and never a newer one, and the storm coming nearer in them.
+    func testLookingBack() {
+        let g = Game(seed: 3, edition: .phone, kind: .disabled), v = g.skyView, due = g.state.story!.stormAt; g.state.clock = due - 1800
+        for l in SkyPicture.Layer.allCases {
+            let t = v.times(l, at: g.clock, back: 7200); XCTAssertEqual(t.first, v.time(l, at: g.clock)); XCTAssertEqual(t.count, Int(7200 / v.every(l)) + 1)
+            for (a, b) in zip(t, t.dropFirst()) { XCTAssertEqual(a - b, v.every(l)) }
+            XCTAssertEqual(v.time(l, by: g.clock, at: g.clock), v.time(l, at: g.clock)); XCTAssertEqual(v.time(l, by: t[3], at: g.clock), t[3])
+        }
+        func far(_ t: Double) -> Double { let s = g.sky; return stride(from: 0.0, through: 200_000, by: 1000).first { s.rain(s.harbor - s.steer * ($0 / s.steer.length), t).dBZ > 30 } ?? .infinity }
+        let t = v.times(.radar, at: g.clock, back: 3600); XCTAssertLessThan(far(t.first!) + 20_000, far(t.last!))
+        let old = g.metars(by: g.clock - 7200); for (a, b) in zip(old, g.metars) { XCTAssertLessThan(a.time, b.time) }; XCTAssertEqual(g.metars(by: g.clock + 9999), g.metars)
+        g.state.clock = 600; XCTAssertEqual(g.metars(by: -6000).count, 2); XCTAssertEqual(Clock.text(-300), "2355")
+    }
     /// Looking changes nothing, a picture is a few minutes old, and the same moment always gives the same one.
     func testLookingCostsNothing() {
         every(0..<2) { g in

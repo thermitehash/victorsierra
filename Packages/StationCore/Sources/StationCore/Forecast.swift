@@ -38,12 +38,6 @@ extension Game {
                           water: "\(Int(w.waterF.rounded()))°F", visibility: w.visibilityNM < 1 ? "\(Int((w.visibilityNM * Unit.nm / 0.9144 / 50).rounded()) * 50) yd" : "\(Int(w.visibilityNM.rounded())) nm", light: up)
     }
 
-    /// When Sector said the storm would come, once it has been asked. "1630"
-    public var stormWord: String? {
-        guard let s = state.story, s.told != nil, s.stormAt > 0 else { return nil }
-        return clock < s.stormAt ? "Sector's radar: storm off \(state.coast == .marquette ? "Marquette" : state.coast == .littlecreek ? "Little Creek" : "Ludington") at about \(Clock.text((s.stormAt / 900).rounded() * 900))." : "Sector's radar: the storm is here."
-    }
-
     public var forecast: Forecast {
         let w = state.weather, storm = state.kind == .disabled ? state.story.map(\.stormAt) : nil
         // Its own dice, thrown from the date and the hour it came out. The case's are never touched, so looking changes nothing.

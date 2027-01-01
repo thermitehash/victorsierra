@@ -173,7 +173,7 @@ extension Game {
 
     var newerOrders: [Order] {
         switch state.kind! {
-        case .tug: [.callBack, .surgeon, .meet, .helicopter, .forecast, .ambulances] + (canRelease ? [.updateHelo] : []) + [.launch]
+        case .tug: [.callBack, .surgeon, .meet, .helicopter, .ambulances] + (canRelease ? [.updateHelo] : []) + [.launch]
         case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .broadcast, .search, .helicopter, .recall, .suspend]
         case .floatie: [.callBack, .launch, .helicopter, .updateHelo, .lookout, .patrol, .harborOne, .broadcast, .search, .recall, .suspend]
         case .fire: [.callBack, .broadcast, .launch, .fireBoat, .ambulances, .recall]

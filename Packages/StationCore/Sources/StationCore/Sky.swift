@@ -174,9 +174,15 @@ public struct SkyView: Sendable {
     /// The radar scans oftener while there is rain about. SOURCE: NEXRAD Technical Information: patterns of 4.3 to 6 minutes in rain and 7 to 11 without.
     /// GUESS: 5 and 7, and two minutes until the picture is out.
     var scan: Double { sky.scene == .fair || sky.scene == .fog ? 420 : 300 }
+    /// Seconds from one picture to the next.
+    public func every(_ l: SkyPicture.Layer) -> Double { l == .radar ? scan : 300 }
+    /// The times the pictures of a layer were taken, newest first, for looking back over this many seconds.
+    public func times(_ l: SkyPicture.Layer, at clock: Double, back: Double) -> [Double] { let t = time(l, at: clock), e = every(l); return stride(from: 0, through: back, by: e).map { t - $0 } }
+    /// The last picture taken by some moment in the past, and never one that isn't out yet.
+    public func time(_ l: SkyPicture.Layer, by past: Double, at clock: Double) -> Double { min((past / every(l)).rounded(.down) * every(l), time(l, at: clock)) }
     /// When the newest picture was taken.
     public func time(_ l: SkyPicture.Layer, at clock: Double) -> Double {
-        let (every, late) = l == .radar ? (scan, 120.0) : (300, 300.0)      // SOURCE: NESDIS, ABI scan modes: the United States every five minutes. GUESS: five more until it arrives
+        let every = every(l), late = l == .radar ? 120.0 : 300      // SOURCE: NESDIS, ABI scan modes: the United States every five minutes. GUESS: five more until it arrives
         return ((clock - late) / every).rounded(.down) * every
     }
     /// The satellite sees by sunlight, and by warmth when there is none.

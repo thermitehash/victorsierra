@@ -57,7 +57,7 @@ struct Plot {
             let q = view.point(seen.position, s)
             c.stroke(Path { $0.move(to: CGPoint(x: q.x - 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x + 5, y: q.y + 5)); $0.move(to: CGPoint(x: q.x + 5, y: q.y - 5)); $0.addLine(to: CGPoint(x: q.x - 5, y: q.y + 5)) }, with: .color(Ink.red), lineWidth: 1.5)
         }
-        if model.showsWeather { for m in model.metars { airport(&c, view.point(m.station.position, s), m) } }
+        if model.showsWeather { for m in model.chartMetars { airport(&c, view.point(m.station.position, s), m) } }
         labels(&c, s, g)
     }
     /// The way an overdue boat said it would go.
@@ -285,7 +285,7 @@ struct Plot {
         for v in g.landVehicles { list.append(Label(at: view.point(v.position, s), gap: 12, title: v.title, second: v.second, color: v.kind == .ambulance ? Ink.red : Ink.black)) }
         if let l = g.lastSeen { list.append(Label(at: view.point(l.position, s), gap: 9, title: "SEEN \(Clock.text(l.time))", second: g.state.kind == .overdue ? "By a ship passing it" : "Paddling", color: Ink.red)) }
 
-        if model.showsWeather { for m in model.metars { list.append(Label(at: view.point(m.station.position, s), gap: 13, title: "\(m.station.code) \(Clock.text(m.time))", second: m.short, color: Ink.black)) } }
+        if model.showsWeather { for m in model.chartMetars { list.append(Label(at: view.point(m.station.position, s), gap: 13, title: "\(m.station.code) \(Clock.text(m.time))", second: m.short, color: Ink.black)) } }
 
         var taken = list.map { CGRect(x: $0.at.x - $0.gap * 0.55, y: $0.at.y - $0.gap * 0.55, width: $0.gap * 1.1, height: $0.gap * 1.1) }
         // Lettering keeps clear of the pieces standing on the chart.
@@ -293,7 +293,7 @@ struct Plot {
         func block(_ p: Vec, _ w: CGFloat, _ h: CGFloat) { block(at: view.point(p, s), w, h) }
         taken.append(CGRect(x: s.width - 62, y: 0, width: 62, height: 217))        // the keys on the glass
         if model.weatherKeysOpen { taken.append(CGRect(x: s.width - 194, y: 114, width: 194, height: 52)) }
-        if model.showsWeather { taken.append(CGRect(x: 60, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)) }
+        if model.showsWeather { taken.append(CGRect(x: 60, y: 10, width: WeatherLegend.width + 8, height: WeatherLegend.height(radar: model.showsRadar, clouds: model.showsClouds) + 8)); taken.append(CGRect(x: 60, y: s.height - 12 - WeatherTime.height, width: s.width, height: WeatherTime.height + 12)) }
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
@@ -360,7 +360,7 @@ struct Plot {
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) GETTING READY").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
         func width(_ i: Item) -> CGFloat { title(i).measure(in: s).width + 16 }
         let q = stationSpot(s), lift = 41 - 11 * SeaLook.landmarks(view.zoom), barred = model.radioIsAway && model.isPlanning
-        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
+        let at = Countdowns.place(station: q, lift: lift, in: s, top: barred ? Planner.topBar : 8, bottom: barred ? Planner.bottomBar + 6 : model.showsWeather ? WeatherTime.height + 18 : 12, harbor: harbor.map(width), away: away.map(width)), rects = at.harbor + at.away
         guard draws else { return rects }
         model.countdownSpots = zip(all, rects).map { ($1, $0.ship, $0.at) }
         if let r = at.harbor.first, r.maxY == q.y - lift, r.midX == q.x {

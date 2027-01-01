@@ -85,7 +85,7 @@ final class WaitingTests: XCTestCase {
 final class PromptReplyTests: XCTestCase {
     /// After every call the station makes, someone answers within a breath, or has said when they will call back.
     func testSomebodyAlwaysAnswersSoon() {
-        for (k, orders) in [(CaseKind.overdue, [Order.harborOffice, .county, .phoneCompany, .helicopter]), (.disabled, [.forecast, .towboat, .sheriffTow]), (.breakwater, [.deputies]), (.ice, [.helicopter, .airboat, .iceTeam, .ambulances])] {
+        for (k, orders) in [(CaseKind.overdue, [Order.harborOffice, .county, .phoneCompany, .helicopter]), (.disabled, [.towboat, .sheriffTow]), (.breakwater, [.deputies]), (.ice, [.helicopter, .airboat, .iceTeam, .ambulances])] {
             for o in orders { for seed in 0..<4 as Range<UInt64> {
                 let g = Game(seed: seed, edition: .phone, kind: k); g.perform(o)
                 let mine = g.state.messages.last { $0.speaker == .station }!, end = g.clock + Double(mine.silentLength) / RadioSound.sampleRate, n = g.state.messages.count

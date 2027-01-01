@@ -1155,7 +1155,7 @@ private extension ClosedRange where Bound == Int { func map60() -> ClosedRange<D
 public enum Clock {
     /// 24-hour time, as on the radio.
     public static func text(_ t: Double) -> String {
-        let m = Int((t / 60).rounded(.down)) % 1440; return String(format: "%02d%02d", m / 60, m % 60)
+        let m = (Int((t / 60).rounded(.down)) % 1440 + 1440) % 1440; return String(format: "%02d%02d", m / 60, m % 60)
     }
     /// Degrees and decimal minutes, spoken digit by digit.
     public static func coordinate(_ p: Vec, places: Int = 1) -> (String, String) {

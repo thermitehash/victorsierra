@@ -43,7 +43,9 @@ public struct WeatherStation: Equatable, Sendable {
 
 extension Game {
     /// The newest report from each airport on this chart. GUESS: it takes two minutes to come out.
-    public var metars: [Metar] { let s = sky; return WeatherStation.all(state.coast ?? .ludington).map { metar($0, s, by: clock - 120) } }
+    public var metars: [Metar] { metars(by: clock) }
+    /// The newest that were out at some moment, now or in the past.
+    public func metars(by t: Double) -> [Metar] { let s = sky; return WeatherStation.all(state.coast ?? .ludington).map { metar($0, s, by: min(t, clock) - 120) } }
 
     private func metar(_ a: WeatherStation, _ sky: Sky, by t: Double) -> Metar {
         let hour = (t / 3600).rounded(.down) * 3600

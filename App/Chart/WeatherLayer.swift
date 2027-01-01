@@ -6,10 +6,10 @@ struct WeatherLayer: View {
     let model: GameModel, view: Viewport, size: CGSize, full: CGSize
 
     var body: some View {
-        let _ = model.beat, ask = model.skyWanted(around: view.position(CGPoint(x: full.width / 2, y: full.height / 2), size), across: max(full.width, full.height) / view.scale)
+        let _ = model.beat, wish = model.skyWish(around: view.position(CGPoint(x: full.width / 2, y: full.height / 2), size), across: max(full.width, full.height) / view.scale)
         ZStack(alignment: .topLeading) {
             ForEach([SkyPicture.Layer.clouds, .radar], id: \.self) { l in
-                if ask[l] != nil, let s = model.sky.ready[l] {
+                if wish.now[l] != nil, let s = model.sky.ready[l] {
                     let side = s.ask.area.side * view.scale, a = view.point(s.ask.area.middle, size)
                     // A radar's picture is made of blocks, and so it is shown.
                     s.image.resizable().interpolation(l == .radar ? .none : .medium).frame(width: side, height: side).offset(x: a.x - side / 2, y: a.y - side / 2)
@@ -18,35 +18,43 @@ struct WeatherLayer: View {
         }
         .frame(width: full.width, height: full.height, alignment: .topLeading).clipped()
         .transaction { $0.animation = nil }        // the sheet already works out every step of a slide
-        .onChange(of: ask, initial: true) { model.sky.want(ask, from: model.game?.skyView) }
+        .onChange(of: wish, initial: true) { model.sky.want(wish, from: model.game?.skyView) }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
-/// The latest picture of each layer. They are worked out away from the main thread, one at a time, and the old one stays up until the new one is ready.
+/// The pictures of each layer. They are worked out away from the main thread, one at a time, and the old one stays up until the new one is ready.
 @Observable @MainActor
 final class SkyPictures {
     struct Ask: Hashable, Sendable { let layer: SkyPicture.Layer, area: SkyPicture.Area, time: Double, seed: UInt64 }
+    /// The pictures to show now, and those to have ready for the time slider.
+    struct Wish: Equatable { var now: [SkyPicture.Layer: Ask] = [:], soon: [Ask] = [] }
     struct Shown { let ask: Ask, image: Image, hasRain: Bool }
     private(set) var ready: [SkyPicture.Layer: Shown] = [:]
-    @ObservationIgnored private var wanted: [SkyPicture.Layer: (ask: Ask, sky: SkyView)] = [:]
-    @ObservationIgnored private var busy: Set<SkyPicture.Layer> = []
+    @ObservationIgnored private var kept: [Ask: Shown] = [:]
+    @ObservationIgnored private var wish = Wish()
+    @ObservationIgnored private var sky: SkyView?
+    @ObservationIgnored private var isBusy = false
 
-    func want(_ asks: [SkyPicture.Layer: Ask], from sky: SkyView?) {
+    func has(_ a: Ask) -> Bool { kept[a] != nil }
+    func want(_ w: Wish, from s: SkyView?) {
+        wish = s == nil ? Wish() : w; sky = s
+        let use = Set(wish.now.values).union(wish.soon); kept = kept.filter { use.contains($0.key) }
+        show(); if !isBusy { isBusy = true; Task { await work() } }
+    }
+    private func show() {
         for l in SkyPicture.Layer.allCases {
-            guard let a = asks[l], let sky else { wanted[l] = nil; if ready[l] != nil { ready[l] = nil }; continue }
-            if let r = ready[l], r.ask.seed != a.seed { ready[l] = nil }        // another case's weather
-            wanted[l] = (a, sky)
-            if !busy.contains(l) { busy.insert(l); Task { await work(l) } }
+            guard let a = wish.now[l] else { if ready[l] != nil { ready[l] = nil }; continue }
+            if let k = kept[a] { if ready[l]?.ask != a { ready[l] = k } } else if let r = ready[l], r.ask.seed != a.seed { ready[l] = nil }        // another case's weather
         }
     }
-    private func work(_ l: SkyPicture.Layer) async {
-        while let (ask, sky) = wanted[l], ready[l]?.ask != ask {
-            let (p, rain) = await Task.detached(priority: .userInitiated) { (sky.picture(l, ask.area, taken: ask.time), l == .radar && sky.hasRain(taken: ask.time)) }.value
+    private func work() async {
+        while let sky, let ask = (SkyPicture.Layer.allCases.compactMap { wish.now[$0] } + wish.soon).first(where: { kept[$0] == nil }) {
+            let (p, rain) = await Task.detached(priority: .userInitiated) { (sky.picture(ask.layer, ask.area, taken: ask.time), ask.layer == .radar && sky.hasRain(taken: ask.time)) }.value
             guard let i = Self.image(p) else { break }
-            if wanted[l]?.ask.seed == ask.seed { ready[l] = Shown(ask: ask, image: Image(decorative: i, scale: 1), hasRain: rain) }
+            if wish.now[ask.layer] == ask || wish.soon.contains(ask) { kept[ask] = Shown(ask: ask, image: Image(decorative: i, scale: 1), hasRain: rain); show() }
         }
-        busy.remove(l)
+        isBusy = false
     }
     static func image(_ p: SkyPicture) -> CGImage? {
         let n = SkyPicture.pixels
@@ -90,6 +98,33 @@ struct WeatherLegend: View {
                 if let s { Text("\(max(Int((now - s.ask.time) / 60), 0)) min old").font(.radio(11)).opacity(0.85) }
             }
             Text(from).font(.radio(12)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
+/// Slides the weather on the chart from two hours ago up to now, or plays it. It never goes past now.
+struct WeatherTime: View {
+    let tone: Tone
+    @Environment(GameModel.self) private var model
+    static let height: CGFloat = 44
+
+    var body: some View {
+        let _ = model.beat, times = model.skyTimes, last = Double(max(times.count - 1, 1)), back = min(model.skyBack, times.count - 1)
+        if back >= 0, let g = model.game {
+            let t = times[back], old = Int(((g.clock - t) / 60).rounded())
+            HStack(spacing: 8) {
+                Button { model.playSky() } label: { Image(systemName: model.playsSky ? "pause.fill" : "play.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(tone.amber).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel(model.playsSky ? "Stop the weather" : "Play the last two hours of weather").accessibilityIdentifier("sky-play")
+                Slider(value: Binding(get: { last - Double(back) }, set: { model.slideSky(to: Int((last - $0).rounded())) }), in: 0...last, step: 1).tint(tone.amber)
+                    .accessibilityLabel("Time of the weather").accessibilityValue(back == 0 ? "Newest, \(Clock.text(t))" : "\(Clock.text(t)), \(old) minutes ago").accessibilityIdentifier("sky-time")
+                VStack(alignment: .trailing, spacing: -1) {
+                    Text(Clock.text(t)).font(.radio(15, bold: true)).foregroundStyle(back == 0 ? tone.amber : .white)
+                    Text(back == 0 ? "NEWEST" : "\(old) min ago").font(.radio(10.5)).foregroundStyle(.white.opacity(0.85))
+                }.monospacedDigit().frame(width: 60, alignment: .trailing).accessibilityHidden(true)
+            }
+            .padding(.trailing, 10).frame(height: Self.height)
+            .background(Color(red: 0.085, green: 0.09, blue: 0.095).opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.13), lineWidth: 0.8))
         }
     }
 }

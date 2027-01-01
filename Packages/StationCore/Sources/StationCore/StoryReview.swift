@@ -107,7 +107,7 @@ extension Game {
         case .kayak: return nil
         case .tug:
             let m = more, flew = s.assets.contains { $0.kind == .helicopter }, called = flew ? g.after("order helicopter", true) : nil
-            asked([("tgPatient", "ask how the patient was"), ("tgAid", "ask who could look after him")] + (m.grave ? [("tgDeck", "have the deck cleared"), ("forecast", "ask about the weather at the airports")] : []), "Finding out more", m.grave ? "You learned how he was, had the deck cleared, and knew which airport would close." : "You learned how he was and who was looking after him.", 18, by: 9, 40)
+            asked([("tgPatient", "ask how the patient was"), ("tgAid", "ask who could look after him")] + (m.grave ? [("tgDeck", "have the deck cleared")] : []), "Finding out more", m.grave ? "You learned how he was and had the deck cleared." : "You learned how he was and who was looking after him.", 18, by: 9, 40)
             add("Knowing before going", s.used.contains("surgeon") ? "You had the flight surgeon decide whether a hoist was worth the risk." : "You never asked for the flight surgeon. A hoist can hurt a sick person, so a doctor decides.", fade(when("surgeon"), 4, 30, 16), 16)
             if m.grave { add("Calling for a helicopter", flew ? said(called, "asked for the aircraft", "") : "It was his heart, and no aircraft was ever sent.", flew ? fade(called, 14, 60, 18 - lift) : 0, 18 - lift) }
             let turned = when("tgWind"), home = when("tgIn")
@@ -158,7 +158,7 @@ extension Game {
             add("Asking everyone nearby", s.used.contains("broadcast") ? said(when("broadcast"), "asked every vessel nearby to look", "") : "You didn't ask other vessels to look.", fade(when("broadcast"), 6, 40, 6), 6)
             plans(18, needed: launch != nil && s.found == nil); ending(10)
         case .disabled:
-            asked([("dzPeople", "check who was aboard and get life jackets on"), ("dzAnchor", "ask about an anchor"), ("dzCalls", "set up regular calls"), ("forecast", "ask for the forecast")], "Finding out more", "You learned who was aboard, held them in place if you could, and knew when the weather would turn.", 28, by: 6, 30)
+            asked([("dzPeople", "check who was aboard and get life jackets on"), ("dzAnchor", "ask about an anchor"), ("dzCalls", "set up regular calls")], "Finding out more", "You learned who was aboard, held them in place if you could, and kept in touch.", 28, by: 6, 30)
             // SOURCE: SAR Addendum 4.1.5.3: with nobody in distress, ask for commercial or other help first, wait about ten minutes, and send
             // the station's own boat when nobody can come within about an hour, or sooner if it may get worse.
             let wanted = ["tug", "towboat", "sheriffTow"].filter { s.used.contains($0) }.count

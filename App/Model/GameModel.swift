@@ -86,6 +86,7 @@ final class GameModel {
         if arguments.contains("-rings") { showsRange = true }                       // for pictures
         if arguments.contains("-radar") { showsRadar = true; weatherKeysOpen = true }
         if arguments.contains("-clouds") { showsClouds = true; weatherKeysOpen = true }
+        if arguments.contains("-hourago") { slideSky(to: 12) }
         if arguments.contains("-airports") { showAirports() }
         if arguments.contains("-radioaway") { toggleRadio(); heardBefore = 0 }
         #endif
@@ -327,23 +328,67 @@ final class GameModel {
     // MARK: Weather on the chart
 
     /// The layers over the chart, and whether their two keys are out.
-    var showsRadar = false, showsClouds = false, weatherKeysOpen = false
+    var showsRadar = false { didSet { if !showsWeather { restSky() } } }
+    var showsClouds = false { didSet { if !showsWeather { restSky() } } }
+    var weatherKeysOpen = false
+    /// With both layers off, the slider goes back to now.
+    private func restSky() { stopSky(); skyBack = 0; looksBack = false }
     var showsWeather: Bool { showsRadar || showsClouds }
     let sky = SkyPictures()
-    /// Which pictures the chart needs now: one square of sky for each layer that is on, as new as a real one would be.
-    func skyWanted(around p: Vec, across: Double) -> [SkyPicture.Layer: SkyPictures.Ask] {
+    /// How many pictures back from the newest the time slider stands.
+    private(set) var skyBack = 0
+    private(set) var playsSky = false
+    /// Older pictures are only worked out once somebody has used the slider.
+    private var looksBack = false
+    @ObservationIgnored private var skyTurns: Task<Void, Never>?
+    /// The times on the slider, newest first: those of the radar's pictures, or of the clouds' when they are alone.
+    var skyTimes: [Double] { guard showsWeather, let g = game else { return [] }; return g.skyView.times(showsRadar ? .radar : .clouds, at: g.clock, back: 7200) }
+    func slideSky(to back: Int) { stopSky(); looksBack = true; skyBack = max(back, 0) }
+    func playSky() {
+        guard !playsSky else { stopSky(); return }
+        guard showsWeather else { return }
+        looksBack = true; playsSky = true; if skyBack == 0 { skyBack = max(skyTimes.count - 1, 0) }
+        skyTurns = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(self?.skyBack == 0 ? 1500 : 200))
+                guard !Task.isCancelled, let self else { return }
+                guard self.showsWeather, self.game != nil else { self.stopSky(); return }
+                // It waits for the next picture rather than skip it.
+                if self.skyBack == 0 { self.skyBack = max(self.skyTimes.count - 1, 0) } else if self.isNextReady { self.skyBack -= 1 }
+            }
+        }
+    }
+    private func stopSky() { skyTurns?.cancel(); skyTurns = nil; playsSky = false }
+    @ObservationIgnored private var skyArea: SkyPicture.Area?
+    private var isNextReady: Bool { skyArea.map { a in skyAsks(back: skyBack - 1, in: a).values.allSatisfy(sky.has) } ?? true }
+    private func skyAsks(back: Int, in a: SkyPicture.Area) -> [SkyPicture.Layer: SkyPictures.Ask] {
         guard showsWeather, let g = game else { return [:] }
-        let v = g.skyView, a = SkyPicture.Area(around: p, across: across)
-        return Dictionary(uniqueKeysWithValues: SkyPicture.Layer.allCases.filter { $0 == .radar ? showsRadar : showsClouds }.map { ($0, .init(layer: $0, area: a, time: v.time($0, at: g.clock), seed: g.state.seed)) })
+        let v = g.skyView, times = skyTimes, at = times[min(max(back, 0), times.count - 1)]
+        return Dictionary(uniqueKeysWithValues: SkyPicture.Layer.allCases.filter { $0 == .radar ? showsRadar : showsClouds }.map { l in
+            (l, .init(layer: l, area: a, time: back <= 0 ? v.time(l, at: g.clock) : v.time(l, by: at, at: g.clock), seed: g.state.seed))
+        })
+    }
+    /// Which pictures the chart needs: one square of sky for each layer that is on, as new as a real one would be, and the older ones for the slider.
+    func skyWish(around p: Vec, across: Double) -> SkyPictures.Wish {
+        guard showsWeather, game != nil else { return .init() }
+        let a = SkyPicture.Area(around: p, across: across); skyArea = a
+        var w = SkyPictures.Wish(now: skyAsks(back: skyBack, in: a))
+        // The next ones it will come to are worked out first.
+        if looksBack { let n = skyTimes.count, order = stride(from: skyBack - 1, through: 0, by: -1).map { $0 } + stride(from: n - 1, to: skyBack, by: -1).map { $0 }; for b in order { for x in skyAsks(back: b, in: a).values.sorted(by: { $0.layer.rawValue < $1.layer.rawValue }) where !w.soon.contains(x) { w.soon.append(x) } } }
+        return w
     }
     /// The airports' newest reports. They change a few times an hour, and the chart asks many times a second.
-    var metars: [Metar] {
+    var metars: [Metar] { game.map { reports(by: $0.clock) } ?? [] }
+    /// The reports there were at the time on the slider.
+    var chartMetars: [Metar] { let t = skyTimes; return skyBack == 0 || t.isEmpty ? metars : reports(by: t[min(skyBack, t.count - 1)]) }
+    private func reports(by t: Double) -> [Metar] {
         guard let g = game else { return [] }
-        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(Int(g.clock / 60))"
-        if reports.key != key { reports = (key, g.metars) }
-        return reports.list
+        let key = "\(g.state.seed) \(g.state.coast?.rawValue ?? "") \(g.state.kind?.rawValue ?? "") \(Int((t / 60).rounded(.down)))"
+        if let r = keptReports[key] { return r }
+        if keptReports.count > 60 { keptReports = [:] }
+        let r = g.metars(by: t); keptReports[key] = r; return r
     }
-    @ObservationIgnored private var reports: (key: String, list: [Metar]) = ("", [])
+    @ObservationIgnored private var keptReports: [String: [Metar]] = [:]
     /// Set by a tap on an airport, so that the weather page opens at the airports.
     var startsAtAirports = false
     func showAirports() {

@@ -23,7 +23,6 @@ struct WeatherPage: View {
                     ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
                         VStack(alignment: .leading, spacing: 0) { Text(p.name.uppercased()).font(.radio(12.5, bold: true)); Text(p.text).font(.radio(13)) }.accessibilityElement(children: .combine)
                     }
-                    if let s = g.stormWord { rule; Text(s).font(.radio(13, bold: true)).foregroundStyle(tone.amber).accessibilityIdentifier("storm-word") }
                     rule
                     HStack(spacing: 6) {
                         Text("ON THE CHART").font(.radio(14, bold: true)).foregroundStyle(tone.amber).fixedSize(); Spacer(minLength: 2)

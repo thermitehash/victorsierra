@@ -239,7 +239,7 @@ extension Game {
     private var everyOrder: [Order] {
         switch state.kind! {
         case _ where isBay: bayOrders
-        case .disabled: [.callBack, .forecast, .assist, .towboat, .sheriffTow, .broadcast, .launch, .helicopter, .updateHelo, .recall]
+        case .disabled: [.callBack, .assist, .towboat, .sheriffTow, .broadcast, .launch, .helicopter, .updateHelo, .recall]
         case .breakwater: [.callBack, .deputies, .launch, .harborOne, .patrol, .search, .broadcast, .helicopter, .updateHelo, .recall, .suspend]
         case .sinking: (story.aboard > 0 || story.lift != nil ? [.medic] : []) + [.callBack, .launch, .helicopter, .updateHelo, .broadcast, .search, .seek, .recall, .suspend]
         case .overdue where story.isLocated: [.callBack, .launch, .towboat, .assist, .helicopter] + (sailHoldIsOpen || canRelease ? [.updateHelo] : []) + [.recall]
@@ -322,7 +322,7 @@ extension Game {
         case .county where state.kind == .overdue: return once("odHarbors", "They may be tied up somewhere, safe.")
         case .broadcast where state.kind == .disabled:
             if s.found != nil { return (false, "Someone is with them.") }
-            return s.used.contains("broadcast") || isUrgentNow ? once("broadcast", "They're in danger now. Every boat nearby should hear it.") : (false, "Nobody is in danger yet. Ask for a tow first.")
+            return s.used.contains("broadcast") || isUrgentNow ? once("broadcast", "If they're in danger, every boat nearby should hear it.") : (false, "Nobody is in danger yet. Ask for a tow first.")
         case .broadcast: return once("broadcast", state.kind == .overdue ? "Someone may have seen them today." : "Asks every boat nearby to help and keep watch.")
         case .airboat: return s.assets.contains { $0.kind == .airboat } ? (false, "They're on it.") : once("airboat", "Runs on ice and water. Not in strong wind.")
         case .iceTeam: return s.assets.contains { $0.kind == .iceTeam } ? (false, "They're on it.") : (true, "Your crew, on foot with a skiff. Close to shore only.")
@@ -374,12 +374,12 @@ extension Game {
         }
         return true
     }
-    /// Whether the boat with the dead engine is in danger yet, by what the station has been told. SOURCE: an urgency broadcast is for "a
+    /// Whether the boat with the dead engine is in danger yet, by what the station has been told and what the radar on its chart shows. SOURCE: an urgency broadcast is for "a
     /// distress or potential distress situation" (SAR Addendum M16130.2D, 2.6.1), and a tow for people who are safe is not one (4.1.8).
     /// GUESS: a storm less than an hour away counts.
     var isUrgentNow: Bool {
         let w = state.weather, t = state.clock
-        return state.messages.contains { ["dzDragging", "dzRough"].contains($0.line) } || w.seasFeet(t) > 4 || w.windKnots(t) > 22 || story.told != nil && story.stormAt - t < 3600
+        return state.messages.contains { ["dzDragging", "dzRough"].contains($0.line) } || w.seasFeet(t) > 4 || w.windKnots(t) > 22 || story.stormAt - t < 3600
     }
     /// What follows a broadcast. True when the kayak's own answer should not come.
     func storyBroadcast() -> Bool {

@@ -58,6 +58,8 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue(key.waitForExistence(timeout: 20)); XCTAssertFalse(radar.exists); key.tap()
         XCTAssertTrue(radar.waitForExistence(timeout: 5)); XCTAssertFalse(legend.exists)
         radar.tap(); XCTAssertTrue(legend.waitForExistence(timeout: 5)); XCTAssertTrue(radar.isSelected); clouds.tap(); XCTAssertTrue(clouds.isSelected)
+        let time = app.sliders["sky-time"], play = app.buttons["sky-play"]; XCTAssertTrue(time.waitForExistence(timeout: 5)); time.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertTrue((time.value as? String ?? "").contains("minutes ago"), "\(time.value ?? "")"); play.tap(); play.tap()
         radar.tap(); clouds.tap(); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
         key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
         app.descendants(matching: .any)["conditions"].firstMatch.tap()
@@ -96,7 +98,7 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue(primary.waitForExistence(timeout: 5)); app.buttons["time0"].tap(); XCTAssertTrue(primary.isEnabled); primary.tap()
         XCTAssertTrue(app.buttons["reply0"].firstMatch.waitForExistence(timeout: 5)); app.buttons["reply0"].firstMatch.tap()
         app.buttons["time0"].tap(); secondary.tap()
-        XCTAssertTrue(app.buttons["order-forecast"].waitForExistence(timeout: 5)); app.buttons["order-forecast"].tap(); XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["order-towboat"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["order-forecast"].exists); app.buttons["order-towboat"].tap(); XCTAssertEqual(app.state, .runningForeground)
     }
     /// Heather, December 29: coming back from another app must not leave the case stopped.
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
