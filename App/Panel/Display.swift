@@ -115,7 +115,7 @@ struct GoesOn: ViewModifier {
             .overlay { GeometryReader { g in
                 if end > g.size.height + 8 {
                     HStack(spacing: 5) { Text("MORE"); Image(systemName: "chevron.down") }.font(.radio(11, bold: true)).foregroundStyle(tone.amber)
-                        .frame(maxWidth: .infinity).frame(height: 17).background(tone.back)
+                        .frame(maxWidth: .infinity).frame(height: 19).background(tone.back, ignoresSafeAreaEdges: []).padding(.bottom, -2)        // on the screen only, down to BACK
                         .frame(maxHeight: .infinity, alignment: .bottom).accessibilityHidden(true)
                 }
             }.allowsHitTesting(false) }
