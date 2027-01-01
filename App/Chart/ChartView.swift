@@ -69,7 +69,7 @@ enum Art {
                 if m.kind == .airport { Self.runways(c.cgContext, at: foot) }
                 for (i, l) in lines.enumerated() {
                     let w = (l as NSString).size(withAttributes: type).width, x = foot.x + start.x - (middle ? w / 2 : left ? w : 0)
-                    (l as NSString).draw(at: CGPoint(x: x, y: foot.y + start.y + CGFloat(i) * 12 - font.ascender), withAttributes: type)
+                    (l as NSString).draw(at: CGPoint(x: x, y: foot.y + start.y + CGFloat(i) * (m.kind == .light ? 13.5 : 12) - font.ascender), withAttributes: type)
                 }
             })
         }

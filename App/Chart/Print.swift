@@ -27,6 +27,11 @@ struct Print: View {
             for l in Self.latitudes where l.minute % every == 0 { let y = view.point(l.at, size).y; if y > 20, y < size.height - 24 { edge(l.text, 9, CGPoint(x: 8, y: y - 2), .bottomLeading) } }
             for l in Self.longitudes where l.minute % every == 0 { let x = view.point(l.at, size).x; if x > 40, x < size.width - 40 { edge(l.text, 9, CGPoint(x: x + 3, y: size.height - 6), .bottomLeading) } }
 
+            // A light's lettering is small and full of numbers itself, so no depth is printed through it or under its tower.
+            for n in Art.names where n.mark.kind == .light && n.zoom <= view.zoom {
+                let q = at(n.at.x, n.at.y), b = CGRect(x: q.x - n.anchor.x, y: q.y - n.anchor.y, width: n.size.width, height: n.size.height)
+                if window.intersects(b) { kept.append(b.insetBy(dx: -4, dy: -4)); if n.mark.isAway != true { kept.append(CGRect(x: q.x - 15, y: q.y - 24, width: 30, height: 32)) } }
+            }
             // A few dozen different numbers are on screen at once, so each is prepared once.
             var fathoms: [Int: (text: GraphicsContext.ResolvedText, width: CGFloat)] = [:], feet = fathoms
             for d in Sounding.all {
