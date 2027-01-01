@@ -59,6 +59,6 @@ extension Traffic {
                 add(.sail, n, way + way.dropLast().reversed(), start, r.uniform(4.6, 6.2))
             }
         }
-        return list
+        return distinct(list)
     }
 }

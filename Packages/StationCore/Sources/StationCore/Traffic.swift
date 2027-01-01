@@ -98,7 +98,19 @@ struct Traffic {
             let whole = zip(Self.northbound, Self.northbound.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
             vessels.append(Vessel(id: vessels.count, kind: .freighter, name: Self.voyager, path: Self.northbound, start: opened - 0.3 * whole / (13 * Unit.knot), knots: 13, fish: nil))
         }
-        all = vessels
+        all = Self.distinct(vessels)
+    }
+    /// No two ships with one name are out at the same time. Only the later one is renamed, so nothing else about a case changes.
+    static func distinct(_ list: [Vessel]) -> [Vessel] {
+        let more = ["PINE RIVER", "AURELIA", "EASTERN LARCH", "ROYAL TERN", "STONE HAVEN", "COPPER RIDGE", "WESTERN ALDER", "NORTHWIND", "SILVER BIRCH", "RED GRANITE", "CALYPSO BAY", "LONG MEADOW"]
+        func end(_ v: Vessel) -> Double { v.start + zip(v.path, v.path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / (v.knots * Unit.knot) }
+        var out: [Vessel] = []
+        for v in list {
+            func isTaken(_ n: String) -> Bool { out.contains { $0.name == n && $0.start < end(v) && end($0) > v.start } || n != v.name && list.contains { $0.name == n } }
+            let n = v.kind == .freighter && isTaken(v.name) ? more.first { !isTaken($0) } ?? v.name : v.name
+            out.append(Vessel(id: v.id, kind: v.kind, name: n, path: v.path, start: v.start, knots: v.knots, fish: v.fish))
+        }
+        return out
     }
     /// Where one is by its own plans. Nil before it comes and after it has gone.
     static func place(_ v: Vessel, _ t: Double) -> (position: Vec, heading: Double, knots: Double, note: String)? {

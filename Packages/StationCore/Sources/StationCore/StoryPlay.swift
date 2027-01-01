@@ -1077,6 +1077,8 @@ extension Game {
         case .kayak: return ("IN THE WATER \(at)", "Lost the kayak here", "PADDLER")
         case .disabled: return ("ENGINE QUIT", "Began drifting here", Script.shown("LAZY DAZE"))
         case .breakwater: return ("IN THE WATER \(at)", "Swept off here", "SWIMMER")
+        // Reached in time, or pumped out. Through build 19 this gave the time it would have gone down, after the case had closed.
+        case .sinking where (state.handover?.found ?? state.closed ?? .infinity) < state.truth.separated: return ("STILL AFLOAT", "Reached before it went down", "THE BOAT")
         case .sinking: return ("SANK \(at)", "Raft and swimmer parted here", "IN THE WATER")
         case .overdue: return ("DISMASTED \(at)", "Began drifting here", "WINDROSE")
         case .tug, .pier, .floatie, .fire, .hoax, .overboard: return newerEnd

@@ -67,11 +67,12 @@ final class PresenceTests: XCTestCase {
     }
     /// Ships keep to deep water, and there is something to see on most days. In summer, often more.
     func testOrdinaryTraffic() {
-        for (coast, k, month) in [(Coast.marquette, CaseKind.sinking, 7), (.littlecreek, .squall, 7), (.littlecreek, .offshore, 1)] {
+        for (coast, k, month) in [(Coast.ludington, CaseKind.overdue, 7), (.marquette, .sinking, 7), (.littlecreek, .squall, 7), (.littlecreek, .offshore, 1)] {
             var some = 0
             for seed in 0..<12 as Range<UInt64> {
                 let g = Game(seed: seed, edition: .phone, kind: k, coast: coast.id); var w = g.state.weather; w.month = month
                 let t = Traffic(seed: seed, weather: w, opened: g.state.opened); XCTAssertEqual(Set(t.all.map(\.id)).count, t.all.count); XCTAssertLessThan(t.all.count, Traffic.sailer)
+                for h in 0..<30 { let n = t.all.filter { $0.kind == .freighter && Traffic.place($0, g.state.opened + Double(h) * 3600) != nil }.map(\.name); XCTAssertEqual(Set(n).count, n.count, "\(coast.id) \(seed) \(n)") }
                 if (0..<5).contains(where: { h in t.all.contains { Traffic.place($0, g.state.opened + Double(h) * 3600).map { SeaChart.now.contains($0.position) } ?? false } }) { some += 1 }
                 for v in t.all { for m in stride(from: 0.0, to: 34 * 60, by: 4) {
                     guard let p = Traffic.place(v, g.state.opened + m * 60), SeaChart.now.contains(p.position) else { continue }
