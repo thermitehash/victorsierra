@@ -63,6 +63,8 @@ public enum Order: String, CaseIterable, Sendable {
     case resume, relieve, standBy, warn
     /// Boats from nearby stations. Added in build 23.
     case nearby, nearbyJob
+    /// A search pattern for somebody other than 29500. Added after build 23.
+    case pattern
     /// Orders about the rescue aircraft, which are shown in its own color.
     public var isForAircraft: Bool { self == .helicopter || self == .updateHelo }
     public var title: String {
@@ -105,6 +107,7 @@ public enum Order: String, CaseIterable, Sendable {
         case .retrace: "Send the ship back along its track"
         case .nearby: "Ask Sector for another boat"
         case .nearbyJob: "Give the other boat new orders"
+        case .pattern: "Plan a search for another crew"
         }
     }
 }
@@ -170,6 +173,8 @@ public struct GameState: Codable, Equatable {
     var waiting: [Prompt]?, talk: Talk?
     /// Orders that wait for the radio, and who owes an answer to one. Added in build 22, so optional.
     var held: [HeldOrder]?, called: Called?
+    /// Search patterns on their way to other crews. Added after build 23.
+    var assigned: [Assignment]?
     /// The car ferry's calls. Optional so older saves still open.
     var ferry: FerryLog?
     /// Missing means Ludington.
@@ -201,6 +206,8 @@ struct DecisionLog: Codable, Equatable {
     var kayakChecked: Double?, launched: Double?, broadcast: Double?, county: Double?
     struct Planned: Codable, Equatable { var time: Double, chance: Double, best: Double, kind: PatternKind; var isOwn: Bool? }
     var plans: [Planned] = []
+    /// The same for the aircraft and for other stations' boats. Added after build 23.
+    var given: [Planned]?
     var idle = 0.0, refusals = 0
     /// Seconds the boat, the aircraft and callers were left without orders, and since when they wait now. Added in build 13, in place of `idle`.
     var idleBy: [String: Double]?, idleSince: [String: Double]?
@@ -334,8 +341,8 @@ public final class Game {
         let start = state.clock + timing(p).transit, c = frame(p, start), rest = run(p, from: p.path[0], leg: 1, at: start)
         return ([c + p.path[0]] + rest.points, [c] + rest.centers)
     }
-    func run(_ p: SearchPlan, from: Vec, leg: Int, at start: Double) -> (points: [Vec], centers: [Vec]) {
-        let speed = searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
+    func run(_ p: SearchPlan, from: Vec, leg: Int, at start: Double, speed: Double? = nil) -> (points: [Vec], centers: [Vec]) {
+        let speed = speed ?? searchKnots(seasFeet: state.weather.seasFeet(state.clock)) * Unit.knot
         var t = start, last = from, points: [Vec] = [], centers: [Vec] = []
         for q in p.path.dropFirst(leg) {
             t += last.distance(to: q) / speed; last = q
@@ -847,6 +854,7 @@ public final class Game {
         if Self.onlyLudington.contains(o), Coast.now.id != .ludington { return (false, "Not at this harbor yet.") }
         if o == .nearby { return nearbyAvailable() }
         if o == .nearbyJob { return jobAvailable() }
+        if o == .pattern { return patternAvailable() }
         if let a = storyAvailable(o) { return a }
         switch o {
         case .resume: return resumeAvailable()
@@ -865,7 +873,7 @@ public final class Game {
         case .patrol: return patrolAvailable(.sheriff)
         case .harborOne: return patrolAvailable(.city)
         case .locate: return linkAvailable()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob: return (false, "")
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob, .pattern: return (false, "")
         case .recall where state.handover != nil: return bringInAvailable()
         case .recall:
             return [.standingBy, .transit, .searching].contains(b.phase) ? (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.") : (false, "The boat isn't out searching.")
@@ -886,6 +894,7 @@ public final class Game {
         let t = state.clock
         if o == .nearby { askNearby(); return }
         if o == .nearbyJob { giveJob(); return }
+        if o == .pattern { return }        // see `send(_:to:)`
         if storyPerform(o) { return }
         switch o {
         case .medic: askLanding(boat: false)
@@ -909,7 +918,7 @@ public final class Game {
         case .patrol: callPatrol(.sheriff)
         case .harborOne: callPatrol(.city)
         case .locate: askForLink()
-        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob: break
+        case .callBack, .forecast, .assist, .towboat, .sheriffTow, .helicopter, .deputies, .seek, .harborOffice, .phoneCompany, .airboat, .iceTeam, .ambulances, .updateHelo, .surgeon, .meet, .manifest, .lookout, .fireBoat, .replay, .retrace, .request1, .request2, .relieve, .standBy, .warn, .nearby, .nearbyJob, .pattern: break
         case .recall where state.handover != nil: askLanding(medic: false)
         case .recall:
             say("recall"); schedule(.returning, in: 5); goHome()
@@ -926,6 +935,7 @@ public final class Game {
         let pts = groundTrack(p).points, c = SeaChart.now
         for (a, b) in zip(pts, pts.dropFirst()) where !c.isClear(from: a, to: b) { return ("refuseShoal", [:]) }
         guard Router.route(from: origin, to: pts[0]) != nil else { return ("refuseShoal", [:]) }
+        if crossesSectors(p, except: .boat) { return ("refuseSectors", [:]) }
         let e = timing(p)
         let home = timeHome(from: pts.last!), seas = state.weather.seasFeet(state.clock), wait = state.boat.phase == .preparing ? max(0, state.boat.until - state.clock) : 0
         if e.transit - wait + e.search + home + 20 * 60 > crewHoursLeft * 3600 { return ("refuseHours", [:]) }
@@ -980,6 +990,7 @@ public final class Game {
         if r.tag == "resume" { resumeSearch(); return }
         if r.tag == "resumeNew" { say(r.line); return }
         if r.tag?.hasPrefix("nearby") == true { nearbyReply(r); return }
+        if r.tag?.hasPrefix("area.") == true { areaReply(r); return }
         if r.effect == .story { storyReply(r); return }
         if r.line != "medicAsk" { say(r.line) }        // that one needs its words filled in
         switch r.effect {
@@ -988,8 +999,8 @@ public final class Game {
         case .countToTen: schedule(.counting, in: 12)
         case .square: state.boat.next = .expandingSquare
         case .tracks: state.boat.next = .parallelTrack
-        case .beach: state.patrol?.nearKayak = false; later("patrolRoger", in: answerTime())
-        case .kayakArea: state.patrol?.nearKayak = true; later("patrolRoger", in: answerTime())
+        case .beach: state.patrol?.nearKayak = false; state.patrol?.area = nil; later("patrolRoger", in: answerTime())
+        case .kayakArea: state.patrol?.nearKayak = true; state.patrol?.area = nil; later("patrolRoger", in: answerTime())
         case .askView: schedule(.see, in: 12)
         case .ludington: callAmbulance(to: .ludington)
         case .pentwater: callAmbulance(to: .pentwater)

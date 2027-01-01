@@ -450,6 +450,18 @@ Searching as a team, new in build 23:
 - Is the violet ring easy to catch, and clear in what it does?
 - Are the aircraft's bearing calls too many, too few or about right?
 
+## Search patterns for everyone
+
+New in the build after 23.
+
+1. Play the overdue sailboat or the crewman overboard. Send 29500, ask for the aircraft, and ask Sector for another boat.
+2. Once the aircraft is on its way, open ORDERS and choose "Plan a search for Rescue 6033", or tap the aircraft on the chart and press SEARCH. Pick a pattern, drag it, and send it. The aircraft reads it back and flies it.
+3. With two or more out, tap the name at the top of the plan to switch to another crew. Try it with the radio away too.
+4. In the kayak case, call Marine Patrol. They ask where you want them: the beach, the kayak or the breakwaters. Call them again while they search to send them somewhere else.
+
+- Is it clear whose plan you are drawing?
+- Is it too much to look after, or does it feel like being in charge?
+
 ## Build 23
 
 1. Launch 29500 in any case. It calls itself clear only once it is past the breakwater lights, and you can send a plan before that.

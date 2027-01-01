@@ -93,6 +93,8 @@ extension Game {
     func storyEvent(_ tag: String) {
         if !isClosed, tag == "boatToRoger", let l = state.handover?.course { say("medicRoger", ["landing": l.spoken]); return }
         if !isClosed, tag == "earlyStayRoger" || tag == "resumeRoger" && state.handover == nil || tag == "patrolRoger" && state.handover == nil { say(tag); return }
+        if !isClosed, tag.hasPrefix("pattern.") { patternEvent(tag); return }
+        if !isClosed, tag == "harborRoger" { if state.handover == nil { say(tag) }; return }
         if ["splitTell", "splitRoger", "nearRoger"].contains(tag) { if !isClosed { teamEvent(tag) }; return }
         if !isClosed, tag.hasPrefix("lift") || tag == "swimRoger" || tag == "holdRoger" { liftEvent(tag); return }
         if !isClosed, tag.hasPrefix("fuel") { fuelEvent(tag); return }
@@ -262,6 +264,7 @@ extension Game {
     private func orderTitle(_ o: Order) -> String {
         if o == .nearby, neighbors.contains(where: \.wasSent) { return "Ask Sector for a second boat" }
         if o == .nearbyJob { return jobTitle() }
+        if o == .pattern { return patternTitle() }
         if isBay, let t = bayTitle(o) { return t }
         if isNewer, let n = newerTitle(o) { return n }
         return switch (o, state.kind) {
@@ -319,7 +322,7 @@ extension Game {
             if state.queue.contains(where: { ["heloUpdated", "guideRoger", "iceTeamGuides", "heloGuided"].contains($0.tag) }) { return (false, "Passing it on now.") }
             if s.guided != nil { return (false, "They're being guided straight to them.") }
             if state.kind == .ice, iceTeamSees { return (true, "The ice team can see the people. The aircraft can't yet.") }
-            return s.brief?.news == newsKey ? (false, "They have everything you know.") : (true, "They're still working from what you told them at \(Clock.text(s.brief?.time ?? t)).")
+            return s.brief?.news == newsKey ? (false, "They have everything you know.") : s.brief?.plan != nil ? (true, "Takes them off the pattern you gave them, and over the whole area.") : (true, "They're still working from what you told them at \(Clock.text(s.brief?.time ?? t)).")
         case .deputies:
             if state.queue.contains(where: { $0.tag == "deputiesWhere" }) { return (false, "Asked. Waiting for an answer.") }
             return s.deputiesAt == nil ? (true, "On foot, with a rope to throw.") : (false, "Asked. They're at the \(s.deputiesAt == "pier" ? "breakwater" : "beach").")
@@ -796,7 +799,7 @@ extension Game {
                 if d > left { rel += (path[a.leg] - rel) * (left / d); break }
                 rel = path[a.leg]; left -= d; a.leg += 1
             }
-            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil; if p.hole != nil { wentAround() } }
+            a.position = f1 + rel; if a.leg >= path.count { a.plan = nil; if p.hole != nil { wentAround() } else { finishedPattern() } }
             let seeks = story.brief?.sought ?? state.sought, width = Spotting.sweepWidth(state.weather, t, seeks, lifeJacket: 0.5, air: true)
             story.heloSweeps.append(Sweep(time: t, position: a.position, run: run, width: width, target: seeks))
             guard let hit = spot(from: a.position, run: run, factor: 1, air: true) else { return }
@@ -882,7 +885,7 @@ extension Game {
     }
     /// Where a helicopter looks: lanes over the likely area, as wide apart as it can see.
     var heloCanSearch: Bool { heloArea() != nil }
-    func heloArea() -> SearchPlan? { (story.brief ?? briefing()).map { heloArea($0, at: heloGoal, sharing: state.plan?.around != nil) } }
+    func heloArea() -> SearchPlan? { state.flight?.brief?.plan ?? (story.brief ?? briefing()).map { heloArea($0, at: heloGoal, sharing: state.plan?.around != nil) } }
     /// `sharing` is false once 29500 has left its part, and then the aircraft's next pass takes that in too.
     func heloArea(_ b: Story.Brief, at c: Vec, sharing: Bool = true) -> SearchPlan {
         let s = (long: b.long, wide: b.wide), d = b.axis

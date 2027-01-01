@@ -42,6 +42,8 @@ public struct Neighbor: Codable, Equatable, Sendable {
     var searches = 0, told = false, saidLow = false
     /// Whether it has looked again at where to search, now that it is nearly there, and what it is closing on.
     var hasLookedAgain = false, sighted: Target?
+    /// On a pattern that the player gave it. Added after build 23.
+    var isOrdered: Bool?
     var sweeps: [Sweep] = [], trail: [Vec] = []
     init(_ h: Home, until: Double) { home = h; position = h.dock; self.until = until }
     public var isOut: Bool { ![.preparing, .home, .noBoat].contains(phase) }
@@ -93,7 +95,7 @@ extension Game {
         if !SeaChart.now.contains(b) { let p = Self.littleSable; return (Router.route(from: a, to: p) ?? [p]) + [b] }
         return Coast.now.id == .ludington ? towWay(a, b) : Router.route(from: a, to: b) ?? [b]
     }
-    private func knots(_ h: Neighbor.Home) -> Double { min(Tuning.neighborKnots(h, seasFeet: state.weather.seasFeet(state.clock)), isThickFog ? Tuning.fogTransitKnots : 99) }
+    func knots(_ h: Neighbor.Home) -> Double { min(Tuning.neighborKnots(h, seasFeet: state.weather.seasFeet(state.clock)), isThickFog ? Tuning.fogTransitKnots : 99) }
 
     func nearbyOrders() -> [Order] { hasNeighbors && state.handover == nil ? [.nearby] + (neighbors.contains { $0.isFree } ? [.nearbyJob] : []) : [] }
     func nearbyAvailable() -> (allowed: Bool, note: String) {
@@ -162,7 +164,7 @@ extension Game {
         guard let i = jobIndex else { return }
         let h = neighbors[i].home; state.neighbors![i].relieves.toggle()
         say(h.line + (neighbors[i].relieves ? "TakeOver" : "OwnArea")); later("nearbyJob\(h.rawValue)", in: answerTime())
-        state.neighbors![i].plan = nil; state.neighbors![i].offset = nil; state.neighbors![i].phase = .transit; state.neighbors![i].route = []
+        state.neighbors![i].plan = nil; state.neighbors![i].isOrdered = nil; state.neighbors![i].offset = nil; state.neighbors![i].phase = .transit; state.neighbors![i].route = []
     }
 
     // MARK: Where it searches
@@ -249,7 +251,7 @@ extension Game {
 
     private func crewHours(_ n: Neighbor) -> Double { Tuning.bigCrewHours(seasFeet: state.weather.seasFeet(state.clock)) - n.out / 3600 }
     /// Seconds to spare before it has to turn for home, if it first runs `after` seconds and searches for `search`. The sooner of hours and fuel.
-    private func spare(_ n: Neighbor, after: Double = 0, search: Double = 0, from p: Vec? = nil) -> Double { let s = spares(n, after: after, search: search, from: p); return min(s.hours, s.fuel) }
+    func spare(_ n: Neighbor, after: Double = 0, search: Double = 0, from p: Vec? = nil) -> Double { let s = spares(n, after: after, search: search, from: p); return min(s.hours, s.fuel) }
     private func spares(_ n: Neighbor, after: Double = 0, search: Double = 0, from p: Vec? = nil) -> (hours: Double, fuel: Double) {
         let p = p ?? n.position, fast = knots(n.home), slow = searchKnots(seasFeet: state.weather.seasFeet(state.clock))
         let home = Router.time(from: p, lakeWay(p, n.home.dock), speed: fast * Unit.knot)
@@ -342,7 +344,7 @@ extension Game {
         var n = neighbors[i]; n.told = tells
         if state.kind == .overdue, story.isLocated { n.phase = .transit; n.plan = nil; n.route = []; state.neighbors![i] = n; return }
         if n.relieves, canRelieve { return }
-        n.relieves = false; n.offset = nil; n.leg = 0; n.route = []; n.plan = nextArea(for: n)
+        n.relieves = false; n.offset = nil; n.leg = 0; n.route = []; n.isOrdered = nil; n.plan = nextArea(for: n)
         if let p = n.plan { n.phase = .transit; if tells { say(n.home.line + "Next", ["pattern": Self.word(p.kind)]) } }
         else {
             // Nothing worth running now. It waits where it is, and the crew looks at it again in a while.

@@ -254,6 +254,7 @@ struct ChartView: View {
         .onChange(of: model.caller) { _, who in if let who { open(to: who) } else { closeAfterCall() } }
         .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
         // The bars along the top and bottom need room, so the plan moves between them.
+        .onChange(of: model.planFor) { if model.isPlanning { showPlan() } }
         .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
         .onChange(of: model.draft?.around == nil) { if model.draft?.around != nil { showPlan() } }
         // The chart stays put on the table while the radio slides over it.
@@ -310,8 +311,8 @@ struct ChartView: View {
         move { $0.center = p; $0.settle(size) }; model.centered = false
     }
     private func showPlan() {
-        guard let g = model.game, let d = model.draft else { return }
-        let p = g.groundTrack(g.flown(d)).points + model.aircraftDraft, away = model.radioIsAway
+        guard model.game != nil, let d = model.draft else { return }
+        let p = model.track(model.flown(d)).points + model.aircraftDraft, away = model.radioIsAway
         move { $0.show(p, least: model.game?.state.kind?.isClose == true ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
@@ -363,7 +364,8 @@ struct ChartView: View {
     }
     /// What a finger landing here takes hold of: the nearest corner, the plan's ring, the aircraft's, or the chart.
     private func grabbed(_ q: CGPoint) -> Grab {
-        guard model.screen == .plan, let d = model.draft, let track = model.game?.groundTrack(d) else { return .chart }
+        guard model.screen == .plan, let d = model.draft, model.game != nil else { return .chart }
+        let track = model.track(d)
         func far(_ p: Vec) -> CGFloat { let a = view.point(p, size); return hypot(a.x - q.x, a.y - q.y) }
         let ring = far(d.center), near = d.corners.min { far(track.points[$0]) < far(track.points[$1]) }
         let air = model.aircraftRing(view, size).map { hypot($0.x - q.x, $0.y - q.y) } ?? .infinity
@@ -390,6 +392,7 @@ struct ChartView: View {
         for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
         for v in g.landVehicles where v.kind != .ambulance { s += " \(v.title.capitalized): \(v.second.lowercased())." }
         if let l = g.lead { s += " The aircraft is guiding the boat in, bearing \(Int(l.bearing.rounded())), \(String(format: "%.1f", l.miles)) nautical miles." }
+        if model.isPlanning, model.planFor != .boat { s += " Planning a search for \(model.planFor.name)." }
         if model.isPlanning, model.draft?.around != nil { s += " The aircraft searches the water around this plan." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }

@@ -508,6 +508,25 @@ For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is 
 | Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
 | Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |
 
+## Search patterns for everyone
+
+For the build after 23. Heather, January 1, 2027: "Allow user to set search patterns for all boats and aircraft. They are ic." And about the sheriff's boat: "Maybe an order to marine patrol like search along the shore or breakwater etc".
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| The player can give Rescue 6033, 47284 and the Muskegon boat a Victor Sierra, an expanding square or parallel tracks, with the same planner as 29500. The crew's name at the top of the plan picks who it is for. The order "Plan a search for" and the SEARCH key on their card open it too | The one who runs the search gives each unit its area and its pattern | `SearchUnits.swift`, `Planner` |
+| They can be given one once they are under way, until they have found somebody or are going home | Before that there is no crew on the radio yet | `Game.canSearch` |
+| With no pattern from the player they do what they did before | Nobody has to plan for everyone | `Game.heloArea`, `Game.nextArea` |
+| The order goes by radio, waits for a conversation with somebody else, and is read back with the time they will be there | The same as 29500's | `Game.send(_:to:)` |
+| When they have run it, the aircraft goes back over the whole area and a boat picks its next area, and both say so | No crew should wait without a word | `Game.finishedPattern`, `choose` |
+| After fuel, the aircraft goes back to the pattern it was given. "Update Rescue 6033" takes it off the pattern, and the order says so first | The player chose the pattern, and only the player drops it | `Game.backFromFuel` |
+| A crew turns down shoal water, a search longer than its fuel or hours, and a Victor Sierra on top of another boat's. 29500 turns down the last one too | The first two as 29500 does. The third is in the manual | `Game.refusal` |
+| The aircraft takes a pattern longer than its fuel, and the planner says how much of it there is fuel for | Its usual lanes over a big area are often longer than one tank. It flies until it has to leave | `Game.caution` |
+| These plans are graded with 29500's, by the chance that they find somebody the others would miss, against what the station would have suggested. The suggestion as it stands costs nothing here | Rule 14: graded on decisions. Leaving the crews to it is never marked down | `Grade.plans` |
+| Marine Patrol gets an area in plain words: close to the beach, around the kayak or whatever was last seen, or around the breakwaters. It can be sent somewhere else while it is out. Harbor One chooses between the beaches by the harbor and the breakwaters | Heather's idea. They aren't the station's crews, so they are asked, and lay it out themselves | `Game.areas` |
+| To move them, call them: they say how it goes, and the places are the answers | No new orders on the list | `Game.askArea` |
+| Passing boats keep watch and come to help, and get no pattern | They can be asked, but published guidance is to use them "sparingly" for long searches and to watch closely how those without training do. Left out until Heather wants it | |
+
 ## Closer airports for fuel and ambulances
 
 Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?", then "Always add closer airports like this as an option game wide. Both for refuel and EMS". Standing rule: every new station lists its closer airports in `Airfield.here`.

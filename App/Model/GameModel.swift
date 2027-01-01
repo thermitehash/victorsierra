@@ -41,6 +41,9 @@ final class GameModel {
     /// A pressing call the player has chosen to speed past.
     @ObservationIgnored private var letPass: Int?
     var draft: SearchPlan?
+    /// Whom the draft is for, and whether the list of everyone who could have it is open.
+    private(set) var planFor = Searcher.boat
+    var isChoosing = false
     private(set) var advice: (plan: SearchPlan, chance: Double, why: String)?
     var career: Career
     /// Which case is open: the station's own, or a daily one. See `CareerModel`.
@@ -258,6 +261,7 @@ final class GameModel {
 
     func callArrived() {
         lastCall = Date()
+        if draft != nil, planFor != .boat, game?.canSearch(planFor) != true { draft = nil; if screen == .plan { screen = base } }       // they have seen something, or are on their way home
         if game?.state.handover != nil { draft = nil; if screen == .plan || screen == .confirmSuspend { screen = base } }       // the search is over
         // An answer being picked stays on the screen while the question is still the same one.
         // ORDERS stays open through a plain report, or it would close under a finger. A new question still puts it away.
@@ -640,6 +644,7 @@ final class GameModel {
         guard let game else { return }
         switch o {
         case .search: openPlanner()
+        case .pattern: openPlanner(for: game.searchers.first { $0 != .boat })
         case .suspend: screen = .confirmSuspend
         case .medic, .recall:
             // Either may ask where to go first. If so, the places to choose from come up at once.
@@ -670,17 +675,29 @@ final class GameModel {
     func openMenu() { save(); rate = .paused; screen = .home }
     /// Speaking on the radio starts a paused clock, or the answer would never come.
     private func wake() { if rate == .paused { rate = .live } }
-    func openPlanner() {
+    func openPlanner(for who: Searcher? = nil) {
         guard let game else { return }
-        advice = game.suggestion()
+        planFor = who ?? .boat; isChoosing = false
+        advice = game.suggestion(for: planFor)
         draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.radius) }
         if draft != nil { followed = nil; isFollowing = false; screen = .plan; introduce() }
     }
+    /// Everyone who could be given a plan now. With only one there is nothing to pick.
+    var searchers: [Searcher] { _ = beat; return game?.searchers ?? [] }
+    /// The draft as whoever it is for would run it.
+    func flown(_ d: SearchPlan) -> SearchPlan { game?.flown(d, for: planFor) ?? d }
+    func track(_ d: SearchPlan) -> (points: [Vec], centers: [Vec]) { game?.groundTrack(d, for: planFor) ?? ([], []) }
+
     /// How finely a plan can be sized in this case. Off the breakwater everything is within a few hundred yards, and an overdue
     /// boat can be anywhere on a long route. All in meters.
     struct Reach { let radius, step, lane, laneStep, leastLane, least, long, wide: Double }
     var reach: Reach {
         let nm = Unit.nm
+        // From the air the lanes lie farther apart and the area is bigger.
+        if planFor == .aircraft, let lane = game?.laneWidth(.aircraft) {
+            let big = game?.state.kind?.isClose != true
+            return Reach(radius: big ? 2 * nm : 0.5 * nm, step: big ? 0.5 * nm : 0.1 * nm, lane: lane, laneStep: 0.05 * nm, leastLane: 0.05 * nm, least: big ? 0.5 * nm : 0.1 * nm, long: big ? 60 * nm : 4 * nm, wide: big ? 30 * nm : 3 * nm)
+        }
         switch game?.state.kind ?? .kayak {
         case .breakwater, .pier: return Reach(radius: 0.2 * nm, step: 0.05 * nm, lane: 0.05 * nm, laneStep: 0.01 * nm, leastLane: 0.02 * nm, least: 0.1 * nm, long: 2 * nm, wide: nm)
         case .overdue, .overboard, .hoax: return Reach(radius: 2 * nm, step: 0.5 * nm, lane: 2 * nm, laneStep: 0.25 * nm, leastLane: 0.25 * nm, least: 0.5 * nm, long: 25 * nm, wide: 15 * nm)
@@ -777,7 +794,7 @@ final class GameModel {
     private func teach() { radio.stop(); if hasVoices, let l = lesson, !l.isUnvoiced { let m = l.message(step); replaying = m.id; radio.say([m]) } }
     func repeatStep() { teach() }
 
-    func useAdvice() { advice = game?.suggestion(); if let a = advice { draft = a.plan } }
+    func useAdvice() { advice = game?.suggestion(for: planFor); if let a = advice { draft = a.plan } }
     func setKind(_ k: PatternKind) {
         guard var p = draft, p.kind != k else { return }
         let r = reach, lane = r.lane
@@ -795,7 +812,7 @@ final class GameModel {
     }
     func sendPlan() {
         guard let p = draft, let game else { return }
-        _ = game.send(p); wake(); draft = nil; screen = .log; beat += 1; focus = .assigned; events += 1; save()
+        _ = game.send(p, to: planFor); wake(); draft = nil; screen = .log; beat += 1; focus = .assigned; events += 1; save()
     }
 
     /// Night chart after dark in the case, unless the player picks a side.
@@ -1034,6 +1051,12 @@ final class GameModel {
             }
             facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
+        case "pattern":   // a search for Rescue 6033, and with "-boat" for the boat from Manistee or Muskegon. "-who" opens the list, "-bar" puts the radio away
+            let boats = words.contains("boat")
+            play { if boats || words.contains("who"), g.orders.contains(.nearby), g.available(.nearby).allowed, g.neighbors.isEmpty { g.perform(.nearby) }; return g.state.prompt == nil && g.searchers.contains { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft } && (!words.contains("who") || g.searchers.count > 2) }
+            if let u = g.searchers.first(where: { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft }) { openPlanner(for: u); if words.last == "bar" { toggleRadio() }; isChoosing = words.contains("who") }
+        case "area":      // Marine Patrol says how it goes, and can be sent somewhere else
+            play { for o in [Order.patrol] where g.orders.contains(o) && g.available(o).allowed && g.state.prompt == nil { g.perform(o) }; return g.state.prompt?.replies.first?.label == "Carry on where they are" }; screen = .reply
         case "split":     // the water divided between 29500 and the aircraft, as the station suggests it. With "-bar" the radio is away
             play { g.canSplit && g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner(); if draft?.around == nil { toggleSplit() }; if words.last == "bar" { toggleRadio() } }
         case "lead": play { g.lead != nil }; facing = [:]; swing(g, 10); screen = .log      // the aircraft guiding 29500 in

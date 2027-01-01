@@ -140,7 +140,7 @@ extension Game {
         }
         guard t >= s.until else { return true }
         s.field = nil; s.landed = nil; s.asked = nil; s.stops += 1; s.ground += t - down; story.fuel = s; a.since = nil
-        if isLooking { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil } else { standBy(&a, down: true) }
+        if isLooking { say("liftBack"); a.phase = .coming; backFromFuel(); a.plan = nil } else { standBy(&a, down: true) }
         return true
     }
     /// On the ground after handing people over, with someone still missing and too little fuel to go back: the same airport may have some.

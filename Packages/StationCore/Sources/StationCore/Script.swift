@@ -283,7 +283,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines + patternLines
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
@@ -378,7 +378,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = nearbyLines + teamLines + storyLines.filter { $0.id.hasPrefix("fuel") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
+    static let unrecorded: [Line] = nearbyLines + teamLines + patternLines + storyLines.filter { $0.id.hasPrefix("fuel") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

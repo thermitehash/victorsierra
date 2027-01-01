@@ -39,6 +39,8 @@ public struct Exchange: Identifiable, Equatable, Sendable {
 public struct HeldOrder: Codable, Equatable, Sendable {
     let order: String, plan: SearchPlan?, since: Double
     public let to: Speaker
+    /// Whose search plan it is. Nil for 29500.
+    public var unit: Searcher?
     public var isPlan: Bool { plan != nil }
     public func isFor(_ o: Order) -> Bool { order == o.rawValue }
     var kind: Order { Order(rawValue: order) ?? .search }
@@ -113,7 +115,7 @@ extension Game {
     // MARK: Orders that wait
 
     public var heldOrders: [HeldOrder] { state.held ?? [] }
-    public func title(of h: HeldOrder) -> String { h.isPlan ? "Search plan" : title(of: h.kind) }
+    public func title(of h: HeldOrder) -> String { h.isPlan ? h.unit.map { "Search plan for \(Script.shown($0.name))" } ?? "Search plan" : title(of: h.kind) }
     /// Gives an order, or has it wait while the station talks with somebody else on the radio. Given a second time, it goes out at once.
     /// True when it has gone out.
     @discardableResult
@@ -125,13 +127,13 @@ extension Game {
     /// The same for a search plan. Nil when the crew turns it down.
     public func send(_ p: SearchPlan) -> Bool? {
         guard available(.search).allowed, objection(to: p) == nil, let who = radioParty(.search), isBusy(for: who) else { return order(p) ? true : nil }
-        state.held = heldOrders.filter { !$0.isPlan } + [HeldOrder(order: Order.search.rawValue, plan: p, since: state.clock, to: who)]; return false
+        state.held = heldOrders.filter { !$0.isPlan || $0.unit != nil } + [HeldOrder(order: Order.search.rawValue, plan: p, since: state.clock, to: who)]; return false
     }
-    private func isBusy(for who: Speaker) -> Bool { onTheRadio.map { party($0) != party(who) } ?? false || heldOrders.contains { $0.to != who } && onTheRadio != nil }
+    func isBusy(for who: Speaker) -> Bool { onTheRadio.map { party($0) != party(who) } ?? false || heldOrders.contains { $0.to != who } && onTheRadio != nil }
     /// The order can't wait for the other conversation.
     public func sendNow(_ i: Int) {
         guard heldOrders.indices.contains(i) else { return }
-        let h = state.held!.remove(at: i); if let p = h.plan { order(p) } else { perform(h.kind) }
+        let h = state.held!.remove(at: i); if let p = h.plan { assign(p, to: h.unit ?? .boat) } else { perform(h.kind) }
     }
     public func dropHeld(_ i: Int) { if heldOrders.indices.contains(i) { state.held!.remove(at: i) } }
     /// Sends the next order that waits, once the radio is free. Orders that no longer make sense are dropped. True when one went out.
@@ -139,7 +141,7 @@ extension Game {
     public func sendHeld() -> Bool {
         guard !heldOrders.isEmpty else { return false }
         if isClosed { state.held = nil; return false }
-        state.held = heldOrders.filter { available($0.isPlan ? .search : $0.kind).allowed }
+        state.held = heldOrders.filter { h in h.unit.map(canSearch) ?? available(h.isPlan ? .search : h.kind).allowed }
         guard onTheRadio == nil || heldOrders.first.map({ party(onTheRadio!) == party($0.to) }) == true, !heldOrders.isEmpty else { return false }
         sendNow(0); return true
     }
