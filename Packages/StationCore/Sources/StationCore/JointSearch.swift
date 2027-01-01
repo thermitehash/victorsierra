@@ -218,6 +218,6 @@ extension Script {
         Line("leadSeen", .rescue29, "Rescue six zero three three, five zero zero. We have them in sight. Over."),
         Line("nearTell", .station, "Five zero zero, Station Ludington. Rescue six zero three three is still searching. Stand by near them. Over."),
         Line("nearRoger", .rescue29, "Station, five zero zero, roger. Standing by near the aircraft. Over."),
-        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero three three has finished here. Ready for a new search plan. Over."),
+        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero three three has left the search area. Ready for a new search plan. Over."),
     ]
 }
