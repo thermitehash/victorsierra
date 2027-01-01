@@ -289,16 +289,18 @@ def liner():
 
 def ferry():
     """The Wolverine, 410 feet 6 inches by 59 feet 6 inches and seven stories tall, like Ludington's real car ferry (ssbadger.com/about).
-    SOURCES: pilothouses at both ends, the captain backing in from the one aft (masoncountypress.com, September 19, 2025); passengers on the open bow
+    SOURCES: photographs on ssbadger.com and Wikimedia Commons (SS_Badger_2025.jpg) for the flush gray passenger deck from bow to stern, the white band with its
+    red line, the wide forward pilothouse, two white lifeboats a side behind it, the stack aft of them and both masts; pilothouses at both ends, the captain backing in from the one aft (masoncountypress.com, September 19, 2025); passengers on the open bow
     (professionalmariner.com); one smokestack with a red disc (ssbadger.com/blog, "Stacks and Stories"), left plain here; a gate across the stern.
-    GUESS: the exact places of boats, rafts, vents and masts."""
+    GUESS: what stands on the roof, and the after pilothouse's size and place; no picture from above was found."""
     b = Boat(125, 18.1, 9); h = lambda t: 9.05 * max(0, 1 - max(0, (t - .74) / .26) ** 2.1) ** .75 * (1 - .10 * max(0, 1 - t / .06) ** 2); z = lambda t: 8.5 + 2.6 * max(0, t - .7); S = side(h, -62, 62.5, 40); hullshape(b, S, z, .90, 1, 'maindeck', 1.5)
-    b.both(lambda s: (b.line('pale', [(s * (x - .15), y, z(t) + 1.0) for x, y, t in S], .32, shade=8.5), b.line('pale', [(s * x, y, z(t) - .2) for x, y, t in S], .25))); K = lambda a, c, q, e: ring(side(h, -62, 62.5, 32, a, c, q), lambda t: e)
+    K = lambda a, c, q, e: ring(side(h, -62, 62.5, 32, a, c, q), lambda t: e)
     def strip(y0, y1, x, q, step, w=1.3): b.both(lambda s: [b.sheet('glass', [(s * x, y, q), (s * x, y + w, q), (s * x, y + w, q + 1), (s * x, y, q + 1)], s) for y in [y0 + step * i for i in range(int((y1 - y0) / step) + 1)]])
-    # the cabin deck, with staterooms down both sides, then the upper deck with its open walk all round
-    b.loft('cabin', [K(.09, .83, .55, 8.6), K(.09, .83, .55, 11.6)], 'deck', shade=8.5); strip(-48, 22, 8.48, 9.6, 3.1)
-    b.both(lambda s: b.line('pale', [(s * (x - .8), y, 12.6) for x, y, t in side(h, -62, 62.5, 30, .095, .825)], .16, shade=11.6)); b.line('pale', [(-6.4, 41.2, 12.6), (6.4, 41.2, 12.6)], .16); b.line('pale', [(-7.6, -50.4, 12.6), (7.6, -50.4, 12.6)], .16)
-    b.loft('cabin', [K(.17, .74, 2.3, 11.6), K(.17, .74, 2.3, 14.4)], 'roof', shade=11.6); strip(-38, 22, 6.73, 12.6, 3.4)
+    # the white band of staterooms, full width from stern to bow, and the open gray passenger deck on top of it, rising toward the bow
+    u = lambda t: 11.6 + 1.9 * max(0, (t - .72) / .28) ** 1.4
+    b.loft('cabin', [ring(S, z), ring(S, u)], 'deck', shade=8.5); strip(-54, 24, 9.02, 9.5, 3.1, 1.7)
+    b.both(lambda s: (b.line('deckshade', [(s * x, y, u(t) - .1) for x, y, t in S], .5), b.line('stripe', [(s * (x + .02), y, u(t) - .75) for x, y, t in S], .34), b.line('pale', [(s * (x - .25), y, u(t) + 1.0) for x, y, t in S], .2, shade=11.6)))
+    b.loft('cabin', [K(.14, .72, 2.3, 11.6), K(.14, .72, 2.3, 14.4)], 'roof', shade=11.6); strip(-42, 18, 6.73, 12.6, 3.4)
     def pilothouse(y, f, w, l):
         """One at each end, each with its windows toward its own end, and a bridge wing out to each side."""
         P = [(x, y + f * v) for x, v in [(-w, -l), (-w, l - 1.5), (-w * .55, l), (w * .55, l), (w, l - 1.5), (w, -l)]]; Q = [(x * .97, y + f * v) for x, v in [(-w, -l + .1), (-w, l - 1.7), (-w * .55, l - .5), (w * .55, l - .5), (w, l - 1.7), (w, -l + .1)]]
@@ -306,22 +308,21 @@ def ferry():
         for i in range(6): b.line('cabin', [(*P[i], 16.1), (*Q[i], 17.4)], .28)
         for x in (-w * .28, 0, w * .28): b.line('cabin', [(x, y + f * l, 16.1), (x, y + f * (l - .5), 17.4)], .2)
         b.loft('roof', [[(x * 1.06, y + f * v, 17.4) for x, v in [(-w, -l - .2), (-w, l - 1.3), (-w * .55, l + .1), (w * .55, l + .1), (w, l - 1.3), (w, -l - .2)]], [(x * 1.02, y + f * v, 17.9) for x, v in [(-w, -l), (-w, l - 1.5), (-w * .55, l - .1), (w * .55, l - .1), (w, l - 1.5), (w, -l)]]], shade=14.4)
-    pilothouse(26.5, 1, 5.2, 3.8); pilothouse(-37.5, -1, 3.4, 2.7); b.box('pale', 0, 27.5, 3.2, .5, 18.3, 18.8, shade=17.9); b.line('metal', [(0, 27.5, 17.9), (0, 27.5, 18.5)], .3); b.ball('pale', 2.6, 25.3, 18.5, .7, shade=17.9)
+    b.loft('cabin', [[(x, y, q) for x, y in ((-8.2, 20), (-8.2, 27.5), (-6.4, 30.6), (-3.2, 32.2), (0, 32.7), (3.2, 32.2), (6.4, 30.6), (8.2, 27.5), (8.2, 20))] for q in (11.6, 14.5)], 'roof', shade=11.6); pilothouse(26.2, 1, 6.9, 4.4); pilothouse(-43, -1, 3.4, 2.7); b.box('pale', -2.2, 25.5, 3.2, .5, 19.3, 19.8, shade=17.9); b.line('metal', [(-2.2, 25.5, 17.9), (-2.2, 25.5, 19.5)], .3); b.ball('pale', 2.6, 25.3, 18.5, .7, shade=17.9)
     # the stack amidships, and what stands on the roof around it
     O = lambda x, y, r, l, q, n=20: [(x + r * math.cos(a), y + l * math.sin(a), q) for a in [i * math.tau / n for i in range(n)]]
-    b.box('cabin', 0, -5.5, 7.4, 13, 14.4, 16.4, 'deckshade', shade=14.4, ch=.5); b.loft('stack', [O(0, -5, 2.5, 4.1, 16.4), O(0, -6.0, 2.35, 3.9, 27)], 'dark', shade=14.4); b.line('stack', [*O(0, -6.0, 2.3, 3.85, 27), O(0, -6.0, 2.3, 3.85, 27)[0]], .35); b.both(lambda s: b.loft('stripe', [[(s * (2.44 + .08) , -5.5 + 1.9 * math.cos(a), 22.3 + 1.9 * math.sin(a)) for a in [i * math.tau / 14 for i in range(14)]], [(s * (2.44 + .2), -5.5 + 1.8 * math.cos(a), 22.3 + 1.8 * math.sin(a)) for a in [i * math.tau / 14 for i in range(14)]]]))
-    for x, y in ((-2.6, 3.5), (2.6, 3.5), (-2.4, 9.5), (2.4, 9.5), (-2.5, -15), (2.5, -15), (-2.0, -22), (2.0, -22)): drum(b, 'pale', x, y, .55, 14.4, 16.0, shade=14.4, n=10); b.ball('pale', x, y + .25, 16.2, .75, shade=None)
-    for y, w, l in ((6.5, 2.6, 3.4), (13.5, 3.4, 4.2), (-18.5, 2.8, 3.2), (-26.5, 3.6, 4.4)): b.box('deckshade', 0, y, w, l, 14.4, 15.6, 'deck', shade=14.4, ch=.3); b.box('glass', 0, y, w * .55, l * .55, 15.6, 15.65, ch=.1)
-    def lifeboat(s, y): C = lambda w, l, q: [(s * 7.55 + w * v, y + l * u, q) for v, u in [(-.35, -1), (-1, -.55), (-1, .55), (0, 1.05), (1, .55), (1, -.55), (.35, -1)]]; b.loft('pale', [C(.55, 3.3, 13.0), C(.95, 3.7, 14.2)], 'pale', shade=11.6); b.loft('canvas', [C(.8, 3.4, 14.2), C(.25, 2.9, 14.75)], 'canvas'); [b.line('metal', [(s * 6.2, y + d, 11.7), (s * 6.5, y + d, 15.1), (s * 7.6, y + d, 15.2)], .22, shade=11.6) for d in (-2.3, 2.3)]
-    b.both(lambda s: [lifeboat(s, y) for y in (-20, 8)]); b.both(lambda s: [b.line('pale', [(s * 7.5, y, 12.3), (s * 7.5, y + 1.3, 12.3)], .8, shade=11.6) for y in (-8, -5.6, -3.2, 17, 19.4, -30)])
+    b.box('cabin', 0, -12, 7.4, 13, 14.4, 16.4, 'deckshade', shade=14.4, ch=.5); b.loft('stack', [O(0, -11.5, 2.5, 4.1, 16.4), O(0, -12.5, 2.35, 3.9, 27)], 'dark', shade=14.4); b.line('stack', [*O(0, -12.5, 2.3, 3.85, 27), O(0, -12.5, 2.3, 3.85, 27)[0]], .35); b.both(lambda s: b.loft('stripe', [[(s * (2.44 + .08) , -12 + 1.9 * math.cos(a), 22.3 + 1.9 * math.sin(a)) for a in [i * math.tau / 14 for i in range(14)]], [(s * (2.44 + .2), -12 + 1.8 * math.cos(a), 22.3 + 1.8 * math.sin(a)) for a in [i * math.tau / 14 for i in range(14)]]]))
+    for x, y in ((-2.6, -1.5), (2.6, -1.5), (-2.4, 5.5), (2.4, 5.5), (-2.5, -21.5), (2.5, -21.5), (-2.4, -29), (2.4, -29)): drum(b, 'pale', x, y, .55, 14.4, 16.0, shade=14.4, n=10); b.ball('pale', x, y + .25, 16.2, .75, shade=None)
+    for y, w, l in ((2, 2.6, 3.4), (10.5, 3.4, 4.2), (-25, 2.8, 3.2), (-33, 3.2, 4.0)): b.box('deckshade', 0, y, w, l, 14.4, 15.6, 'deck', shade=14.4, ch=.3); b.box('glass', 0, y, w * .55, l * .55, 15.6, 15.65, ch=.1)
+    def lifeboat(s, y): C = lambda w, l, q: [(s * 7.55 + w * v, y + l * u, q) for v, u in [(-.35, -1), (-1, -.55), (-1, .55), (0, 1.05), (1, .55), (1, -.55), (.35, -1)]]; b.loft('pale', [C(.55, 3.3, 13.0), C(.95, 3.7, 14.2)], 'pale', shade=11.6); b.loft('deckshade', [C(.8, 3.4, 14.2), C(.5, 3.1, 14.3)], 'deckshade'); [b.line('metal', [(s * 6.2, y + d, 11.7), (s * 6.5, y + d, 15.1), (s * 7.6, y + d, 15.2)], .22, shade=11.6) for d in (-2.3, 2.3)]
+    b.both(lambda s: [lifeboat(s, y) for y in (-4, 8)]); b.loft('ring', [[(7.4 + .8 * math.cos(a), -19 + 2 * math.sin(a), q) for a in [i * math.tau / 10 for i in range(10)]] for q in (11.9, 12.9)], 'dark', shade=11.6); b.both(lambda s: [b.line('pale', [(s * 7.5, y, 12.3), (s * 7.5, y + 1.3, 12.3)], .8, shade=11.6) for y in (-11, -13.4, -15.8, -25, -27.4, -32)])
     # the open decks fore and aft: people, benches, masts, windlass and both anchors
     for i in range(7): b.both(lambda s: b.box('teak', s * (1.5 + (i % 2) * 2.4), 33.4 + 1.1 * i, 1.9, .45, 11.6, 12.1, shade=11.6, ch=.05)) if i % 2 == 0 else None
-    for i, (x, y) in enumerate(((-4.6, 35.4), (-2.2, 38.8), (.4, 39.4), (2.9, 38.6), (4.9, 36.6), (-5.6, 32.0), (5.2, 32.4), (1.4, 36.4), (-3, -46), (1.2, -47.8), (4.4, -45.4), (-5.5, -43.6))): b.ball(('canvas', 'red', 'cushion', 'pale', 'green')[i % 5], x, y, 12.9, .32, shade=11.6); b.ball('dark', x, y + .05, 13.25, .16)
-    for y, q in ((20.5, 30), (-31.5, 28)): b.line('metal', [(0, y, 14.4), (0, y - .6, q)], .42, shade=14.4); b.line('metal', [(-2.0, y - .4, q - 4), (2.0, y - .4, q - 4)], .25); b.ball('lamp', 0, y - .6, q, .6, glow=7)
-    b.both(lambda s: (b.box('metal', s * 1.7, 50.5, 1.5, 2.6, 9.3, 10.8, shade=9.2, ch=.3), b.line('dark', [(s * 1.7, 51.8, 10), (s * 2.3, 56.5, 9.8)], .4), b.box('dark', s * 3.6, 47.5, .6, 1.8, 9.2, 10.1, shade=9.2), b.box('dark', s * 7.6, -57, .6, 1.8, 8.6, 9.5, shade=8.5))); b.box('hatch', 0, 46, 3.2, 2.6, 9.2, 10, shade=9.1, ch=.3); b.line('metal', [(0, 59.5, 10), (0, 59.5, 15)], .25)
-    # the gate across the stern, between its two towers, with the car deck showing black beneath
-    b.box('dark', 0, -60.6, 11.8, 2.4, 8.5, 8.6, ch=.1); b.box('metal', 0, -61.2, 12.6, 1.0, 8.6, 12.0, 'pale', shade=8.5, ch=.1); b.both(lambda s: b.box('cabin', s * 7.1, -59.6, 1.8, 3.6, 8.5, 12.8, 'roof', shade=8.5, ch=.2)); lights(b, 8.15, 28.1, 16.1, glow=6, r=.5)
-    for y in range(-46, 24, 8): b.both(lambda s: b.ball('lamp', s * 8.3, y, 11.2, .22, glow=3.2))
+    for i, (x, y) in enumerate(((-4.6, 35.4), (-2.2, 38.8), (.4, 39.4), (2.9, 38.6), (4.9, 36.6), (-5.6, 32.0), (5.2, 32.4), (1.4, 36.4), (-3, -54), (1.2, -57.8), (4.4, -55.4), (-5.5, -52.6), (-3.4, 45.5), (2.2, 47.2), (-1.0, 54.2), (1.6, 52.4), (5.0, 42.8), (-4.8, 42), (.2, 58))): (q := u((y + 62) / 124.5), b.ball(('blue', 'red', 'cushion', 'pale', 'green')[i % 5], x, y, q + 1.3, .32, shade=q), b.ball('dark', x, y + .05, q + 1.65, .16))
+    for y, q in ((22.8, 32), (-37.5, 28)): b.line('metal', [(0, y, 14.4), (0, y - .6, q)], .42, shade=14.4); b.line('metal', [(-2.0, y - .4, q - 4), (2.0, y - .4, q - 4)], .25); b.ball('lamp', 0, y - .6, q, .6, glow=7)
+    b.both(lambda s: [b.box('teak', s * 3.2, -50.5 - 1.6 * k, 2.4, .45, 11.6, 12.1, shade=11.6, ch=.05) for k in range(4)]); b.line('metal', [(0, 60.2, 13.4), (0, 60.2, 18)], .22, shade=13)
+    lights(b, 8.15, 28.4, 16.1, glow=6, r=.5)
+    for y in range(-52, 24, 8): b.both(lambda s: b.ball('lamp', s * 8.9, y, 11.0, .22, glow=3.2))
     return b
 
 MODELS = {f.__name__: f for f in (cruiser, burned, charter, sailboat, towboat, tug, fishtug, airboat, jetski, fireboat26, fireboat38, patrol25, response45, cutter, laker, bulker, tugbarge, liner, ferry)}
