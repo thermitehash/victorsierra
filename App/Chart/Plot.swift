@@ -76,12 +76,18 @@ struct Plot {
         var busy: [CGPoint] = []
         if let f = g.ferry?.position { busy.append(view.point(f, s)) }
         if let d = g.datum { busy.append(view.point(d, s)) }
+        // and of the draft's corners and the signs at the edge.
+        var boxes = EdgeMarks.shown(model, view, s).map(\.box)
+        if model.isPlanning, let d = model.draft {
+            let track = g.groundTrack(g.flown(d)).points
+            boxes += d.corners.filter(track.indices.contains).map { let q = view.point(track[$0], s); return CGRect(x: q.x - 9, y: q.y - 9, width: 18, height: 18) }
+        }
         let room = CGRect(x: 110, y: 24, width: max(s.width - 230, 0), height: max(s.height - 48, 0))
         var best: CGPoint?
         for i in 2...48 {
             let q: CGPoint = view.point(b + (a - b) * (Double(i) / 50), s)
             guard room.contains(q), q.x > (best?.x ?? 0) else { continue }
-            let isCrowded = busy.contains { (o: CGPoint) -> Bool in abs(o.x - q.x) < 130 && abs(o.y - q.y) < 60 }
+            let isCrowded = busy.contains { (o: CGPoint) -> Bool in abs(o.x - q.x) < 130 && abs(o.y - q.y) < 60 } || boxes.contains { $0.intersects(CGRect(x: q.x - 46, y: q.y - 20, width: 92, height: 18)) }
             if !isCrowded { best = q }
         }
         if let q = best { letters(&c, "Expected route", CGPoint(x: q.x, y: q.y - 11), Ink.black, 10) }
@@ -355,7 +361,8 @@ struct Plot {
         for p in [g.shipOnChart, g.tugOnChart] { if let p { for d in stride(from: -36.0, through: 36, by: 18) { block(p.position + Vec.polar(p.heading, d / view.scale), 20, 20) } } }
         // The smoke would hide whatever is written under it.
         if let w = g.smoke { let q = view.point(g.kayak.position, s), a = w * .pi / 180; for d in stride(from: 14.0, through: 66, by: 13) { block(at: CGPoint(x: q.x + d * sin(a), y: q.y - d * cos(a)), 30, 30) } }
-        for a in g.shownAssets where a.kind == .helicopter { block(model.position(of: a), 42, 42) }
+        for a in g.shownAssets { let w: CGFloat = a.kind == .helicopter ? 42 : 18; block(model.position(of: a), w, w) }
+        for p in g.passing { block(p.position, 18, 18) }
         if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
         // and of the dashed lines to where the boats are going.

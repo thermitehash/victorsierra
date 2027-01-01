@@ -100,6 +100,15 @@ extension GameModel {
         let bar = radioIsAway, window = CGRect(x: 0, y: bar ? Planner.topBar : 0, width: s.width, height: s.height - (bar ? Planner.topBar + Planner.bottomBar : 0)).insetBy(dx: 30, dy: 30)
         let inWay = (glass(s) + countdownSpots.map(\.box)).map { $0.insetBy(dx: -22, dy: -22) }, track = g.groundTrack(g.flown(d)).points
         let boat = ([d.center] + d.corners.filter(track.indices.contains).map { track[$0] }).map { view.point($0, s) }
+        // Let go of, it stays by the finger: the nearest place on a lane, unless something lies on it there.
+        if let left = aircraftLeft {
+            let l = view.point(left, s); var near: (at: CGPoint, far: CGFloat)?
+            for (a, b) in zip(lanes, lanes.dropFirst()) {
+                let w = b - a, k = min(max(((left.x - a.x) * w.x + (left.y - a.y) * w.y) / max(w.x * w.x + w.y * w.y, 1), 0), 1), q = view.point(a + w * k, s), far = hypot(q.x - l.x, q.y - l.y)
+                if far < near?.far ?? 60 { near = (q, far) }
+            }
+            if let q = near?.at, window.contains(q), !inWay.contains(where: { $0.contains(q) }), (boat.map { hypot($0.x - q.x, $0.y - q.y) }.min() ?? 100) > 30 { return q }
+        }
         var best: (at: CGPoint, room: CGFloat)?
         for (a, b) in zip(lanes, lanes.dropFirst()) { for k in [0.0, 0.25, 0.5, 0.75] {
             let p = a + (b - a) * k, q = view.point(p, s)

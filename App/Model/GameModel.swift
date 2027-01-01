@@ -700,11 +700,13 @@ final class GameModel {
         return near.map { $0 != old } ?? false
     }
     /// Gives the aircraft the water around this plan, or takes that back.
-    func toggleSplit() { guard var d = draft else { return }; d.around = d.around == nil ? .zero : nil; draft = d }
+    func toggleSplit() { guard var d = draft else { return }; aircraftLeft = nil; d.around = d.around == nil ? .zero : nil; draft = d }
     /// The aircraft's part of the draft, moved this far from where the station would put it.
     func moveAircraft(to shift: Vec) { guard var d = draft, d.around != nil else { return }; d.around = shift; draft = d }
     /// Where the finger is while it drags the aircraft's part.
     var aircraftHeld: Vec?
+    /// Where the finger let go of it. The ring stays there as long as the aircraft's lanes do.
+    var aircraftLeft: Vec?
     /// The aircraft's lanes around the draft, worked out again only when the plan changes or ten seconds have gone by.
     var aircraftDraft: [Vec] {
         guard let game, let d = draft, d.around != nil else { return [] }
