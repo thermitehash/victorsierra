@@ -168,6 +168,9 @@ extension GameModel {
                 s.add(year(0.9, planning: 0.8, k))
             }
         case "promoted", "sealed": for _ in 0..<ServiceRecord.firstBoard { s.add(year(0.93, planning: 0.8)) }
+        case "lieutenant": for _ in 0..<20 { s.add(year(0.93, planning: 0.8)) }
+        case "captain", "captainservice": for _ in 0..<86 { s.add(year(0.93, planning: 0.8)) }
+        case "laterservice": for p in Posting.all { for k in p.cases.prefix(10) { s.add(Marks(.sample([(.planning, 60, 70), (.response, 28, 30)]), at: p.id, kind: k)) } }
         case "newmap": break
         case "station", "stationnew", "stationdone", "stationbay":        // between cases: some played, none, all, and Little Creek
             let bay = name == "stationbay", kinds = CaseKind.all(at: bay ? .littlecreek : .ludington), n = name == "stationnew" ? 0 : name == "stationdone" ? kinds.count : bay ? 3 : 6
@@ -190,7 +193,7 @@ extension GameModel {
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
-        screen = .career(name == "service" ? .service : name == "posting" ? .posting(.iceTug) : name == "postingopen" ? .posting(.chesapeake) : name == "postinghere" ? .posting(.ludington) : name.hasPrefix("event") ? .event : ["letter", "promoted", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
+        screen = .career(name.hasSuffix("service") ? .service : name == "posting" ? .posting(.iceTug) : name == "postingopen" ? .posting(.chesapeake) : name == "postinghere" ? .posting(.ludington) : name.hasPrefix("event") ? .event : ["letter", "promoted", "lieutenant", "captain", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }
         return true
     }

@@ -41,8 +41,8 @@ private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ?
 extension ServiceRecord {
     var nextBoard: String {
         if !sentBack.isEmpty { return "The \(rank.next!.name.lowercased()) board meets again when you have passed \(sentBack.map { "“\($0.title)”" }.joined(separator: " and "))." }
-        if let n = casesToBoard { return "The \(rank.next!.name.lowercased()) board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
-        return rank.next == nil ? "You hold the highest rank in the game." : "The \(rank.next!.name.lowercased()) board comes in a later version. Your time in rank already counts."
+        guard let n = casesToBoard else { return "You hold the highest rank in the game." }
+        return "The \(rank.next!.name.lowercased()) board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." + (waitsForStations ? " There \(casesLeft == 1 ? "is" : "are") \(casesLeft == 0 ? "none" : "\(casesLeft)") left for now. More come with new stations, and every case you pass counts." : "")
     }
 }
 
@@ -83,7 +83,7 @@ private struct PostingPage: View {
     private func says(_ status: Posting.Status, _ s: ServiceRecord) -> String {
         switch status {
         case .here: isMastered ? "You command here, and you have passed every case." : model.career.passed(posting).map { "You command here. \($0) of \(posting.cases.count) cases passed." } ?? "You command here."
-        case .open: model.mayMove ? (model.careerCaseWaits ? "Open to you. Finish your open case first." : "Open to you now.") : "Open to you when you have passed every case at your station, or are promoted."
+        case .open: model.mayMove ? (model.careerCaseWaits ? "Open to you. Finish your open case first." : "Open to you now.") : !s.sentBack.isEmpty ? "Open to you once you have passed what the board sent back." : "Open to you when you have passed every case at your station, or are promoted."
         case .locked: "Locked. \(posting.isBuilt ? "" : "It also comes in a later version.")"
         case .later: "Your rank is enough. Coming later."
         }
