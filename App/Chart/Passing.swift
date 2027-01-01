@@ -7,7 +7,7 @@ extension Plot {
     func passing(_ c: inout GraphicsContext, _ s: CGSize, _ p: Passing, _ symbols: Double, faces: Double? = nil) {
         let faces = faces ?? p.heading
         let q = view.point(p.position, s); guard CGRect(origin: .zero, size: s).insetBy(dx: -120, dy: -120).contains(q) else { return }
-        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: faces, vector: p.speedKnots * 0.1 * 48.5 * view.zoom) } }
+        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: faces, vector: SeaLook.vector(p.speedKnots, view.zoom)) } }
         guard symbols < 1 else { return }
         // Larger than life until the chart is close enough to show them at their own size.
         let long = max([.freighter: 88.0, .barge: 58, .charter: 24, .sail: 24][p.kind]!, p.length * view.scale), isLiner = p.id == -4, hullColor = isLiner ? Color(white: 0.93) : p.kind == .freighter ? Color(red: 0.36, green: 0.15, blue: 0.11) : p.kind == .barge ? Color(white: 0.2) : Color(white: 0.93)

@@ -317,7 +317,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | How long each flash lasts | GUESS. The Light List gives only the period. Morse A is taken to repeat every 8 seconds |
 | The few whose entry names no color or shape | GUESS from the number and the purpose, by the same rules: odd is green, even is red, research is yellow |
 | Buoys replaced "when endangered by ice" stay as in summer | The list gives no dates for those |
-| How high waves get in sheltered water | Shore Protection Manual (1984), the height a wind builds over a distance. GUESS: half the waves of open water still reach a buoy that lies open to it some other way |
+| How high waves get in sheltered water | Shore Protection Manual (1984), the height a wind builds over a distance. GUESS: up to half the waves of open water still reach a buoy that lies open to it some other way, and less of them through a narrow entrance |
 | How far and how fast a buoy rises and leans, and how it leans with the tide | GUESS, tuned by eye. They are drawn far larger than life, like the boats |
 
 ## Weather on the chart

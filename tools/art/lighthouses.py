@@ -30,6 +30,12 @@ LIGHTS = {
     'green-bay-light': dict(shape='round', h=.6, wall=[WHITE], lantern=RED, base=(WHITE, WHITE)),
     'pentwater-north-light': dict(shape='pole', h=.42, wall=[WHITE, GREEN, WHITE], lantern=None),
     'rawley-point-light': dict(shape='frame', h=1, wall=[WHITE], lantern=WHITE),
+    # Small lights that look alike share a picture. A board on a post is red and three-sided, or green and square
+    'pole-red': dict(shape='pole', h=.34, wall=[WHITE, RED, WHITE], lantern=None),
+    'pole-green': dict(shape='pole', h=.34, wall=[WHITE, GREEN, WHITE], lantern=None),
+    'tower-red': dict(shape='round', h=.42, wall=[RED], lantern=RED),
+    'post-red': dict(shape='post', h=.26, wall=[RED], lantern=None),
+    'post-green': dict(shape='post', h=.26, wall=[GREEN], lantern=None),
     # Lake Superior. Marquette Harbor Light has a model of its own in render.py
     'marquette-breakwater-light': dict(shape='pole', h=.4, wall=[WHITE, RED, WHITE], lantern=None),
     'presque-isle-light': dict(shape='pole', h=.48, wall=[WHITE, RED, WHITE], lantern=None, base=(WHITE, WHITE)),
@@ -56,6 +62,11 @@ def build(d, x, y):
         turned(cyl(x, y, 8.6, .012, .025, foot, .003, verts=v)); turned(cyl(x, y, 7.4, .037, .10, paint(d['base'][0]), .003, verts=v)); z0 = .137; H -= .08
     elif v == 4: box(x - 6.5, y - 6.5, x + 6.5, y + 6.5, .012, .022, foot, .003)
     else: cyl(x, y, 6.4, .012, .022, foot, .003)
+    if shape == 'post':
+        m = worn('#b9b6ac', .7); cyl(x, y, 1.1, z0, H, m, 0); z = z0 + H; up = lambda a, b, c: (X(x + a), Y(y) + (b * math.cos(TILT) - c * math.sin(TILT)) / 100, z + (b * math.sin(TILT) + c * math.cos(TILT)) / 100)        # a board that faces the eye
+        sides = [(-4.6, -3), (4.6, -3), (0, 4.6)] if d['wall'][0] == RED else [(-3.7, -3.7), (3.7, -3.7), (3.7, 3.7), (-3.7, 3.7)]
+        for s, c, lift in ((1, paint(WHITE), .5), (.74, paint(d['wall'][0]), .8)): mesh([up(a * s, b * s, lift) for a, b in sides], [tuple(range(len(sides)))], c)
+        at = up(0, 5.6, 0); cyl(x, y - 5.6 * math.cos(TILT) * C, 1.3, at[2] - .02, .035, mat('#e8cf8c', .4, emit=.3), .003); return round(100 * z * math.sin(TILT) + 5.6, 1)
     if shape == 'frame':
         m = paint(d['wall'][0]); at = lambda k, t: (X(x + (r0 + (r1 - r0) * t) * math.cos(k * math.pi / 2 + math.pi / 4)), Y(y + (r0 + (r1 - r0) * t) * math.sin(k * math.pi / 2 + math.pi / 4)), z0 + H * t)
         for k in range(4):

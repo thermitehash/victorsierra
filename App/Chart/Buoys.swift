@@ -47,7 +47,7 @@ extension Print {
     /// `names` are the printed names, which were there first.
     func buoys(_ c: GraphicsContext, _ window: CGRect, clear names: [CGRect]) -> [CGRect] {
         guard view.zoom > 0.3 else { return [] }
-        let printed = SeaLook.landmarks(view.zoom); var taken: [CGRect] = [], symbols = c; symbols.opacity = printed
+        let printed = SeaLook.symbols(view.zoom); var taken: [CGRect] = [], symbols = c; symbols.opacity = printed
         for o in Floats.all where o.buoy.zoom <= view.zoom {
             let q = view.point(o.at, size); guard window.contains(q), let seen = o.buoy.seen(month: day / 100, day: day % 100) else { continue }
             let left = o.buoy.side == "left"; taken.append(CGRect(x: q.x - 8, y: q.y - 13, width: 16, height: 18))
@@ -85,7 +85,7 @@ extension Print {
 
 extension Plot {
     func buoys(_ c: inout GraphicsContext, _ s: CGSize) {
-        let shown = 1 - SeaLook.landmarks(view.zoom); guard shown > 0, let pictures = Floats.pictures[night], !pictures.isEmpty else { return }
+        let shown = 1 - SeaLook.symbols(view.zoom); guard shown > 0, let pictures = Floats.pictures[night], !pictures.isEmpty else { return }
         let window = CGRect(origin: .zero, size: s).insetBy(dx: -40, dy: -40), w = model.game?.state.weather, fog = (w?.visibilityNM ?? 10) < Horn.fog
         let isLit = night || fog || model.game.map { $0.state.weather.isDark($0.clock) } == true
         // While time stands still, a lamp would be stuck wherever it was, so it simply shines.

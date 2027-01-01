@@ -6,7 +6,7 @@ extension Plot {
     /// plotter's symbol for another vessel, and it changes at the same zoom as they do.
     func ferry(_ c: inout GraphicsContext, _ s: CGSize, _ f: Ferry, _ symbols: Double) {
         let q = view.point(f.position, s)
-        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: f.heading, vector: f.speedKnots * 0.1 * 48.5 * view.zoom) } }
+        if symbols > 0 { c.drawLayer { l in l.opacity = symbols; l.otherVessel(at: q, heading: f.heading, vector: SeaLook.vector(f.speedKnots, view.zoom)) } }
         guard symbols < 1 else { return }
         c.drawLayer { l in
             l.opacity = 1 - symbols

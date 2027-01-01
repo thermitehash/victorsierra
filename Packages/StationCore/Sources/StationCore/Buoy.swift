@@ -52,11 +52,12 @@ public struct Buoy: Decodable, Sendable, Identifiable, Equatable {
     /// How high the waves are at the buoy, in feet, when they are `feet` high in the open water off it and the air moves with `wind` knots.
     /// Water close under the land stays flatter, since the wind had no room to build waves there.
     /// SOURCE for the height a wind builds over a distance: the fetch-limited formula of the Shore Protection Manual (1984), H = 0.0016 U √(F/g).
-    /// GUESS: where the open water reaches 50 km some other way, half the waves roll in from there.
+    /// GUESS: where the open water reaches 50 km some other way, up to half the waves roll in from there: all of that half with six of the twelve directions open, less through a narrow entrance.
     public func waves(feet: Double, wind: Vec) -> Double {
         let from = Vec.zero.bearing(to: Vec(-wind.x, -wind.y)) / 30, i = Int(from) % 12, k = from - from.rounded(.down), reach = fetch[i] * (1 - k) + fetch[(i + 1) % 12] * k
         let built = 0.0016 * wind.length * Unit.knot * (reach * 1000 / 9.81).squareRoot() / Unit.foot
-        return min(feet, max(built, (fetch.max() ?? 0) >= 50 ? feet / 2 : 0))
+        let open = Double(min(6, fetch.count { $0 >= 50 })) / 6
+        return min(feet, max(built, feet / 2 * open))
     }
 
     private struct File: Decodable { let source: String, buoys: [Buoy] }
