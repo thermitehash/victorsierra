@@ -344,3 +344,16 @@ Heather, January 1, 2027: "They have flir which works in fog and night sun. Make
 | Goggle searches use the light "except under damp and/or foggy conditions (resulting in excessive backscatter)" | [DTIC ADA376017](https://apps.dtic.mil/sti/tr/pdf/ADA376017.pdf) | Yes, read through a page reader. Half a mile as the limit is a guess |
 | The beam is 4 to 20 degrees wide and reaches about a kilometer | [Spectrolab SX-16 data sheet](https://www.spectrolab.com/searchlights/pdfs/SX-16_IFCO.pdf) | Yes. Which light the aircraft carries today was not found. Its sweep on the chart is a guess |
 | An aircrew from Traverse City found a kayaker at night with the heat camera and led a boat to them | [April 2024](https://www.yahoo.com/news/watch-coast-guard-uses-infrared-162033401.html) | Yes |
+
+## Conversations, rough weather and a burned boat
+
+| What | Source |
+|---|---|
+| Listen first, be sure nobody else is transmitting, and distress has priority | Radiotelephone Handbook, CGTTP 6-01.1B, 3.m and 8.a, https://www.cisa.gov/sites/default/files/publications/CGTTP_6-01_1B_Radiotelephone_Handbook.pdf |
+| A boat's limits can be waived, and a heavy weather coxswain works in 20 feet and 50 knots | Boat Operations and Training Manual, volume I, CI 16114.32F, part 4 C.2 and table 3-2 |
+| An aircraft may take off on a mission with a quarter mile of visibility | Air Operations Manual, CIM 3710.1F, D.2.a, https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/3000-3999/CIM_3710_1F.pdf |
+| People first, the local fire service leads, and a boat crew fights a fire itself only to save life or when it has just begun | SAR Addendum, M16130.2F, 4.4, https://www.atlanticarea.uscg.mil/Portals/7/CG%20092%20Extract%20COMDT%20Inst%20M16130_2F%20Addendum%20SAR%20Manual_Firefighting.pdf |
+| A boat that burned to the waterline, and commercial salvage | https://www.cbsnews.com/detroit/news/five-people-rescued-from-a-pleasure-craft-on-fire-near-pictured-rocks-national-lakeshore |
+| A fire boat put the fire out while station boats kept others clear, and the owner arranged the salvage | https://www.marinelink.com/news/pleasure-aflame-craft358141 |
+| A burned boat that sank under tow | https://www.news.uscg.mil/Press-Releases/Article/3990458 |
+| A warning to vessels about a wreck | 33 CFR 72.01-25 |

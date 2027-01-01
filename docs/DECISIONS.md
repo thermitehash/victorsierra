@@ -50,6 +50,7 @@ Heather asked for and approved these on December 28, 2026.
 | An event shows only what the station was told, such as the whole phone circle | Rule 3 | `GameModel.swift` |
 | No title on the chart. The compass shows only while planning a search or while a bearing is news | Heather: "Map doesn't need title or permanent compass" | `Print.swift`, `GameModel.swift` |
 | The radio slides away and back. A small CALL sign shows on the chart if someone calls while it is away | Heather: "Make right bar toggle on and off. Slide in and out." The sign is our addition | `ChartKeys.swift` |
+| ORDERS stays open when someone makes a report, and closes only for a new question | Claude, January 1, 2027, for new testers: the page closed by itself about a second after a plan was sent. Easy to change back | `callArrived` in `GameModel.swift` |
 | The words "Coast Guard" appear nowhere in the game | Heather, December 29, 2026 | |
 | A case saved in an older build keeps its old rules | Nothing changes halfway through a case | `Truth.swift` |
 | Its log takes today's names, so one case never mixes two stations | Heather, December 29, 2026: "Mix of station sable and ludington in first mission" | `Script.swift` |
@@ -401,3 +402,23 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | On the night chart the searchlight takes the dark away where it falls: water, shore, boats, buoys and marks show in their daytime colors. It lights only what is already on the chart | Heather, January 1, 2027: "Night sun can light up dark scenes at night". Rule 3 | `Searchlight.swift` |
 | The beam sweeps by the clock, and the heat picture shows only water until the crew has called someone in | Rule 3 | `Searchlight.swift`, `HeatPicture.swift` |
 | The talk "What the aircraft can see" is read, not heard, until Heather has read it | The same as the other new talks | `Lesson.aircraft` |
+
+## Fixes from playing build 21
+
+| Decision | Why | Where |
+|---|---|---|
+| PAUSE stops the voice, its words, the fog horn, the static and the water, and PLAY goes on from there. The instructor may still talk, and a tapped call may be heard again | Heather, January 1, 2027: "Clicking pause should pause game including text and audio" | `RadioVoice.isHeld` |
+| REPLY stays dark until the call has been said to the end. That wait is never counted against the player | Heather: "Don't allow reply until message complete." | `GameModel.canReply`, `heard(through:)` |
+| The case runs in real time until a conversation is over, the other side's answer included. FAST pressed meanwhile is remembered. Pressed again while a question waits in silence, it goes on unanswered | Heather: "Don't resume fast speed until conversation over. Including reply back and forth." | `isTalking` |
+| An order by radio to somebody else waits until the conversation is over, and SEND NOW sends it at once. The telephone is another line. The log keeps each conversation in one piece | Heather: "need way to keep conversations separate". The Radiotelephone Handbook says to listen first and that distress comes first. What to tell an interrupted vessel was not found, so nothing is made up | `Exchange.swift` |
+| On scene and endurance are one call | Heather: "can use one message for on scene and endurance instead of 2" | `Script.swift` |
+| The aircraft is always on the list of orders, with the true reason when it can't come | Heather: "Always now aircraft but if unavailable button can say on another mission or down for maintenance" | `aircraftAway` |
+| 29500 goes out in up to 10 foot seas and 40 knots, and stays out in 12 and 45, slower and after Sector clears it. The boat's usual limits are 6 feet and 25 knots | Heather: "shouldn't often refused due to weather". The manuals allow a waiver of a boat's limits. Our numbers are GUESSES between the usual limits and those of a heavy weather crew | `Tuning.boatSeaMostFeet` |
+| When another boat has the people from a burning boat, 29500 carries on and asks: take them aboard, stand by, or come home. Harbor One goes back to the fire | Heather: "They could go pickup crew or help with fire." | `FirePlay.swift` |
+| The burned boat is towed by Muskegon Tow or Marine Patrol, or left to its owner with a broadcast notice. Sector asks after 15 minutes and takes over after 45, both GUESSES | Heather: "Also need to arrange tow for boat." | `FirePlay.swift` |
+| A find stops the search, and the player may resume where it stopped or send a new plan | Heather: "should pickup where it left off or option for new plan" | `Order.resume` |
+| Marine Patrol, Harbor One and nearby boats can be asked in the fog off the breakwater | Heather: "Why is harbor and marine boats not options in this case?" | `LudingtonPlay.swift` |
+| An event frames only what it concerns and never pulls the player out of a closer view. Whoever calls from out of view is shown, or marked at the edge | Heather: "Zoom keep zooming me out too far on this case with events." and "Maybe when they call auto zoom to show them" | `ChartView.swift` |
+| Boats, lighthouses and the station turn into symbols at one zoom | Heather: "Why are these boats not converting to symbols on zoom out?" | `SeaLook.symbols` |
+| Orange and the other bright marks soften at night | Heather: "Orange count down should dull slightly at night. Same with similar." | `Plot.dusk` |
+| The weather row is gone from the radio. FORECAST is under the chart's weather key, and the tide stands by the channel number where there is one | Heather: "Don’t need weather row with new weather overlays. That’s gives more space." | `ChartKeys.swift` |

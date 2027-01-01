@@ -9,7 +9,7 @@ struct Display: View {
     var body: some View {
         VStack(spacing: 0) {
             switch model.screen {
-            case .log: header; rule; LogView(tone: tone); if model.review == nil { if !model.heldOrders.isEmpty { HeldOrders(tone: tone) } else if let g = model.game { conditions(g) }; speeds }
+            case .log: header; rule; LogView(tone: tone); if model.review == nil { if !model.heldOrders.isEmpty { HeldOrders(tone: tone) }; speeds }
             case .ship: ShipView(tone: tone)
             case .weather: title("WEATHER"); WeatherPage(tone: tone)
             case .reply: title(answering); replies; if !model.heldOrders.isEmpty { HeldOrders(tone: tone) }
@@ -44,6 +44,8 @@ struct Display: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("25W  USA").foregroundStyle(tone.dim)
                 HStack(spacing: 4) { Text("RX"); SignalBars(quality: model.signal, tone: tone) }
+                // The wind and the waves are on the chart's weather layers. The tide has no other place that is always in sight.
+                if let tide { Text("TIDE  " + tide).font(.radio(11)).foregroundStyle(tone.amber).lineLimit(1).accessibilityIdentifier("tide") }
             }.font(.radio(12)).padding(.top, 3)
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
@@ -52,23 +54,9 @@ struct Display: View {
             }
         }.padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 3)
     }
+    private var tide: String? { _ = model.beat; return model.game?.tide?.text }
     private var clock: String { _ = model.beat; let t = Clock.text(model.game?.clock ?? 0); return t.prefix(2) + ":" + t.suffix(2) }
 
-    private func conditions(_ g: Game) -> some View {
-        _ = model.beat
-        let w = g.state.weather, t = g.clock, from = w.windFrom(t)
-        let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-        func cell(_ a: String, _ b: String) -> some View { VStack(alignment: .leading, spacing: 0) { Text(a).font(.radio(10.5)).foregroundStyle(tone.dim); Text(b).font(.radio(14, bold: true)) } }
-        return VStack(spacing: 3) {
-            rule
-            HStack(spacing: 0) {
-                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.amber).rotationEffect(.degrees(from + 180)).padding(.trailing, 6)
-                cell("WIND", "\(names[Int((from / 45).rounded()) % 8]) \(Int(w.windKnots(t).rounded())) kt"); Spacer(); cell("WAVES", "\(max(1, Int(w.seasFeet(t).rounded()))) ft"); Spacer(); if let tide = g.tide { cell("TIDE", tide.text) } else { cell("WATER", "\(Int(w.waterF.rounded()))°F") }
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(tone.amber).padding(.leading, 7)
-            }.padding(.horizontal, 7).padding(.vertical, 3).background(RoundedRectangle(cornerRadius: 4).fill(tone.key)).padding(.horizontal, 4)
-        }.padding(.bottom, 4).contentShape(Rectangle()).onTapGesture { model.screen = .weather }
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Opens the weather and the forecast").accessibilityIdentifier("conditions")
-    }
     private var speeds: some View {
         HStack(spacing: 1) {
             soft("PAUSE", model.rate == .paused); soft("LIVE", model.pace == .live); soft((model.rate == .faster ? "FAST 240×" : model.rate == .fast ? "FAST 60×" : "FAST"), model.rate.rawValue > 1, held: model.rate.rawValue > 1 && model.isSlowed)
@@ -160,7 +148,8 @@ struct SoftKeys: View {
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
         case .record: return [back { model.screen = .career(.service) }]
         case .past: return [back { model.closePast() }]
-        case .about: return [back { model.screen = .settings }]
+        case .about, .testers: return [back { model.screen = .settings }]
+        case .howTo: return [back { model.closeHow() }, model.afterHow == nil ? nil : go("START") { model.startAfterHow() }].compactMap { $0 }
         case .confirmClear: return [back("KEEP") { model.screen = .settings }, go("CLEAR ALL") { model.clearEverything() }]
         }
     }

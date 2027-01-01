@@ -10,7 +10,10 @@ final class CaseUITests: XCTestCase {
     @MainActor func testPlayTheOpening() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let primary = app.buttons["primary"], secondary = app.buttons["secondary"], go = app.buttons["go"].firstMatch, back = app.buttons["back"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "NEW CASE"); XCTAssertFalse(primary.exists, "the menu has no radio"); go.tap()
+        // A first-time player sees the controls on one page. BACK leads to the menu, and START to the first call.
+        XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); back.tap(); XCTAssertTrue(app.buttons["menu-map"].waitForExistence(timeout: 5)); go.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "START"); go.tap(); XCTAssertTrue(primary.waitForExistence(timeout: 5))
         waitUntilTheyFinish(primary); primary.tap(); app.buttons["reply0"].firstMatch.tap()                        // REPLY, ask about the kayak
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
         app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
@@ -45,13 +48,14 @@ final class CaseUITests: XCTestCase {
         XCTAssertEqual([primary.label, secondary.label], ["REPLY", "ORDERS"], "the big keys never change")
         go.tap()         // SEND
         XCTAssertTrue(app.buttons["secondary"].waitForExistence(timeout: 5)); XCTAssertEqual(secondary.label, "ORDERS")
-        // Put the radio away and bring it back.
-        app.buttons["radio"].tap(); app.buttons["recenter"].tap()
+        // Put the radio away and bring it back. Pause first, because a question on the radio closes the orders page.
+        app.buttons["time0"].tap(); app.buttons["radio"].tap(); app.buttons["recenter"].tap()
         // Asking whether a key past the edge can be tapped is itself an error, so look at where it is.
         XCTAssertTrue(!secondary.exists || secondary.frame.minX >= app.frame.maxX, "the radio is off the screen")
         app.buttons["radio"].tap(); XCTAssertTrue(secondary.waitForExistence(timeout: 5))
-        // It slides in, and a busy Mac can take longer than a second to finish that.
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: secondary)], timeout: 10), .completed, "ORDERS can be tapped again")
+        // Touch the key where it is drawn and look for the page. XCTest's own "hittable" can stay false here for 10 seconds while a touch works.
+        secondary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-'")).firstMatch.waitForExistence(timeout: 5), "ORDERS can be tapped again")
         // Leave and come back: the case is still there.
         app.terminate(); app.launchArguments = []; app.launch()
         XCTAssertTrue(go.waitForExistence(timeout: 20)); XCTAssertEqual(go.label, "CONTINUE")
@@ -67,8 +71,7 @@ final class CaseUITests: XCTestCase {
         XCTAssertTrue((time.value as? String ?? "").contains("minutes ago"), "\(time.value ?? "")"); play.tap(); play.tap()
         let wind = app.buttons["wind"], seas = app.buttons["seas"]; XCTAssertTrue(wind.isSelected); seas.tap(); XCTAssertTrue(seas.isSelected); XCTAssertFalse(wind.isSelected); XCTAssertTrue(legend.label.contains("SEAS"), legend.label); wind.tap(); XCTAssertTrue(wind.isSelected)
         radar.tap(); clouds.tap(); XCTAssertFalse(wind.exists); XCTAssertTrue(legend.waitForNonExistence(timeout: 5))
-        key.tap(); XCTAssertTrue(radar.waitForNonExistence(timeout: 5))
-        app.descendants(matching: .any)["conditions"].firstMatch.tap()
+        app.buttons["forecast"].tap()
         let page = app.scrollViews["weather"].firstMatch; XCTAssertTrue(page.waitForExistence(timeout: 5)); page.swipeUp(); page.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["metar-KLDM"].firstMatch.waitForExistence(timeout: 5))
     }
@@ -110,7 +113,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testTheCaseGoesOnAfterAnotherApp() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh"]; app.launch()
         let go = app.buttons["go"].firstMatch, live = app.buttons["time1"]
-        XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // NEW CASE
+        XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap(); XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); go.tap()          // NEW CASE
         XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected); sleep(4)       // part of the first call
         XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)); sleep(3)
         app.activate(); XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10)); XCTAssertTrue(live.waitForExistence(timeout: 5)); XCTAssertTrue(live.isSelected, "still live"); sleep(3)
@@ -121,7 +124,7 @@ final class CaseUITests: XCTestCase {
     @MainActor func testTheKnobsAnswerATap() {
         let app = XCUIApplication(); app.launchArguments = ["-fresh", "-slowknob"]        // the setting stays 20 seconds, not 4, because a slow machine needs longer than 4 to read it
         app.launch()
-        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap()          // the radio is only in a case
+        let go = app.buttons["go"].firstMatch; XCTAssertTrue(go.waitForExistence(timeout: 20)); go.tap(); XCTAssertTrue(app.descendants(matching: .any)["howTo"].firstMatch.waitForExistence(timeout: 5)); go.tap()          // the radio is only in a case
         let readout = app.descendants(matching: .any)["knobReadout"].firstMatch
         for (name, first, plus) in [("volume", "8 of 10", "9 of 10"), ("squelch", "3 of 10", "4 of 10")] {
             let knob = app.descendants(matching: .any)["knob-\(name)"].firstMatch
