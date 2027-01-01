@@ -350,7 +350,19 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Called up, she answers "Go ahead" and nothing more | Heather: "she assume I'm going to give her such orders before I actually say them" | `LudingtonScript.swift` |
 | Once she is inside the breakwaters the aircraft is no longer offered | There is no room to turn into the wind, and the ambulance is minutes away | `LudingtonPlay.swift` (`tugIsIn`) |
 | The station keeps to its real place at every zoom, and turns into a small house when its model would cover the harbor. The house is ours, not a printed chart symbol | Heather: "Station Ludington building moves on map on zoom. Should convert to symbol like ships when zoomed out" | `Plot.swift`, `Sea.swift` (`landmarks`) |
+| Whoever calls is on the chart. The sailing vessel (Kestrel, Halcyon, Sandpiper) is out from the first minute in every case where she could report, whether or not she will, so seeing her hints at nothing. She sails to a thing before she reports it, so the call can come a little later. An empty kayak at Little Creek that has drifted beyond her is never reported | Heather, playing build 19: "When halycon reports cushions and oil location of that vessel and sighting should show on map. Vessel and other normal traffic should probably already show." | `Sailer.swift` |
+| A sighting is marked where it was reported, not where the rules know it to be, and the mark says who reported it | The same note, and rule 3 | `Game.reported` |
+| Marquette and Little Creek have ordinary traffic. It changes nothing in a case: none of it answers a broadcast yet. In the cases about one ship in the channel, other ships stay away | The same note | `OtherTraffic.swift` |
 | Mason County Airport is on the chart, and Manistee's, the other field the aircraft may use | Heather: "Need to add mason county airport to map" | `ludington-marks.json` |
-- **Whoever calls is on the chart.** Heather, playing build 19: "When halycon reports cushions and oil location of that vessel and sighting should show on map. Vessel and other normal traffic should probably already show." The sailing vessel (Kestrel, Halcyon, Sandpiper) is out from the first minute in every case where she could report, whether or not she will, so seeing her hints at nothing. She has to sail to a thing before she reports it, which can make the call a little later than in build 19. Little Creek's empty kayak is never reported if it has drifted beyond her.
-- **A sighting is marked where it was reported,** not where the rules know it to be, and says who reported it. It can be tapped for a plan like any other sighting.
-- **Ordinary traffic at Marquette and Little Creek.** It changes nothing in a case: none of it answers a broadcast yet, as Ludington's freighter and charter boat do. In the cases about one ship in the channel, other ships stay away.
+
+## Lighthouses
+
+| Choice | Why | Change it in |
+|---|---|---|
+| Every lighthouse stands on its real spot, modeled on the real tower, from the same zoom as the station's model. Farther out only the printed magenta flare shows. A lighthouse that is out of service has its tower and no light | Heather, December 31, 2026: "Would be cool if lighthouses were visible on zoom in with light and fog horn is applicable" | `Lights.swift`, `tools/art/lighthouses.py` |
+| After dark and in fog each lamp keeps its real color and rhythm, in real seconds even when the clock runs fast. While time is stopped, or with Reduce Motion or Low Power Mode on, it shines steadily | A frozen lamp would look broken half the time | `Lamp.brightness` |
+| A light with a red sector is drawn white | Which color is seen depends on where from | `Lamp.color` |
+| Horns sound when the visibility is under one nautical mile. Really a mariner has to call for most of them by radio | Rule 4: the horn is a real aid, and somebody would have called for it. GUESS: the limit | `Horn.fog` |
+| A horn is heard only when its light is on the screen and zoomed in, louder the closer the chart is, and never over a call. Other apps' music plays on. With Voices off there are only the rings | Heather: "Support background audio. Pause it for voices" | `GameModel.soundHorns`, `RadioVoice.blast` |
+| Close in, the chart prints what each light shows, such as "Iso G 6s 55ft HORN" | Heather: "Jargon is a fun game thing to learn" | `ChartMark.short` |
+| Algoma's light is only a printed mark, because the tower went ashore for repairs in June 2026. Take out `isAway` once it is back | What is really there | `ludington-marks.json` |

@@ -286,6 +286,7 @@ struct Plot {
         if model.radioIsAway, model.missedCall != nil { taken.append(CGRect(x: s.width - 210, y: 0, width: 210, height: 62)) }        // the CALL sign beside them
         // and of the printed names.
         let names = printedNames(s); taken += names
+        if SeaLook.landmarks(view.zoom) < 1 { for l in Art.ground.lights where l.mark.isAway != true { let q = view.point(l.at, s); block(at: CGPoint(x: q.x, y: q.y - 7), 22, 30) } }
         let isMark = SeaLook.landmarks(view.zoom) > 0.5; block(at: stationSpot(s), isMark ? 20 : 56, isMark ? 20 : 44); block(g.kayak.position, 30, 30)
         if b.isOut {
             block(b.position, 28, 28)
@@ -395,10 +396,6 @@ struct Plot {
 
     /// Second Wind lies right by the kayak, too close to tell apart at this scale, so it is drawn just to one side.
     private func beside(_ g: Game, _ s: CGSize) -> CGPoint { let q = view.point(g.kayak.position, s); return CGPoint(x: q.x + 27, y: q.y - 9) }
-    /// Beside its printed light, where the model hides neither the mark nor the water: seaward at Ludington until the chart is close, on the rocks at Marquette.
-    private func lightSpot(_ s: CGSize) -> CGPoint { view.point(Place.farLight + (Coast.now.id == .ludington ? Vec(150, -80) * far : Coast.now.id == .marquette ? Vec(-120, 40) : Vec(-60, -260)), s) }
-    /// 1 far out, 0 close in.
-    private var far: Double { 1 - SeaLook.smooth(2, 7, view.zoom) }
     /// The station keeps to its real place at every zoom. Through build 19 it slid inland as the chart got smaller, to keep clear of the harbor.
     /// Now it turns into a small symbol there instead, as the boats do.
     static var stationHouse: Vec { Place.station + (Coast.now.id == .ludington ? Vec(257, 33) : Coast.now.id == .littlecreek ? Vec(240, 0) : .zero) }        // beside its dock at Ludington, and off the water of the basin at Little Creek
@@ -410,11 +407,7 @@ struct Plot {
     }
     func drawPieces(_ c: inout GraphicsContext, _ s: CGSize) {
         _ = model.pulse
-        // Far out there is no room for the light's model, so only its printed mark stays.
-        c.drawLayer { l in
-            l.opacity = SeaLook.smooth(0.3, 0.42, view.zoom); guard l.opacity > 0 else { return }
-            let q = lightSpot(s); l.draw(Art.ground.light[night]!, in: CGRect(x: q.x - 40, y: q.y - 40, width: 80, height: 80))
-        }
+        lighthouses(&c, s)
         stationMark(&c, s)
         airStation(&c, s)
         guard let g = model.game else { return }

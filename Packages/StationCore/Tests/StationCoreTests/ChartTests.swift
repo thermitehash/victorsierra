@@ -19,7 +19,41 @@ final class ChartTests: XCTestCase {
             XCTAssertEqual(c.lights.prefix(2).map(\.x), [c.farLight.x, c.breakwaterLight.x]); XCTAssertEqual(c.lights.prefix(2).map(\.y), [c.farLight.y, c.breakwaterLight.y])
             XCTAssertEqual(all.first { $0.kind == .light }?.feet, c.farLightFeet); XCTAssertEqual(all.filter { $0.kind == .light }[1].feet, c.breakwaterFeet)
         }
-        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [20, 6, 2]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 27)
+        XCTAssertEqual([Coast.ludington, .marquette, .littlecreek].map(\.lights.count), [22, 6, 3]); XCTAssertEqual(ChartMark.all(.ludington).filter { $0.label != nil }.count, 27)
+    }
+
+    // MARK: Lights
+    private func light(_ c: Coast.ID, _ id: String) -> ChartMark { ChartMark.all(c).first { $0.id == id }! }
+    func testEveryLampAndHornIsComplete() {
+        for m in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(ChartMark.all) where m.kind == .light {
+            if let l = m.lamp {
+                XCTAssertNotNil(m.feet, m.id); XCTAssertEqual(l.period == nil, l.kind == "F", m.id); XCTAssertEqual(l.lit == nil, l.kind == "F", m.id); XCTAssertTrue(l.colors == nil || l.colors?.count == l.lit?.count, m.id)
+                if let p = l.period, let lit = l.lit {
+                    var end = -1.0; for s in lit { XCTAssertGreaterThan(s[0], end, m.id); end = s[0] + s[1] }; XCTAssertLessThan(end, p, m.id)
+                    let share = lit.map { $0[1] }.reduce(0, +) / p
+                    switch l.kind { case "Iso": XCTAssertEqual(share, 0.5, m.id); case "Oc": XCTAssertGreaterThan(share, 0.5, m.id); default: XCTAssertLessThan(share, 0.5, m.id) }
+                }
+            } else { XCTAssertNil(m.horn, m.id); XCTAssertNil(m.short, m.id) }
+            if let h = m.horn { XCTAssertLessThan(h.starts.last! + h.length, h.every, m.id) }
+        }
+    }
+    func testLightsKeepTheirRealRhythm() {
+        let l = light(.ludington, "ludington-light"); XCTAssertEqual(l.lettering, "Ludington Breakwater\nIso G 6s 55ft HORN")
+        for (t, b) in [(1.5, 1.0), (4.5, 0), (7.5, 1), (10.5, 0)] { XCTAssertEqual(l.lamp!.brightness(at: t), b, "\(t)") }
+        let s = light(.ludington, "big-sable-light"); XCTAssertEqual(s.lettering, "F 106ft"); XCTAssertEqual(s.lamp!.brightness(at: 77.7), 1)
+        XCTAssertNil(light(.ludington, "little-sable-light").lettering); XCTAssertEqual(light(.ludington, "white-river-light").lettering, "White River")
+        let h = light(.ludington, "holland-light").lamp!; XCTAssertEqual([0.5, 5.5].map { h.color(at: $0) }, [.white, .red])
+        XCTAssertEqual(light(.ludington, "sturgeon-bay-light").short, "Fl R 2.5s 40ft HORN"); XCTAssertEqual(light(.littlecreek, "cape-henry-light").short, "Mo(U) WR 20s 164ft")
+    }
+    func testAHornSoundsItsBlastsOnce() {
+        let h = light(.ludington, "ludington-light").horn!, step = 1.0 / 60; XCTAssertEqual(h.starts, [0, 4])
+        var began: [Double] = []; for i in 1...(60 * 64) { let t = 7 + Double(i) * step; if h.begins(after: t - step, by: t) { began.append(t) } }
+        XCTAssertEqual(began.count, 4); for (a, b) in zip(began, [30.0, 34, 60, 64]) { XCTAssertEqual(a, b, accuracy: 0.02) }
+        XCTAssertFalse(h.begins(after: 5, by: 5)); XCTAssertEqual(h.ages(at: 35).count, 2)
+    }
+    func testAHornsSoundIsCleanAndEndsQuietly() {
+        let s = Horn.sound(2), peak = s.map(abs).max()!; XCTAssertEqual(Double(s.count), 3.6 * RadioSound.sampleRate, accuracy: 1)
+        XCTAssertGreaterThan(peak, 0.3); XCTAssertLessThan(peak, 1); XCTAssertEqual(s.first!, 0, accuracy: 0.01); XCTAssertEqual(s.last!, 0, accuracy: 0.001)
     }
 
     // MARK: Curves

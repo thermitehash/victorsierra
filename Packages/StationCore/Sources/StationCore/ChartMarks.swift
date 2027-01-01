@@ -19,7 +19,23 @@ public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
     public let offset: [Double]?
     /// A light's height above the water, and what it looks like by day.
     public let feet: Double?, looks: String?
+    /// What a light shows. A lighthouse that has none stands dark.
+    public let lamp: Lamp?, horn: Horn?
+    /// True where only the printed mark is drawn, because the tower isn't there.
+    public let isAway: Bool?
+    /// True where a point's own name is printed at the same spot, so only what the light shows is added.
+    public let isNamed: Bool?
     public let source: String
+
+    /// The lettering beside the mark, and the zoom from which it shows. A light's is its name and what it shows, in the short form of a printed chart.
+    public var lettering: String? {
+        guard kind == .light else { return label }
+        let lines = [isNamed == true ? nil : name.hasSuffix(" Light") ? String(name.dropLast(6)) : name, short].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+    public var showsFrom: Double? { kind == .light ? 2.5 : zoom }
+    /// "Iso G 6s 55ft HORN". Nil when the tower is dark.
+    public var short: String? { lamp.map { l in [l.short, feet.map { "\(Int($0))ft" }, horn == nil ? nil : "HORN"].compactMap { $0 }.joined(separator: " ") } }
 
     private struct File: Decodable { let marks: [ChartMark] }
     private static let ludington = read(.ludington), marquette = read(.marquette), littlecreek = read(.littlecreek)
