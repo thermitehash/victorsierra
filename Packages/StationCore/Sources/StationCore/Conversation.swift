@@ -73,8 +73,10 @@ extension Game {
     /// When the other side has finished speaking, and a breath. Calls are heard one after another, so each waits for the one before it.
     var closingAt: Double? {
         guard let p = state.prompt, isClosing(p) else { return nil }
-        return state.messages.suffix(6).reduce(0) { max($0, $1.time) + Double($1.silentLength) / RadioSound.sampleRate } + 1.5
+        return heard(through: state.messages.count - 1) + 1.5
     }
+    /// When this call has been said to the end, after the ones before it.
+    public func heard(through id: Int) -> Double { state.messages.prefix(id + 1).suffix(6).reduce(0) { max($0, $1.time) + ($1.speaker.isSilent ? 0 : Double($1.silentLength) / RadioSound.sampleRate) } }
     private func signOff() { while let at = closingAt, state.clock >= at { let was = state.prompt; reply(0); if state.prompt == was { return } } }
     /// Who else is calling, for the screen.
     public var waitingCalls: [String] { (state.waiting ?? []).filter { !isClosing($0) }.map { state.messages[$0.messageID].speaker.name } }

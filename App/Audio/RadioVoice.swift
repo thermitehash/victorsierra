@@ -36,7 +36,7 @@ final class RadioVoice {
     private let hiss = AVAudioPlayerNode()
     /// The nearest lighthouse's fog horn, heard at the station between calls. It is never on the radio.
     private let horn = AVAudioPlayerNode()
-    private var hornSounds: [Double: AVAudioPCMBuffer] = [:]
+    private var hornSounds: [String: AVAudioPCMBuffer] = [:], blasts = 0
     private lazy var hissSound = Self.buffer(RadioSound.openStatic(), format)
     private let format = AVAudioFormat(standardFormatWithSampleRate: RadioSound.sampleRate, channels: 1)!
     private var queue: [Message] = [], playing: Message?, turn = 0, attempt = 0
@@ -47,6 +47,21 @@ final class RadioVoice {
     /// Another app is in front, or the phone has taken the speaker, for a call or an alarm.
     private var isAway = false, isInterrupted = false
     var isPaused: Bool { isAway || isInterrupted }
+    /// The player has paused the case, so every sound in it stops where it is and goes on from there (Heather: "Clicking pause should pause game
+    /// including text and audio"). The instructor may still talk, and so may an entry of the log the player taps to hear again.
+    var isHeld = false { didSet { if isHeld != oldValue { isHeld ? holdStill() : goOn() } } }
+    private var again: Int?, hornWaits = false
+    private func mayPlay(_ m: Message) -> Bool { !isHeld || m.id < 0 || m.id == again }
+    private func holdStill() {
+        if isReady, horn.isPlaying { horn.pause(); hornWaits = true }
+        if let now = playing, !mayPlay(now) { freeze(); isSpeaking = false }
+        tune(); if playing.map({ !mayPlay($0) }) ?? true { giveBack() }
+    }
+    private func goOn() {
+        if hornWaits { hornWaits = false; if isReady, engine.isRunning, !isPaused { horn.play() } }
+        if began == nil { thaw() }
+        tune()
+    }
     /// Seconds of this call heard so far. Nil until its sound starts.
     var heard: Double? { stoppedAt ?? began.map { Date().timeIntervalSince($0) } }
     /// How many words of this call have been said, for the log to follow. Zero until its sound starts.
@@ -111,7 +126,7 @@ final class RadioVoice {
     /// Goes on from the same place. The phone does not always say that an interruption is over, so coming back ends it.
     func resume() { guard isPaused else { return }; isAway = false; isInterrupted = false; thaw(); tune() }
     private func freeze() {
-        guard !isPaused, playing != nil else { return }
+        guard !isPaused, playing != nil, stoppedAt == nil else { return }
         stoppedAt = heard; began = nil; turn += 1; if isReady { player.stop() }
     }
 
@@ -123,7 +138,7 @@ final class RadioVoice {
     /// Starts or stops the static to match the squelch knob.
     private func tune() {
         if isPaused || isSpeaking, isReady { horn.stop() }
-        let wants = !isPaused && !isSpeaking && (sample > 0 || isListening && Squelch.isOpen(squelch))
+        let wants = !isPaused && !isSpeaking && (sample > 0 || !isHeld && isListening && Squelch.isOpen(squelch))
         if wants, !isHissing || !hiss.isPlaying, let b = hissSound, start() {
             hiss.stop(); hiss.volume = 0.6; hiss.scheduleBuffer(b, at: nil, options: .loops); hiss.play(); isHissing = true
         } else if !wants, isHissing { hiss.stop(); isHissing = false }
@@ -161,6 +176,7 @@ final class RadioVoice {
 
     private func thaw() {
         guard !isPaused else { return }
+        if let now = playing, !mayPlay(now) { return }        // the player has paused the case as well
         guard let now = playing else { if !queue.isEmpty { next() }; return }
         guard let t = stoppedAt, whole != nil else { queue.insert(now, at: 0); playing = nil; next(); return }      // its sound had not begun
         turn += 1; sound(from: max(0, t - 0.4), turn)       // back a little, so no word is lost
@@ -205,8 +221,10 @@ final class RadioVoice {
     private func rest() { isHissing = false; if isReady { hiss.stop(); horn.stop(); player.stop(); engine.stop() } }
     /// One blast. A call always comes first, and other apps' music plays on.
     func blast(_ length: Double, loudness: Double) {
-        guard !isPaused, !isSpeaking, playing == nil, let b = hornSounds[length] ?? Self.buffer(Horn.sound(length), format), start() else { return }
-        hornSounds[length] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
+        let takes = Self.hornTakes(length); guard !takes.isEmpty else { return }
+        let name = takes[blasts % takes.count]
+        guard !isPaused, !isHeld, !isSpeaking, playing == nil, let b = hornSounds[name] ?? Self.hornSound(name).flatMap({ Self.buffer($0, format) }), start() else { return }
+        blasts += 1; hornSounds[name] = b; horn.volume = Float(loudness * 0.5); horn.scheduleBuffer(b, at: nil); horn.play()
     }
 
     private func start(voice: Bool = false) -> Bool {
@@ -221,7 +239,9 @@ final class RadioVoice {
         return true
     }
 
-    func say(_ messages: [Message]) {
+    /// `again` is an entry the player has asked to hear, which plays even while the case is paused.
+    func say(_ messages: [Message], again: Int? = nil) {
+        if let again { self.again = again }
         queue += messages.filter { !$0.speaker.isSilent }
         if queue.count > 8 { queue.removeFirst(queue.count - 8) }     // when time runs fast, only the latest calls matter
         if playing == nil, !isPaused { next() }
@@ -234,8 +254,9 @@ final class RadioVoice {
 
     private func next() {
         began = nil; script = []; whole = nil; clips = nil; stoppedAt = nil; isSpeaking = false
-        guard !queue.isEmpty else { turn += 1; playing = nil; onChange(nil); giveBackSoon(); return }       // the last call's clock is off too
-        let m = queue.removeFirst()
+        guard let first = queue.firstIndex(where: mayPlay) else { turn += 1; playing = nil; onChange(nil); giveBackSoon(); return }       // the last call's clock is off too
+        let m = queue.remove(at: first)
+        if m.id != again { again = nil }
         playing = m; turn += 1; let mine = turn
         let level = squelch, load = load
         onChange(m)
@@ -264,7 +285,7 @@ final class RadioVoice {
         turn += 1; let mine = turn
         Task { @MainActor [weak self, patience] in
             try? await Task.sleep(for: .seconds(patience / 2))
-            guard let self, self.turn == mine, self.playing?.id == m.id, !self.isPaused else { return }
+            guard let self, self.turn == mine, self.playing?.id == m.id, !self.isPaused, self.mayPlay(m) else { return }
             self.queue.insert(m, at: 0); self.next()
         }
     }
@@ -328,6 +349,10 @@ final class RadioVoice {
     nonisolated static func sound(for m: Message, clips: [[[Float]]], squelch: Double) -> [Float] {
         RadioSound.render(.init(pieces: clips, lost: Set(m.lost), quality: m.quality, squelch: squelch, isPhone: m.speaker.isPhone, isOurs: m.speaker == .station, isInRoom: m.speaker == .instructor, seed: UInt64(bitPattern: Int64(m.id)) &* 977 &+ 5))
     }
+    /// The recordings of a blast this many seconds long. A real horn never sounds quite the same twice, so the common length has two, which
+    /// take turns. They are cut from one real recording by `tools/sound/foghorn.py`.
+    nonisolated static func hornTakes(_ length: Double) -> [String] { length == 1 ? ["fog-horn-1"] : length == 2 ? ["fog-horn-2a", "fog-horn-2b"] : length == 3 ? ["fog-horn-3"] : [] }
+    nonisolated static func hornSound(_ name: String) -> [Float]? { Bundle.main.url(forResource: name, withExtension: "m4a").flatMap { samples($0) } }
     /// The alarm that sounds in the building as a crew is sent out: the station's own before the order to launch, and the air station's
     /// as Sector says the aircraft is launching. The sounds are made by `tools/sound/alarms.py`. Hearing the second one over the
     /// telephone line is for the game: nobody at the station would.

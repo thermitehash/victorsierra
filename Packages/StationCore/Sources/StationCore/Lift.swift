@@ -237,11 +237,13 @@ extension Game {
     // MARK: Closing out
 
     private var vesselName: String? { switch state.kind { case .disabled: "LAZY DAZE"; case .sinking: "SILVER LINING"; case .overdue: "WINDROSE"; case .pier: "EARLY RISER"; case .fire: "STARDUST"; default: bayVessel } }
-    private var wentDown: Bool { state.kind == .fire && more.spreads || state.kind?.hasTwoSearches == true && !story.isSecured && story.lostTouch != nil && state.clock > state.truth.separated }
+    private var wentDown: Bool { state.kind == .fire && (wreck.map { $0.sunk != nil } ?? more.spreads) || state.kind?.hasTwoSearches == true && !story.isSecured && story.lostTouch != nil && state.clock > state.truth.separated }
     /// A boat left behind or gone down is passed to Sector, which warns other mariners.
     /// SOURCE for warning them of hazards by broadcast: 33 CFR 72.01-25, "Marine broadcast notice to mariners".
     func closeOut(_ o: Outcome) {
         guard state.story != nil else { return }
+        // The boat that burned has been dealt with already.
+        if wreck != nil { return }
         if wentDown, o != .relieved { say("closeSunk", place(state.truth.separation)); say("closeRoger") }
         else if o == .takenOff || state.kind == .fire { say("closeAdrift", place([.sinking, .fire].contains(state.kind) ? place(of: .powerboat) : state.truth.position)); say("closeRoger") }
     }
@@ -257,6 +259,7 @@ extension Game {
             if let v = vesselName {
                 switch o {
                 case _ where isBay: add(v, bayVesselFate(o))
+                case _ where wreckFate != nil: add(v, wreckFate!)
                 case .towedIn: add(v, "Towed in to \(s.choice?.landing.name ?? "Ludington").")
                 case .takenOff: add(v, "Left adrift with nobody aboard. Sector is warning other boats.")
                 case .aground: add(v, "Aground in the surf. Getting it off is up to the owner.")

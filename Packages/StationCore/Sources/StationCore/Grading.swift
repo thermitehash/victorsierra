@@ -58,7 +58,8 @@ extension Game {
     func isDecision(_ p: Prompt) -> Bool { p.replies.filter { $0.effect != .sayAgain }.count > 1 && p.replies.contains { $0.effect != .none && $0.effect != .sayAgain } }
     /// From when the question had been heard, or came up again after another call.
     func noteWait(_ p: Prompt) {
-        let m = state.messages[p.messageID], heard = m.time + Double(m.silentLength) / RadioSound.sampleRate, up = p.expires < 1e12 ? p.expires - 6 * 60 : heard
+        // Nobody can answer before the call is over, so that time is never held against them. Calls are heard one after another.
+        let heard = heard(through: p.messageID), up = p.expires < 1e12 ? p.expires - 6 * 60 : heard
         state.log.waits = (state.log.waits ?? []) + [max(0, state.clock - max(heard, up))]
     }
     /// The time of everything asked or ordered for the first time.

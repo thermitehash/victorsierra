@@ -57,6 +57,13 @@ public enum Tuning {
     private static var isBig: Bool { Coast.now.id != .ludington }
     static var boatSeaLimitFeet: Double { isBig ? 8 : 6 }
     static var boatWindLimitKnots: Double { isBig ? 30 : 25 }
+    /// Those figures are what the boats are rated for, and a commander can allow more (BOAT Manual volume I, CI 16114.32F, part 4, C.2, "Operational
+    /// Parameters Waiver"). Heather: "Coast guard shouldn't often refused due to weather. It's kind of what they're known for."
+    /// SOURCE for the most: the same manual, table 3-2: 10 feet for a coxswain, 20 feet and 50 knots for a heavy weather coxswain. Which of these a crew at
+    /// Ludington would hold isn't published, so 10 and 12 feet, and 40 and 45 knots, are GUESSES between the two.
+    static var boatSeaMostFeet: Double { isBig ? 12 : 10 }
+    static var boatWindMostKnots: Double { isBig ? 45 : 40 }
+    static let roughLaunchMinutes = 4.0     // GUESS: asking Sector, and getting into heavy weather gear
     /// What the sheriff's boat goes out in, taken to be the same as for the 29-foot boat. GUESS.
     static let patrolSeaLimitFeet = 6.0
     /// The wind a storm brings, that ends an easy tow with any boat. GUESS.
@@ -103,8 +110,8 @@ public enum Tuning {
     static let datumDriftLeadMinutes = 5.0
     /// The search that follows a Victor Sierra: lane width in sweep widths, and the largest expanding square.
     static let nextLanes = 1.0, squareLargestNM = 5.0   // GUESS
-    static func transitKnots(seasFeet s: Double) -> Double { isBig ? (s < 3 ? 30 : s < 4 ? 26 : s < 5 ? 21 : s < 6 ? 17 : 13) : smallKnots(seasFeet: s) }   // GUESS beyond the cruising speed
-    static func smallKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : 11 }   // GUESS
+    static func transitKnots(seasFeet s: Double) -> Double { isBig ? (s < 3 ? 30 : s < 4 ? 26 : s < 5 ? 21 : s < 6 ? 17 : s < 8 ? 13 : 10) : smallKnots(seasFeet: s) }   // GUESS beyond the cruising speed
+    static func smallKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : s < 6 ? 11 : 9 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS
 
     // MARK: Thick fog

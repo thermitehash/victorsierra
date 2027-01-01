@@ -304,7 +304,7 @@ The voices follow the area's people. Virginia Beach, July 2025 estimates: white,
 | Horns a mariner turns on by keying the radio five times on channel 83A, for about 45 minutes | 33 CFR 62.47, https://www.law.cornell.edu/cfr/text/33/62.47, and the Light List's remarks |
 | Short forms of light and horn descriptions | U.S. Chart No. 1, sections P and R. White is named only for lights with more than one color |
 | How long a flash lasts, where the Light List gives only the period | GUESS: a tenth of the period, and one second for Holland, Milwaukee and Rawley Point. A light that is occulting every 4 seconds is dark for one |
-| The horn's note, 300 Hz with echoes | GUESS. Made from sine waves, no recording used |
+| The horn's sound | A real fog horn recorded in Los Angeles Harbor, with a low note and many overtones. Heather picked it on January 1, 2027, as the closest to the real horn in https://youtu.be/AkqCdBpIhhI at 0:19. All the lights share it, so for every light but Ludington's it is a GUESS. That video's own sound isn't used: it belongs to its maker |
 | How far apart in height the models are, roofs, doors and which way houses face | GUESS |
 
 ## Weather on the chart

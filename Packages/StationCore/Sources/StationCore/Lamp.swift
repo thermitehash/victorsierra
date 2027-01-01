@@ -41,23 +41,4 @@ public struct Horn: Decodable, Sendable, Equatable {
     public func ages(at t: Double) -> [Double] { let q = Self.phase(t, every); return starts.map { q - $0 }.filter { $0 >= 0 } }
     /// Whether a blast begins after `a` and no later than `b`.
     public func begins(after a: Double, by b: Double) -> Bool { b > a && starts.contains { s in ((b - s) / every).rounded(.down) > ((a - s) / every).rounded(.down) } }
-
-    /// One blast, made from sine waves: a steady low note that swells in and rings on over the water, with two echoes.
-    /// GUESS: the pitch of 300 Hz and the echoes. No recording was used.
-    public static func sound(_ length: Double, rate: Double = RadioSound.sampleRate) -> [Float] {
-        let n = Int((length + 1.6) * rate), step = 2 * Double.pi * 300 / rate
-        var dry = [Double](repeating: 0, count: n)
-        for i in 0..<n {
-            let t = Double(i) / rate, angle = step * Double(i)
-            var v = 0.0; for h in 1...5 { v += sin(angle * Double(h)) / pow(Double(h), 1.7) }
-            let swell: Double = t < length ? min(t / 0.12, 1) : exp((length - t) * 3.4)
-            dry[i] = v * swell
-        }
-        var wet = [Double](repeating: 0, count: n)
-        for (late, share) in [(0.0, 0.30), (0.19, 0.10), (0.43, 0.05)] {
-            let from = Int(late * rate); for i in from..<n { wet[i] += dry[i - from] * share }
-        }
-        let fade = 0.05 * rate
-        return wet.enumerated().map { i, v in Float(v * min(1, Double(n - 1 - i) / fade)) }
-    }
 }

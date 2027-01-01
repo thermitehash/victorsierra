@@ -364,6 +364,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | A light with a red sector is drawn white | Which color is seen depends on where from | `Lamp.color` |
 | Horns sound when the visibility is under one nautical mile. Really a mariner has to call for most of them by radio | Rule 4: the horn is a real aid, and somebody would have called for it. GUESS: the limit | `Horn.fog` |
 | A horn is heard only when its light is on the screen and zoomed in, louder the closer the chart is, and never over a call. Other apps' music plays on. With Voices off there are only the rings | Heather: "Support background audio. Pause it for voices" | `GameModel.soundHorns`, `RadioVoice.blast` |
+| The horn is a real recording, not computed. Through build 21 it was made from sine waves at 300 Hz, the note of today's electronic horns | Heather, January 1, 2027: "Fog horn noise is too high pitched and not realistic", and of three computed ones, "Too not real" | `RadioVoice.hornTakes`, `tools/sound/foghorn.py` |
 | Close in, the chart prints what each light shows, such as "Iso G 6s 55ft HORN" | Heather: "Jargon is a fun game thing to learn" | `ChartMark.short` |
 | Algoma's light is only a printed mark, because the tower went ashore for repairs in June 2026. Take out `isAway` once it is back | What is really there | `ludington-marks.json` |
 

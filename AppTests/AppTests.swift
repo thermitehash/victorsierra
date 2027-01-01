@@ -170,7 +170,7 @@ final class AppTests: XCTestCase {
     func testEventsStayCloseWhenTheyAreCloseToTheHarbor() {
         let s = CGSize(width: 500, height: 393)
         for k in [CaseKind.pier, .breakwater] {
-            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch)
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch)
             for _ in 0..<150 where !g.isClosed && g.state.handover == nil {
                 g.advance(10)
                 for f in [Focus.kayak, .boat, .search, .seen, .contact] { var v = Viewport(); let (p, least) = m.places(f)!; v.show(p, least: least, in: s); XCTAssertGreaterThan(v.zoom, 2.5, "\(k) \(f) \(g.state.boat.phase)") }
@@ -201,8 +201,8 @@ final class AppTests: XCTestCase {
     }
     func testASearchThatWasSentFillsTheChartWithItsBoat() {
         for k in [CaseKind.pier, .breakwater, .kayak, .floatie] {
-            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
-            for _ in 0..<6 where g.state.prompt != nil { m.reply(0) }
+            let m = GameModel(store: store(), arguments: []); m.newCase(k); let g = m.game!; m.reply(0, early: true); g.perform(.launch); for _ in 0..<4 { g.advance(10) }
+            for _ in 0..<6 where g.state.prompt != nil { m.reply(0, early: true) }
             m.perform(.search); guard m.draft != nil else { XCTFail("\(k): no plan to send"); continue }; let before = m.events; m.sendPlan()
             XCTAssertEqual(m.focus, .assigned); XCTAssertGreaterThan(m.events, before); let (p, least) = m.places(.assigned)!; XCTAssertGreaterThan(g.planPath.count, 3)
             for s in [CGSize(width: 500, height: 393), CGSize(width: 852, height: 393), CGSize(width: 400, height: 320)] {
@@ -250,7 +250,7 @@ final class AppTests: XCTestCase {
     }
     func testACaseIsSavedAndComesBack() {
         let s = store(), m = GameModel(store: s, arguments: [])
-        m.newCase(); m.reply(0); m.perform(.launch); m.leave()
+        m.newCase(); m.reply(0, early: true); m.perform(.launch); m.leave()
         let again = GameModel(store: s, arguments: [])
         XCTAssertTrue(again.hasCase); XCTAssertEqual(again.game?.state.messages, m.game?.state.messages); XCTAssertEqual(again.screen, .home)
     }
@@ -486,16 +486,16 @@ final class AppTests: XCTestCase {
                 XCTAssertTrue(p.contains { CGRect(origin: .zero, size: s).insetBy(dx: -1, dy: -1).contains(v.point($0, s)) }, "\(k) \(f)")
             }
             for o in g.orders { XCTAssertFalse(g.title(of: o).isEmpty) }
-            m.reply(0); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
+            m.reply(0, early: true); m.pressOrders(); XCTAssertEqual(m.screen, .orders); m.pressOrders(); m.openLessons(); m.closeLessons(); XCTAssertEqual(m.screen, .log)
         }
     }
     /// Heather, December 29: real time during a call, then back to the speed that was set, except while something urgent waits.
     func testTheSpeedDropsForACallAndComesBack() async throws {
-        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0); m.setRate(.fast)
+        let m = GameModel(store: store(), arguments: []); m.newCase(); m.reply(0, early: true); m.setRate(.fast)
         XCTAssertEqual(m.rate, .fast)
         for _ in 0..<60 where !m.isSlowed { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(m.isSlowed); XCTAssertEqual(m.pace, .live); XCTAssertEqual(m.rate, .fast, "the player's speed is kept")
-        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0) } }
+        for _ in 0..<900 where m.isSlowed { try await Task.sleep(for: .milliseconds(100)); if m.game?.state.prompt != nil { m.reply(0, early: true) } }
         XCTAssertFalse(m.isSlowed); XCTAssertEqual(m.pace, m.rate); XCTAssertEqual(m.rate, .fast)
     }
     func testABoatInTowIsShown() throws {
@@ -510,6 +510,14 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(RadioVoice.alarm(for: g.state.messages[0]).isEmpty)
         // Every way Sector can say an aircraft is launching, at every station.
         for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(.sector, id).count, 80_000, id) }
+    }
+    func testEveryFogHornHasItsRecording() throws {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
+        for length in [1.0, 2, 3] { for name in RadioVoice.hornTakes(length) {
+            let s = try XCTUnwrap(RadioVoice.hornSound(name), name), seconds = Double(s.count) / RadioSound.sampleRate, peak = s.map(abs).max()!
+            XCTAssertGreaterThan(seconds, length, name); XCTAssertLessThan(seconds, length + 1.2, name)
+            XCTAssertGreaterThan(peak, 0.3, name); XCTAssertLessThan(peak, 1, name); XCTAssertLessThan(abs(s.last!), 0.01, name)
+        } }
     }
     func testAPlanFitsTheSizeOfTheCase() {
         let m = GameModel(store: store(), arguments: ["-scene", "case-breakwater-plan"])
