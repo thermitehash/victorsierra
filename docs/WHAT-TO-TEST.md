@@ -582,6 +582,8 @@ Things to tell me:
 
 - Is it clear that "~" means about?
 
+At Ludington, the county airboat and the ice team have cards too. You can send both in the ice fishermen case.
+
 ## Build 25: boats and aircraft by name
 
 From your note on build 24. Open ORDERS in any case. The aircraft is just "Ask for" and its name, and the boat is just "Launch" and its name.

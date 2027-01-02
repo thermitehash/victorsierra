@@ -6,6 +6,7 @@ import json, math, sys
 r2 = lambda v: round(v, 3)
 class Boat:
     ground = False            # True for what stands on land: one shadow, on the ground
+    aloft = False             # True for a plane: more light from below
     night = None              # how much of each color is left after dark, where it isn't as dark as other people's boats
     def __init__(s, length, beam, deck): s.length, s.beam, s.deck, s.parts = length, beam, deck, []
     def loft(s, role, rings, top=None, shade=None, flat=False):
@@ -347,7 +348,35 @@ def ferry():
     for y in range(-52, 24, 8): b.both(lambda s: b.ball('lamp', s * 8.9, y, 11.0, .22, glow=3.2))
     return b
 
-MODELS = {f.__name__: f for f in (cruiser, burned, charter, sailboat, towboat, tug, fishtug, airboat, jetski, fireboat26, fireboat38, patrol25, response45, cutter, laker, bulker, tugbarge, liner, ferry, lifeboat47)}
+def hercules():
+    """A four-engine search plane, the C-130: 97 ft 9 in long, 132 ft 7 in across, 38 ft 10 in tall. Everything else is a GUESS. No emblem, no stripe, no lettering."""
+    b = Boat(29.8, 40.4, 0); b.aloft = True; white, under, gray = '#e2e1d9', '#c9cac5', '#8d9497'
+    def body(k, y0, y1, q):            # the outline of the fuselage at one height
+        S = [(0, .05), (.03, .30), (.10, .52), (.24, .80), (.40, 1), (.80, 1), (.90, .84), (.96, .58), (1, .16)]
+        return [(-k * w, y0 + (y1 - y0) * t, q) for t, w in S] + [(k * w, y0 + (y1 - y0) * t, q) for t, w in S[::-1]]
+    def wing(x0, x1, c0, c1, a0, a1, q, t, role=white):            # a flat piece out to one side: its leading edges, its chords
+        R = lambda m, h: [(x0, a0 - m, h), (x1, a1 - m, h), (x1, a1 - c1 + m, h), (x0, a0 - c0 + m, h)]; b.loft(role, [R(.5, q), R(.0, q + t * .5), R(.45, q + t)], role)
+    def engine(s, x, a):
+        N = lambda k, q, tail, nose: [(s * x + w * k, a + y, q) for y, w in ((tail, .12), (-1.6, .5), (1.2, .62), (nose, .45))] + [(s * x - w * k, a + y, q) for y, w in ((nose, .45), (1.2, .62), (-1.6, .5), (tail, .12))]
+        b.loft(white, [N(.5, 3.05, -1.7, 1.7), N(1, 3.5, -2.5, 2.3), N(1, 4.2, -3.6, 2.5), N(.5, 4.7, -3.9, 2.1)], white); b.box('dark', s * x, a + 2.42, .7, .1, 3.3, 3.75)
+        for k in range(6): t = math.radians(14 + 60 * k); b.line('#3a3f42', [(s * x, a + 2.85, 4.1), (s * x + 2.05 * math.sin(t), a + 2.85, 4.1 + 2.05 * math.cos(t))], .24)
+        b.ball('#b9bdbd', s * x, a + 2.95, 4.1, .42)
+    def side(s):
+        wing(s * 1.2, s * 20.2, 4.9, 2.6, 4.1, 3.3, 4.35, .55); b.line(gray, [(s * 2, .1, 4.95), (s * 19.4, 1.45, 4.92)], .1)
+        for x, a in ((10.2, 3.1), (5.0, 3.3))[::1 if s < 0 else -1]: engine(s, x, a)
+        b.ball('red' if s < 0 else 'green', s * 20.1, 2.6, 4.7, .16, glow=2.4)
+    T = lambda s: wing(s * .2, s * 8.0, 3.7, 2.0, -11.3, -12.6, 4.5, .3)
+    wheels = lambda s: b.box(white, s * 2.15, .6, .9, 6.4, .25, 1.5, ch=.3, taper=.2)            # the wheels are up, in the long bulges
+    side(-1); T(-1); wheels(-1)
+    b.loft(under, [body(1.15, -3.5, 10.6, 0), body(1.85, -6.0, 12.6, .6)], under); b.loft(white, [body(1.85, -6.0, 12.6, .6), body(2.15, -8.8, 13.7, 1.5), body(2.15, -11.6, 13.6, 2.4), body(1.95, -14.0, 12.2, 3.3), body(1.35, -14.8, 10.6, 4.1), body(.6, -14.9, 9.6, 4.5)], white)
+    wheels(1)
+    b.loft('#2b2f32', [[(w, y, q) for w, y in ((-.95, 12.55), (-.55, 13.5), (0, 13.95), (.55, 13.5), (.95, 12.55))] for q in (1.15, 2.1)], '#3a3f42')
+    b.both(lambda s: [b.sheet('glass', [(s * 1.62, 10.3 - .9 * i, 3.2), (s * 1.62, 9.6 - .9 * i, 3.2), (s * 1.36, 9.6 - .9 * i, 3.95), (s * 1.36, 10.2 - .9 * i, 3.95)], s) for i in range(2)]); b.loft('glass', [[(-1.35, 11.2, 3.15), (1.35, 11.2, 3.15), (1.5, 10.5, 3.2), (-1.5, 10.5, 3.2)], [(-.95, 10.3, 4.0), (.95, 10.3, 4.0), (1.1, 9.9, 4.0), (-1.1, 9.9, 4.0)]], white)
+    b.both(lambda s: [b.sheet('glass', [(s * 2.17, y, 2.2), (s * 2.17, y + .5, 2.2), (s * 2.15, y + .5, 2.75), (s * 2.15, y, 2.75)], s) for y in (6.6, -4.2)])
+    b.loft(white, [[(-.28, -7.2, 4.3), (.28, -7.2, 4.3), (.2, -14.9, 4.3), (-.2, -14.9, 4.3)], [(-.2, -10.6, 6.2), (.2, -10.6, 6.2), (.15, -15.0, 6.2), (-.15, -15.0, 6.2)], [(-.1, -12.9, 11.6), (.1, -12.9, 11.6), (.08, -15.2, 11.6), (-.08, -15.2, 11.6)]], white)
+    b.ball('red', 0, -14.0, 11.7, .16, glow=2.4); T(1); side(1); return b
+
+MODELS = {f.__name__: f for f in (cruiser, burned, charter, sailboat, towboat, tug, fishtug, airboat, jetski, fireboat26, fireboat38, patrol25, response45, cutter, laker, bulker, tugbarge, liner, ferry, lifeboat47, hercules)}
 # Every color is a GUESS: none of these boats' colors were found published, and the private ones are invented. Only the station's own boat is orange.
 BASE = dict(hull='#d9d8d0', bottom='#2b3036', deck='#dedcd3', deckshade='#c2c0b6', cabin='#dad9d1', gunwale='#a4abae', nonskid='#555c60', trim='#2a2e31', stripe='#8f979a', canvas='#31506b', canvasdark='#22384c', cushion='#c9bfa6', teak='#8f6a42', helm='#3b4146', glass='#15222b', sole='#8b8e8b',
     metal='#b3b9bc', dark='#1e2123', pale='#e3e1d9', engine='#2a2d30', red='#96281f', green='#1b6b40', blue='#24489c', redlamp='#9c241c', lamp='#efe8d2', brass='#ab8a44', hose='#b9a878', rope='#cfc7ad', ring='#c8501c', roofmark='#dad9d1', amber='#c98a1e', collar='#3a3f43', tire='#17191b', stack='#a33226', roof='#cfcdc4', vest='#c9501f', seat='#24272a', sled='#c6a53a',
@@ -371,5 +400,5 @@ PAINT = dict(
 NAMED = {'BLUE HERON': ('cruiser', 0), 'STARDUST': ('cruiser', 3), 'SECOND WIND': ('charter', 3), 'MORNING STAR': ('charter', 5), 'EBB TIDE': ('charter', 2), 'LUCKY COHO': ('charter', 1), 'THIRD COAST LADY': ('charter', 2), 'LAKE VOYAGER': ('laker', 0), 'THOMAS HARLAN': ('laker', 2), 'IRON HARVEST': ('bulker', 2), 'DOROTHY KANE': ('tugbarge', 0), 'TUG HAMPTON PRIDE': ('tug', 1)}
 def data():
     from markers import MARKERS            # what stands on land, flies, or had a picture before: see there
-    return dict(base=BASE, paint=PAINT, named={k: dict(model=m, paint=i) for k, (m, i) in NAMED.items()}, models={k: dict(length=b.length, beam=b.beam, parts=b.parts, **({'ground': True} if b.ground else {}), **({'night': b.night} if b.night else {})) for k, b in ((k, f()) for k, f in {**MODELS, **MARKERS}.items())})
+    return dict(base=BASE, paint=PAINT, named={k: dict(model=m, paint=i) for k, (m, i) in NAMED.items()}, models={k: dict(length=b.length, beam=b.beam, parts=b.parts, **({'ground': True} if b.ground else {}), **({'aloft': True} if b.aloft else {}), **({'night': b.night} if b.night else {})) for k, b in ((k, f()) for k, f in {**MODELS, **MARKERS}.items())})
 if __name__ == '__main__': json.dump(data(), open(sys.argv[1], 'w'), separators=(',', ':'))
