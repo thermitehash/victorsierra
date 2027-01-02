@@ -145,6 +145,8 @@ import StationCore
             let length: Double, beam: Double, parts: [Part]
             /// It stands on land, so it has one shadow, on the ground.
             var ground: Bool?
+            /// It flies, so more light reaches its sides.
+            var aloft: Bool?
             /// How much of each color is left after dark, for the pieces that matter most. Other boats are darker.
             var night: [Double]?
         }
@@ -196,7 +198,7 @@ extension Fleet.Book {
         // A bitmap context counts up from the bottom, like the chart's north.
         func seen(_ w: SIMD3<Double>) -> CGPoint { CGPoint(x: mid + w.x * px, y: mid + (w.y * ct + w.z * st) * px) }
         // On land the walls toward the eye get more light from the ground, and shadows are kept short.
-        let land = model.ground == true, low = land ? 0.84 : 0.50, more = land ? 0.32 : 0.62, dusk = model.night.map { SIMD3($0[0], $0[1], $0[2]) } ?? SIMD3(0.46, 0.46, 0.534)
+        let land = model.ground == true, aloft = model.aloft == true, low = land ? 0.84 : aloft ? 0.70 : 0.50, more = land ? 0.32 : aloft ? 0.38 : 0.62, dusk = model.night.map { SIMD3($0[0], $0[1], $0[2]) } ?? SIMD3(0.46, 0.46, 0.534)
         func fallen(_ w: SIMD3<Double>, _ z: Double) -> CGPoint { let k = (w.z - z) / sun.z * (land ? 0.45 : 1); return seen(SIMD3(w.x - sun.x * k, w.y - sun.y * k, z)) }
         func ink(_ role: String, _ lit: Double) -> CGColor {
             var k = (inks[role] ?? Self.plain(role)) * lit; if night, role != "lamp" { k *= dusk }

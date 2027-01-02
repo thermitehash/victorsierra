@@ -20,7 +20,7 @@ def draw(c, D, model, paint, at, px, heading, roll=0, night=False):
         p = skia.Paint(AntiAlias=True, Color4f=skia.Color4f(*[float(min(max(v, 0), 1)) for v in k], alpha))
         if width: p.setStyle(skia.Paint.kStroke_Style); p.setStrokeWidth(width); p.setStrokeCap(skia.Paint.kRound_Cap); p.setStrokeJoin(skia.Paint.kRound_Join)
         return p
-    land = M.get('ground', False); LOW, MORE = (.84, .32) if land else (.50, .62)            # on land the walls toward the eye get more light from the ground
+    land = M.get('ground', False); LOW, MORE = (.84, .32) if land else (.70, .38) if M.get('aloft') else (.50, .62)            # on land the walls toward the eye get more light from the ground
     def fall(w, z): k = (w[2] - z) / SUN[2] * (.45 if land else 1); return scr((w[0] - SUN[0] * k, w[1] - SUN[1] * k, z))
     def dim(w): return skia.Paint(AntiAlias=True, Color4f=skia.Color4f(.02, .04, .07, w), MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, max(px * .035, .15)))
     deck = None
