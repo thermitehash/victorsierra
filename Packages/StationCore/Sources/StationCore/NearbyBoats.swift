@@ -466,6 +466,7 @@ extension Game {
         guard story.found == nil else { return }
         story.found = t; story.isSecured = true; story.used += ["commercial", "neighborTow"]; state.neighbors![i].phase = .towing; state.neighbors![i].plan = nil
         var a = Asset(n.home.kind, at: state.truth.position, until: t + Tuning.towRigMinutes * 60); a.phase = .working; a.heading = n.heading; story.assets.append(a)
+        takeBack(from: .windrose)        // they talk with the boat beside them now
         say(n.home.line + "Sail", ["count": String(story.people)]); boatIsFree()
     }
 
