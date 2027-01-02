@@ -11,7 +11,8 @@ jobs:
   rules:
     runs-on: ubuntu-latest
     container: swift:6.1-noble
-    timeout-minutes: 20
+    # It takes about 16 minutes, and longer on a slow machine.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       # Optimized, because practice cases run thousands of guesses. DEBUG turns on the test-only door to the hidden truth.
