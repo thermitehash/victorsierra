@@ -1,7 +1,7 @@
 """Depth and land grid for a coast away from Ludington. Ludington has its own scripts, because its first grid must never change.
 
 Sources: NOAA BlueTopo for depths, Terrarium elevation tiles at zoom 12 for land.
-Abroad, EMODnet Bathymetry or GEBCO for depths (see `file` below).
+Abroad, EMODnet Bathymetry or GEBCO for depths (see `file` below), and ESA WorldCover 2021 for what is land.
 Usage: place_grid.py PLACE TILE_SCHEME.gpkg WORK_DIR PACKAGE_RESOURCE_DIR
 """
 import json, math, os, sqlite3, struct, sys, urllib.request
@@ -75,11 +75,23 @@ print(len(hit), 'depth tiles, resolutions', sorted({str(d['Resolution']) for d i
 # `survey`: the land tiles can lie a hundred metres off, which closes half of a narrow harbor. Where the survey has been, on land too, it says what is water.
 if P.get('survey'):
     lake = np.where(np.isfinite(z), z < LAKE - .2, lake); lab, _ = nd.label(lake); lake = lab == lab[wj, wi]; elev = np.where(~lake & (elev < flat + 1), flat + 1, elev)
+# Abroad the land tiles can't tell land from sea: where two surveys of them meet, off Cornwall, they have false islands up to 30 metres high, kilometres long,
+# and around Auckland every shore lies about a hundred metres too far out. So the 10-metre satellite map says what is water there. Ponds and lakes stay as they are.
+if P.get('file'):
+    wet = np.zeros((H, W), 'f4')
+    for a in range(int(LAT0 // 3) * 3, int(LAT1 // 3) * 3 + 1, 3):
+        for o in range(int(LON0 // 3) * 3, int(LON1 // 3) * 3 + 1, 3):
+            name = f"{'NS'[a < 0]}{abs(a):02}{'EW'[o < 0]}{abs(o):03}"; part = np.zeros((H, W), 'f4')
+            with rasterio.open(f'/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{name}_Map.tif') as s:
+                w = s.window(max(LON0, o), max(LAT0, a), min(LON1, o + 3), min(LAT1, a + 3)).round_offsets().round_lengths(); b = s.read(1, window=w)
+                reproject(((b == 80) | (b == 0)).astype('f4'), part, src_transform=s.window_transform(w), src_crs=s.crs, dst_transform=tr, dst_crs='EPSG:4326', resampling=Resampling.average)
+            wet = np.maximum(wet, part)
+    wet = wet > .5; lab, _ = nd.label(wet); lake = lab == lab[wj, wi]; elev = np.where(wet, np.minimum(elev, flat), np.maximum(elev, flat + 1))
 # The land tiles have false strips a metre high along the seams between them. Low specks that the depth survey covers are water.
 isl, k = nd.label(~lake)
 for i, b in enumerate(nd.find_objects(isl), 1):
     m = isl[b] == i
-    if elev[b][m].max() < flat + 2 and np.isfinite(z[b][m]).mean() > .5: lake[b] |= m; P.get('file') or print('false island removed', round(LAT1 - b[0].start * CELL / KY, 3), round(LON0 + b[1].start * CELL / KX, 3), int(m.sum()))
+    if not P.get('file') and elev[b][m].max() < flat + 2 and np.isfinite(z[b][m]).mean() > .5: lake[b] |= m; print('false island removed', round(LAT1 - b[0].start * CELL / KY, 3), round(LON0 + b[1].start * CELL / KX, 3), int(m.sum()))
 for a, o, way in P.get('islands', []):
     e, n = (lon[None] - o) * KX, (lat[:, None] - a) * KY; t = math.radians(way); lake &= ~((np.abs(e * math.sin(t) + n * math.cos(t)) < 230) & (np.abs(e * math.cos(t) - n * math.sin(t)) < 55))
 depth = LAKE - z; depth[~lake] = np.nan

@@ -165,7 +165,7 @@ final class CareerAppTests: XCTestCase {
             let ours = Fleet.ours; XCTAssertLessThan(ours.paint, max(Fleet.book.paint[ours.model]?.count ?? 1, 1), id.rawValue); XCTAssertNotNil(Fleet.portrait(ours))
             let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.sheet.height, accuracy: 3)
             XCTAssertEqual(Art.names.count, [.marquette: 7 + 5 + 2][id] ?? Art.names.count); XCTAssertGreaterThan(Art.names.count, 9); XCTAssertGreaterThan(Sounding.all.count, 3000, id.rawValue); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
-            // The charts print the 50-metre squares of the survey, and the rules keep the average of four. On a steep rock those differ, so a few may be off.
+            // The charts print the 50-metre squares of the survey, and the rules keep every second one. On a steep rock those differ, so a few may be off.
             var off: [String] = []
             for s in Sounding.all.prefix(300) {
                 // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.

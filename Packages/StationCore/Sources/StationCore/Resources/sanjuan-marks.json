@@ -8,7 +8,7 @@
   {"id": "carolina", "kind": "town", "name": "Carolina", "label": "Carolina", "latitude": 18.381, "longitude": -65.957, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "loiza", "kind": "town", "name": "Loíza", "label": "Loíza", "latitude": 18.431, "longitude": -65.88, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
   {"id": "dorado", "kind": "town", "name": "Dorado", "label": "Dorado", "latitude": 18.458, "longitude": -66.268, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
-  {"id": "el-morro", "kind": "point", "name": "Punta del Morro", "label": "Pta. del Morro", "latitude": 18.4722, "longitude": -66.125, "zoom": 1, "source": "United States Coast Pilot 5, chapter 13"},
+  {"id": "el-morro", "kind": "point", "name": "Punta del Morro", "label": "Pta. del Morro", "latitude": 18.4722, "longitude": -66.125, "zoom": 1, "offset": [-40, -42], "source": "United States Coast Pilot 5, chapter 13"},
   {"id": "isla-de-cabras", "kind": "point", "name": "Isla de Cabras", "label": "I. de Cabras", "latitude": 18.4745, "longitude": -66.1385, "zoom": 0.6, "offset": [-80, -6], "source": "United States Coast Pilot 5, chapter 13. Placed in the survey"},
   {"id": "punta-salinas", "kind": "point", "name": "Punta Salinas", "label": "Pta. Salinas", "latitude": 18.477, "longitude": -66.185, "zoom": 0.3, "source": "The point in the survey"},
   {"id": "boca-de-cangrejos", "kind": "point", "name": "Boca de Cangrejos", "label": "Boca de Cangrejos", "latitude": 18.46, "longitude": -65.993, "zoom": 0.3, "source": "The inlet in the survey"},

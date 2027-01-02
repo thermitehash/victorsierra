@@ -16,7 +16,7 @@
   {"id": "the-manacles", "kind": "point", "name": "The Manacles", "label": "The Manacles", "latitude": 50.046, "longitude": -5.045, "zoom": 0.3, "source": "Placed from memory and by the depth grid, for lettering only (GUESS)"},
   {"id": "dodman-point", "kind": "point", "name": "Dodman Point", "label": "Dodman Pt.", "latitude": 50.22, "longitude": -4.803, "zoom": 0.3, "source": "Placed from memory and by the depth grid, for lettering only (GUESS)"},
   {"id": "nare-head", "kind": "point", "name": "Nare Head", "label": "Nare Head", "latitude": 50.196, "longitude": -4.919, "zoom": 0.5, "source": "Placed from memory and by the depth grid, for lettering only (GUESS)"},
-  {"id": "lizard-point", "kind": "point", "name": "Lizard Point", "label": "Lizard Pt.", "latitude": 49.957, "longitude": -5.206, "zoom": 0.8, "side": "left", "source": "Placed from memory and by the depth grid, for lettering only (GUESS)"},
+  {"id": "lizard-point", "kind": "point", "name": "Lizard Point", "label": "Lizard Pt.", "latitude": 49.957, "longitude": -5.206, "zoom": 0.8, "offset": [-22, 30], "source": "Placed from memory and by the depth grid, for lettering only (GUESS)"},
   {"id": "culdrose", "kind": "airport", "name": "Culdrose Airfield", "label": "Culdrose\nAirfield", "latitude": 50.08611, "longitude": -5.25583, "zoom": 0.6, "source": "en.wikipedia.org, the page's coordinates"}
  ]
 }

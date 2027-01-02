@@ -39,6 +39,8 @@ public struct Coast: @unchecked Sendable {
     }
     /// 1 where the lake lies to the east of the harbor, -1 where it lies to the west.
     public var seaward: Double { id == .ludington ? -1 : 1 }
+    /// Abroad, where a marine radio is set to the international channels instead of the American ones.
+    public var isAbroad: Bool { Script.isAbroad(id) }
     public var isLake: Bool { id == .ludington || id == .marquette }
     /// What its chart shows, in words.
     public var waters: String {

@@ -42,7 +42,7 @@ struct Display: View {
         HStack(alignment: .top, spacing: 7) {
             Text("16").font(.radio(40, bold: true)).foregroundStyle(tone.amber).frame(height: 36).accessibilityLabel("Channel 16")
             VStack(alignment: .leading, spacing: 1) {
-                Text("25W  USA").foregroundStyle(tone.dim)
+                Text(Coast.now.isAbroad ? "25W  INT" : "25W  USA").foregroundStyle(tone.dim)
                 HStack(spacing: 4) { Text("RX"); SignalBars(quality: model.signal, tone: tone) }
                 // The wind and the waves are on the chart's weather layers. The tide has no other place that is always in sight.
                 if let tide { Text("TIDE  " + tide).font(.radio(11)).foregroundStyle(tone.amber).lineLimit(1).accessibilityIdentifier("tide") }

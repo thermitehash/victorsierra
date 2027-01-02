@@ -204,6 +204,7 @@ Read January 2, 2027. The sources for single numbers stand beside them in `Event
 | Depths at San Juan | NOAA BlueTopo | Yes |
 | Depths at Falmouth | EMODnet Bathymetry, `emodnet__mean`, about 115 m | Yes, coarse |
 | Depths at Auckland | GEBCO 2024 Grid, about 450 m | Yes, very coarse. Small channels are missing |
+| Shores at Falmouth and Auckland | ESA WorldCover 2021 v200, 10 m, read at 50 m | Yes. The terrain tiles alone drew false islands off Cornwall |
 | Lights | Lighthouse Directory, ibiblio.org/lighthouse, for looks, heights and rhythm; positions from Wikipedia | Rhythm within a group of flashes is a guess |
 | Models of the seven lighthouses | The same descriptions in words | House sizes, windows and roof colors are guesses |
 | Names on the charts | Placed from memory and by the depth grids | Guess, for lettering only |
