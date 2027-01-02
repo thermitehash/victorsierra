@@ -545,3 +545,58 @@ Things to tell me:
 
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
+
+## Build 25: the November storm, in text
+
+A special event for the week of November 10. Nobody can win it, and you are judged on your decisions. Test copies can play it at any time. It has music, but no voices yet, so the words can still change.
+
+1. On the WORLD MAP, tap the violet pennant at Sault Ste. Marie, then PRACTICE. Read the first page and tap BEGIN.
+2. Answer with REPLY and send help with ORDERS. Every call is in the log.
+3. When a crew asks where to search, put the square on the chart: drag it, or tap where you want it. Work out the drift in ORDERS again as the hours go by.
+4. Suspend the search when you think it is right. Then read the review and the history page.
+
+Things to tell me:
+
+- Did you know what to do at every point? Did any stretch feel too long, even at the fastest speed?
+- Is anything in the calls wrong, too much, or not respectful enough?
+- Does the music change at the right moments? Is it too loud or too soft beside the rest?
+- Does the review feel fair for a night that can't be won?
+- Does the history page say what you want it to say?
+
+## Build 25: Ludington's helicopter is Rescue 6059
+
+1. Play a Ludington case that needs the helicopter. Listen to the calls to and from it: the number should sound like part of each call.
+2. Look for the number in ORDERS, in the log, on the chart, and on the helicopter's side when you tap it.
+3. Play a Little Creek case with the helicopter. It is still Rescue 6033 there, in the voices and on the screen.
+
+Things to tell me:
+
+- Does any call sound cut or joined? The ones with CPR in progress matter most.
+- Did you see or hear 6033 anywhere at Ludington?
+
+## Build 25: the same figures on every boat
+
+1. On the station screen, tap the strip with the boat and the helicopter. Every boat shows its top speed, range, rated seas and crew, in that order. A "~" marks an estimate.
+
+Things to tell me:
+
+- Is it clear that "~" means about?
+
+At Ludington, the county airboat and the ice team have cards too. You can send both in the ice fishermen case.
+
+## Build 25: boats and aircraft by name
+
+From your note on build 24. Open ORDERS in any case. The aircraft is just "Ask for" and its name, and the boat is just "Launch" and its name.
+
+## Build 26: the search plane
+
+1. At Ludington, play the overdue sailboat. Ask the harbor office whether they left. Then open ORDERS and tap "Ask for Rescue 2017". Sector has one free about half of the time, and it takes over two hours.
+2. At Little Creek, play "Sinking far offshore" and ask for it there. It comes sooner.
+3. Listen to what it says when it starts: whether it searches by radar or by eye, and why.
+4. When it has a radar contact, wait for the crew to look. It may be another boat.
+5. On each station's page, tap the strip with the boats and aircraft. The plane has a card.
+
+Things to tell me:
+
+- Is it clear that it finds people but can't pick them up?
+- Are there too many false contacts, or too few?

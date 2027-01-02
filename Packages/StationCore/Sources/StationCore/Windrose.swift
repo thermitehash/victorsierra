@@ -115,7 +115,7 @@ extension Game {
     /// How they were brought home, for the review.
     var sailScore: (text: String, points: Int) {
         guard story.harbor == nil else { return ("They were tied up in another harbor, so nobody had to be brought in.", 12) }
-        guard let since = story.sail?.radio else { return story.used.contains("neighborTow") ? ("The boat you asked Sector for found them and took them in tow.", 12) : story.found != nil ? ("29500 found them itself and was there to help at once.", 12) : ("They were never reached.", 0) }
+        guard let since = story.sail?.radio else { return story.used.contains("planeFound") && story.found != nil ? ("Rescue 2017 found them and circled until help was there.", 12) : story.used.contains("neighborTow") ? ("The boat you asked Sector for found them and took them in tow.", 12) : story.found != nil ? ("29500 found them itself and was there to help at once.", 12) : ("They were never reached.", 0) }
         let l = state.log, sent = [l.launched.map { max($0, since) }, l.towDue.map { _ in story.sail?.chosen ?? since }, story.sail?.choice == "hoist" ? story.sail?.chosen : nil].compactMap { $0 }.min()
         let wait = sent.map { max(0, $0 - since) / 60 }, asked = story.used.contains("wrPeople")
         var p = wait.map { Int((6 * max(0, 1 - max(0, $0 - 10) / 40)).rounded()) } ?? 0, text = wait.map { $0 < 1 ? "Help was already on the way when they were found." : "Help was on the way \(Int($0.rounded())) minutes after they had a radio." } ?? "Nobody was sent to bring them in."

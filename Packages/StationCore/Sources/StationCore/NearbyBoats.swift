@@ -13,21 +13,23 @@ public struct Neighbor: Codable, Equatable, Sendable {
         case manistee, muskegon
         /// The station's own second boat and second aircraft, where it has them. See `SecondCrews.swift`. Added with the order book.
         case boat2, air2
+        /// A long-range search plane, which Sector asks another air station for. See `Hercules.swift`. Added in build 26.
+        case plane
         /// Which kind of boat it has. SOURCES: Station Manistee's fact sheet lists motor lifeboat 47284; Station Muskegon is manned from Station
         /// Grand Haven, which has two 45-foot response boats. No number was found for those, so that one goes by its station's name.
         /// The ones from other stations.
         static let away: [Home] = [.manistee, .muskegon]
-        /// A second crew of the station's own.
-        var isOurs: Bool { self == .boat2 || self == .air2 }
-        var isAircraft: Bool { self == .air2 }
-        var kind: Asset.Kind { switch self { case .manistee: .lifeboat47; case .muskegon: .response45; case .boat2: .secondBoat; case .air2: .secondAircraft } }
-        var speaker: Speaker { switch self { case .manistee: .manisteeBoat; case .muskegon: .muskegonBoat; case .boat2: .boat2; case .air2: .aircraft2 } }
+        /// A crew with an order of its own, apart from the boats that Sector sends from the next stations.
+        var isOurs: Bool { self == .boat2 || self == .air2 || self == .plane }
+        var isAircraft: Bool { self == .air2 || self == .plane }
+        var kind: Asset.Kind { switch self { case .manistee: .lifeboat47; case .muskegon: .response45; case .boat2: .secondBoat; case .air2: .secondAircraft; case .plane: .searchPlane } }
+        var speaker: Speaker { switch self { case .manistee: .manisteeBoat; case .muskegon: .muskegonBoat; case .boat2: .boat2; case .air2: .aircraft2; case .plane: .searchPlane } }
         /// How its radio lines begin.
-        var line: String { switch self { case .manistee: "manistee"; case .muskegon: "muskegon"; case .boat2: "boat2"; case .air2: "air2" } }
+        var line: String { switch self { case .manistee: "manistee"; case .muskegon: "muskegon"; case .boat2: "boat2"; case .air2: "air2"; case .plane: "plane" } }
         /// Manistee's harbor entrance is on the rules' chart. Muskegon is south of it.
-        var dock: Vec { switch self { case .manistee: Coast.ludington.landings[2]; case .muskegon: Tuning.muskegon; case .boat2: Place.dock; case .air2: Tuning.heloHome } }
-        public var station: String { switch self { case .manistee: "Station Manistee"; case .muskegon: "Station Muskegon"; case .boat2: "the station"; case .air2: StationSheet.here.asset(.aircraft2)?.home ?? "the air station" } }
-        public var name: String { switch self { case .manistee: "47284"; case .muskegon: "MUSKEGON BOAT"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "BOAT 2"; case .air2: (StationSheet.here.asset(.aircraft2)?.name ?? "AIRCRAFT 2").uppercased() } }
+        var dock: Vec { switch self { case .manistee: Coast.ludington.landings[2]; case .muskegon: Tuning.muskegon; case .boat2: Place.dock; case .air2: Tuning.heloHome; case .plane: Tuning.planeHome } }
+        public var station: String { switch self { case .manistee: "Station Manistee"; case .muskegon: "Station Muskegon"; case .boat2: "the station"; case .air2: StationSheet.here.asset(.aircraft2)?.home ?? "the air station"; case .plane: "Air Station Elizabeth City" } }
+        public var name: String { switch self { case .manistee: "47284"; case .muskegon: "MUSKEGON BOAT"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "BOAT 2"; case .air2: (StationSheet.here.asset(.aircraft2)?.name ?? "AIRCRAFT 2").uppercased(); case .plane: "RESCUE 2017" } }
         /// In the middle of a sentence.
         public var short: String { switch self { case .manistee: "47284"; case .muskegon: "the Muskegon boat"; default: name } }
         /// In `Contact` and `Handover`.
@@ -51,6 +53,8 @@ public struct Neighbor: Codable, Equatable, Sendable {
     var hasLookedAgain = false, sighted: Target?
     /// On a pattern that the player gave it. Added after build 23.
     var isOrdered: Bool?
+    /// What only the search plane needs. See `Hercules.swift`.
+    var radar: Radar?
     var sweeps: [Sweep] = [], trail: [Vec] = []
     init(_ h: Home, until: Double) { home = h; position = h.dock; self.until = until }
     public var isOut: Bool { ![.preparing, .home, .noBoat].contains(phase) }
@@ -72,14 +76,15 @@ extension Tuning {
     /// The 45-foot boat has the numbers it has at the other stations. The speeds in a sea are GUESSES: the lifeboat is slower in a calm and loses less in waves.
     static func neighborKnots(_ h: Neighbor.Home, seasFeet s: Double) -> Double {
         if h == .air2 { return heloKnots }
+        if h == .plane { return planeKnots }
         if h == .boat2 { return secondIsBig ? bigKnots(seasFeet: s) : smallKnots(seasFeet: s) }
         return h == .manistee ? (s < 3 ? 22 : s < 4 ? 20 : s < 5 ? 18 : s < 6 ? 15 : s < 8 ? 12 : 9) : bigKnots(seasFeet: s)
     }
-    static func neighborGallons(_ h: Neighbor.Home) -> Double { switch h { case .manistee: 373; case .muskegon: 495; case .boat2: secondIsBig ? 495 : 105; case .air2: heloHours / (1 - fuelReserve) } }
+    static func neighborGallons(_ h: Neighbor.Home) -> Double { switch h { case .manistee: 373; case .muskegon: 495; case .boat2: secondIsBig ? 495 : 105; case .air2: heloHours / (1 - fuelReserve); case .plane: planeHours } }
     /// 41 gallons an hour at 22 knots follows from the range. The others are GUESSES around it.
-    static func neighborGallonsPerHour(_ h: Neighbor.Home, _ knots: Double) -> Double { h == .manistee ? gallons(knots, [(0, 4), (8, 11), (12, 20), (22, 41), (25, 52)]) : h == .air2 ? 1 : h == .boat2 && !secondIsBig ? patrolGallonsPerHour(knots) : bigGallonsPerHour(knots) }
+    static func neighborGallonsPerHour(_ h: Neighbor.Home, _ knots: Double) -> Double { h == .manistee ? gallons(knots, [(0, 4), (8, 11), (12, 20), (22, 41), (25, 52)]) : h == .air2 ? 1 : h == .plane ? (knots > planeSearchKnots ? 1 : planeLowBurn) : h == .boat2 && !secondIsBig ? patrolGallonsPerHour(knots) : bigGallonsPerHour(knots) }
     /// SOURCE: BOAT Manual volume I, table 3-2: 20 feet and 50 knots for a heavy weather crew, which a lifeboat station has. The 45-foot boat as at the other stations.
-    static func neighborLimits(_ h: Neighbor.Home) -> (seas: Double, wind: Double) { h == .manistee ? (20, 50) : h == .air2 ? (99, 50) : h == .boat2 && !secondIsBig ? (10, 40) : (12, 45) }
+    static func neighborLimits(_ h: Neighbor.Home) -> (seas: Double, wind: Double) { h == .manistee ? (20, 50) : h == .air2 ? (99, 50) : h == .plane ? (99, planeWindLimit) : h == .boat2 && !secondIsBig ? (10, 40) : (12, 45) }
     /// GUESSES: bringing people aboard, and how long before a boat with nowhere left to search looks again.
     static let neighborAlongside = 5.0 * 60, neighborWaits = 10.0 * 60
     /// GUESS. A boat farther off than this leaves its water to whoever is there sooner, and picks its own area once it is this near.
@@ -101,13 +106,13 @@ extension Game {
     private func arrival(_ h: Neighbor.Home) -> Double { let to = datum ?? kayak.position; return Router.time(from: h.dock, way(h, h.dock, to), speed: knots(h) * Unit.knot) }
     func way(_ h: Neighbor.Home, _ a: Vec, _ b: Vec) -> [Vec] { h.isAircraft ? [b] : lakeWay(a, b) }
     /// Knots while searching.
-    func pace(_ h: Neighbor.Home) -> Double { h.isAircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock)) }
+    func pace(_ h: Neighbor.Home) -> Double { h == .plane ? Tuning.planeSearchKnots : h.isAircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock)) }
     /// Muskegon is off the rules' chart, so the way there or from there goes by Little Sable Point.
     func lakeWay(_ a: Vec, _ b: Vec) -> [Vec] {
         if !SeaChart.now.contains(b) { let p = Self.littleSable; return (Router.route(from: a, to: p) ?? [p]) + [b] }
         return Coast.now.id == .ludington ? towWay(a, b) : Router.route(from: a, to: b) ?? [b]
     }
-    func knots(_ h: Neighbor.Home) -> Double { min(Tuning.neighborKnots(h, seasFeet: state.weather.seasFeet(state.clock)), isThickFog && !h.isAircraft ? Tuning.fogTransitKnots : 99) }
+    func knots(_ h: Neighbor.Home) -> Double { min(Tuning.neighborKnots(h, seasFeet: state.weather.seasFeet(state.clock)), isThickFog && !h.isAircraft ? Tuning.fogTransitKnots : .greatestFiniteMagnitude) }
 
     func nearbyAvailable() -> (allowed: Bool, note: String) {
         guard hasNeighbors else { return (false, "Not for this case.") }
@@ -193,7 +198,7 @@ extension Game {
     /// The water that boats from other stations are about to search, with the width each sees, for the suggestion the player gets.
     func neighborWater(at t: Double, except h: Neighbor.Home? = nil) -> [(path: [Vec], width: Double)] {
         neighbors.compactMap { n in
-            guard n.home != h, n.isFree, let p = n.plan, n.phase == .searching || n.hasLookedAgain else { return nil }
+            guard n.home != h, n.isFree || n.isChecking, let p = n.plan, n.phase == .searching || n.hasLookedAgain else { return nil }
             return (rest(p, leg: n.leg, from: placeInPlan(n), at: t), width(Searcher(n.home), at: t))
         }
     }
@@ -234,13 +239,15 @@ extension Game {
         var left = likely(at: mid)
         for (path, width) in othersWater(at: mid, except: n.home) { let e = Self.exposure(path, width: width, of: left); for i in left.indices { left[i].1 *= exp(-e[i]) } }
         let total = left.reduce(0) { $0 + $1.1 }; guard total > 0 else { return nil }
-        let mean = left.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total), sweep = width(Searcher(n.home), at: mid)
+        let mean = left.reduce(Vec.zero) { $0 + $1.0 * $1.1 } * (1 / total), sees = width(Searcher(n.home), at: mid), isPlane = n.home == .plane
+        // A plane needs room to turn, and its radar can see farther than the whole area is wide.
+        let sweep = isPlane ? max(min(sees, size.wide / 2), Tuning.planeLane) : sees
         let long = Vec.polar(axis, size.long / 4), wide = Vec.polar(axis + 90, size.wide / 4)
         var shapes: [(PatternKind, Double, Double, Double)] = []
         for k in [1.0, 1.6, 2.4] {
             let s = nice(sweep * k)
-            for legs in [4.0, 6] { shapes.append((.expandingSquare, s, 0, s * legs)) }
-            for l in isLong ? [0.15, 0.3, 0.5] : [0.4, 0.7] { for w in [0.3, 0.6] { shapes.append((.parallelTrack, s, nice(max(size.long * l, 1000)), max(nice(size.wide * w), 2 * s))) } }
+            for legs in isPlane ? [] : [4.0, 6] { shapes.append((.expandingSquare, s, 0, s * legs)) }
+            for l in isLong ? [0.15, 0.3, 0.5] : isPlane ? [0.7, 1, 1.4] : [0.4, 0.7] { for w in [0.3, 0.6] { shapes.append((.parallelTrack, s, nice(max(size.long * l, isPlane ? 8 * Unit.nm : 1000)), max(nice(size.wide * w), 2 * s))) } }
             if isLong { shapes.append((.parallelTrack, s, nice(size.long * 0.5), 2 * s)) }
         }
         var best: (plan: SearchPlan, score: Double)?
@@ -248,8 +255,8 @@ extension Game {
             let center = Drifter.expectedOrigin(state.sought, state.weather, now, mid, of: mean + shift)
             for (kind, gap, length, width) in shapes {
                 let p = SearchPlan(kind: kind, center: center, reference: now, heading: axis.rounded(), spacing: gap, length: length, width: width), time = p.totalLength / slow
-                guard (10 * 60...(isLong ? 200 : 90) * 60).contains(time) else { continue }
-                let f = frame(p, mid), e = Self.exposure(p.path.map { f + $0 }, width: sweep, of: left)
+                guard ((isPlane ? 4 : 10) * 60...(isLong ? 200 : 90) * 60).contains(time) else { continue }
+                let f = frame(p, mid), e = Self.exposure(p.path.map { f + $0 }, width: sees, of: left)
                 let gain = zip(left, e).reduce(0) { $0 + $1.0.1 * (1 - exp(-$1.1)) } / total, score = gain - 0.02 * time / 3600
                 guard score > best?.score ?? 0.005 else { continue }
                 // Deep enough all the way, and done in time to go home.
@@ -264,7 +271,7 @@ extension Game {
 
     // MARK: Fuel and hours
 
-    private func crewHours(_ n: Neighbor) -> Double { Tuning.bigCrewHours(seasFeet: state.weather.seasFeet(state.clock)) - n.out / 3600 }
+    private func crewHours(_ n: Neighbor) -> Double { n.home == .plane ? Tuning.planeCrewHours - n.out / 3600 : Tuning.bigCrewHours(seasFeet: state.weather.seasFeet(state.clock)) - n.out / 3600 }
     /// Seconds to spare before it has to turn for home, if it first runs `after` seconds and searches for `search`. The sooner of hours and fuel.
     func spare(_ n: Neighbor, after: Double = 0, search: Double = 0, from p: Vec? = nil) -> Double { let s = spares(n, after: after, search: search, from: p); return min(s.hours, s.fuel) }
     private func spares(_ n: Neighbor, after: Double = 0, search: Double = 0, from p: Vec? = nil) -> (hours: Double, fuel: Double) {
@@ -282,12 +289,12 @@ extension Game {
         for i in neighbors.indices { moveNeighbor(i, dt); if isClosed { return } }
     }
     private func moveNeighbor(_ i: Int, _ dt: Double) {
-        var n = neighbors[i]; let t = state.clock
+        var n = neighbors[i]; let t = state.clock, was = n.position
         func keep() { state.neighbors![i] = n }
         switch n.phase {
         case .home, .noBoat, .towing: return
         case .preparing:
-            guard needsNeighbors else { n.phase = .home; keep(); return }
+            guard n.home == .plane ? !planeIsDone(n) : needsNeighbors else { n.phase = .home; keep(); return }
             guard t >= n.until else { return }
             n.phase = .transit; keep(); choose(i); n = neighbors[i]
             let to = goal(n) ?? datum ?? kayak.position
@@ -299,9 +306,9 @@ extension Game {
             keep(); if n.phase == .transit, needsNeighbors { choose(i) }; return
         case .transit, .searching, .standingBy, .closing, .returning: break
         }
-        if n.phase != .returning, !needsNeighbors { sendHome(i); n = neighbors[i] }
+        if n.phase != .returning, n.home == .plane ? planeIsDone(n) : !needsNeighbors { if n.home == .plane { planeClears(i) }; sendHome(i); n = neighbors[i] }
         let fast = knots(n.home), slow = pace(n.home)
-        n.speedKnots = n.phase == .standingBy ? 0 : n.phase == .searching ? slow : fast
+        n.speedKnots = n.phase == .standingBy ? (n.home == .plane ? slow : 0) : n.phase == .searching ? slow : fast
         n.out += dt; n.gallons += dt / 3600 * Tuning.neighborGallonsPerHour(n.home, n.speedKnots)
         if t.truncatingRemainder(dividingBy: 20) == 0, n.trail.last != n.position { n.trail.append(n.position) }
         var ran = n.speedKnots * Unit.knot * dt
@@ -309,6 +316,7 @@ extension Game {
         case .returning:
             if n.follow(ran) { n.phase = .home; n.speedKnots = 0; if n.home.isOurs { n.until = t + Tuning.secondTurnaround(n.home) * 60 } }
             keep(); return
+        case .closing where n.home == .plane: keep(); planeChecks(i, ran); return
         case .closing:
             // Somebody else may have got there first.
             guard let k = n.sighted, state.story == nil || lookedFor.contains(k) else { n.sighted = nil; n.plan = nil; keep(); choose(i); return }
@@ -317,6 +325,7 @@ extension Game {
             if there { found(i, k, at: to) }
             return
         case .standingBy:
+            if n.home == .plane { circle(&n, ran) }
             keep(); if t >= n.until { state.neighbors![i].until = t + Tuning.neighborWaits; choose(i) }
         case .searching:
             ran = n.search(ran, before: frame(n.plan!, t - dt), now: frame(n.plan!, t)); keep()
@@ -331,7 +340,7 @@ extension Game {
             else if there { arrived(i) }
         }
         guard state.neighbors![i].isFree else { return }
-        look(i, run: ran, factor: state.neighbors![i].phase == .searching ? 1 : 0.4)
+        look(i, from: was, run: ran, factor: state.neighbors![i].phase == .searching ? 1 : 0.4)
         guard !isClosed, state.neighbors![i].isFree else { return }
         n = neighbors[i]
         if n.phase == .searching, let p = n.plan, n.leg >= p.path.count { state.neighbors![i].plan = nil; state.neighbors![i].offset = nil; state.neighbors![i].searches += 1; choose(i, tells: true) }
@@ -341,6 +350,7 @@ extension Game {
         else if min(left.hours, left.fuel) < Tuning.lowWarningMinutes * 60, !n.saidLow { state.neighbors![i].saidLow = true; say(h.line + "Low") }
     }
     func sendHome(_ i: Int) {
+        if neighbors[i].home == .plane { dropEcho(i); state.neighbors![i].sighted = nil }
         state.neighbors![i].phase = .returning; state.neighbors![i].plan = nil; state.neighbors![i].offset = nil
         state.neighbors![i].route = way(neighbors[i].home, neighbors[i].position, neighbors[i].home.dock)
     }
@@ -351,11 +361,11 @@ extension Game {
             if state.boat.isOut, state.boat.phase != .returning { return state.boat.position }
             if let h = state.boat.halted { return frame(h.plan, state.clock) + h.offset }
         }
-        return n.plan.map { frame($0, state.clock) + (n.offset ?? $0.path[n.leg > 0 ? n.leg - 1 : 0]) }
+        return n.plan.map { frame($0, state.clock) + (n.offset ?? $0.path[n.leg > 0 ? n.leg - 1 : 0]) } ?? (n.home == .plane ? datum : nil)
     }
     /// Gives a boat its next area, unless it is on its way to relieve 29500.
     /// `tells` is for a boat that has just finished an area. Otherwise it says where it searches when it gets there.
-    private func choose(_ i: Int, tells: Bool = false) {
+    func choose(_ i: Int, tells: Bool = false) {
         var n = neighbors[i]; n.told = tells
         if n.sighted != nil { n.sighted = nil }
         if state.kind == .overdue, story.isLocated, n.home.isAircraft { sendHome(i); return }
@@ -366,7 +376,8 @@ extension Game {
         else {
             // Nothing worth running now. It waits where it is, and the crew looks at it again in a while.
             if n.phase != .standingBy { n.until = state.clock + Tuning.neighborWaits; if tells { say(n.home.line + "Done") } }
-            n.phase = SeaChart.now.contains(n.position) ? .standingBy : .transit
+            if n.home == .plane { n.radar?.waits = datum }
+            n.phase = SeaChart.now.contains(n.position) || n.home == .plane && n.position.distance(to: datum ?? kayak.position) < Tuning.planeNear ? .standingBy : .transit
         }
         state.neighbors![i] = n
     }
@@ -374,9 +385,9 @@ extension Game {
         var n = neighbors[i]; let t = state.clock
         if state.kind == .overdue, story.isLocated { if state.boat.phase != .investigating { takeInTow(i) }; return }
         if n.relieves, n.plan == nil { relieve(i); return }
-        guard let p = n.plan else { return }
+        guard let p = n.plan else { if n.home == .plane { choose(i) }; return }
         n.phase = .searching; n.leg = max(n.leg, 1); n.speedKnots = pace(n.home); state.neighbors![i] = n
-        if n.offset == nil, !n.told { say(n.home.line + "Scene", place(frame(p, t)).merging(["pattern": Self.word(p.kind)]) { a, _ in a }) }
+        if n.home == .plane { if n.offset == nil, !n.told { planeStarts(i) } } else if n.offset == nil, !n.told { say(n.home.line + "Scene", place(frame(p, t)).merging(["pattern": Self.word(p.kind)]) { a, _ in a }) }
         state.neighbors![i].offset = nil
     }
     /// It takes over the pattern where 29500 is in it, and 29500 goes home.
@@ -404,7 +415,8 @@ extension Game {
     // MARK: Lookouts
 
     /// The same spotting curve as for the station's own boat, with as many eyes aboard.
-    private func look(_ i: Int, run: Double, factor: Double) {
+    private func look(_ i: Int, from was: Vec, run: Double, factor: Double) {
+        if neighbors[i].home == .plane { planeLooks(i, from: was, run: run, factor: factor); return }
         let t = state.clock, n = neighbors[i], v = state.truth
         guard SeaChart.now.contains(n.position), run > 0 || n.phase == .standingBy, n.sighted == nil else { return }
         let isAir = n.home.isAircraft
@@ -454,6 +466,7 @@ extension Game {
         guard story.found == nil else { return }
         story.found = t; story.isSecured = true; story.used += ["commercial", "neighborTow"]; state.neighbors![i].phase = .towing; state.neighbors![i].plan = nil
         var a = Asset(n.home.kind, at: state.truth.position, until: t + Tuning.towRigMinutes * 60); a.phase = .working; a.heading = n.heading; story.assets.append(a)
+        takeBack(from: .windrose)        // they talk with the boat beside them now
         say(n.home.line + "Sail", ["count": String(story.people)]); boatIsFree()
     }
 
@@ -474,8 +487,8 @@ extension Game {
         case .preparing: "Getting ready"
         case .transit: state.kind == .overdue && story.isLocated ? "On the way to the sailboat" : n.relieves ? "On the way to relieve 29500" : n.searches == 0 ? "On the way to the search" : "Moving to its next area"
         case .searching: "Searching"
-        case .standingBy: n.sighted != nil ? "Over them, holding" : "Standing by"
-        case .closing: "Checking a sighting"
+        case .standingBy: n.sighted != nil ? n.home == .plane ? "Over them, circling" : "Over them, holding" : "Standing by"
+        case .closing: n.home == .plane && n.radar?.checking != nil ? "Checking a radar contact" : "Checking a sighting"
         case .alongside: "Taking them aboard"
         case .recovering: state.handover?.moored != nil ? "At the dock" : "Bringing them in"
         case .towing: "Towing them in"
@@ -505,7 +518,7 @@ extension Game {
     func carrierSpeed(_ boat: Int) -> Double? { carrier(boat).map { knots(neighbors[$0].home) * Unit.knot } }
 }
 
-private extension Neighbor {
+extension Neighbor {
     /// Along the route. True on arrival.
     mutating func follow(_ distance: Double) -> Bool {
         var left = distance
@@ -546,7 +559,7 @@ extension Script {
         Line("nearbyBeside", .station, "Sector, Station Ludington. Have them search an area of their own. Over."),
         Line("nearbyRelieve", .station, "Sector, Station Ludington. Have them relieve two nine five zero zero and take over the search. Over."),
         Line("nearbyRoger", .sector, "Station Ludington, Sector, roger. We'll pass it on. Out."),
-    ] + Neighbor.Home.allCases.flatMap(calls)
+    ] + Neighbor.Home.allCases.filter { $0 != .plane }.flatMap(calls)
     private static func calls(_ h: Neighbor.Home) -> [Line] {
         let id = h.line, who = h.speaker, home = h.isAircraft ? "the air station" : h.station, call = h.call, first = h == .muskegon ? "Station Ludington, this is the Station Muskegon boat" : "Station Ludington, \(call.prefix(1).lowercased() + call.dropFirst())", s = h.opening
         return [

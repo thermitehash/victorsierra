@@ -52,6 +52,8 @@ final class GameModel {
     private(set) var today = WeeklyEvent.day(Date())
     func refreshDay() { let d = WeeklyEvent.day(Date()); if d != today { today = d } }
     let center = GameCenter()
+    /// The November storm, while it is on the screen. It has a clock and a radio of its own. See `StormDesk`.
+    var storm: StormDesk?
     var needsGameCenter = false
     var settings: Settings { didSet {
         settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch
@@ -133,6 +135,7 @@ final class GameModel {
 
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
+        storm?.tick(now, dt)
         #if DEBUG
         // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
@@ -333,8 +336,8 @@ final class GameModel {
         switch phase { case .background: leave(); case .active: resume(); default: break }
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
-    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
-    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
+    func leave() { save(); storm?.hold(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
+    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); storm?.release(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
     @ObservationIgnored private var wasRunning: Rate?
 
     // MARK: Events on the chart
@@ -679,7 +682,7 @@ final class GameModel {
         guard let game else { return }
         planFor = who ?? .boat; isChoosing = false
         advice = game.suggestion(for: planFor)
-        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.radius) }
+        draft = advice?.plan ?? game.datum.map { planFor == .plane ? SearchPlan(kind: .parallelTrack, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.lane, length: reach.lane * 8, width: reach.lane * 3) : SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.radius) }
         if draft != nil { followed = nil; isFollowing = false; screen = .plan; introduce() }
     }
     /// Everyone who could be given a plan now. With only one there is nothing to pick.
@@ -694,6 +697,10 @@ final class GameModel {
     var reach: Reach {
         let nm = Unit.nm
         // From the air the lanes lie farther apart and the area is bigger.
+        // A plane needs room to turn, and its radar may see farther than the area is wide.
+        if planFor == .plane, let lane = game?.laneWidth(.plane) {
+            return Reach(radius: 5 * nm, step: nm, lane: min(max(lane, nm), 10 * nm), laneStep: 0.25 * nm, leastLane: nm, least: 2 * nm, long: 60 * nm, wide: 30 * nm)
+        }
         if planFor == .aircraft, let lane = game?.laneWidth(.aircraft) {
             let big = game?.state.kind?.isClose != true
             return Reach(radius: big ? 2 * nm : 0.5 * nm, step: big ? 0.5 * nm : 0.1 * nm, lane: lane, laneStep: 0.05 * nm, leastLane: 0.05 * nm, least: big ? 0.5 * nm : 0.1 * nm, long: big ? 60 * nm : 4 * nm, wide: big ? 30 * nm : 3 * nm)
@@ -757,7 +764,7 @@ final class GameModel {
     /// What a lesson says about the case or the career in front of the player.
     func note(_ l: Lesson) -> String? { careerPage != nil ? l.note(service) : game?.note(l, for: draft) }
     /// Opens a page about the career, putting away the instructor if they were talking.
-    func openCareer(_ p: CareerPage) { eventFromMap = p == .event; if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
+    func openCareer(_ p: CareerPage) { eventFromMap = [.event, .special(.novemberStorm)].contains(p); if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
@@ -970,6 +977,25 @@ final class GameModel {
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage.hasPrefix("plane") {     // the search plane: "-plane" while it searches, "-planecard" with its card, "-planeecho" on its way to an echo, "-planeover" over them, "-planeplan" planning for it
+            func isThere(_ g: Game) -> Bool {
+                guard let p = g.shownAssets.first(where: { $0.kind == .searchPlane }) else { return false }
+                return stage == "planeover" ? g.note(p).hasPrefix("Over them") : stage == "planeecho" ? g.note(p) == "Checking a radar contact" : p.phase == .searching && g.canSearch(.plane)
+            }
+            for seed in 1..<40 as Range<UInt64> {
+                let g = Game(seed: seed, edition: AppInfo.edition, kind: kind, coast: coast)
+                for _ in 0..<2400 where !g.isClosed && !isThere(g) {
+                    if g.state.prompt != nil { g.reply(0) }
+                    for o in [Order.harborOffice, .searchPlane] where g.orders.contains(o) && g.available(o).allowed { g.perform(o) }
+                    g.advance(10)
+                }
+                guard isThere(g) else { continue }
+                start(g); rate = .paused; screen = .log
+                if stage == "planecard" { show(.searchPlane) }; if stage == "planeplan" { openPlanner(for: .plane) }
+                return
+            }
+            return
+        }
         if stage.hasPrefix("near") {     // a boat from another station: "-nearask" when Sector offers it, "-nearready" in its harbor, "-near" while it searches, "-nearcard" with its card
             func isThere(_ g: Game) -> Bool {
                 switch stage {
@@ -1070,7 +1096,7 @@ final class GameModel {
             }
             facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
-        case "pattern":   // a search for Rescue 6033, and with "-boat" for the boat from Manistee or Muskegon. "-who" opens the list, "-bar" puts the radio away
+        case "pattern":   // a search for Rescue 6059, and with "-boat" for the boat from Manistee or Muskegon. "-who" opens the list, "-bar" puts the radio away
             let boats = words.contains("boat")
             play { if boats || words.contains("who"), g.orders.contains(.nearby), g.available(.nearby).allowed, g.neighbors.isEmpty { g.perform(.nearby) }; return g.state.prompt == nil && g.searchers.contains { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft } && (!words.contains("who") || g.searchers.count > 2) }
             if let u = g.searchers.first(where: { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft }) { openPlanner(for: u); if words.last == "bar" { toggleRadio() }; isChoosing = words.contains("who") }

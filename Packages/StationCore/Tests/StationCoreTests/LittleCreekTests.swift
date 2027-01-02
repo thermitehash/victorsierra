@@ -27,7 +27,7 @@ final class LittleCreekTests: XCTestCase {
         // Its voices are its own, and a line of its own never lands under another station's names.
         let there = Script.recordings(at: .littlecreek); XCTAssertTrue(Set(Script.recordings.map(\.name)).isSuperset(of: there.map(\.name)))
         for r in there where [.rescue29, .county, .sector, .patrol, .harborOne, .family, .witness1, .sailboat].contains(r.speaker) { XCTAssertTrue(r.name.hasPrefix("littlecreek"), r.name) }
-        for r in Script.recordings where !r.name.hasPrefix("littlecreek") && r.words.contains("Little Creek") { XCTAssertTrue([.station, .helo, .pilot, .bridgePolice, .cruiseShip, .sportFisher, .cutter, .coalShip, .boater].contains(r.speaker), r.words) }
+        for r in Script.recordings where !r.name.hasPrefix("littlecreek") && r.words.contains("Little Creek") { XCTAssertTrue([.station, .helo, .searchPlane, .pilot, .bridgePolice, .cruiseShip, .sportFisher, .cutter, .coalShip, .boater].contains(r.speaker), r.words) }
     }
     /// The sea rises and falls twice a day, by as much as it does there. The surface current turns with it, but the rivers' water running out on top can
     /// drown a weak flood, so some turns are missing at the smallest tides.

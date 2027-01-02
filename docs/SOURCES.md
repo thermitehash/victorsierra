@@ -364,6 +364,7 @@ Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.s
 | The 45-foot response boat: 44 feet 9 inches by 14 feet 8 inches, water jets | https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium |
 | The cutter: 154 by 25 feet, a 25 mm gun forward | uscg.mil fact sheet, article 1822563 |
 | The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
+| The C-130: 97 feet 9 inches long, 132 feet 7 inches across, 38 feet 10 inches tall, six-bladed propellers | https://en.wikipedia.org/wiki/Lockheed_Martin_C-130J_Super_Hercules. The rest of its shape is a guess |
 | The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
 | The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
 
@@ -510,27 +511,76 @@ Behind `StationSheet.swift`. Looked up on January 2, 2027, for boats and aircraf
 | A "2010 Response Boat Plan" in its overview gives it one RB-M (the 45-foot kind) and one RB-S (a smaller one). Two more craft are listed by hull number only, UTM 304444 and SKI 144348 | [Station Ludington unit overview](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Ludington_Unit_Overview.pdf) | A plan only. No source shows two rescue boats there now, so there is no boat 2 |
 | Station Little Creek sends one 45-foot boat in each release that was read, and got its first on April 7, 2008 | [Release of September 2024](https://www.news.uscg.mil/Press-Releases/Article/3913570/coast-guard-suspends-search-for-missing-swimmers-off-virginia-beach/), https://content.govdelivery.com/accounts/USDHSCG/bulletins/19c077d, and for 2008 https://www.dvidshub.net/image/1086646 | One boat each time. No boat 2 |
 | Air Station Traverse City has three MH-60 helicopters | https://content.govdelivery.com/accounts/USDHSCG/bulletins/194f706 | Yes, but no source with two on one case was found, so there is no aircraft 2 |
+| MH-60 number 6059 flew with an Air Station Traverse City crew | [Photo description, July 28, 2025](https://www.dvidshub.net/image/9225237/coast-guard-rescues-3-lake-michigan), and [AirHistory.net](https://www.airhistory.net/photo/843712/6059), September 2025 | Yes, in both descriptions. The photos themselves weren't seen |
 | Station Marquette's page lists no boats | The station's own page | Nothing to go on |
 
 GUESS: the ten minutes, the words and the limits of a second crew. Only a test station uses them.
 
 ## Each station's boats and aircraft
 
-What the list on a station's page says (`StationAssets.swift`). The rules' own guesses are left out of it.
+What the list on a station's page says (`StationAssets.swift`). A "~" on a card marks an estimate.
 
 | What the list says | Source |
 |---|---|
 | 29-foot response boat: 45 knots, 200 miles, 6-foot seas | The data sheet under "29-foot boat" above |
 | 45-foot response boat: 42.5 knots at most, 250 miles at 30 knots | [Fact sheet, October 2022](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/RB-M_1022.pdf) |
+| Its crew of four | [Wikipedia](https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium) |
 | Its 8-foot seas | The operator's manual, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/) |
 | 47-foot motor lifeboat: 25 knots at most, 30-foot seas | [uscg.mil, article 1825014](https://www.uscg.mil/Assets/Article/1825014/47-foot-motor-life-boat) |
+| Its crew of four | [Historian's Office](https://www.history.uscg.mil/Browse-by-Topic/Assets/Water/All/Boats-Less-than-65-ft/Article/2028253/boat-47-motor-life-boat-mlb/), which gives an older 23 knots and 20-foot seas |
 | Its 200 miles | Crew study cards, under "Boats from nearby stations" |
+| 154-foot patrol cutter: 28 knots or more, 2,500 miles | [Fact sheet, June 2023](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/FRC_0623.pdf) |
+| Its crew of 24 | [Wikipedia](https://en.wikipedia.org/wiki/Sentinel-class_cutter), 4 officers and 20 crew. Other pages say 22 or 23 |
+| Its seas, about 13 feet | GUESS from its size. No figure was found |
+| Marine Patrol: a crew of two | Mason County Press, above |
+| Marine Patrol and the Virginia Beach police boat: about 45 knots, about 175 miles | GUESS. Neither is published. These are the figures of the 25-foot Defender with two 225-horsepower outboards: 46 knots and 175 miles ([Wikipedia](https://en.wikipedia.org/wiki/Defender-class_boat)) |
+| Both: about 6-foot seas | GUESS, the same as the rules have (`patrolSeaLimitFeet`) |
+| The police boat's crew, about two | GUESS, as at Ludington |
+| Harbor One: about 40 knots, about 150 miles, a crew of about three | GUESS. It has the same two outboards as the Defender, and carries a third engine for its water cannon ([City of Ludington](https://ludington.mi.us/235/Marine-Patrol)) |
+| Harbor One and Fire Boat 12: about 4-foot seas | GUESS, the same as the rules have (`harborSeaLimitFeet`) |
+| Fire Boat 12: 48 knots | [WAVY](https://www.wavy.com/news/local-news/virginia-beach/new-boat-allows-vbfd-to-respond-faster-better-to-maritime-emergencies/amp/) |
+| Its range, about 200 miles, and crew, about four | GUESS, from the 400-gallon tank [the maker gives the type](https://www.metalsharkboats.com/pdf/Defiant%2038.pdf) |
 | Helicopter: 700 miles | [Fact sheet](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/MH-60T.pdf). It gives 6.5 hours aloft, where the game flies 3.5, so the list doesn't say how long |
 | Its crew of four | [Air Station Cape Cod](https://www.atlanticarea.uscg.mil/Our-Organization/Northeast-District/Units/Air-Station-Cape-Cod/MH60-JAYHAWK/), which gives about 600 miles |
 | Its 125 knots | SAR Addendum M16130.2D, table 5-6 |
-| 154-foot patrol cutter: 28 knots or more, 2,500 miles, five days | [Fact sheet, June 2023](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/FRC_0623.pdf) |
-| Marine Patrol: two aboard, Lake Michigan and the harbor, June to August busiest | Mason County Press, above |
-| Harbor One: a water cannon, in and around the harbor | [City of Ludington](https://ludington.mi.us/235/Marine-Patrol) |
-| Fire Boat 12: 48 knots, two water cannons | [WAVY](https://www.wavy.com/news/local-news/virginia-beach/new-boat-allows-vbfd-to-respond-faster-better-to-maritime-emergencies/amp/) |
-| Virginia Beach police boat | No published figures found, so the list gives none. That it works near shore is a GUESS |
+| County airboat: about 30 knots | The Bay County sheriff's in Michigan, [MLive, January 2026](https://www.mlive.com/news/saginaw-bay-city/2026/01/bay-county-deputies-use-state-of-the-art-airboat-to-save-4-from-saginaw-bay.html). That Mason County has one is a GUESS: no source was found |
+| Its range, about 50 miles, and crew, about two | GUESS, from the 40-gallon tank on [a maker's sheet](https://www.nauticexpo.com/prod/1000-island-airboats/product-22528-523490.html) |
+| Its seas, about 3 feet | GUESS, the same as the rules have (`StoryPlay.swift`) |
+| Ice team: 2-foot seas | SAR Addendum M16130.2D, 4.9 |
+| Its crew of four, about 600 yards out, two people a trip | GUESS, the same as the rules have (`Tuning.iceTeamReach`). A skiff on the ice: [Station Grand Haven, Fox 17](https://www.fox17online.com/news/local-news/venturing-out-on-lake-michigan-ice-heres-how-the-coast-guard-prepares-for-rescues) |
 | A crew of four on the station's own boat | The game's own number |
+
+## The search plane
+
+Behind `Hercules.swift`. Looked up on January 2, 2027.
+
+| What | Source | Confirmed |
+|---|---|---|
+| One from Air Station Elizabeth City searched Lake Michigan for a missing fisherman, with a Canadian one and a Traverse City helicopter | [WILX, September 13, 2023](https://www.wilx.com/2023/09/13/coast-guard-search-missing-fisherman-lake-michigan) | Yes. So it can come to the overdue sailboat at Ludington, half of the time |
+| They search off Virginia and North Carolina from the same base | [Release 3734635, 2024](https://www.news.uscg.mil/Press-Releases/Article/3734635), and the photo below | Yes. So it can come to the sinking far offshore at Little Creek |
+| Number 2017 is one of theirs | [Photo of April 8, 2025](https://www.dvidshub.net/image/8998868/coast-guard-air-station-elizabeth-city-assets), before a search along the Mid-Atlantic coast | By the description of the photo. The photo itself was not seen |
+| One found a disabled sailboat and handed it over to a helicopter | [Article 1650230, 2017](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/1650230/first-coast-guard-minotaur-aircraft-conducts-search-and-rescue/) | Yes. So it stays over them and guides the others in |
+| Cruises at 320 knots, 4,900 miles, crew of 7, takes off within 30 minutes | Air Operations Manual M3710.1F, appendix B | Yes. A public data sheet says 5,000 miles |
+| Twelve hours of flying for its crew | The same, table 3-2 | Yes |
+| How wide a strip its radar covers for a raft and for boats, by wind | SAR Addendum M16130.2D, table H-27: 16-mile scale for rafts, 32-mile for boats | For the older AN/APS-137 radar. GUESS: today's APY-11 does as well |
+| How wide a strip its crew covers by eye, by visibility | The same, table H-11, at 500 feet and 180 knots | Yes |
+| Searches at 180 to 220 knots | The same, notes to table H-27 | Yes |
+| Lanes under a mile apart suit a helicopter or a boat better | The same, 5.6.3 | Yes |
+| Radar is preferred "when visibility is poor, sea state is low to moderate", and waves hide small targets | The same, chapter 5 on surface radar, and H.5.5.8 | Yes for boats' radar. GUESS that fog costs a plane's radar nothing |
+| The camera is "of limited use as a pure search tool" | M3710.1F, B-5 | Yes |
+
+GUESSES, all marked in the code: how often Sector has one free, half of a helicopter's goggle width after dark, 30 percent more fuel low down, a wind limit of 60 knots, how many other echoes there are, two and a half to four minutes to tell what an echo is, and the wording of its calls.
+
+## The November storm
+
+| What | Source |
+| --- | --- |
+| Who searched, when they left and arrived, and what was found | U.S. Marine Board of Investigation, 1977, and NTSB, 1978 |
+| Wind and waves on the first evening | Hultquist and others, Bulletin of the American Meteorological Society, 2006 |
+| Wind from the next morning | NOAA Integrated Surface Database, Sault Ste. Marie, November 1975. A third more out on the lake is a GUESS |
+| Shoreline | Terrain Tiles, by `tools/storm/make_chart.py` |
+| Radio words | FCC study guide, 1974: "Mayday" and "Pan" three times. The form of the answer to a Mayday follows a later rule, 47 CFR 80.322 |
+| Drift | Fitted to where the real wreckage was seen: 9 miles east in 13 hours. The spread is a GUESS |
+| Search speeds and how wide a strip each crew can search | GUESS, except the helicopter's 85 knots |
+| The bell, raised in 1995 and kept at Whitefish Point | Great Lakes Shipwreck Museum |
+| Names of the invented ships | Web searches found no real ship with them. Ship registers were not checked |

@@ -66,7 +66,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
     /// Whether another vessel only reported it, and none of the crews has looked.
     public var isHearsay: Bool { boat == 9 }
-    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady", "47284", "the Muskegon boat"][min(boat, 12)]) }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6059", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady", "47284", "the Muskegon boat", "the second boat", "the second aircraft", "Rescue 2017"][min(boat, 15)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -105,7 +105,7 @@ public struct GameState: Codable, Equatable {
     /// Which kind of case this is. None means the empty kayak, the only kind before build 10.
     public internal(set) var kind: CaseKind?
     var story: Story?
-    /// Rescue 6033 in the kayak case, which has no story of its own. Added in build 11, so optional.
+    /// Rescue 6059 in the kayak case, which has no story of its own. Added in build 11, so optional.
     var wing: Story?
     /// Wherever the aircraft is kept.
     var flight: Story? { story ?? wing }
@@ -442,7 +442,7 @@ public final class Game {
         for (i, p) in [state.patrol, state.harborOne].enumerated() { note(i + 1, p?.isOut == true, p?.position ?? .zero, p?.heading ?? 0) }
         if t.truncatingRemainder(dividingBy: 20) == 0 { leaveTrails() }
         if t.truncatingRemainder(dividingBy: 60) == 0 {
-            belief.step(from: t - 60, to: t, weather: state.weather, sweeps: logs(last: 6).map { $0.filter { $0.time > t - 60 } })
+            belief.step(from: t - 60, to: t, weather: state.weather, sweeps: logs(last: neighbors.contains { $0.home == .plane } ? 6 * Self.planeParts : 6).map { $0.filter { $0.time > t - 60 } })
             checkSurvivalWindow()
         }
         serveQueue()
@@ -744,7 +744,8 @@ public final class Game {
         state.boat.position = here + (way[0] - here) * min(step / max(here.distance(to: way[0]), 1), 1)
     }
     func checked(_ what: String, isPaddler: Bool = false) {
-        guard var c = state.contacts?.popLast() else { return }
+        // The plane may have called in a contact of its own since.
+        guard let i = contacts.lastIndex(where: { $0.boat != Neighbor.Home.plane.contact }), var c = state.contacts?.remove(at: i) else { return }
         c.what = what; c.isPaddler = isPaddler; c.time = state.clock; c.position = state.boat.position; state.contacts!.append(c)
     }
     /// When the next false sighting comes. They keep well apart, whatever plans are sent in between.
@@ -801,6 +802,7 @@ public final class Game {
         if o == .nearbyJob { return jobAvailable() }
         if o == .pattern { return patternAvailable() }
         if [.launch2, .recall2, .helicopter2].contains(o) { return secondAvailable(o) }
+        if o == .searchPlane { return planeAvailable() }
         if let a = storyAvailable(o) { return a }
         switch o {
         case .resume: return resumeAvailable()
@@ -842,6 +844,7 @@ public final class Game {
         if o == .nearby { askNearby(); return }
         if o == .nearbyJob { giveJob(); return }
         if [.launch2, .recall2, .helicopter2].contains(o) { secondPerform(o); return }
+        if o == .searchPlane { say("askPlane"); later("nearby.plane", in: answerTime() + 3); return }
         if o == .pattern { return }        // see `send(_:to:)`
         if storyPerform(o) { return }
         switch o {

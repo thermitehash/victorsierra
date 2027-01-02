@@ -18,7 +18,9 @@ final class CaseUITests: XCTestCase {
         // Touched where it is drawn: on a slow simulator XCTest can call a key in plain view "not hittable".
         let first = app.buttons["reply0"].firstMatch; XCTAssertTrue(first.waitForExistence(timeout: 5)); first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
-        app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
+        app.buttons["time0"].tap(); secondary.tap()
+        // Touched where it is drawn, for the same reason. If anything covered it, the launch below would never be heard.
+        let launch = app.buttons["order-launch"].firstMatch; XCTAssertTrue(launch.waitForExistence(timeout: 5)); launch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // With recordings, an order waits its turn behind the calls before it.
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.exists)
         // Run fast until the boat is outside and asks for a plan.
@@ -98,7 +100,7 @@ final class CaseUITests: XCTestCase {
         // The station comes next, not the menu. The case just played has its name and level, and the others are a mystery.
         let first = app.buttons["tile-1"].firstMatch, second = app.descendants(matching: .any)["tile-2"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEXT CASE"); XCTAssertTrue(first.label.hasPrefix("Empty kayak adrift. ") && first.label.contains(" of 4. "), first.label); XCTAssertEqual(second.label, "Case 2. Not played yet")
-        let fleet = app.buttons["assets"].firstMatch; XCTAssertEqual(fleet.label, "5 boats, 1 aircraft"); fleet.tap()
+        let fleet = app.buttons["assets"].firstMatch; XCTAssertEqual(fleet.label, "6 boats, 2 aircraft"); fleet.tap()
         XCTAssertTrue(app.descendants(matching: .any)["asset-boat1"].firstMatch.waitForExistence(timeout: 5)); app.buttons["back"].firstMatch.tap(); XCTAssertTrue(first.waitForExistence(timeout: 5))
         first.tap(); XCTAssertTrue(app.descendants(matching: .any)["past"].firstMatch.waitForExistence(timeout: 5)); app.buttons["back"].firstMatch.tap(); XCTAssertTrue(first.waitForExistence(timeout: 5))
         app.buttons["back"].firstMatch.tap()

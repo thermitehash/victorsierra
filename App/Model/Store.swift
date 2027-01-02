@@ -152,6 +152,19 @@ struct Store {
         guard let e = time(eventFile) else { return nil }
         return e >= time(caseFile) ?? .distantPast ? loadEvent() : nil
     }
+    /// The November storm, in a file of its own so that no other case is in its way.
+    private var stormFile: URL { folder.appending(path: "storm.json") }
+    func save(_ s: StormSave) {
+        if isThere(stormFile), read(StormSave.self, stormFile) == nil, !setAside(stormFile, "storm") { return }
+        _ = write(s, stormFile)
+    }
+    func loadStorm() -> StormSave? {
+        if let s = read(StormSave.self, stormFile) { return s }
+        if isThere(stormFile) { guard setAside(stormFile, "storm") else { return nil }; remove(stormFile) }
+        for f in asides("storm") { if let s = read(StormSave.self, f) { if write(s, stormFile) { remove(f) }; return s } }
+        return nil
+    }
+    func clearStorm() { ([stormFile] + asides("storm")).forEach(remove) }
     /// Keeps every finished case that is already in the file, even if `c` came from a file that could not be read.
     func save(_ c: Career) {
         var all = c
@@ -180,7 +193,7 @@ struct Store {
     func clearCase() { remove(caseFile) }
     /// Only the player's own CLEAR ALL does this.
     /// A daily case that is open stays, or clearing would give the player a second try at it.
-    func clearAll(keepsEvent: Bool = false) { clearCase(); if !keepsEvent { clearEvent() }; remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
+    func clearAll(keepsEvent: Bool = false) { clearCase(); if !keepsEvent { clearEvent(); clearStorm() }; remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
 }
 
 struct Settings: Codable, Equatable {
@@ -191,6 +204,8 @@ struct Settings: Codable, Equatable {
     var volume = 0.8, squelch = 0.25
     /// Play by reading, with no radio sound at all.
     var readsOnly = false
+    /// The music of the November storm, the only music in the game.
+    var music = true
     /// The page about the controls has been read.
     var knowsHow = false
 
@@ -201,6 +216,7 @@ struct Settings: Codable, Equatable {
         chart = c.part(ChartLight.self, .chart, &bad) ?? chart; haptics = c.part(Bool.self, .haptics, &bad) ?? haptics
         volume = c.part(Double.self, .volume, &bad) ?? volume; squelch = c.part(Double.self, .squelch, &bad) ?? squelch
         readsOnly = c.part(Bool.self, .readsOnly, &bad) ?? readsOnly
+        music = c.part(Bool.self, .music, &bad) ?? music
         knowsHow = c.part(Bool.self, .knowsHow, &bad) ?? knowsHow
     }
 

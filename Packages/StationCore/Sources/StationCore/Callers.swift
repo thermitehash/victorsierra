@@ -16,6 +16,7 @@ extension Game {
         case .muskegonBoat: .response45
         case .boat2: .secondBoat
         case .aircraft2: .secondAircraft
+        case .searchPlane: .searchPlane
         case .tug: .tug
         case .cutter: .cutter
         case .mate: .searchShip

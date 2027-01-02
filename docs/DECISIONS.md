@@ -326,6 +326,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 |---|---|---|
 | A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
 | Each case that was played has its name, its level and whether it is passed. A tap opens the latest review. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| The case of a crewman lost from a ship at night is called "Person overboard" | Heather, January 2, 2027: the longer name took two lines. Saved progress goes by the kind of case, not its name | `CaseKind.title` |
 | The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
 | When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
 | The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |
@@ -562,6 +563,7 @@ Heather, January 1, 2027: "a launch station boat order is programatically the sa
 | Choice | Why | Change it in |
 | --- | --- | --- |
 | Every order is written once, with one lasting name in saved cases. The button's words come from the station and the case | The same order can be compared from one station to the next | `OrderBook.swift` |
+| Boats and aircraft go by their names in every order, such as "Launch 29500" and "Ask for Rescue 6033". No order has "boat 1" or "aircraft 1" in it. The page that compares stations says "Launch the boat" and "Ask for the aircraft" | Heather, January 2, 2027, from playing build 24: "Don't need aircraft 1 labeled just name it" | `orderTitle` in `OrderBook.swift` |
 | What a station has is one sheet: boats, aircraft, ice team, agencies. An order for something it doesn't have never shows | A new station fills in a sheet, not code | `StationSheet.swift` |
 | Each case has a sheet that switches every order on, off, or on once something has happened | Heather's "case rule sets". A case builder can write the same sheets later | `case-sheets.json`, read by `CaseSheet.swift` |
 | The old `request1` and `request2` became divers, medics, a beach rescue, a beacon check, a cutter, tugs, the tide and the surgeon. A saved case is matched by its kind | They meant something else in every case | `Order.saved` in `OrderBook.swift` |
@@ -578,8 +580,48 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Choice | Why | Change it in |
 | --- | --- | --- |
 | The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
-| The count takes in what the station can ask for, not only what it owns. Each card says whose it is and how to get it | The own boat alone would be a list of one | `StationAssets.swift` |
-| No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
-| Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
+| The count takes in what the station can ask for, not only what it owns. Each card says whose it is, and not how to ask for it | The own boat alone would be a list of one. Heather, January 2: "Don't need ask sector etc. just information." | `StationAssets.swift` |
+| The ice team and the county airboat have cards. The team is not in the count of boats, and its card says how far it goes out and how many it brings back instead of a speed and a range | Heather, January 2: "Add ice team, air boat, and c-130 to game and card if appropriate". Both were already in the ice case | `StationAssets.swift` |
+| No tow boats or tugs | They are businesses that come only in some cases | `StationAssets.swift` |
+| Every boat shows the same four figures: top speed, range, rated seas and crew. Where none is published, an estimate from a similar boat stands with a "~" | Heather, January 2, 2027: "For boat make them all show the same stats" and "Don't need things like busiest etc" | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
 | Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |
+
+## The November storm
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Fiction "inspired by true events", with an invented ship, the Aiden Marsh. The real ship is named only on the history page, and the real crew nowhere | Heather, December 30, 2026 | `StormScript.swift` |
+| The storm has rules of its own beside `Game` | The player holds a search desk over 100 miles of lake for three days, not a boat station. No other case or save is touched | `StormCase.swift` |
+| She goes down about 7:12 PM whatever is ordered. The first aircraft can be there at 8:08 | The real delays of that night, added up. Nothing cheats: `StormTests` plays the best game there is, and it scores 92 | `StormCase.swift`, `StormUnits.swift` |
+| The real wreck is never marked, and the last known position is miles from it | Respect, and the plan | `StormCase.swift` |
+| Losing the lifeboat costs points for the order, not for the death | Rule 14 | `StormReview.swift` |
+| In the week of November 10 it is the week's event, with that week's one play, flag and leaderboard. The week after, it can be replayed for practice | Heather: "Can serve as a weekly event that week every year", "One play" | `SpecialEvent.takes` |
+| Test copies can play it at any time, and all four kinds of Marquette case | Heather, January 1, 2027: "All weekly events stay unlocked for now" | `EventCalendar.swift` |
+| A call, an open question and picking an area hold the speed at live. FAST pressed again goes on without the answer | As in the other cases | `StormDesk.swift` |
+| The music stays off while another app plays sound, and has a switch in SETTINGS | Not asked for | `StormMusic.swift` |
+| The music follows the story as in the sample Heather approved, on the bar, and dies away in one last bar when her last call breaks off. All five parts are heard at every speed | Heather, December 30, 2026: "Love it", and January 2, 2027: "put this in" | `StormScore.swift` |
+| The music is heard with the phone on silent, as the radio is | Not asked for. Someone who wants quiet can turn off Music in SETTINGS | `StormMusic.swift` |
+
+## Ludington's aircraft is Rescue 6059
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Ludington's and Marquette's aircraft is Rescue 6059 instead of the invented 6033 | Heather, January 1, 2027, on real numbers: "All three published numbers". 6059 flew with a Traverse City crew. See SOURCES | `StationSheet.swift`, the scripts |
+| Little Creek's stays Rescue 6033, on screen and in its voices, until its own number, 6024, is recorded | The voice and the screen always say the same number | the last swaps in `littlecreekNames`, `CoastWords.swift` |
+| Only the call signs were recorded again, 11 pieces, and the rest of the 28 calls is the old recordings | Heather: "not waste credits" | private repository, `voices/takes-6059` |
+| A case saved before this keeps the old number in the calls already in its log. Those calls show as text and can't be heard again | Their recordings are no longer in the app | |
+
+## The search plane
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| A long-range search plane, Rescue 2017, can be asked for through Sector in two cases: the sinking far offshore at Little Creek and the overdue sailboat at Ludington | Heather, January 2, 2027: "Add ice team, air boat, and c-130 to game and card if appropriate". Published searches show it in both kinds | `case-sheets.json` |
+| At Ludington it comes half of the time and takes over two hours. At Little Creek it mostly comes, within the hour | It flies from North Carolina | `planeFree`, `Hercules.swift` |
+| No other case has it. Most are close to shore or over in an hour, and a plane is weak at finding one person in the water | Claude's reading of "if appropriate" | `case-sheets.json` |
+| The crew picks radar or eyes and says why | Heather: "C130 should have good search capabilities too". The player never manages sensors, as with the helicopter | `PlaneLook` |
+| A radar contact is only an echo until the crew has flown over. Other vessels give the same call as the real one | Information has real error, and nothing may hint at the true position | `turnsTo` |
+| It can't pick anyone up. It circles over them, keeps their position fresh and brings the boats and the helicopter in | That is what it does in life | `identifies` |
+| It takes a search pattern from the player, but not a Victor Sierra, and the planner warns about lanes under a mile | It can't turn tightly enough | `refusal`, `SearchUnits.swift` |
+| It drops no rafts, pumps or marker buoys | Drops were asked for as a later mission. A marker buoy's drift would change next to nothing in these two cases | |
+| Its calls are text only | No recording was approved | `planeLines` |

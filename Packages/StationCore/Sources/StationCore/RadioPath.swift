@@ -46,7 +46,7 @@ enum RadioPath {
         case .caller: cell(from: s.truth.position, seed: s.seed)
         case .sector: 0.95
         // Muskegon is out of reach of the station's own mast. Rescue 21 carries its calls.
-        case .aircraft2: 0.9
+        case .aircraft2, .searchPlane: 0.9
         case .manisteeBoat, .muskegonBoat, .boat2: max(s.neighbors?.first { $0.home.speaker == speaker }.map { quality(from: $0.position, height: 5, watts: 25, seed: s.seed) } ?? 0, 0.66)
         case .rescue29: quality(from: s.boat.position, height: 4, watts: 25, seed: s.seed)
         case .patrol: quality(from: s.patrol?.position ?? Place.harborEntrance, height: 3, watts: 25, seed: s.seed)

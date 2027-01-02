@@ -31,7 +31,7 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .floatie: "Children blown out on a raft"
         case .fire: "Boat on fire"
         case .hoax: "A mayday with nobody there"
-        case .overboard: "Overboard from a ship at night"
+        case .overboard: "Person overboard"
         }
     }
     /// What makes it hard, for the list of cases that testers can pick from.
@@ -113,9 +113,9 @@ extension Leeway {
 
 extension Spotting {
     /// The strip one searcher effectively covers for this target.
-    static func sweepWidth(_ w: Weather, _ t: Double, _ target: Target, lifeJacket: Double, air: Bool = false) -> Double {
-        if target == .person, !air { let s = sweepWidth(w, t, lifeJacket: lifeJacket); return w.visibilityNM < 0.5 ? max(s, Tuning.fogHearing) : s }
-        let v = target.table(air: air), at = [1.0, 3, 5, 10], see = min(max(w.visibilityNM, 1), 10)
+    static func sweepWidth(_ w: Weather, _ t: Double, _ target: Target, lifeJacket: Double, air: Bool = false, table: [Double]? = nil) -> Double {
+        if target == .person, !air, table == nil { let s = sweepWidth(w, t, lifeJacket: lifeJacket); return w.visibilityNM < 0.5 ? max(s, Tuning.fogHearing) : s }
+        let v = table ?? target.table(air: air), at = [1.0, 3, 5, 10], see = min(max(w.visibilityNM, 1), 10)
         let i = at.dropLast().lastIndex { $0 <= see }!, k = (see - at[i]) / (at[i + 1] - at[i])
         var s = (v[i] + (v[i + 1] - v[i]) * k) * Unit.nm
         // The note under table H-15: four times wider for a person known to wear a life jacket, seen from the air.
@@ -125,6 +125,7 @@ extension Spotting {
         let m = max(fade(wind, 12, 17), fade(seas, 2, 3.5)), rough = max(fade(wind, 22, 27), fade(seas, 4.5, 5.5))
         // SOURCE: table H-10: half and a quarter for people, rafts and boats under 30 feet, nine tenths for anything larger.
         s *= isSmall ? 1 - (1 - Tuning.sweepModerate) * m - (Tuning.sweepModerate - Tuning.sweepRough) * rough : 1 - 0.1 * m
+        if table != nil { return s }        // the search plane, which does the rest itself
         if air { return airAided(s, target, w, t, lifeJacket: lifeJacket) }
         // GUESS: at night a boat has its searchlight.
         if w.isDark(t) { s *= target == .sailboat ? 0.2 : Tuning.sweepNight }

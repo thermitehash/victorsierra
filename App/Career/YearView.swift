@@ -147,18 +147,3 @@ private struct FlagRow: View {
         }.accessibilityElement(children: .combine).accessibilityIdentifier("flag-\(flag.id)")
     }
 }
-
-/// A special event: what it is, and when it opens.
-struct SpecialPage: View {
-    let event: SpecialEvent, tone: Tone
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: -1) { Text(event.name).font(.radio(18, bold: true)); Text(event.place).font(.radio(13)).foregroundStyle(tone.dim) }
-                Rectangle().fill(tone.line).frame(height: 1)
-                Text(event.isBuilt ? "\(event.season)." : "Still being made.").font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("special-says")
-                Text(event.isBuilt ? "Test copies can play it at any time." : "\(event.season). Only test copies show it on the map until its case is ready.").font(.radio(13)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
-            }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-        }.modifier(MoreBelow())
-    }
-}

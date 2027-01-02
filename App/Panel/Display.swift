@@ -456,12 +456,12 @@ struct Planner: View {
     }
     private func choices(_ g: Game) -> some View {
         ScrollView { VStack(spacing: 4) { ForEach(model.searchers, id: \.self) { u in
-            Row(title: Script.shown(u.name), note: u == model.planFor ? "You're planning for them now." : g.pattern(of: u) == nil ? "No pattern from you yet." : "Replaces the pattern you gave them.", tone: tone, id: "for-\(u.rawValue)", isAir: u == .aircraft) { model.openPlanner(for: u) }
+            Row(title: Script.shown(u.name), note: u == model.planFor ? "You're planning for them now." : g.pattern(of: u) == nil ? "No pattern from you yet." : "Replaces the pattern you gave them.", tone: tone, id: "for-\(u.rawValue)", isAir: u.isAircraft) { model.openPlanner(for: u) }
         } } }
     }
     private var chips: some View {
         HStack(spacing: 6) { ForEach(model.searchers, id: \.self) { u in
-            Button { model.openPlanner(for: u) } label: { Text(Script.shown(u.name)).font(.radio(12, bold: true)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(u == model.planFor ? tone.back : u == .aircraft ? Ink.air : tone.text).frame(maxWidth: .infinity, minHeight: 34).background(u == model.planFor ? tone.amber : tone.key, ignoresSafeAreaEdges: []).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("for-\(u.rawValue)")
+            Button { model.openPlanner(for: u) } label: { Text(Script.shown(u.name)).font(.radio(12, bold: true)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(u == model.planFor ? tone.back : u.isAircraft ? Ink.air : tone.text).frame(maxWidth: .infinity, minHeight: 34).background(u == model.planFor ? tone.amber : tone.key, ignoresSafeAreaEdges: []).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("for-\(u.rawValue)")
         } }
     }
     /// Without its word where the crew's name needs the room.
