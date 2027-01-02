@@ -15,7 +15,8 @@ final class ChartTests: XCTestCase {
                 XCTAssertEqual(m.kind == .light, m.label == nil, m.id); if m.kind != .light { XCTAssertNotNil(m.zoom, m.id); XCTAssertFalse(m.isSmall, m.id) } else if !m.isSmall { XCTAssertNil(m.zoom, m.id) }; XCTAssertTrue(m.offset == nil || m.offset?.count == 2, m.id); XCTAssertTrue(m.side == nil || m.side == "left", m.id)
                 for w in ["Coast Guard", "USCG"] { XCTAssertFalse((m.name + (m.label ?? "") + (m.looks ?? "")).contains(w), m.id) }
             }
-            // The two lights that the rules know are the first two on the chart.
+            // The two lights that the rules know are the first two on the chart. At San Juan the second one is the point under the fort, which has no light of its own.
+            guard c.id != .sanjuan else { XCTAssertEqual(c.lights[0], c.farLight); continue }
             XCTAssertEqual(c.lights.prefix(2).map(\.x), [c.farLight.x, c.breakwaterLight.x]); XCTAssertEqual(c.lights.prefix(2).map(\.y), [c.farLight.y, c.breakwaterLight.y])
             XCTAssertEqual(all.first { $0.kind == .light }?.feet, c.farLightFeet); XCTAssertEqual(all.filter { $0.kind == .light }[1].feet, c.breakwaterFeet)
         }

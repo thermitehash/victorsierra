@@ -7,7 +7,7 @@ final class BuoyTests: XCTestCase {
 
     func testEveryBuoyIsCompleteAndOnItsChart() {
         for c in Coast.ID.allCases {
-            let all = Buoy.all(c), chart = Coast.byID(c).chart; XCTAssertEqual(Set(all.map(\.id)).count, all.count); XCTAssertTrue(Buoy.source(c).contains("Light List"))
+            let all = Buoy.all(c), chart = Coast.byID(c).chart; XCTAssertEqual(Set(all.map(\.id)).count, all.count); XCTAssertTrue(Buoy.source(c).contains("Light List") || all.isEmpty)
             for b in all {
                 XCTAssertEqual(b.fetch.count, 12, b.id); XCTAssertGreaterThan(b.zoom, 0.3, b.id); XCTAssertGreaterThanOrEqual(b.letters ?? 99, b.zoom, b.id); XCTAssertEqual(b.away == nil, b.instead == nil, b.id)
                 for d in [b.out, b.away] { if let d { XCTAssertEqual(d.count, 4, b.id); XCTAssertTrue((1...12).contains(d[0]) && (1...12).contains(d[2]) && (1...31).contains(d[1]) && (1...31).contains(d[3]), b.id) } }
@@ -16,7 +16,7 @@ final class BuoyTests: XCTestCase {
                 if c != .ludington { XCTAssertTrue(chart.contains(chart.position(latitude: b.latitude, longitude: b.longitude)), b.id); XCTAssertLessThan(b.zoom, 5, b.id) }
             }
         }
-        XCTAssertEqual([Coast.ID.ludington, .marquette, .littlecreek, .sanjuan].map { Buoy.all($0).count }, [291, 20, 286, 42])
+        XCTAssertEqual([Coast.ID.ludington, .marquette, .littlecreek, .sanjuan, .falmouth, .auckland].map { Buoy.all($0).count }, [291, 20, 286, 42, 0, 0])
     }
     func testTheyGoInForTheWinter() {
         let lake = buoy(.ludington, "18565")        // Pere Marquette Lake Lighted Buoy 1: May 14 to October 14

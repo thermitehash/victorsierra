@@ -326,7 +326,7 @@ struct ChartView: View {
         let z = UserDefaults.standard.double(forKey: "zoom")
         if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position + Vec(-UserDefaults.standard.double(forKey: "west"), -UserDefaults.standard.double(forKey: "south"))
             // "-place 43.2273,-86.3465" looks there instead.
-            if let p = UserDefaults.standard.string(forKey: "place")?.split(separator: ",").compactMap({ Double($0) }), p.count == 2 { view.center = SeaChart.now.position(latitude: p[0], longitude: p[1]) }
+            if let p = UserDefaults.standard.string(forKey: "place")?.replacingOccurrences(of: "s", with: "-").split(separator: ",").compactMap({ Double($0) }), p.count == 2 { view.center = SeaChart.now.position(latitude: p[0], longitude: p[1]) }
             view.settle(size) }
         #endif
     }

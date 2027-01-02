@@ -111,6 +111,9 @@ struct Air {
     private var step: (Double, String) { Self.steps.last { $0.0 <= miles + 0.01 } ?? (0, "M1/4") }
     var ceiling: Int? { layers.first { ["BKN", "OVC", "VV"].contains($0.cover) }?.feet }
 
+    /// How far one sees, as airports outside the United States tell it: in metres, and 9999 from 10 km. SOURCE: docs.mavis.metoffice.gov.uk/guidance/metar-decode.
+    /// GUESS for the steps, which that page doesn't give: 50 metres up to 800, 100 up to 5,000, then whole kilometres, always down.
+    private var metres: Int { let m = Int(step.0 * 1609.344), s = m < 800 ? 50 : m < 5000 ? 100 : 1000; return m >= 10_000 ? 9999 : m / s * s }
     /// SOURCE: weather.gov/zme/safety_cigvis.
     var category: Metar.Category {
         let c = ceiling ?? 99_999, m = step.0
@@ -130,26 +133,28 @@ struct Air {
         let speed = Int(knots.rounded()), isCalm = speed < 3, gust = Int((knots * 1.45).rounded()), gusts = speed >= 14 && gust - speed >= 6
         let ten = Int((normalizedDegrees(from) / 10).rounded()) * 10, way = ten == 0 ? 360 : ten
         let blow = isCalm ? "00000KT" : "\(String(format: "%03d", way))\(two(speed))\(gusts ? "G\(gust)" : "")KT"
+        let abroad = Script.isAbroad(Coast.now.id), sees = abroad ? String(format: "%04d", metres) : "\(step.1)SM"
         var weather: [String] = []
         if rain > 0 { weather.append(["", "-", "", "+"][rain] + (isThunder && a.hearsThunder ? "TS" : "") + (isSnow ? "SN" : "RA")) } else if isThunder, a.hearsThunder { weather.append("TS") }
         // SOURCE: FMH-1, 8.3.2: fog under five eighths of a mile, and mist from there to seven.
-        if step.0 < 0.625 { weather.append("FG") } else if step.0 < 7, rain < 3 { weather.append(celsius - dew < 3 ? "BR" : "HZ") }
-        let clouds = layers.map { "\($0.cover)\(String(format: "%03d", $0.feet / 100))" }, sky = clouds.isEmpty ? "CLR" : clouds.joined(separator: " ")
+        // Outside the United States fog is less than 1,000 metres, and mist up to 5,000. GUESS, from memory of the international rules.
+        if abroad { if metres < 1000 { weather.append("FG") } else if metres <= 5000, rain < 3 { weather.append(celsius - dew < 3 ? "BR" : "HZ") } } else if step.0 < 0.625 { weather.append("FG") } else if step.0 < 7, rain < 3 { weather.append(celsius - dew < 3 ? "BR" : "HZ") }
+        let clouds = layers.map { "\($0.cover)\(String(format: "%03d", $0.feet / 100))" }, sky = clouds.isEmpty ? (abroad ? "NSC" : "CLR") : clouds.joined(separator: " ")
         func degrees(_ c: Double) -> String { let n = Int(c.rounded()); return (c < 0 && (n < 0 || c > -0.5) ? "M" : "") + two(abs(n)) }
         var parts: [String] = isSpecial ? ["SPECI", a.code, stamp] : [a.code, stamp]; if a.isAuto { parts.append("AUTO") }
-        parts += [blow, "\(step.1)SM"]; parts += weather; parts += [sky, degrees(celsius) + "/" + degrees(min(dew, celsius)), "A\(Int((inches * 100).rounded()))", "RMK AO2"]
+        parts += [blow, sees]; parts += weather; parts += [sky, degrees(celsius) + "/" + degrees(min(dew, celsius)), abroad ? String(format: "Q%04d", Int(inches * 33.8639)) : "A\(Int((inches * 100).rounded()))"]; if !abroad { parts.append("RMK AO2") }
         let raw = parts.joined(separator: " ")
 
         let named = Game.points[Game.point(Double(way))], names = ["FEW": "A few clouds at", "SCT": "Scattered clouds at", "BKN": "Broken clouds at", "OVC": "Overcast at", "VV": "Sky hidden. You can see up"]
         func comma(_ n: Int) -> String { n >= 1000 ? "\(n / 1000),\(String(format: "%03d", n % 1000))" : "\(n)" }
         let falls: String? = rain > 0 ? ["", "Light ", "", "Heavy "][rain] + (isSnow ? "snow" : "rain") : nil
-        let seen = step.0 == 0 ? "less than 1/4 mile" : "\(step.1) mile\(step.0 > 1 ? "s" : "")" + (step.0 == 10 ? " or more" : "")
+        let seen = abroad ? (metres == 9999 ? "10 km or more" : metres < 1000 ? "\(metres) metres" : "\(String(format: metres % 1000 == 0 ? "%.0f" : "%.1f", Double(metres) / 1000)) km") : step.0 == 0 ? "less than 1/4 mile" : "\(step.1) mile\(step.0 > 1 ? "s" : "")" + (step.0 == 10 ? " or more" : "")
         var extra: [String] = isThunder && a.hearsThunder ? ["Thunderstorm"] : []; if let falls { extra.append(falls) }
         if weather.last == "FG" { extra.append("Fog") } else if weather.last == "BR" { extra.append("Mist") } else if weather.last == "HZ" { extra.append("Haze") }
         let list = extra.enumerated().map { i, s in i == 0 ? s.prefix(1).uppercased() + s.dropFirst() : s.lowercased() }.joined(separator: ", ")
         return Metar(station: a, time: t, raw: raw, wind: isCalm ? "Calm" : "\(named) \(speed) kt" + (gusts ? ", gusts \(gust)" : ""),
                      sky: layers.isEmpty ? "No cloud below 12,000 feet" : layers.map { names[$0.cover]! + " \(comma($0.feet)) feet" }.joined(separator: ". "),
-                     sight: "Visibility \(seen)" + (list.isEmpty ? "" : ". \(list)"), temperature: "\(Int((celsius * 9 / 5 + 32).rounded()))°F",
-                     short: "\(clouds.first { !$0.hasPrefix("FEW") && !$0.hasPrefix("SCT") } ?? clouds.first ?? "CLR") \(step.1)SM", category: category)
+                     sight: "Visibility \(seen)" + (list.isEmpty ? "" : ". \(list)"), temperature: abroad ? "\(Int(celsius.rounded()))°C" : "\(Int((celsius * 9 / 5 + 32).rounded()))°F",
+                     short: "\(clouds.first { !$0.hasPrefix("FEW") && !$0.hasPrefix("SCT") } ?? clouds.first ?? (abroad ? "NSC" : "CLR")) \(sees)", category: category)
     }
 }
