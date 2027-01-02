@@ -59,8 +59,11 @@ public struct CaseSheet: Codable, Equatable, Sendable {
 
     /// Turned off here, or never in this case. Someone can be lifted or brought in in any case, so the ambulance and a broken-off search are off only when a sheet says so.
     func isOff(_ o: Order) -> Bool {
-        let all = orders.filter { $0.order == o }
-        return all.isEmpty ? ![.medic, .resume, .recall, .updateHelo].contains(o) : all.allSatisfy { $0.state == .off }
+        // Asked at every step of the clock, so nothing is copied.
+        var isThere = false
+        for i in orders.indices where orders[i].order == o { if orders[i].state != .off { return false }; isThere = true }
+        if isThere { return true }
+        switch o { case .medic, .resume, .recall, .updateHelo: return false; default: return true }
     }
     /// The same case without an order, or with it again.
     public mutating func turn(_ o: Order, on: Bool) {

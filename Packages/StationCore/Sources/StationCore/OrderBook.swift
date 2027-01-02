@@ -146,7 +146,9 @@ extension Game {
 
     /// The case's own sheet, or the one that came with the app for its kind and place.
     public var sheet: CaseSheet { state.sheet ?? CaseSheet.builtIn(state.kind ?? .kayak, at: state.coast ?? .ludington) }
-    private func stationHas(_ o: Order) -> Bool { o.entry.needs.map(StationSheet.here.has) ?? true }
+    private func stationHas(_ o: Order) -> Bool { Self.needed[o].map(StationSheet.here.has) ?? true }
+    /// What each order needs, apart from the rest of the book, because this is asked at every step of the clock.
+    private static let needed: [Order: StationSheet.Role] = Order.allCases.reduce(into: [:]) { $0[$1] = $1.entry.needs }
     /// Turned off for this case, or not at this station.
     func isOff(_ o: Order) -> Bool { sheet.isOff(o) || !stationHas(o) }
     /// The line of the case's sheet that stands for an order now.
@@ -161,7 +163,7 @@ extension Game {
             return ((canResume ? [.resume] : []) + (h.boat == 0 ? [.medic, .recall] : [.medic]) + (canRelease ? [.updateHelo] : [])).filter { !isOff($0) }
         }
         var all: [Order] = []
-        for i in sheet.orders { if let o = i.order, !all.contains(o), isOpen(i), stationHas(o) { all.append(o) } }
+        for i in sheet.orders { if let o = i.order, !all.contains(o), stationHas(o), isOpen(i) { all.append(o) } }
         return all
     }
     func isUnlocked(_ u: CaseSheet.Unlock) -> Bool {

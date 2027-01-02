@@ -247,6 +247,8 @@ public final class Game {
     }
     /// The best estimate, or nil if every guess is ashore.
     public var datum: Vec? { belief.summary()?.center }
+    /// Whether there is a datum. The order list asks this at every step of the clock, so it must be quick.
+    var hasDatum: Bool { belief.hasSummary }
     /// Length and width of the likely area.
     public var likelySize: (long: Double, wide: Double)? { belief.summary().map { ($0.along * 4, $0.across * 4) } }
     public var probabilityMap: ProbabilityMap? {

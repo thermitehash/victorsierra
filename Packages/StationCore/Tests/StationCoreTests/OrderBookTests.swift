@@ -129,6 +129,28 @@ final class OrderBookTests: XCTestCase {
         XCTAssertEqual(s.subjects().first?.subjects.first, .anyBoat); XCTAssertEqual(s.subjects(at: .ludington).first?.subjects, [.order(.launch)])
     }
 
+    // MARK: Speed
+
+    /// The clock asks for the list at every step, also in fast time. It may not work out the search area for that: build 24 first took many times as long
+    /// as build 23 here. Measured against one working out of the datum, so a slow machine doesn't matter.
+    func testTheListIsQuick() {
+        func time(_ n: Int, _ f: () -> Void) -> Double { (0..<3).map { _ in let a = Date(); for _ in 0..<n { f() }; return Date().timeIntervalSince(a) }.min()! }
+        for k in [CaseKind.hoax, .sinking, .overboard] {
+            let g = Game(seed: 3, edition: .phone, kind: k); g.reply(0); g.perform(.helicopter); g.perform(.launch)
+            for _ in 0..<240 where !g.isClosed && !(g.aircraftOnCase?.phase == .searching && g.datum != nil) { g.advance(30); if g.state.prompt != nil { g.reply(0) } }
+            XCTAssertEqual(g.aircraftOnCase?.phase, .searching, "\(k)")
+            let list = time(300) { _ = g.orders }, area = time(300) { _ = g.datum }
+            print("SPEED \(k) list \(list / 300 * 1e6) area \(area / 300 * 1e6) microseconds")
+            XCTAssertLessThan(list, area, "\(k)")
+        }
+    }
+    /// The quick answers are the same as the long ones.
+    func testTheQuickAnswersAreRight() {
+        for s in played { _ = AutoPlay.run(game(s), maxHours: 12) { g in
+            XCTAssertEqual(g.hasDatum, g.datum != nil); if g.aircraftOnCase != nil { XCTAssertEqual(g.heloCanSearch, g.heloArea() != nil, "\(s.kind)") }
+        } }
+    }
+
     // MARK: Two of everything
 
     /// A station with two boats, two aircraft and an ice team. Each goes out, searches, goes home and refuels by itself.

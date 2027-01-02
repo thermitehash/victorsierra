@@ -852,7 +852,8 @@ extension Game {
         return ([.coming, .leaving].contains(a.phase) ? [a.position] + a.route : [], plan, trail, looked)
     }
     /// Where a helicopter looks: lanes over the likely area, as wide apart as it can see.
-    var heloCanSearch: Bool { heloArea() != nil }
+    /// The same as `heloArea() != nil`, without drawing the lanes.
+    var heloCanSearch: Bool { state.flight?.brief?.plan != nil || story.brief != nil || hasDatum }
     func heloArea() -> SearchPlan? { state.flight?.brief?.plan ?? (story.brief ?? briefing()).map { heloArea($0, at: heloGoal, sharing: state.plan?.around != nil) } }
     /// `sharing` is false once 29500 has left its part, and then the aircraft's next pass takes that in too.
     func heloArea(_ b: Story.Brief, at c: Vec, sharing: Bool = true) -> SearchPlan {
