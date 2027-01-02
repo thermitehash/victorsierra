@@ -510,7 +510,7 @@ For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is 
 
 ## Search patterns for everyone
 
-For the build after 23. Heather, January 1, 2027: "Allow user to set search patterns for all boats and aircraft. They are ic." And about the sheriff's boat: "Maybe an order to marine patrol like search along the shore or breakwater etc".
+For build 24. Heather, January 1, 2027: "Allow user to set search patterns for all boats and aircraft. They are ic." And about the sheriff's boat: "Maybe an order to marine patrol like search along the shore or breakwater etc".
 
 | Choice | Why | Change it in |
 | --- | --- | --- |

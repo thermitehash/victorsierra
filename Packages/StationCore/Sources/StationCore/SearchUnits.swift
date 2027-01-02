@@ -33,13 +33,15 @@ extension Game {
     public var searchers: [Searcher] { Searcher.allCases.filter(canSearch) }
     public func canSearch(_ u: Searcher) -> Bool {
         if u == .boat { return orders.contains(.search) && available(.search).allowed }
-        guard !isClosed, isLooking, state.handover == nil || state.kind?.hasTwoSearches == true, datum != nil else { return false }
-        if let h = u.home { return neighbors.contains { $0.home == h && $0.isFree } && !(state.kind == .overdue && story.isLocated) }
+        // Whether they are out at all comes first: it is asked at every step of the clock, and mostly the answer is no.
+        if let h = u.home { guard neighbors.contains(where: { $0.home == h && $0.isFree }) else { return false } }
+        guard !isClosed, isLooking, state.handover == nil || state.kind?.hasTwoSearches == true, hasDatum else { return false }
+        if u.home != nil { return !(state.kind == .overdue && story.isLocated) }
         guard let a = aircraftOnCase, [.coming, .searching].contains(a.phase), let s = state.flight else { return false }
         return !s.isLocated && s.guided == nil && s.lift?.goal == nil && s.airPump?.isAwaited != true && s.release?.freed == nil && !lookedFor.isEmpty && heloCanSearch
     }
     private var others: [Searcher] { Searcher.allCases.filter { $0 != .boat && canSearch($0) } }
-    func patternOrders() -> [Order] { state.handover == nil && (!others.isEmpty || state.assigned?.isEmpty == false) ? [.pattern] : [] }
+    func patternOrders() -> [Order] { state.handover == nil && (state.assigned?.isEmpty == false || Searcher.allCases.contains { $0 != .boat && canSearch($0) }) ? [.pattern] : [] }
     func patternDetail() -> String { others.count == 1 ? others[0].name : "another crew" }
     func patternAvailable() -> (allowed: Bool, note: String) {
         guard !others.isEmpty else { return (false, "Nobody else is free to search.") }

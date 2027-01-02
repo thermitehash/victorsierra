@@ -452,7 +452,7 @@ Searching as a team, new in build 23:
 
 ## Search patterns for everyone
 
-New in the build after 23.
+New in build 24.
 
 1. Play the overdue sailboat or the crewman overboard. Send 29500, ask for the aircraft, and ask Sector for another boat.
 2. Once the aircraft is on its way, open ORDERS and choose "Plan a search for Rescue 6033", or tap the aircraft on the chart and press SEARCH. Pick a pattern, drag it, and send it. The aircraft reads it back and flies it.
@@ -512,7 +512,7 @@ Things to tell me:
 - Was the question clear, and did it come at a good time?
 - Is half an hour on the ground too long?
 
-## The build after 23: a medical helicopter
+## Build 24: a medical helicopter
 
 1. Play the kayak case slowly and ask for the aircraft. If the person it picks up is in a bad way, send it to an airport near Ludington.
 2. You can then send an ambulance, or add a medical helicopter to it. It doesn't come up often.
@@ -522,7 +522,7 @@ Things to tell me:
 
 - Is it clear why you would ask for both?
 
-## The build after 23: the same orders everywhere
+## Build 24: the same orders everywhere
 
 The cases should play as they did. What you can see is steadier names in ORDERS, and a new page.
 
@@ -536,7 +536,7 @@ Things to tell me:
 - Are these the numbers you want to follow over time?
 - Cases finished before this build show nothing there, because their orders were never kept. Is that clear?
 
-## Each station's boats and aircraft
+## Build 24: each station's boats and aircraft
 
 1. On the station screen, tap the strip with the boat and the helicopter. Every boat and aircraft is listed with its picture, type, owner and figures. STATION leads back.
 2. On the world map, tap Ludington and Little Creek. The same strip stands there, and BACK leads to the map's page.
