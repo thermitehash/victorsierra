@@ -215,7 +215,7 @@
     {"order": "callBack", "grades": ["Asking the right questions"]},
     {"order": "launch", "grades": ["Getting the boat out"]},
     {"order": "broadcast", "grades": ["Asking everyone nearby"]},
-    {"order": "deputies", "detail": "officers, on the beach", "grades": ["Help on the beach"], "note": "In case the boat gets there before yours.", "ask": {"line": "askLcqBeach", "tag": "lcqBeach", "wait": [5, 8]}},
+    {"order": "deputies", "detail": "officers, on the beach", "grades": ["Help on the beach"], "note": "In case the drifting boat reaches shore before yours gets there.", "ask": {"line": "askLcqBeach", "tag": "lcqBeach", "wait": [5, 8]}},
     {"order": "recall"}
   ]},
   {"station": "littlecreek", "kind": "rocks", "orders": [

@@ -59,7 +59,7 @@ public enum Order: String, Codable, CaseIterable, Sendable {
         .iceTeam: .init(name: "Launch ice team", family: .iceTeam, to: .iceTeam, needs: .iceTeam, yes: ["iceTeamRoger"]),
         .helicopter: .init(name: "Ask for aircraft 1", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm"]),
         .helicopter2: .init(name: "Ask for aircraft 2", family: .aircraft, to: .sector, needs: .aircraft2, yes: ["air2Yes"], no: ["air2No"]),
-        .search: .init(name: "Search an area", family: .search, to: .rescue29, needs: .boat1, yes: ["searchRoger"], no: crewNo),
+        .search: .init(name: "Search an area", family: .search, to: .rescue29, needs: .boat1, yes: ["searchRoger", "searchRogerNear"], no: crewNo),
         .pattern: .init(name: "Search an area", family: .search, to: nil, yes: ["heloPlanRoger", "heloPlanNear", "manisteePlanRoger", "manisteePlanNear", "muskegonPlanRoger", "muskegonPlanNear", "boat2PlanRoger", "boat2PlanNear", "air2PlanRoger", "air2PlanNear"],
                         no: ["heloNoFuel", "refuseSectors"] + ["manistee", "muskegon", "boat2", "air2"].flatMap { [$0 + "Shoal", $0 + "Sectors", $0 + "TooLong"] }),
         .resume: .init(name: "Resume the search they left", family: .search, to: .rescue29, needs: .boat1, yes: ["resumeRoger"]),

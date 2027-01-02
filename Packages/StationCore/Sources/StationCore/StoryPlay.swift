@@ -269,7 +269,7 @@ extension Game {
         case .callBack:
             if !inTouch { return (false, state.kind == .sinking ? "No answer on channel 16." : "They're not on the line.") }
             if state.queue.contains(where: { $0.tag == "callHere" }) { return (false, "Calling them now.") }
-            if state.prompt != nil || state.waiting?.isEmpty == false { return (false, "Someone is waiting for your answer.") }
+            if state.prompt != nil || state.waiting?.isEmpty == false { return (false, "Answer them with REPLY first.") }
             return open.isEmpty ? (false, "You've asked everything you can.") : (true, "\(open.count) more thing\(open.count == 1 ? "" : "s") to ask.")
         case .forecast: return state.queue.contains { $0.tag == "forecast" } ? (false, "Asked. Waiting for an answer.") : (true, "Its radar shows when a storm will arrive.")
         case .assist: return towing(.tug, "tug", "A tug or another boat may be close by.")

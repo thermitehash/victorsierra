@@ -106,6 +106,17 @@ final class OrderBookTests: XCTestCase {
         for _ in 0..<4 { g.advance(10) }
         XCTAssertEqual(g.history.filter { $0.order == .search }.map(\.answer), [.yes])
     }
+    /// An order that somebody answers has its answer kept, whichever words they used.
+    func testAnswersAreKept() {
+        var given: [Order: Int] = [:], bare: [Order: Int] = [:]
+        for s in played { for seed in 1...3 {
+            let g = game(s, UInt64(seed)); _ = AutoPlay.run(g, maxHours: 30)
+            let end = g.clock - g.state.opened
+            for h in g.history where h.at < end - 900 { guard let o = h.order, !(o.entry.yes + o.entry.no).isEmpty else { continue }; given[o, default: 0] += 1; if h.answer == nil { bare[o, default: 0] += 1 } }
+        } }
+        for (o, n) in given.sorted(by: { $0.key.rawValue < $1.key.rawValue }) { print("ANSWERS \(o) given \(n) without \(bare[o] ?? 0)") }
+        XCTAssertEqual(bare[.search] ?? 0, 0); XCTAssertEqual(bare[.launch] ?? 0, 0)
+    }
     func testTheStats() {
         func o(_ x: Order, _ at: Double, _ a: GivenOrder.Answer? = nil) -> GivenOrder { GivenOrder(order: x, at: at, to: nil, answer: a) }
         let s = OrderStats([.init(station: .ludington, kind: .kayak, orders: [o(.launch, 60, .yes), o(.launch, 9000, .yes)]), .init(station: .ludington, kind: .sinking, orders: [o(.launch, 20, .yes), o(.helicopter, 90, .no)]),
