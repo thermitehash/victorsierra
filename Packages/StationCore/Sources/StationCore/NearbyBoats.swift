@@ -13,6 +13,8 @@ public struct Neighbor: Codable, Equatable, Sendable {
         case manistee, muskegon
         /// Which kind of boat it has. SOURCES: Station Manistee's fact sheet lists motor lifeboat 47284; Station Muskegon is manned from Station
         /// Grand Haven, which has two 45-foot response boats. No number was found for those, so that one goes by its station's name.
+        /// A second crew of the station's own.
+        var isOurs: Bool { false }
         var kind: Asset.Kind { self == .manistee ? .lifeboat47 : .response45 }
         var speaker: Speaker { self == .manistee ? .manisteeBoat : .muskegonBoat }
         /// How its radio lines begin.
@@ -80,7 +82,7 @@ extension Tuning {
 extension Game {
     public var neighbors: [Neighbor] { state.neighbors ?? [] }
     /// The cases that last long enough for a boat an hour or more away. Off the breakwater it is over in minutes, and tows, fires and the ice have their own help.
-    var hasNeighbors: Bool { Coast.now.id == .ludington && state.edition != .kayak && [.kayak, .sinking, .overdue, .floatie, .hoax, .overboard].contains(state.kind ?? .kayak) }
+    var hasNeighbors: Bool { !isOff(.nearby) && state.edition != .kayak }
     /// There is still somebody to find or to fetch, and nobody has them yet.
     private var needsNeighbors: Bool { !isClosed && state.handover == nil && isLooking && !airHasThem }
 
@@ -97,7 +99,6 @@ extension Game {
     }
     func knots(_ h: Neighbor.Home) -> Double { min(Tuning.neighborKnots(h, seasFeet: state.weather.seasFeet(state.clock)), isThickFog ? Tuning.fogTransitKnots : 99) }
 
-    func nearbyOrders() -> [Order] { hasNeighbors && state.handover == nil ? [.nearby] + (neighbors.contains { $0.isFree } ? [.nearbyJob] : []) : [] }
     func nearbyAvailable() -> (allowed: Bool, note: String) {
         guard hasNeighbors else { return (false, "Not for this case.") }
         guard needsNeighbors else { return (false, "Nobody is missing any more.") }

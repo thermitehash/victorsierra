@@ -99,13 +99,7 @@ extension Game {
     /// Somebody owes the station an answer to an order.
     func expectAnswer(from who: Speaker?) { if let who { state.called = Called(who: who, until: state.clock + 30) } }
     private func partner(_ o: Order) -> Speaker? {
-        switch o {
-        case .launch: .rescue29
-        case .county, .medic, .deputies, .phoneCompany, .airboat, .ambulances, .lookout: .county
-        case .helicopter, .locate, .surgeon, .forecast, .replay, .nearby: .sector
-        case .harborOffice: .harborOffice
-        default: radioParty(o) ?? ([.search, .recall, .resume].contains(o) ? .rescue29 : nil)
-        }
+        radioParty(o) ?? o.entry.to
     }
     /// Keeps track of who an order is said to while it is given.
     func addressing<T>(_ who: Speaker?, _ act: () -> T) -> T { let was = speakingTo; speakingTo = who; defer { speakingTo = was }; return act() }

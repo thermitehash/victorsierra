@@ -38,60 +38,14 @@ extension Game {
         }
     }
 
-    // MARK: Requests and orders
+    // MARK: Orders
 
-    struct BayRequest { let title: String, note: String, line: String, tag: String, wait: ClosedRange<Double> }
-    /// The orders that only one case has.
-    func bayRequest(_ o: Order) -> BayRequest? {
-        switch (kind, o) {
-        case (.crossing, .request1): .init(title: "Ask Dispatch for medics at the dock", note: "Four people who may not have slept for days.", line: "askLcxMedic", tag: "lcxMedic", wait: 5...8)
-        case (.squall, .request1): .init(title: "Ask for officers on the beach", note: "In case the boat gets there before yours.", line: "askLcqBeach", tag: "lcqBeach", wait: 5...8)
-        case (.rocks, .request1): .init(title: "Ask bridge police to check the hull", note: "Someone could be under it, or holding on to it.", line: "askLcrHull", tag: "lcrHull", wait: 240...420)
-        case (.cruise, .request1): .init(title: "Ask Sector for the flight surgeon", note: "A doctor on call who advises how to move a patient.", line: "askLccSurgeon", tag: "lccSurgeon", wait: 150...300)
-        case (.truck, .request1): .init(title: "Have police look along the pilings", note: "He could be holding on under the bridge.", line: "askLctPiles", tag: "lctPiles", wait: 300...600)
-        case (.truck, .request2): .init(title: "Ask for divers to check the truck", note: "The only way to know that the cab is empty. It takes a while.", line: "askLctDivers", tag: "lctDivers", wait: 2100...3000)
-        case (.lynnhaven, .request1): .init(title: "Have officers check the ramp", note: "Is the car still there, and is the kayak gone?", line: "askLcvRamp", tag: "lcvRamp", wait: 420...780)
-        case (.lynnhaven, .phoneCompany): .init(title: "Ask where the phone was last", note: "Dispatch can ask the phone company.", line: "askLcvPhone", tag: "lcvPhone", wait: 420...780)
-        case (.offshore, .request1): .init(title: "Ask Sector about a beacon signal", note: "A satellite can hear an emergency beacon anywhere.", line: "askLcfSignal", tag: "lcfSignal", wait: 60...150)
-        case (.offshore, .request2): .init(title: "Ask Sector for a cutter", note: "One may already be at sea out there.", line: "askLcfCutter", tag: "lcfCutter", wait: 20...40)
-        case (.swimmers, .request1): .init(title: "Ask for beach rescue and a drone", note: "Rescue boards, and a camera that sees heat.", line: "askLcsBeach", tag: "lcsBeach", wait: 5...8)
-        case (.collier, .request1): .init(title: "Ask for tugs", note: "They need more than an hour to get there.", line: "askLcgTugs", tag: "lcgTugs", wait: 60...150)
-        case (.collier, .request2): .init(title: "Ask Sector when the tide is high", note: "The ship floats best at the top of the tide.", line: "askLcgTide", tag: "lcgTide", wait: 8...14)
-        default: nil
-        }
-    }
-    var bayOrders: [Order] {
-        let medic: [Order] = story.aboard > 0 || story.lift != nil ? [.medic] : []
-        switch kind {
-        case .crossing: return [.callBack, .launch, .broadcast, .request1, .recall]
-        case .squall: return [.callBack, .launch, .broadcast, .request1, .recall]
-        case .rocks: return medic + [.callBack, .launch, .request1, .broadcast, .harborOne, .patrol, .helicopter, .updateHelo, .search, .recall, .suspend]
-        case .cruise: return medic + [.callBack, .request1, .launch, .helicopter, .recall] + (canRelease ? [.updateHelo] : [])
-        case .truck: return medic + [.callBack, .launch, .request1, .request2, .harborOne, .patrol, .broadcast, .helicopter, .updateHelo, .search, .recall, .suspend]
-        case .lynnhaven: return medic + [.callBack, .request1, .phoneCompany, .broadcast, .launch, .helicopter, .updateHelo, .patrol, .harborOne, .search, .recall, .suspend]
-        case .offshore: return medic + [.callBack, .request1, .launch, .helicopter, .request2, .broadcast, .updateHelo, .search, .recall, .suspend]
-        case .swimmers: return medic + [.callBack, .request1, .launch, .harborOne, .patrol, .helicopter, .updateHelo, .broadcast, .search, .recall, .suspend]
-        default: return [.callBack, .request1, .request2, .launch, .broadcast, .helicopter] + (canRelease ? [.updateHelo] : []) + [.recall]
-        }
-    }
-    func bayTitle(_ o: Order) -> String? {
-        switch (o, kind) {
-        case (.callBack, .crossing), (.callBack, .cruise), (.callBack, .collier): "Call the ship back"
-        case (.broadcast, .crossing), (.broadcast, .collier): "Warn other vessels"
-        case (.broadcast, .offshore), (.broadcast, .swimmers), (.broadcast, .truck): "Broadcast to all vessels"
-        default: bayRequest(o)?.title
-        }
-    }
     func bayAvailable(_ o: Order) -> (allowed: Bool, note: String)? {
         let t = state.clock, s = story, phase = state.boat.phase
         func once(_ tag: String, _ note: String) -> (Bool, String) {
             guard s.used.contains(tag) else { return (true, note) }
             guard let q = state.queue.first(where: { $0.tag == tag }) else { return (false, "Asked already.") }
             let m = Int(((q.time - t) / 300).rounded(.up)) * 5; return (false, m <= 5 ? "Asked. Waiting for an answer." : "Asked. They'll call back, in about \(m) minutes.")
-        }
-        if let q = bayRequest(o) {
-            if kind == .collier, bay.afloat != nil { return (false, "The ship is afloat again.") }
-            return once(q.tag, q.note)
         }
         switch o {
         case .launch where phase == .moored: return (true, launchNote)
@@ -105,13 +59,6 @@ extension Game {
         case .suspend where s.isLocated && s.found == nil: return (false, "You know where they are.")
         default: return nil
         }
-    }
-    /// True when the order was one of this case's own.
-    func bayPerform(_ o: Order) -> Bool {
-        guard let q = bayRequest(o) else { return false }
-        let d = r(q.tag + "wait"); say(q.line); story.used.append(q.tag); later(q.tag, in: q.wait.lowerBound < 60 ? answerTime() + d.uniform(0, 4) : d.uniform(q.wait.lowerBound, q.wait.upperBound))
-        if q.wait.lowerBound >= 60 { later(q.tag + "Wait", in: answerTime()) }
-        return true
     }
     func bayBroadcast() {
         switch kind {

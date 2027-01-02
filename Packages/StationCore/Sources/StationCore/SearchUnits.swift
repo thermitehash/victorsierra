@@ -37,7 +37,7 @@ extension Game {
     }
     private var others: [Searcher] { Searcher.allCases.filter { $0 != .boat && canSearch($0) } }
     func patternOrders() -> [Order] { state.handover == nil && (!others.isEmpty || state.assigned?.isEmpty == false) ? [.pattern] : [] }
-    func patternTitle() -> String { others.count == 1 ? "Plan a search for \(others[0].name)" : "Plan a search for another crew" }
+    func patternDetail() -> String { others.count == 1 ? others[0].name : "another crew" }
     func patternAvailable() -> (allowed: Bool, note: String) {
         guard !others.isEmpty else { return (false, "Nobody else is free to search.") }
         return (true, others.count == 1 ? pattern(of: others[0]) == nil ? "They search the way their own crew laid out." : "Replaces the pattern you gave them." : "For \(others.map(\.name).joined(separator: " or ")).")

@@ -995,7 +995,7 @@ final class GameModel {
         func play(until done: () -> Bool) {
             for _ in 0..<6000 where !g.isClosed && !done() {
                 if let q = g.state.prompt { g.reply(stage == "lead" ? q.replies.firstIndex { $0.label.contains("for 29500") } ?? 0 : 0) }
-                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout, .request1, .request2] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
+                for o in [Order.launch, .helicopter, .towboat, .assist, .deputies, .airboat, .iceTeam, .harborOffice, .phoneCompany, .surgeon, .broadcast, .fireBoat, .retrace, .lookout, .county, .divers, .beachRescue, .beacon, .cutter, .tugs, .tide] where g.state.prompt == nil && g.orders.contains(o) && g.available(o).allowed {
                     if o != .helicopter || kind != .disabled && (kind != .overdue || g.clock > g.state.opened + 1500) { g.perform(o) }
                 }
                 if !["plan", "split"].contains(stage), g.state.boat.phase == .standingBy, g.state.plan == nil, g.available(.search).allowed, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
