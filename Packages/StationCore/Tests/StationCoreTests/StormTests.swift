@@ -78,4 +78,52 @@ final class StormTests: XCTestCase {
         let spoken = StormScript.lines.values.filter { !$0.0.isNote }; print("CHARACTERS", spoken.reduce(0) { $0 + $1.1.count }, Dictionary(grouping: spoken, by: \.0).mapValues { $0.reduce(0) { $0 + $1.1.count } })
         for u in StormUnit.allCases { XCTAssertFalse(u.what.isEmpty) }
     }
+    /// Plays a whole case at the screen's pace, and writes down every part of the music that is heard.
+    private func music(speed: Double) -> (heard: [(section: StormScore.Section, at: Double, level: Double, ends: Double)], cut: Double, mayday: Double, find: Double, closed: Double, end: Double) {
+        let g = StormGame(year: 2027); var score = StormScore(), now = 100.0, quiet = now, read = 0, ids: [StormScore.Part] = [], all: [Int: StormScore.Part] = [:], t: [String: Double] = [:]
+        func note() { for m in g.state.messages[read...] { quiet = max(quiet, now) + Double(m.text.split(separator: " ").count) / 3 + 1; if t[m.line] == nil { t[m.line] = now } }; read = g.state.messages.count }
+        note(); var ordered = false
+        while t["closed"] == nil || !score.parts.isEmpty {
+            if t["closed"] == nil {
+                _ = g.advance(0.05 * (now < quiet ? 1 : speed)); note()
+                if now > quiet, let p = g.prompt, p.replies.first?.act != .giveArea { g.reply(0); note() }
+                if !ordered, now > 140 { ordered = true; for o in [StormOrder.plane, .helo1, .panAll, .watch] { g.give(o) }; note() }
+                if g.state.drift == nil, g.state.clock > 20.5 * 3600 { g.give(.drift); note() }
+                for u in g.searchers where g.state.crews[u]?.area == nil { g.assign(StormArea(center: g.state.drift?.center ?? StormGame.lastKnown, side: StormArea.sides[2]), to: u); note() }
+                if !g.state.finds.isEmpty, t["find"] == nil { t["find"] = now }
+                if let f = t["find"], now > f + 60, g.state.closed == nil { g.give(.suspend) }
+                if g.state.closed != nil { t["closed"] = now }
+            }
+            _ = score.follow(g.state, now: now).map { ids.append($0) }; for p in score.parts { all[p.id] = p }
+            now += 0.05
+        }
+        XCTAssertEqual(ids.count, Set(ids.map(\.id)).count, "nothing starts twice")
+        let heard = all.values.filter { !($0.fadesAt == $0.start && $0.fade == 0) }.sorted { $0.start < $1.start }.map { (section: $0.section, at: $0.start, level: $0.level, ends: min($0.end, $0.fadesAt ?? .infinity)) }
+        return (heard, t["cut"]!, t["mayday"]!, t["find"]!, t["closed"]!, now)
+    }
+    /// Only what the player has heard or ordered changes the music, always on a bar, and at every speed all five parts are heard.
+    func testTheMusicFollowsTheStory() {
+        for speed in [60.0, 240] {
+            let m = music(speed: speed), h = m.heard, name = "\(Int(speed)) times"
+            var order: [StormScore.Section] = []; for p in h where order.last != p.section { order.append(p.section) }
+            XCTAssertEqual(order, [.quiet, .building, .rising, .peak, .aftermath, .building, .aftermath], name)
+            for (a, b) in zip(h, h.dropFirst()) where !(a.section == .aftermath && b.section == .building) { XCTAssertEqual(a.ends, b.at, accuracy: 0.001, name); let bars = (b.at - a.at) / StormScore.bar; XCTAssertEqual(bars, bars.rounded(), accuracy: 0.001, name) }
+            func first(_ s: StormScore.Section, after t: Double) -> Double { h.first { $0.section == s && $0.at > t }!.at - t }
+            XCTAssertLessThan(first(.rising, after: m.mayday), 4.4, name); XCTAssertLessThan(first(.aftermath, after: m.cut), 4.4, name); XCTAssertLessThan(first(.aftermath, after: m.find), 4.4, name)
+            XCTAssertEqual(h.filter { $0.section == .rising }.count, 1, "once, and then the peak goes round")
+            let dying = h.first { $0.section == .aftermath }!, search = h.first { $0.section == .building && $0.at > dying.at }!
+            XCTAssertEqual(search.at - dying.at, 11.3, accuracy: 0.2, "three seconds dying away and eight of nothing"); XCTAssertEqual(search.level, 0.5); XCTAssertEqual(dying.level, 0.71)
+            XCTAssertLessThan(m.end - m.closed, 5, "none on the history page")
+            if ProcessInfo.processInfo.environment["MUSIC"] != nil { for p in h { print("MUSIC", Int(speed), p.section.rawValue, p.at, p.level, p.ends) }; print("EVENTS", Int(speed), m.mayday, m.cut, m.find, m.closed) }
+        }
+    }
+    func testTheMusicOfACaseOpenedAgain() {
+        let g = StormGame(year: 2027); XCTAssertEqual(StormScore.cue(g.state), .init(.quiet)); g.give(.plane); XCTAssertEqual(StormScore.cue(g.state), .init(.building))
+        while g.state.clock < 20 * 3600 { g.advance(30) }
+        var s = StormScore(); XCTAssertEqual(s.follow(g.state, now: 5).map(\.section), [.building], "her silence is long past"); XCTAssertEqual(s.parts[0].level, 0.5)
+        s.stop(); XCTAssertTrue(s.parts.isEmpty); XCTAssertEqual(s.follow(g.state, now: 9).count, 1)
+        // The phone was busy for a while: back in on a bar.
+        let late = s.follow(g.state, now: 9.3 + 33.5 - 1); XCTAssertEqual(late.first.map { ($0.start - 9.3).truncatingRemainder(dividingBy: 4) } ?? 1, 0, accuracy: 0.001)
+        g.give(.suspend); XCTAssertNil(StormScore.cue(g.state))
+    }
 }

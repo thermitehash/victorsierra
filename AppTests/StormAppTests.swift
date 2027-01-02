@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 import StationCore
 @testable import VictorSierra
@@ -47,12 +48,41 @@ final class StormAppTests: XCTestCase {
         let f = s.folder.appending(path: "storm.json"); try Data("not a case".utf8).write(to: f); XCTAssertNil(s.loadStorm())
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: s.folder.path).contains { $0.hasPrefix("unread-storm-") })
     }
-    /// Only what the player has heard or ordered changes the music.
-    func testTheMusicFollowsWhatWasHeard() {
-        let g = StormGame(year: 2027); func now(_ since: Double? = nil) -> StormMusic.Cue? { StormMusic.cue(g.state, sinceCut: since) }
-        XCTAssertEqual(now(), .init(section: .quiet, level: 1)); g.give(.plane); XCTAssertEqual(now()?.section, .building)
-        while !g.state.messages.contains(where: { $0.line == "mayday" }) { g.advance(30) }; XCTAssertEqual(now()?.section, .rising)
-        while !g.state.messages.contains(where: { $0.line == "cut" }) { g.advance(30) }; XCTAssertNil(now(2)); XCTAssertEqual(now(30), .init(section: .building, level: 0.5))
-        g.give(.suspend); XCTAssertNil(now(30))
+    /// A build without the recordings has no music, and then the settings don't offer any. What plays when is tested in `StormTests`.
+    func testEveryPartOfTheMusicCanBePlayed() throws {
+        try XCTSkipUnless(StormMusic.isThere, "the music isn't in the public repository")
+        for s in StormScore.Section.allCases { let f = try AVAudioFile(forReading: XCTUnwrap(StormMusic.file(s))); XCTAssertEqual(Double(f.length) / f.processingFormat.sampleRate, StormScore.lead + s.loop + StormScore.tail, accuracy: 0.06, s.rawValue) }
+    }
+    /// A tone of its own stands in for each recording, so the whole way to the speaker is tested without them.
+    func testTheMusicIsHeardAndChanges() async throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)), tones: [StormScore.Section: Double] = [.quiet: 440, .building: 1000, .rising: 1500, .peak: 2000, .aftermath: 3000]
+        var sounds: [StormScore.Section: AVAudioPCMBuffer] = [:]
+        for (s, hz) in tones {
+            let n = Int((StormScore.lead + s.loop + s.tail) * 44100), b = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))); b.frameLength = AVAudioFrameCount(n)
+            for c in 0..<2 { for i in 0..<n { b.floatChannelData![c][i] = Float(0.5 * sin(2 * .pi * hz * Double(i) / 44100)) } }; sounds[s] = b
+        }
+        let g = StormGame(year: 2027), m = StormMusic(sounds: sounds), ear = Ear(Array(tones.values)); defer { m.stop() }
+        m.follow(g.state, plays: true, volume: 1); try XCTSkipUnless(m.engine.isRunning, "no sound on this machine")
+        m.engine.mainMixerNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { b, _ in ear.hear(b) }
+        func waits(for hz: Double, _ seconds: Double) async throws -> Bool {
+            for _ in 0..<Int(seconds * 20) { m.follow(g.state, plays: true, volume: 1); if ear.loudest == hz { return true }; try await Task.sleep(for: .milliseconds(50)) }; return false
+        }
+        let first = try await waits(for: 440, 10); try XCTSkipUnless(first || ear.count > 0, "this machine's speaker never ran"); XCTAssertTrue(first, "the quiet part")
+        g.give(.plane); let second = try await waits(for: 1000, 10); XCTAssertTrue(second, "help is ordered")
+        while !g.state.messages.contains(where: { $0.line == "mayday" }) { g.advance(30) }; let third = try await waits(for: 1500, 10); XCTAssertTrue(third, "the Mayday")
+        let fourth = try await waits(for: 2000, 24); XCTAssertTrue(fourth, "the peak follows by itself")
+        g.give(.suspend); for _ in 0..<100 { m.follow(g.state, plays: true, volume: 1); try await Task.sleep(for: .milliseconds(50)) }; XCTAssertFalse(m.engine.isRunning, "the case is closed")
+    }
+}
+/// Which of some tones is the loudest in what reaches the speaker. It is called from the sound thread.
+private final class Ear: @unchecked Sendable {
+    private let lock = NSLock(), tones: [Double]; private var best: Double?, heard = 0
+    init(_ t: [Double]) { tones = t }
+    var loudest: Double? { lock.withLock { best } }
+    var count: Int { lock.withLock { heard } }
+    func hear(_ b: AVAudioPCMBuffer) {
+        guard let d = b.floatChannelData?[0], b.frameLength > 0 else { return }; let n = Int(b.frameLength), rate = b.format.sampleRate
+        let power = tones.map { hz -> Double in var x = 0.0, y = 0.0; for i in 0..<n { let a = 2 * Double.pi * hz * Double(i) / rate; x += Double(d[i]) * cos(a); y += Double(d[i]) * sin(a) }; return (x * x + y * y).squareRoot() / Double(n) }
+        lock.withLock { heard += 1; best = power.max()! > 0.01 ? tones[power.firstIndex(of: power.max()!)!] : nil }
     }
 }

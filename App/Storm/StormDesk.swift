@@ -61,7 +61,7 @@ final class StormDesk {
     /// The player's own speed, but never faster than real time while a call is being read, a question waits or water is being picked.
     func pace(_ now: Date) -> Rate { rate.rawValue > 1 && (now < quietUntil || page == .area || game.prompt != nil && game.prompt != letPass) ? .live : rate }
     func tick(_ now: Date, _ dt: Double) {
-        music.follow(game.state, plays: rate != .paused && review == nil && page != .intro, volume: loudness())
+        music.follow(game.state, plays: review != nil || rate != .paused && page != .intro, volume: loudness())   // it dies away once the case is closed
         guard rate != .paused, review == nil, page != .intro else { return }
         let called = game.advance(dt * Double(pace(now).rawValue))
         heard(called)

@@ -597,3 +597,5 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Test copies can play it at any time, and all four kinds of Marquette case | Heather, January 1, 2027: "All weekly events stay unlocked for now" | `EventCalendar.swift` |
 | A call, an open question and picking an area hold the speed at live. FAST pressed again goes on without the answer | As in the other cases | `StormDesk.swift` |
 | The music stays off while another app plays sound, and has a switch in SETTINGS | Not asked for | `StormMusic.swift` |
+| The music follows the story as in the sample Heather approved, on the bar, and dies away in one last bar when her last call breaks off. All five parts are heard at every speed | Heather, December 30, 2026: "Love it", and January 2, 2027: "put this in" | `StormScore.swift` |
+| The music is heard with the phone on silent, as the radio is | Not asked for. Someone who wants quiet can turn off Music in SETTINGS | `StormMusic.swift` |
