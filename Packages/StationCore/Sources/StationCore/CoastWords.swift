@@ -96,7 +96,7 @@ extension Script {
     private static let awayFrom = ["ferry", "nearby", "askNearby", "manistee", "muskegon", "boat2", "air2", "launch2", "askAir2", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
                                    "heloSail", "heloHoldRoger", "heloHoistRoger", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "heloGuided", "askGuide", "guideRoger", "tellHold", "tellHoist", "divert", "liftSector"]
     /// The lines from the rest of the script that Little Creek's ten cases use. Its voices say only these and its own (`simcase 30 kind:truck@littlecreek lines` finds them).
-    static func isPlayed(_ l: Line, on coast: Coast.ID) -> Bool { coast != .littlecreek || isLittleCreek(l.id) && !onlyLittleCreek.contains(l.id) || usedAtLittleCreek.contains(l.id) }
+    static func isPlayed(_ l: Line, on coast: Coast.ID) -> Bool { coast != .littlecreek || isLittleCreek(l.id) && !onlyLittleCreek.contains(l.id) || usedAtLittleCreek.contains(l.id) || l.id.hasPrefix("plane") || l.id == "askPlane" }
     private static let usedAtLittleCreek = Set("""
         rogerKestrel mustering search searchRogerNear searchRoger onScene halfway secondPass askNext nextSquare nextUp complete standBy sighting sightingFar junk medicYes medicTell medicRoger medicHeard
         boatTo boatToMedic boatGoes dockWaits dockNone medicThere handover handoverThen recall returning fuel fuelState endurance low crewLimit ready weather refuseWeather refuseShoal refuseFuel refuseHours

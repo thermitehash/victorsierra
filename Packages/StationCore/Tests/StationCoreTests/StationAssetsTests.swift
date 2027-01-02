@@ -17,13 +17,13 @@ final class StationAssetsTests: XCTestCase {
             XCTAssertEqual(p.boats + p.aircraft + p.teams, p.fleet, "boats, then aircraft, then crews on foot"); XCTAssertFalse(p.aircraft.isEmpty)
             XCTAssertEqual(Set(p.fleet.map(\.id)).count, p.fleet.count)
             for a in p.fleet {
-                XCTAssertEqual(a.facts.count, 4, a.name); if a.kind == .boat { XCTAssertEqual(a.facts.map(\.name), ["Top speed", "Range", "Rated for", "Crew"], a.name) }; XCTAssertFalse(a.spoken.contains("~"), a.name)
+                XCTAssertEqual(a.facts.count, a.id == "searchPlane" ? 3 : 4, a.name); if a.kind == .boat { XCTAssertEqual(a.facts.map(\.name), ["Top speed", "Range", "Rated for", "Crew"], a.name) }; XCTAssertFalse(a.spoken.contains("~"), a.name)
                 XCTAssertFalse(a.spoken.contains("Ask"), "information only: \(a.name)")
                 for banned in ["Coast Guard", "USCG"] { XCTAssertFalse(a.spoken.contains(banned), a.name) }
             }
         }
         XCTAssertTrue(Posting.byID(.guam).fleet.isEmpty, "not built yet")
-        let home = Posting.byID(.ludington); XCTAssertEqual(home.boats.count, 6); XCTAssertEqual(home.aircraft.count, 1); XCTAssertEqual(home.teams.map(\.id), ["iceTeam"])
+        let home = Posting.byID(.ludington); XCTAssertEqual(home.boats.count, 6); XCTAssertEqual(home.aircraft.map(\.name), ["Rescue 6059", "Rescue 2017"]); XCTAssertEqual(home.teams.map(\.id), ["iceTeam"])
         XCTAssertTrue(Posting.byID(.chesapeake).teams.isEmpty)
     }
     /// One list of names: what the orders say is what the page shows.
@@ -48,6 +48,7 @@ final class StationAssetsTests: XCTestCase {
         XCTAssertEqual(fact(team, "Goes out"), "~\(Int((Tuning.iceTeamReach / 0.9144 / 50).rounded()) * 50) yd")
         for h in Neighbor.Home.away { XCTAssertTrue(home.fleet.contains { $0.name.uppercased() == h.name && $0.owner == h.station }, h.name) }
         XCTAssertEqual(fact(try XCTUnwrap(home.aircraft.first), "Cruises at"), "\(Int(Tuning.heloKnots)) kn")
+        let plane = try XCTUnwrap(home.aircraft.last); XCTAssertEqual(fact(plane, "Cruises at"), "\(Int(Tuning.planeKnots)) kn"); XCTAssertEqual(fact(plane, "Range"), "4,900 nm"); XCTAssertEqual(plane.owner, Neighbor.Home.plane.station); XCTAssertEqual(plane.model, "hercules")
         XCTAssertEqual(Posting.byID(.chesapeake).fleet[0].name, Script.local("29500", .littlecreek))
     }
 }

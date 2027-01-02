@@ -24,7 +24,7 @@ final class OrderBookTests: XCTestCase {
     }
     func testEveryOrderHasOneEntry() {
         for o in Order.allCases { XCTAssertFalse(o.title.isEmpty); for l in o.entry.yes + o.entry.no { XCTAssertNotNil(Script.byID[l], "\(o): \(l)") }; XCTAssertTrue(Set(o.entry.yes).isDisjoint(with: o.entry.no)) }
-        for g in played.map({ game($0) }) { for o in g.orders where ![.pattern, .nearbyJob, .updateHelo, .seek, .nearby, .launch, .recall, .helicopter, .standBy, .relieve].contains(o) { XCTAssertTrue(g.title(of: o).hasPrefix(Script.shown(o.title)), "\(g.state.kind!): \(g.title(of: o))") } }
+        for g in played.map({ game($0) }) { for o in g.orders where ![.pattern, .nearbyJob, .updateHelo, .seek, .nearby, .launch, .recall, .helicopter, .searchPlane, .standBy, .relieve].contains(o) { XCTAssertTrue(g.title(of: o).hasPrefix(Script.shown(o.title)), "\(g.state.kind!): \(g.title(of: o))") } }
     }
     /// Boats and aircraft go by their names. Heather, January 2, 2027: "Don't need aircraft 1 labeled just name it".
     func testNoOrderHasANumberForAName() {

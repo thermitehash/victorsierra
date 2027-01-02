@@ -11,16 +11,18 @@ public enum Searcher: String, Codable, CaseIterable, Sendable {
     case boat, aircraft, manistee, muskegon
     /// The second boat and aircraft. Added with the order book.
     case boat2, aircraft2
-    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6059"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "Boat 2"; case .aircraft2: StationSheet.here.asset(.aircraft2)?.name ?? "Aircraft 2" } }
-    var home: Neighbor.Home? { switch self { case .boat, .aircraft: nil; case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .aircraft2: .air2 } }
-    var isAircraft: Bool { self == .aircraft || self == .aircraft2 }
+    /// The long-range search plane. Added in build 26.
+    case plane
+    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6059"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "Boat 2"; case .aircraft2: StationSheet.here.asset(.aircraft2)?.name ?? "Aircraft 2"; case .plane: "Rescue 2017" } }
+    var home: Neighbor.Home? { switch self { case .boat, .aircraft: nil; case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .aircraft2: .air2; case .plane: .plane } }
+    public var isAircraft: Bool { self == .aircraft || self == .aircraft2 || self == .plane }
     var speaker: Speaker { home?.speaker ?? (self == .aircraft ? .helo : .rescue29) }
     /// How its radio lines begin.
     var line: String { home?.line ?? "helo" }
     /// On the chart.
     public var ship: Ship { switch self { case .boat: .ours; case .aircraft: .helicopter; default: Ship(home!.kind) } }
     public init?(_ s: Ship) { guard let u = Self.allCases.first(where: { $0.ship == s }) else { return nil }; self = u }
-    init(_ h: Neighbor.Home) { self = switch h { case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .air2: .aircraft2 } }
+    init(_ h: Neighbor.Home) { self = switch h { case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .air2: .aircraft2; case .plane: .plane } }
 }
 
 /// A pattern that has been sent and not yet answered.
@@ -34,7 +36,7 @@ extension Game {
     public func canSearch(_ u: Searcher) -> Bool {
         if u == .boat { return orders.contains(.search) && available(.search).allowed }
         // Whether they are out at all comes first: it is asked at every step of the clock, and mostly the answer is no.
-        if let h = u.home { guard neighbors.contains(where: { $0.home == h && $0.isFree }) else { return false } }
+        if let h = u.home { guard neighbors.contains(where: { $0.home == h && ($0.isFree || $0.isChecking) && ($0.home != .plane || $0.sighted == nil) }) else { return false } }
         guard !isClosed, isLooking, state.handover == nil || state.kind?.hasTwoSearches == true, hasDatum else { return false }
         if u.home != nil { return !(state.kind == .overdue && story.isLocated) }
         guard let a = aircraftOnCase, [.coming, .searching].contains(a.phase), let s = state.flight else { return false }
@@ -58,8 +60,8 @@ extension Game {
 
     // MARK: How each would run it
 
-    private func searchSpeed(_ u: Searcher) -> Double { (u.isAircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock))) * Unit.knot }
-    func width(_ u: Searcher, at t: Double) -> Double { u.isAircraft ? Spotting.sweepWidth(state.weather, t, state.sought, lifeJacket: 0.5, air: true) : sweepWidth(at: t) }
+    private func searchSpeed(_ u: Searcher) -> Double { (u == .plane ? Tuning.planeSearchKnots : u.isAircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock))) * Unit.knot }
+    func width(_ u: Searcher, at t: Double) -> Double { u == .plane ? planeLook(at: t).width : u.isAircraft ? Spotting.sweepWidth(state.weather, t, state.sought, lifeJacket: 0.5, air: true) : sweepWidth(at: t) }
     /// How far apart lanes should be for them to see everything between, for the size of the planner's steps.
     public func laneWidth(_ u: Searcher) -> Double { nice(max(width(u, at: state.clock), 100)) }
     private func timing(_ p: SearchPlan, _ u: Searcher) -> (transit: Double, search: Double) {
@@ -90,6 +92,7 @@ extension Game {
     }
     /// What the player should know before sending it. Nil when there is nothing.
     public func caution(_ p: SearchPlan, for u: Searcher) -> String? {
+        if u == .plane, refusal(p, u) == nil, p.kind == .expandingSquare || p.spacing < Tuning.planeLane { return p.kind == .expandingSquare ? "Short legs waste a plane's time in turns. Parallel tracks suit it better." : "Lanes under a mile apart are hard for a plane to fly." }
         guard u == .aircraft, refusal(p, u) == nil else { return nil }
         let t = timing(p, u), left = aircraftTime - t.transit
         return t.search > left ? "They have fuel for about \(max(10, Int((left / t.search * 10).rounded()) * 10))% of it." : nil
@@ -107,6 +110,7 @@ extension Game {
         let t = timing(p, u)
         if u == .aircraft { return t.transit + 10 * 60 > aircraftTime ? "heloNoFuel" : nil }       // GUESS: ten minutes there is the least worth flying to
         guard let n = neighbors.first(where: { $0.home == u.home }) else { return nil }
+        if u == .plane, p.kind == .victorSierra { return "planeTurns" }
         let pts = groundTrack(p, for: u).points, c = SeaChart.now
         if !u.isAircraft, c.depth(pts[0]) < 1.5 || !zip(pts, pts.dropFirst()).allSatisfy({ c.isClear(from: $0, to: $1) }) { return n.home.line + "Shoal" }
         if crossesSectors(p, except: u) { return n.home.line + "Sectors" }
@@ -198,7 +202,9 @@ extension Game {
 }
 private extension Neighbor {
     mutating func take(_ p: SearchPlan) {
-        plan = p; isOrdered = true; relieves = false; hasLookedAgain = true; told = false; offset = nil; leg = 0; route = []; phase = .transit
+        plan = p; isOrdered = true; relieves = false; hasLookedAgain = true; told = false; offset = nil; leg = 0
+        // A plane that is looking at an echo does that first.
+        if !isChecking { route = []; phase = .transit }
     }
 }
 
@@ -270,7 +276,7 @@ extension Script {
         Line("harborPier", .station, "Harbor One, Station Ludington, roger. Request you search around the breakwaters. Report any sightings. Over."),
         Line("harborOn", .station, "Harbor One, Station Ludington, roger. Carry on with your search. Out."),
         Line("harborRoger", .harborOne, "Station Ludington, Harbor One. Wilco. Out."),
-    ] + Neighbor.Home.allCases.flatMap { h -> [Line] in
+    ] + Neighbor.Home.allCases.filter { $0 != .plane }.flatMap { h -> [Line] in
         let id = h.line, who = h.speaker, call = h.call, s = h.opening
         return [
             Line(id + "Plan", .station, "\(call), Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),

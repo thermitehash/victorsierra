@@ -550,6 +550,27 @@ What the list on a station's page says (`StationAssets.swift`). A "~" on a card 
 | Its crew of four, about 600 yards out, two people a trip | GUESS, the same as the rules have (`Tuning.iceTeamReach`). A skiff on the ice: [Station Grand Haven, Fox 17](https://www.fox17online.com/news/local-news/venturing-out-on-lake-michigan-ice-heres-how-the-coast-guard-prepares-for-rescues) |
 | A crew of four on the station's own boat | The game's own number |
 
+## The search plane
+
+Behind `Hercules.swift`. Looked up on January 2, 2027.
+
+| What | Source | Confirmed |
+|---|---|---|
+| One from Air Station Elizabeth City searched Lake Michigan for a missing fisherman, with a Canadian one and a Traverse City helicopter | [WILX, September 13, 2023](https://www.wilx.com/2023/09/13/coast-guard-search-missing-fisherman-lake-michigan) | Yes. So it can come to the overdue sailboat at Ludington, half of the time |
+| They search off Virginia and North Carolina from the same base | [Release 3734635, 2024](https://www.news.uscg.mil/Press-Releases/Article/3734635), and the photo below | Yes. So it can come to the sinking far offshore at Little Creek |
+| Number 2017 is one of theirs | [Photo of April 8, 2025](https://www.dvidshub.net/image/8998868/coast-guard-air-station-elizabeth-city-assets), before a search along the Mid-Atlantic coast | By the description of the photo. The photo itself was not seen |
+| One found a disabled sailboat and handed it over to a helicopter | [Article 1650230, 2017](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/1650230/first-coast-guard-minotaur-aircraft-conducts-search-and-rescue/) | Yes. So it stays over them and guides the others in |
+| Cruises at 320 knots, 4,900 miles, crew of 7, takes off within 30 minutes | Air Operations Manual M3710.1F, appendix B | Yes. A public data sheet says 5,000 miles |
+| Twelve hours of flying for its crew | The same, table 3-2 | Yes |
+| How wide a strip its radar covers for a raft and for boats, by wind | SAR Addendum M16130.2D, table H-27: 16-mile scale for rafts, 32-mile for boats | For the older AN/APS-137 radar. GUESS: today's APY-11 does as well |
+| How wide a strip its crew covers by eye, by visibility | The same, table H-11, at 500 feet and 180 knots | Yes |
+| Searches at 180 to 220 knots | The same, notes to table H-27 | Yes |
+| Lanes under a mile apart suit a helicopter or a boat better | The same, 5.6.3 | Yes |
+| Radar is preferred "when visibility is poor, sea state is low to moderate", and waves hide small targets | The same, chapter 5 on surface radar, and H.5.5.8 | Yes for boats' radar. GUESS that fog costs a plane's radar nothing |
+| The camera is "of limited use as a pure search tool" | M3710.1F, B-5 | Yes |
+
+GUESSES, all marked in the code: how often Sector has one free, half of a helicopter's goggle width after dark, 30 percent more fuel low down, a wind limit of 60 knots, how many other echoes there are, two and a half to four minutes to tell what an echo is, and the wording of its calls.
+
 ## The November storm
 
 | What | Source |

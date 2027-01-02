@@ -45,11 +45,12 @@ extension Posting {
         /// The helicopter's model is made to be seen from above, so its card has its painting.
         func from(_ r: StationSheet.Role, _ type: String, owner: String, isOurs: Bool = false, paint: Int = 0, _ facts: KeyValuePairs<String, String>) -> StationAsset {
             let a = sheet.asset(r)!
-            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, kind: r == .iceTeam ? .team : r == .aircraft1 || r == .aircraft2 ? .aircraft : .boat, model: a.model == "jayhawk" ? nil : a.model, paint: paint, facts)
+            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, kind: r == .iceTeam ? .team : [.aircraft1, .aircraft2, .searchPlane].contains(r) ? .aircraft : .boat, model: a.model == "jayhawk" ? nil : a.model, paint: paint, facts)
         }
         func jayhawk() -> StationAsset {
             from(.aircraft1, "Rescue helicopter", owner: sheet.asset(.aircraft1)!.home, ["Cruises at": "125 kn", "Range": "700 nm", "Lifts": "By hoist", "Crew": "4"])
         }
+        func hercules() -> StationAsset { from(.searchPlane, "Long-range search plane", owner: sheet.asset(.searchPlane)!.home, ["Cruises at": "320 kn", "Range": "4,900 nm", "Crew": "7"]) }
         switch c {
         case .ludington: return [
             from(.boat1, "29-foot response boat", owner: "Station Ludington", isOurs: true, boat("45", "200", seas: "6", crew: "4")),
@@ -59,6 +60,7 @@ extension Posting {
             from(.fireBoat, "26-foot fire and police boat", owner: "City of Ludington", boat("~40", "~150", seas: "~4", crew: "~3")),
             from(.airboat, "Runs on ice and water", owner: "County sheriff", boat("~30", "~50", seas: "~3", crew: "~2")),
             jayhawk(),
+            hercules(),
             from(.iceTeam, "On foot, with a skiff", owner: "Station Ludington", isOurs: true, ["Goes out": "~600 yd", "Rated for": "2 ft seas", "Brings back": "2 a trip", "Crew": "4"]),
         ]
         case .littlecreek: return [
@@ -67,6 +69,7 @@ extension Posting {
             from(.fireBoat, "38-foot fire boat", owner: "City of Virginia Beach", boat("48", "~200", seas: "~4", crew: "~4")),
             from(.cutter, "154-foot cutter", owner: "On patrol offshore", boat("28", "2,500", seas: "~13", crew: "24")),
             jayhawk(),
+            hercules(),
         ]
         case .marquette: return []
         }

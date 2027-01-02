@@ -13,6 +13,8 @@ public struct StationSheet: Sendable {
         case boat1, boat2, aircraft1, aircraft2, iceTeam
         case policeBoat, fireBoat, towBoat, airboat, cutter, otherStations
         case officers, rangers, beachRescue, divers
+        /// A long-range plane that searches by radar. Added in build 26.
+        case searchPlane
     }
     /// The station gives its own crews orders. Everyone else decides for themselves, and is asked through somebody.
     public enum Control: Equatable, Sendable { case commands, asks(through: String) }
@@ -40,7 +42,7 @@ public struct StationSheet: Sendable {
     public func asset(_ r: Role) -> Asset? { assets.first { $0.role == r } }
     public func has(_ r: Role) -> Bool { assets.contains { $0.role == r } }
     public var boats: [Asset] { assets.filter { $0.role == .boat1 || $0.role == .boat2 } }
-    public var aircraft: [Asset] { assets.filter { $0.role == .aircraft1 || $0.role == .aircraft2 } }
+    public var aircraft: [Asset] { assets.filter { [.aircraft1, .aircraft2, .searchPlane].contains($0.role) } }
 
     // MARK: The stations
 
@@ -59,6 +61,8 @@ public struct StationSheet: Sendable {
               source: "SAR Addendum M16130.2D, 4.9. That this station has a team is a GUESS."),
         Asset(role: .aircraft1, name: "Rescue 6059", what: "Rescue helicopter", model: "jayhawk", control: .asks(through: "Sector"), home: "Air Station Traverse City",
               source: "Three are based there: content.govdelivery.com/accounts/USDHSCG/bulletins/194f706. 6059 flew with a Traverse City crew: dvidshub.net/image/9225237, July 2025."),
+        Asset(role: .searchPlane, name: "Rescue 2017", what: "Long-range search plane", model: "hercules", control: .asks(through: "Sector"), home: "Air Station Elizabeth City",
+              source: "Two of its planes there, 2016 and 2017, before a search in April 2025: dvidshub.net/image/8998868, by the description of the photo."),
         Asset(role: .otherStations, name: "47284 and the Muskegon boat", what: "Boats from Station Manistee and Station Muskegon", model: "lifeboat47", control: .asks(through: "Sector"), home: "Manistee and Muskegon",
               source: "Station Manistee's unit overview, and marinelink.com/news/searching-michigan368965."),
         Asset(role: .policeBoat, name: "Marine Patrol", what: "25-foot sheriff's boat", model: "patrol25", control: .asks(through: "radio"), home: "Ludington harbor",
@@ -89,6 +93,8 @@ public struct StationSheet: Sendable {
               source: "News release 3913570, September 2024, which sent one. The number is invented.", hull: .response45),
         Asset(role: .aircraft1, name: "Rescue 6033", what: "Rescue helicopter", model: "jayhawk", control: .asks(through: "Sector"), home: "Air Station Elizabeth City",
               source: "The same news release. The number is invented."),
+        Asset(role: .searchPlane, name: "Rescue 2017", what: "Long-range search plane", model: "hercules", control: .asks(through: "Sector"), home: "Air Station Elizabeth City",
+              source: "Two of its planes there, 2016 and 2017, before a search in April 2025: dvidshub.net/image/8998868, by the description of the photo."),
         Asset(role: .cutter, name: "Patrol cutter", what: "154-foot cutter", model: "cutter", control: .asks(through: "Sector"), home: "At sea", source: "News release 4215577, June 2025."),
         Asset(role: .policeBoat, name: "Marine Patrol", what: "City police boat", model: "patrol25", control: .asks(through: "radio"), home: "Virginia Beach", source: "The news release of September 2024."),
         Asset(role: .fireBoat, name: "Fire Boat 12", what: "38-foot fire boat", model: "fireboat38", control: .asks(through: "radio"), home: "Virginia Beach", source: "metalsharkboats.com."),

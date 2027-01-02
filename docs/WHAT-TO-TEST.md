@@ -587,3 +587,16 @@ At Ludington, the county airboat and the ice team have cards too. You can send b
 ## Build 25: boats and aircraft by name
 
 From your note on build 24. Open ORDERS in any case. The aircraft is just "Ask for" and its name, and the boat is just "Launch" and its name.
+
+## Build 26: the search plane
+
+1. At Ludington, play the overdue sailboat. Ask the harbor office whether they left. Then open ORDERS and tap "Ask for Rescue 2017". Sector has one free about half of the time, and it takes over two hours.
+2. At Little Creek, play "Sinking far offshore" and ask for it there. It comes sooner.
+3. Listen to what it says when it starts: whether it searches by radar or by eye, and why.
+4. When it has a radar contact, wait for the crew to look. It may be another boat.
+5. On each station's page, tap the strip with the boats and aircraft. The plane has a card.
+
+Things to tell me:
+
+- Is it clear that it finds people but can't pick them up?
+- Are there too many false contacts, or too few?

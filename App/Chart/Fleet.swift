@@ -38,6 +38,7 @@ import StationCore
         case .lifeboat47: Look(model: "lifeboat47")
         case .response45: Look(model: "response45", paint: 1)        // orange is for the station's own
         case .secondBoat: Look(model: StationSheet.at(Coast.now.id).asset(.boat2)?.model ?? "response29")
+        case .searchPlane: Look(model: "hercules")
         case .helicopter, .secondAircraft, .iceTeam: nil
         }
     }

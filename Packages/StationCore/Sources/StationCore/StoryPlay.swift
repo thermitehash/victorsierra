@@ -680,7 +680,7 @@ extension Game {
         switch a.kind {
         case .helicopter: moveHelo(&a, dt)
         case .cutter: moveCutter(&a, dt)
-        case .secondAircraft: break
+        case .secondAircraft, .searchPlane: break
         case .towboat, .tug, .sheriff, .lifeboat47, .response45, .secondBoat:
             let h = Tuning.towHelp(a.kind), rough = w.windKnots(t) > h.windLimit || w.seasFeet(t) > h.seaLimit
             switch a.phase {
@@ -826,7 +826,7 @@ extension Game {
     private var newsKey: String { "\(story.known.count + state.evidence.count) \(story.debris != nil) \(story.found != nil) \(story.raftFound != nil) \(story.used.filter { $0.hasPrefix("od") || $0.hasPrefix("bwCaller") }.count) \(state.sought.rawValue) \(tellable)" }
     /// What was seen in the water, as far as the aircraft would want it. A log or a raft of gulls that 29500 has checked is nobody's news, and
     /// neither is something it is still on its way to look at.
-    private var tellable: Int { let junk = Script.list("junk"); return contacts.filter { c in c.isHearsay || c.what.map { !junk.contains($0) } ?? false }.count }
+    private var tellable: Int { let junk = Script.list("junk"); return contacts.filter { c in c.isHearsay || (c.boat != Neighbor.Home.plane.contact || c.isPaddler) && c.what.map { !junk.contains($0) } ?? false }.count }
     /// How long the aircraft has gone without news, for the review.
     func noteNews(_ dt: Double) {
         guard let b = story.brief, !isClosed else { return }

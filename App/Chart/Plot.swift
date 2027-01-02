@@ -274,7 +274,7 @@ struct Plot {
     private func draft(_ c: inout GraphicsContext, _ s: CGSize, _ g: Game, _ d: SearchPlan) {
         aircraftDraft(&c, s)
         // The real path over the ground. Each pass starts farther down the drift.
-        let ink = model.planFor == .boat ? Ink.blue : model.planFor == .aircraft ? Ink.aircraft(night) : Ink.black
+        let ink = model.planFor == .boat ? Ink.blue : model.planFor.isAircraft ? Ink.aircraft(night) : Ink.black
         let plan = model.flown(d), all = model.track(plan).points, p = Array(all[...legsNow(plan, 1, all.count)])
         if p.count < all.count {
             let again = path(Array(all[(p.count - 1)...]), s)
@@ -594,7 +594,8 @@ struct Plot {
         if isInLight { return }
         selection(&c, s)
         searchlight(&c, s)
-        for a in assets where a.kind.isAircraft { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
+        for a in assets where a.kind == .searchPlane { airplane(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading)) }
+        for a in assets where a.kind.isAircraft && a.kind != .searchPlane { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
     }
     /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.
     private func airStation(_ c: inout GraphicsContext, _ s: CGSize) {
@@ -645,6 +646,15 @@ struct Plot {
             l.stroke(blades, with: .color(Color(white: night ? 0.34 : 0.22).opacity(0.9)), lineWidth: 0.53 * m); l.stroke(tips, with: .color(Color(red: 0.78, green: 0.6, blue: 0.12)), lineWidth: 0.53 * m)
             l.fill(Path(ellipseIn: CGRect(x: -0.6 * m, y: -0.6 * m, width: 1.2 * m, height: 1.2 * m)), with: .color(Color(white: 0.3)))
         }
+    }
+    /// The search plane from above, the same size at every zoom, with its shadow well away from it like the helicopter's.
+    private func airplane(_ c: inout GraphicsContext, at q: CGPoint, heading: Double) {
+        let side = 74.0        // bigger than the helicopter, though not by as much as the real one
+        c.drawLayer { d in
+            d.opacity = 0.35; d.addFilter(.blur(radius: 1)); d.addFilter(.colorMultiply(.black))
+            Fleet.draw(&d, mark: "hercules", at: CGPoint(x: q.x + side * 0.12, y: q.y + side * 0.12), side: side, heading: heading, night: night)
+        }
+        Fleet.draw(&c, mark: "hercules", at: q, side: side, heading: heading, night: night)
     }
     /// Where a towed boat is drawn: on its line behind the tower, swinging round after it. Both are drawn larger than life, so the
     /// line keeps the two apart until the chart is close enough for its own length. GUESS for that length, 60 meters.

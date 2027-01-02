@@ -682,7 +682,7 @@ final class GameModel {
         guard let game else { return }
         planFor = who ?? .boat; isChoosing = false
         advice = game.suggestion(for: planFor)
-        draft = advice?.plan ?? game.datum.map { SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.radius) }
+        draft = advice?.plan ?? game.datum.map { planFor == .plane ? SearchPlan(kind: .parallelTrack, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.lane, length: reach.lane * 8, width: reach.lane * 3) : SearchPlan(kind: .victorSierra, center: $0, reference: game.clock, heading: game.driftHeading, spacing: reach.radius) }
         if draft != nil { followed = nil; isFollowing = false; screen = .plan; introduce() }
     }
     /// Everyone who could be given a plan now. With only one there is nothing to pick.
@@ -697,6 +697,10 @@ final class GameModel {
     var reach: Reach {
         let nm = Unit.nm
         // From the air the lanes lie farther apart and the area is bigger.
+        // A plane needs room to turn, and its radar may see farther than the area is wide.
+        if planFor == .plane, let lane = game?.laneWidth(.plane) {
+            return Reach(radius: 5 * nm, step: nm, lane: min(max(lane, nm), 10 * nm), laneStep: 0.25 * nm, leastLane: nm, least: 2 * nm, long: 60 * nm, wide: 30 * nm)
+        }
         if planFor == .aircraft, let lane = game?.laneWidth(.aircraft) {
             let big = game?.state.kind?.isClose != true
             return Reach(radius: big ? 2 * nm : 0.5 * nm, step: big ? 0.5 * nm : 0.1 * nm, lane: lane, laneStep: 0.05 * nm, leastLane: 0.05 * nm, least: big ? 0.5 * nm : 0.1 * nm, long: big ? 60 * nm : 4 * nm, wide: big ? 30 * nm : 3 * nm)
@@ -973,6 +977,25 @@ final class GameModel {
         if stage == "reply" { screen = .reply; return }
         if stage == "orders" { screen = .orders; return }
         if stage == "weather" { screen = .weather; return }
+        if stage.hasPrefix("plane") {     // the search plane: "-plane" while it searches, "-planecard" with its card, "-planeecho" on its way to an echo, "-planeover" over them, "-planeplan" planning for it
+            func isThere(_ g: Game) -> Bool {
+                guard let p = g.shownAssets.first(where: { $0.kind == .searchPlane }) else { return false }
+                return stage == "planeover" ? g.note(p).hasPrefix("Over them") : stage == "planeecho" ? g.note(p) == "Checking a radar contact" : p.phase == .searching && g.canSearch(.plane)
+            }
+            for seed in 1..<40 as Range<UInt64> {
+                let g = Game(seed: seed, edition: AppInfo.edition, kind: kind, coast: coast)
+                for _ in 0..<2400 where !g.isClosed && !isThere(g) {
+                    if g.state.prompt != nil { g.reply(0) }
+                    for o in [Order.harborOffice, .searchPlane] where g.orders.contains(o) && g.available(o).allowed { g.perform(o) }
+                    g.advance(10)
+                }
+                guard isThere(g) else { continue }
+                start(g); rate = .paused; screen = .log
+                if stage == "planecard" { show(.searchPlane) }; if stage == "planeplan" { openPlanner(for: .plane) }
+                return
+            }
+            return
+        }
         if stage.hasPrefix("near") {     // a boat from another station: "-nearask" when Sector offers it, "-nearready" in its harbor, "-near" while it searches, "-nearcard" with its card
             func isThere(_ g: Game) -> Bool {
                 switch stage {

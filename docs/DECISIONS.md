@@ -611,3 +611,17 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Little Creek's stays Rescue 6033, on screen and in its voices, until its own number, 6024, is recorded | The voice and the screen always say the same number | the last swaps in `littlecreekNames`, `CoastWords.swift` |
 | Only the call signs were recorded again, 11 pieces, and the rest of the 28 calls is the old recordings | Heather: "not waste credits" | private repository, `voices/takes-6059` |
 | A case saved before this keeps the old number in the calls already in its log. Those calls show as text and can't be heard again | Their recordings are no longer in the app | |
+
+## The search plane
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| A long-range search plane, Rescue 2017, can be asked for through Sector in two cases: the sinking far offshore at Little Creek and the overdue sailboat at Ludington | Heather, January 2, 2027: "Add ice team, air boat, and c-130 to game and card if appropriate". Published searches show it in both kinds | `case-sheets.json` |
+| At Ludington it comes half of the time and takes over two hours. At Little Creek it mostly comes, within the hour | It flies from North Carolina | `planeFree`, `Hercules.swift` |
+| No other case has it. Most are close to shore or over in an hour, and a plane is weak at finding one person in the water | Claude's reading of "if appropriate" | `case-sheets.json` |
+| The crew picks radar or eyes and says why | Heather: "C130 should have good search capabilities too". The player never manages sensors, as with the helicopter | `PlaneLook` |
+| A radar contact is only an echo until the crew has flown over. Other vessels give the same call as the real one | Information has real error, and nothing may hint at the true position | `turnsTo` |
+| It can't pick anyone up. It circles over them, keeps their position fresh and brings the boats and the helicopter in | That is what it does in life | `identifies` |
+| It takes a search pattern from the player, but not a Victor Sierra, and the planner warns about lanes under a mile | It can't turn tightly enough | `refusal`, `SearchUnits.swift` |
+| It drops no rafts, pumps or marker buoys | Drops were asked for as a later mission. A marker buoy's drift would change next to nothing in these two cases | |
+| Its calls are text only | No recording was approved | `planeLines` |

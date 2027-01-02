@@ -9,8 +9,8 @@ import Foundation
 extension Neighbor.Home {
     /// How the station calls them, and how they open a call once they have been heard.
     /// The numbers are invented, like that of 29500. A station that gets a second boat or aircraft names them in its own words, as `CoastWords` does for the first.
-    var call: String { switch self { case .manistee: "Four seven two eight four"; case .muskegon: "Muskegon boat"; case .boat2: "Two nine five zero one"; case .air2: "Rescue six zero three five" } }
-    var opening: String { switch self { case .manistee: "Station, two eight four"; case .muskegon: "Station Ludington, Muskegon boat"; case .boat2: "Station, five zero one"; case .air2: "Station Ludington, Rescue six zero three five" } }
+    var call: String { switch self { case .manistee: "Four seven two eight four"; case .muskegon: "Muskegon boat"; case .boat2: "Two nine five zero one"; case .air2: "Rescue six zero three five"; case .plane: "Rescue two zero one seven" } }
+    var opening: String { switch self { case .manistee: "Station, two eight four"; case .muskegon: "Station Ludington, Muskegon boat"; case .boat2: "Station, five zero one"; case .air2: "Station Ludington, Rescue six zero three five"; case .plane: "Station Ludington, Rescue two zero one seven" } }
 }
 
 extension Tuning {
@@ -60,6 +60,7 @@ extension Game {
         case "mustering": say("boat2Mustering")
         case "refuses": say("boat2Refuses", ["seas": Self.feet(state.weather.seasFeet(state.clock))])
         case "roger": say("boat2Returning")
+        case "plane": planeAnswer()
         case "air2":
             guard needsNeighbors else { return }
             let d = r("air2\(neighbors.first { $0.home == .air2 }?.trail.count ?? 0)")

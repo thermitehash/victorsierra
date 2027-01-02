@@ -16,6 +16,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case manisteeBoat, muskegonBoat
     // The second boat and aircraft, where a station has them
     case boat2, aircraft2
+    /// The long-range search plane
+    case searchPlane
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -67,6 +69,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .muskegonBoat: Neighbor.Home.muskegon.name
         case .boat2: Neighbor.Home.boat2.name
         case .aircraft2: Neighbor.Home.air2.name
+        case .searchPlane: Neighbor.Home.plane.name
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -89,7 +92,7 @@ public struct Piece: Codable, Equatable, Hashable, Sendable {
 
 public enum Script {
     // Word lists. Every entry is recorded for every speaker that uses the list.
-    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }.merging(nearbyLists) { a, _ in a }
+    public static let lists = baseLists.merging(storyLists) { a, _ in a }.merging(newerLists) { a, _ in a }.merging(nearbyLists) { a, _ in a }.merging(planeLists) { a, _ in a }
     private static let baseLists: [String: [String]] = [
         "count": (1...20).map(String.init),
         "seas": ["under 2 feet"] + (2...12).map { "\($0) feet" },
@@ -287,7 +290,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines + patternLines + secondLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines + patternLines + secondLines + planeLines
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
@@ -366,7 +369,7 @@ public enum Script {
                    "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
                    "County, Station Ludington", "Five zero zero, Station Ludington",
                    "Bridge police, Station Little Creek", "Meridian Star, Station Little Creek", "Ocean Lark, Station Little Creek", "Iron Harvest, Station Little Creek", "Blue Errand, Station Little Creek", "Petrel, Station Little Creek"],
-        .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero five niner, roger", "Station Ludington, Rescue six zero five niner"], .patrol: ["Station Ludington, Marine Patrol"],
+        .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .searchPlane: ["Station Ludington, Rescue two zero one seven, roger", "Station Ludington, Rescue two zero one seven"], .helo: ["Station Ludington, Rescue six zero five niner, roger", "Station Ludington, Rescue six zero five niner"], .patrol: ["Station Ludington, Marine Patrol"],
         .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
         .pilot: ["Station Little Creek, Meridian Star"], .bridgePolice: ["Station Little Creek, bridge police"], .cruiseShip: ["Station Little Creek, Ocean Lark"], .coalShip: ["Station Little Creek, Iron Harvest"], .cutter: ["Station Little Creek, cutter Petrel"],
     ]
@@ -382,7 +385,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = nearbyLines + teamLines + patternLines + secondLines + storyLines.filter { $0.id.hasPrefix("fuel") || $0.id.hasPrefix("fly") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
+    static let unrecorded: [Line] = nearbyLines + teamLines + patternLines + secondLines + planeLines + storyLines.filter { $0.id.hasPrefix("fuel") || $0.id.hasPrefix("fly") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

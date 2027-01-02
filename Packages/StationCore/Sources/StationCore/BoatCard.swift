@@ -9,13 +9,15 @@ public enum Ship: Hashable, CaseIterable, Sendable {
     case lifeboat47, response45
     /// The station's own second boat and aircraft.
     case secondBoat, secondAircraft
+    /// The long-range search plane.
+    case searchPlane
     /// The car ferry, and everything else passing by, by its number in `Traffic`.
     case ferry, passing(Int)
-    private static let fixed: [Ship] = [.ours, .sheriff, .city, .finder, .kayak, .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .ferry, .cutter, .lifeboat47, .response45, .secondBoat, .secondAircraft]
+    private static let fixed: [Ship] = [.ours, .sheriff, .city, .finder, .kayak, .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .ferry, .cutter, .lifeboat47, .response45, .secondBoat, .secondAircraft, .searchPlane]
     public static let allCases = fixed + (0..<60).map { .passing($0) }
     public var number: Int { if case .passing(let i) = self { Self.fixed.count + i } else { Self.fixed.firstIndex(of: self)! } }
     public init(_ k: Asset.Kind) {
-        switch k { case .helicopter: self = .helicopter; case .towboat: self = .towboat; case .tug: self = .tug; case .sheriff: self = .sheriffTow; case .airboat: self = .airboat; case .iceTeam: self = .iceTeam; case .goodBoat: self = .goodBoat; case .fireBoat: self = .fireBoat; case .searchShip: self = .searchShip; case .cutter: self = .cutter; case .lifeboat47: self = .lifeboat47; case .response45: self = .response45; case .secondBoat: self = .secondBoat; case .secondAircraft: self = .secondAircraft }
+        switch k { case .helicopter: self = .helicopter; case .towboat: self = .towboat; case .tug: self = .tug; case .sheriff: self = .sheriffTow; case .airboat: self = .airboat; case .iceTeam: self = .iceTeam; case .goodBoat: self = .goodBoat; case .fireBoat: self = .fireBoat; case .searchShip: self = .searchShip; case .cutter: self = .cutter; case .lifeboat47: self = .lifeboat47; case .response45: self = .response45; case .secondBoat: self = .secondBoat; case .secondAircraft: self = .secondAircraft; case .searchPlane: self = .searchPlane }
     }
 }
 
@@ -70,6 +72,7 @@ extension Game {
         case .response45: .muskegonBoat
         case .secondBoat: .boat2
         case .secondAircraft: .aircraft2
+        case .searchPlane: .searchPlane
         }
     }
     public func card(_ s: Ship) -> BoatCard? {
@@ -82,10 +85,10 @@ extension Game {
             case .assisting where [.cruise, .collier, .rocks].contains(state.kind): doing = state.kind == .cruise ? "Alongside the ship" : state.kind == .rocks ? "Taking people off the rocks" : "Standing by the ship"
             case .assisting: doing = state.story?.choice == nil ? "Alongside, waiting for your answer" : state.story?.choice?.isTow == true ? "Passing the towline" : "Taking everyone off"
             case .towing: doing = "\(state.story?.choice?.isTow == true ? "Towing them" : "Bringing them") to \(state.story?.choice?.landing.name ?? "the harbor")"
-            case .investigating where [.disabled, .overdue].contains(state.kind) && contacts.last?.what == nil: doing = "Going alongside"
+            case .investigating where [.disabled, .overdue].contains(state.kind) && lastLook?.what == nil: doing = "Going alongside"
             case .transit: doing = "On the way to the search"
             case .searching: doing = legs.map { "Searching, leg \(min(max(state.boat.leg, 1), $0)) of \($0)" } ?? "Searching"
-            case .investigating: doing = contacts.last?.what == nil ? "Checking something in the water" : "Going back to the search"
+            case .investigating: doing = lastLook?.what == nil ? "Checking something in the water" : "Going back to the search"
             case .recovering: doing = state.handover?.moored != nil ? "At the dock" : state.handover?.landing.map { "Taking \(isSinking ? "them" : "the \(person)") to \($0.name)" } ?? (isSinking ? "Survivors aboard" : "\(person.capitalized) aboard")
             case .returning: doing = "Heading home"
             default: doing = b.owesClear == true ? state.plan == nil ? "Leaving the harbor. Ready for a plan" : "Leaving the harbor" : b.route.isEmpty ? "Waiting for a plan" : state.kind == .overdue ? "Heading for the sailboat" : [.disabled, .sinking].contains(state.kind) ? "Heading for their position" : "Heading for the \(sceneName)"
@@ -114,7 +117,7 @@ extension Game {
             let speaker: Speaker? = p.name == Traffic.voyager ? .freighter : p.name == Traffic.coho ? .charter : p.name == Traffic.lady ? .lady : i == Traffic.sailer ? .sailboat : nil, last = state.messages.last { $0.speaker == speaker }
             return BoatCard(ship: s, name: p.name, kind: p.what, state: p.note, position: p.position, speedKnots: p.speedKnots, heading: p.heading, fuel: nil, crewHours: nil,
                             source: "Position from its AIS signal. Not under your orders." + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
-        case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .cutter, .lifeboat47, .response45, .secondBoat, .secondAircraft:
+        case .helicopter, .towboat, .tug, .sheriffTow, .airboat, .iceTeam, .goodBoat, .fireBoat, .searchShip, .cutter, .lifeboat47, .response45, .secondBoat, .secondAircraft, .searchPlane:
             guard let a = shownAssets.last(where: { Ship($0.kind) == s }) else { return nil }
             let last = state.messages.last { $0.speaker == voice(a.kind) }
             let what = switch a.kind {
@@ -132,11 +135,12 @@ extension Game {
             case .response45: "45-foot response boat from Station Muskegon, crew of 4"
             case .secondBoat: "\(StationSheet.here.asset(.boat2)?.what ?? "Rescue boat"), crew of 4"
             case .secondAircraft: "\(StationSheet.here.asset(.aircraft2)?.what ?? "Rescue helicopter"), crew of 4"
+            case .searchPlane: "Long-range search plane from Elizabeth City, crew of 7"
             }
             let ashore = a.phase == .waiting
             var c = BoatCard(ship: s, name: a.name, kind: what, state: note(a), position: a.position, speedKnots: ashore ? nil : a.speedKnots, heading: ashore ? nil : a.heading, fuel: endurance(a.kind)?.fuel, crewHours: endurance(a.kind)?.hours,
                             source: ([.airboat, .iceTeam, .goodBoat].contains(a.kind) ? "Position by radio." : "Position from its AIS signal.") + (last.map { " Last call \(Clock.text($0.time))." } ?? ""))
-            c.look = look(of: a)?.words; return c
+            c.look = a.kind == .searchPlane ? planeWords : look(of: a)?.words; return c
         case .kayak where state.story != nil:
             guard !isClosed, SeaChart.now.contains(kayak.position) else { return nil }
             let what = switch state.kind ?? .kayak {

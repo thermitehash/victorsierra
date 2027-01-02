@@ -23,6 +23,8 @@ public enum Order: String, Codable, CaseIterable, Sendable {
     case divers, beachRescue, beacon, cutter, tugs, tide
     /// The second boat and the second aircraft, at a station that has them.
     case launch2, recall2, helicopter2
+    /// A long-range search plane. Added in build 26.
+    case searchPlane
 
     /// Orders that do the same kind of work, for comparing cases and stations.
     public enum Family: String, Codable, CaseIterable, Sendable {
@@ -48,7 +50,7 @@ public enum Order: String, Codable, CaseIterable, Sendable {
     public var entry: Entry { Self.book[self]! }
     public var family: Family { entry.family }
     /// Orders about the rescue aircraft, which are shown in its own color.
-    public var isForAircraft: Bool { [.helicopter, .updateHelo, .helicopter2].contains(self) }
+    public var isForAircraft: Bool { [.helicopter, .updateHelo, .helicopter2, .searchPlane].contains(self) }
     /// The name alone, as the stats have it.
     public var title: String { entry.name }
 
@@ -59,9 +61,10 @@ public enum Order: String, Codable, CaseIterable, Sendable {
         .iceTeam: .init(name: "Launch ice team", family: .iceTeam, to: .iceTeam, needs: .iceTeam, yes: ["iceTeamRoger"]),
         .helicopter: .init(name: "Ask for the aircraft", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm"]),
         .helicopter2: .init(name: "Ask for the second aircraft", family: .aircraft, to: .sector, needs: .aircraft2, yes: ["air2Yes"], no: ["air2No"]),
+        .searchPlane: .init(name: "Ask for a search plane", family: .aircraft, to: .sector, needs: .searchPlane, yes: ["planeYes"], no: ["planeNo", "heloConfirm"]),
         .search: .init(name: "Search an area", family: .search, to: .rescue29, needs: .boat1, yes: ["searchRoger", "searchRogerNear"], no: crewNo),
-        .pattern: .init(name: "Search an area", family: .search, to: nil, yes: ["heloPlanRoger", "heloPlanNear", "manisteePlanRoger", "manisteePlanNear", "muskegonPlanRoger", "muskegonPlanNear", "boat2PlanRoger", "boat2PlanNear", "air2PlanRoger", "air2PlanNear"],
-                        no: ["heloNoFuel", "refuseSectors"] + ["manistee", "muskegon", "boat2", "air2"].flatMap { [$0 + "Shoal", $0 + "Sectors", $0 + "TooLong"] }),
+        .pattern: .init(name: "Search an area", family: .search, to: nil, yes: ["heloPlanRoger", "heloPlanNear", "manisteePlanRoger", "manisteePlanNear", "muskegonPlanRoger", "muskegonPlanNear", "boat2PlanRoger", "boat2PlanNear", "air2PlanRoger", "air2PlanNear", "planePlanRoger", "planePlanNear"],
+                        no: ["heloNoFuel", "refuseSectors", "planeTurns", "planeTooLong"] + ["manistee", "muskegon", "boat2", "air2"].flatMap { [$0 + "Shoal", $0 + "Sectors", $0 + "TooLong"] }),
         .resume: .init(name: "Resume the search they left", family: .search, to: .rescue29, needs: .boat1, yes: ["resumeRoger"]),
         .seek: .init(name: "Change what you search for", family: .search, to: nil),
         .updateHelo: .init(name: "Update Rescue 6059", family: .aircraft, to: .helo, needs: .aircraft1, yes: ["heloRoger", "guideRoger", "heloFreed"]),
@@ -201,6 +204,7 @@ extension Game {
         case .recall2: return named(.boat2) { "Bring \($0) home" }
         case .helicopter: return named(.aircraft1) { "Ask for \($0)" }
         case .helicopter2: return named(.aircraft2) { "Ask for \($0)" }
+        case .searchPlane: return named(.searchPlane) { "Ask for \($0)" }
         case .standBy: return named(.boat1) { "Have \($0) stand by the boat" }
         case .search: return with(StationSheet.here.asset(.boat1)?.name)
         case .pattern: return with(patternDetail())
