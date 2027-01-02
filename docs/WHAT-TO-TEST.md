@@ -499,3 +499,13 @@ Things to tell me:
 
 - Was the question clear, and did it come at a good time?
 - Is half an hour on the ground too long?
+
+## Each station's boats and aircraft
+
+1. On the station screen, tap the strip with the boat and the helicopter. Every boat and aircraft is listed with its picture, type, owner and figures. STATION leads back.
+2. On the world map, tap Ludington and Little Creek. The same strip stands there, and BACK leads to the map's page.
+
+Things to tell me:
+
+- Do the pictures look like the real boats?
+- Is there a figure you miss, or one that means nothing to you?

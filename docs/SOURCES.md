@@ -467,3 +467,24 @@ Read on January 1, 2027. The hours are local.
 | This aircraft refueling at one of these airports during a search | No published case found | Guess |
 | 30 minutes on the ground, 15 minutes' notice, no stop for less than 45 minutes more of searching, and the ambulances' drives to the newer airports | None | Guess |
 | What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |
+
+## Each station's boats and aircraft
+
+What the list on a station's page says (`StationAssets.swift`). The rules' own guesses are left out of it.
+
+| What the list says | Source |
+|---|---|
+| 29-foot response boat: 45 knots, 200 miles, 6-foot seas | The data sheet under "29-foot boat" above |
+| 45-foot response boat: 42.5 knots at most, 250 miles at 30 knots | [Fact sheet, October 2022](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/RB-M_1022.pdf) |
+| Its 8-foot seas | The operator's manual, [wow.uscgaux.info 070-13-08](https://wow.uscgaux.info/) |
+| 47-foot motor lifeboat: 25 knots at most, 30-foot seas | [uscg.mil, article 1825014](https://www.uscg.mil/Assets/Article/1825014/47-foot-motor-life-boat) |
+| Its 200 miles | Crew study cards, under "Boats from nearby stations" |
+| Helicopter: 700 miles | [Fact sheet](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/MH-60T.pdf). It gives 6.5 hours aloft, where the game flies 3.5, so the list doesn't say how long |
+| Its crew of four | [Air Station Cape Cod](https://www.atlanticarea.uscg.mil/Our-Organization/Northeast-District/Units/Air-Station-Cape-Cod/MH60-JAYHAWK/), which gives about 600 miles |
+| Its 125 knots | SAR Addendum M16130.2D, table 5-6 |
+| 154-foot patrol cutter: 28 knots or more, 2,500 miles, five days | [Fact sheet, June 2023](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/FRC_0623.pdf) |
+| Marine Patrol: two aboard, Lake Michigan and the harbor, June to August busiest | Mason County Press, above |
+| Harbor One: a water cannon, in and around the harbor | [City of Ludington](https://ludington.mi.us/235/Marine-Patrol) |
+| Fire Boat 12: 48 knots, two water cannons | [WAVY](https://www.wavy.com/news/local-news/virginia-beach/new-boat-allows-vbfd-to-respond-faster-better-to-maritime-emergencies/amp/) |
+| Virginia Beach police boat | No published figures found, so the list gives none. That it works near shore is a GUESS |
+| A crew of four on the station's own boat | The game's own number |

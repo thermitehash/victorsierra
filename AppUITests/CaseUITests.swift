@@ -98,6 +98,8 @@ final class CaseUITests: XCTestCase {
         // The station comes next, not the menu. The case just played has its name and level, and the others are a mystery.
         let first = app.buttons["tile-1"].firstMatch, second = app.descendants(matching: .any)["tile-2"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 5)); XCTAssertEqual(go.label, "NEXT CASE"); XCTAssertTrue(first.label.hasPrefix("Empty kayak adrift. ") && first.label.contains(" of 4. "), first.label); XCTAssertEqual(second.label, "Case 2. Not played yet")
+        let fleet = app.buttons["assets"].firstMatch; XCTAssertEqual(fleet.label, "5 boats, 1 aircraft"); fleet.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["asset-ours"].firstMatch.waitForExistence(timeout: 5)); app.buttons["back"].firstMatch.tap(); XCTAssertTrue(first.waitForExistence(timeout: 5))
         first.tap(); XCTAssertTrue(app.descendants(matching: .any)["past"].firstMatch.waitForExistence(timeout: 5)); app.buttons["back"].firstMatch.tap(); XCTAssertTrue(first.waitForExistence(timeout: 5))
         app.buttons["back"].firstMatch.tap()
         // The finished case opens from the record. Its radio log is not kept.

@@ -27,6 +27,8 @@ final class AppTests: XCTestCase {
         for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
         XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
         for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
+        // Every boat on a station's page has a model of its own, and a color set that exists.
+        for a in Posting.all.flatMap(\.boats) { let n = a.model!; XCTAssertNotNil(Fleet.portrait(.init(model: n, paint: a.paint)), a.name); XCTAssertNotNil(b.models[n], a.name); XCTAssertLessThan(a.paint, max(b.paint[n]?.count ?? 1, 1), a.name) }
     }
     /// A boat that turns needs a new picture at once, so making one has to be quick.
     func testABoatIsDrawnQuickly() {

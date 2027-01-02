@@ -9,7 +9,7 @@ struct CareerPages: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .station, .map, .letter: EmptyView()        // `StationStage`, the map by itself, and `BoardStage`
+        case .station, .map, .letter, .assets: EmptyView()        // `StationStage`, the map by itself, `BoardStage` and `AssetsStage`
         case .posting(let id): head("POSTING", nil); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
@@ -69,7 +69,8 @@ private struct PostingPage: View {
                     Text("\(posting.place). \(posting.isFinal ? "A final posting" : posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
                 }
                 Rectangle().fill(tone.line).frame(height: 1)
-                line("Has", posting.assets); line("Work", posting.work); 
+                if posting.fleet.isEmpty { line("Has", posting.assets) } else { AssetStrip(posting: posting) { model.screen = .career(.assets(posting.id, fromMap: true)) } }
+                line("Work", posting.work)
                 HStack(spacing: 6) { Text("Needs").foregroundStyle(tone.dim); Spacer(minLength: 8); Insignia(rank: posting.rank, height: 20); Text(posting.rank.name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
                 Rectangle().fill(tone.line).frame(height: 1)
                 Text(says(status, s)).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("posting-says")
@@ -171,6 +172,7 @@ extension GameModel {
         switch p {
         case .station: return []        // `StationStage` has its own keys
         case .map: return [back(hub)]
+        case .assets(let id, let fromMap): return [CareerKey(id: "back", title: fromMap ? "BACK" : "STATION") { self.screen = .career(fromMap ? .posting(id) : .station) }]        // `AssetsStage` has its own key
         case .service: return [back(hub), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
         case .letter: return [back(.career(.service))]        // `BoardStage` has its own keys
         case .posting(let id):

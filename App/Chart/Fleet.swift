@@ -57,7 +57,7 @@ import StationCore
         let m = book.models[l.model]?.length ?? 10
         return switch l.model { case "tug": 40; case "cutter": 60; default: max(m * 24 / 8.5, 15) }
     }
-    private struct Key: Hashable { let look: Look, night: Bool, heading: Int, roll: Int, pixels: Int }
+    private struct Key: Hashable { let look: Look, night: Bool, heading: Int, roll: Int, pixels: Int; var tilt = 20 }
     private static var kept: [Key: Image] = [:], weight = 0, making: Set<Key> = [], turn = 0, used: [Key: Int] = [:]
     /// How much of the picture's side the boat takes up. The rest is for what stands tall or reaches out.
     nonisolated private static let share = 0.74
@@ -95,7 +95,7 @@ import StationCore
     /// The closest picture there is of the same ship, a little turned or of another size, to stand in for one that is being made.
     private static func nearest(_ k: Key) -> (Key, Image)? {
         func off(_ o: Key) -> Int { let d = abs(o.heading - k.heading) % 360; return min(d, 360 - d) * 1000 + abs(o.pixels - k.pixels) }
-        return kept.filter { $0.key.look == k.look && $0.key.night == k.night && $0.key.roll == 0 && off($0.key) < 21_000 }.min { off($0.key) < off($1.key) }.map { ($0.key, $0.value) }
+        return kept.filter { $0.key.look == k.look && $0.key.night == k.night && $0.key.roll == 0 && $0.key.tilt == k.tilt && off($0.key) < 21_000 }.min { off($0.key) < off($1.key) }.map { ($0.key, $0.value) }
     }
     private static func use(_ k: Key) { turn += 1; used[k] = turn }
     private static func make(_ k: Key) {
@@ -106,6 +106,9 @@ import StationCore
     /// For the page of a boat that was tapped, by day.
     static func card(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 60, roll: 0, pixels: 300)) }
 
+    /// For a station's list: seen from low over the water, a little ahead of its side, by day.
+    static func portrait(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 68, roll: 0, pixels: 480, tilt: 62)) }
+
     /// A level picture is made at once, so nothing is ever missing. The rolled ones are made in the background, with the level one in their place until then.
     private static func image(_ k: Key) -> Image? {
         if let i = kept[k] { use(k); return i }
@@ -113,7 +116,7 @@ import StationCore
             make(k)
             return image(Key(look: k.look, night: k.night, heading: k.heading, roll: 0, pixels: k.pixels))
         }
-        keep(book.render(k.look, k.pixels, heading: k.heading, roll: 0, night: k.night), k)
+        keep(book.render(k.look, k.pixels, heading: k.heading, roll: 0, night: k.night, tilt: k.tilt), k)
         return kept[k]
     }
     private static func keep(_ i: CGImage?, _ k: Key) {
@@ -173,21 +176,21 @@ private func dot(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { (a * b).sum
 private func cross(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
 
 extension Fleet.Book {
-    /// The sun of the chart's other pieces, from the northwest, and the eye leaning 20 degrees to the south.
-    private static let sun = SIMD3(-0.50, 0.52, 0.69) / 0.99925, tilt = 20 * Double.pi / 180
+    /// The sun of the chart's other pieces, from the northwest, and the eye leaning 20 degrees to the south unless a picture asks for more.
+    private static let sun = SIMD3(-0.50, 0.52, 0.69) / 0.99925
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     /// A color written out, like #c24a17.
     private static func plain(_ hex: String) -> SIMD3<Double> { let v = Int(hex.dropFirst(), radix: 16) ?? 0x808080; return SIMD3(Double(v >> 16 & 255), Double(v >> 8 & 255), Double(v & 255)) / 255 }
 
     /// One picture, `pixels` on a side, with the boat's middle at its center.
-    func render(_ look: Fleet.Look, _ pixels: Int, heading: Int, roll: Int, night: Bool) -> CGImage? {
+    func render(_ look: Fleet.Look, _ pixels: Int, heading: Int, roll: Int, night: Bool, tilt: Int = 20) -> CGImage? {
         guard let model = models[look.model], pixels > 0, let c = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: Self.space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let sets = paint[look.model] ?? [], own = sets.isEmpty ? [:] : sets[min(look.paint, sets.count - 1)]
         var inks: [String: SIMD3<Double>] = [:]
         for (role, hex) in base.merging(own, uniquingKeysWith: { $1 }) { inks[role] = Self.plain(hex) }
         let px = Double(pixels) * 0.74 / model.length, mid = Double(pixels) / 2, h = Double(heading) * .pi / 180, r = Double(roll) * .pi / 180
-        let ch = cos(h), sh = sin(h), cr = cos(r), sr = sin(r), ct = cos(Self.tilt), st = sin(Self.tilt), sun = Self.sun
+        let ch = cos(h), sh = sin(h), cr = cos(r), sr = sin(r), lean = Double(tilt) * .pi / 180, ct = cos(lean), st = sin(lean), sun = Self.sun
         func world(_ p: SIMD3<Double>) -> SIMD3<Double> { let x = p.x * cr + p.z * sr, z = p.z * cr - p.x * sr; return SIMD3(x * ch + p.y * sh, p.y * ch - x * sh, z) }
         // A bitmap context counts up from the bottom, like the chart's north.
         func seen(_ w: SIMD3<Double>) -> CGPoint { CGPoint(x: mid + w.x * px, y: mid + (w.y * ct + w.z * st) * px) }

@@ -99,6 +99,9 @@ final class CareerAppTests: XCTestCase {
         // A tile opens the latest play, and its BACK comes back here.
         m.open(try XCTUnwrap(m.latest(.kayak))); XCTAssertEqual(m.screen, .past); m.closePast(); XCTAssertEqual(m.screen, station); XCTAssertNil(m.latest(.disabled))
         for p in [CareerPage.map, .service] { m.screen = .career(p); try back(m); XCTAssertEqual(m.screen, station, "\(p)") }
+        // The boats and aircraft lead back to where they were opened.
+        m.screen = .career(.assets(.ludington, fromMap: false)); XCTAssertTrue(m.isAtMenu); try back(m); XCTAssertEqual(m.screen, station)
+        m.screen = .career(.assets(.chesapeake, fromMap: true)); try back(m); XCTAssertEqual(m.screen, .career(.posting(.chesapeake))); m.screen = station
         // The next case starts from here.
         m.playCareer(); XCTAssertTrue(m.hasCase); finish(m); XCTAssertEqual(m.screen, station)
         // From the menu the same pages lead back to the menu.
