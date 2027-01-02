@@ -583,3 +583,17 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
 | Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |
+
+## The November storm
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Fiction "inspired by true events", with an invented ship, the Aiden Marsh. The real ship is named only on the history page, and the real crew nowhere | Heather, December 30, 2026 | `StormScript.swift` |
+| The storm has rules of its own beside `Game` | The player holds a search desk over 100 miles of lake for three days, not a boat station. No other case or save is touched | `StormCase.swift` |
+| She goes down about 7:12 PM whatever is ordered. The first aircraft can be there at 8:08 | The real delays of that night, added up. Nothing cheats: `StormTests` plays the best game there is, and it scores 92 | `StormCase.swift`, `StormUnits.swift` |
+| The real wreck is never marked, and the last known position is miles from it | Respect, and the plan | `StormCase.swift` |
+| Losing the lifeboat costs points for the order, not for the death | Rule 14 | `StormReview.swift` |
+| In the week of November 10 it is the week's event, with that week's one play, flag and leaderboard. The week after, it can be replayed for practice | Heather: "Can serve as a weekly event that week every year", "One play" | `SpecialEvent.takes` |
+| Test copies can play it at any time, and all four kinds of Marquette case | Heather, January 1, 2027: "All weekly events stay unlocked for now" | `EventCalendar.swift` |
+| A call, an open question and picking an area hold the speed at live. FAST pressed again goes on without the answer | As in the other cases | `StormDesk.swift` |
+| The music stays off while another app plays sound, and has a switch in SETTINGS | Not asked for | `StormMusic.swift` |

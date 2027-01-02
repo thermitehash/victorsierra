@@ -534,3 +534,17 @@ What the list on a station's page says (`StationAssets.swift`). The rules' own g
 | Fire Boat 12: 48 knots, two water cannons | [WAVY](https://www.wavy.com/news/local-news/virginia-beach/new-boat-allows-vbfd-to-respond-faster-better-to-maritime-emergencies/amp/) |
 | Virginia Beach police boat | No published figures found, so the list gives none. That it works near shore is a GUESS |
 | A crew of four on the station's own boat | The game's own number |
+
+## The November storm
+
+| What | Source |
+| --- | --- |
+| Who searched, when they left and arrived, and what was found | U.S. Marine Board of Investigation, 1977, and NTSB, 1978 |
+| Wind and waves on the first evening | Hultquist and others, Bulletin of the American Meteorological Society, 2006 |
+| Wind from the next morning | NOAA Integrated Surface Database, Sault Ste. Marie, November 1975. A third more out on the lake is a GUESS |
+| Shoreline | Terrain Tiles, by `tools/storm/make_chart.py` |
+| Radio words | FCC study guide, 1974: "Mayday" and "Pan" three times. The form of the answer to a Mayday follows a later rule, 47 CFR 80.322 |
+| Drift | Fitted to where the real wreckage was seen: 9 miles east in 13 hours. The spread is a GUESS |
+| Search speeds and how wide a strip each crew can search | GUESS, except the helicopter's 85 knots |
+| The bell, raised in 1995 and kept at Whitefish Point | Great Lakes Shipwreck Museum |
+| Names of the invented ships | Web searches found no real ship with them. Ship registers were not checked |

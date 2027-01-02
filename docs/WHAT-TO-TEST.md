@@ -545,3 +545,19 @@ Things to tell me:
 
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
+
+## The November storm, in text
+
+A special event for the week of November 10. Nobody can win it, and you are judged on your decisions. Test copies can play it at any time. It has no voices yet, so the words can still change.
+
+1. On the WORLD MAP, tap the violet pennant at Sault Ste. Marie, then PRACTICE. Read the first page and tap BEGIN.
+2. Answer with REPLY and send help with ORDERS. Every call is in the log.
+3. When a crew asks where to search, put the square on the chart: drag it, or tap where you want it. Work out the drift in ORDERS again as the hours go by.
+4. Suspend the search when you think it is right. Then read the review and the history page.
+
+Things to tell me:
+
+- Did you know what to do at every point? Did any stretch feel too long, even at the fastest speed?
+- Is anything in the calls wrong, too much, or not respectful enough?
+- Does the review feel fair for a night that can't be won?
+- Does the history page say what you want it to say?
