@@ -24,11 +24,18 @@ final class OrderBookTests: XCTestCase {
     }
     func testEveryOrderHasOneEntry() {
         for o in Order.allCases { XCTAssertFalse(o.title.isEmpty); for l in o.entry.yes + o.entry.no { XCTAssertNotNil(Script.byID[l], "\(o): \(l)") }; XCTAssertTrue(Set(o.entry.yes).isDisjoint(with: o.entry.no)) }
-        for g in played.map({ game($0) }) { for o in g.orders where ![.pattern, .nearbyJob, .updateHelo, .seek, .nearby].contains(o) { XCTAssertTrue(g.title(of: o).hasPrefix(Script.shown(o.title)), "\(g.state.kind!): \(g.title(of: o))") } }
+        for g in played.map({ game($0) }) { for o in g.orders where ![.pattern, .nearbyJob, .updateHelo, .seek, .nearby, .launch, .recall, .helicopter, .standBy, .relieve].contains(o) { XCTAssertTrue(g.title(of: o).hasPrefix(Script.shown(o.title)), "\(g.state.kind!): \(g.title(of: o))") } }
+    }
+    /// Boats and aircraft go by their names. Heather, January 2, 2027: "Don't need aircraft 1 labeled just name it".
+    func testNoOrderHasANumberForAName() {
+        for o in Order.allCases { XCTAssertNil(o.title.range(of: "(boat|aircraft) [0-9]", options: .regularExpression), o.title) }
+        for g in played.map({ game($0) }) { for o in Order.allCases { XCTAssertNil(g.title(of: o).range(of: "(boat|aircraft) [0-9]", options: .regularExpression), g.title(of: o)) }
+            for (o, r) in [(Order.launch, StationSheet.Role.boat1), (.helicopter, .aircraft1)] { if let n = StationSheet.here.asset(r)?.name { XCTAssertTrue(g.title(of: o).hasSuffix(" " + Script.shown(n)), g.title(of: o)) } }
+        }
     }
     func testTheSameOrderAtEveryStation() {
-        XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .sinking).title(of: .launch), "Launch boat 1: 29500")
-        XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .sinking, coast: .littlecreek).title(of: .launch), "Launch boat 1: 45791")
+        XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .sinking).title(of: .launch), "Launch 29500")
+        XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .sinking, coast: .littlecreek).title(of: .launch), "Launch 45791")
         XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .cruise, coast: .littlecreek).title(of: .surgeon), Game(seed: 3, edition: .phone, kind: .tug).title(of: .surgeon))
         XCTAssertEqual(Game(seed: 3, edition: .phone, kind: .ice).title(of: .iceTeam), "Launch ice team")
         // No station has a second of either, so nobody is offered one.
@@ -156,7 +163,7 @@ final class OrderBookTests: XCTestCase {
     /// A station with two boats, two aircraft and an ice team. Each goes out, searches, goes home and refuels by itself.
     func testTwoOfEverything() {
         StationSheet.testing = .twoOfEverything; defer { StationSheet.testing = nil }
-        let none = Game(seed: 11, edition: .phone, kind: .kayak); XCTAssertEqual(none.title(of: .launch2), "Launch boat 2: 29501"); XCTAssertEqual(none.title(of: .helicopter2), "Ask for aircraft 2: Rescue 6035")
+        let none = Game(seed: 11, edition: .phone, kind: .kayak); XCTAssertEqual(none.title(of: .launch2), "Launch 29501"); XCTAssertEqual(none.title(of: .helicopter2), "Ask for Rescue 6035")
         XCTAssertTrue(Game(seed: 3, edition: .phone, kind: .ice).orders.contains(.iceTeam))
         var wentTwice = false, both = false, found = 0, overhead = 0, air = 0, planned = false
         for seed in 0..<14 as Range<UInt64> {
