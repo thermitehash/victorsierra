@@ -70,8 +70,8 @@ public struct Weather: Codable, Equatable, Sendable {
         let dec = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) + 0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g)
         let lat = Coast.now.latitude * Double.pi / 180
         let ha = acos(cos(90.833 * .pi / 180) / (cos(lat) * cos(dec)) - tan(lat) * tan(dec)) * 180 / .pi
-        // Minutes, UTC-4 in summer and UTC-5 from November to March, near enough to the days the clocks change.
-        let noon = 720 - 4 * Coast.now.longitude - eq - (month < 4 || month > 10 ? 300 : 240)
+        // Minutes. In most of the United States UTC-4 in summer and UTC-5 from November to March, near enough to the days the clocks change.
+        let noon = 720 - 4 * Coast.now.longitude - eq + 60 * Coast.now.utc(month)
         return ((noon - 4 * ha) * 60)...((noon + 4 * ha) * 60)
     }
     public func isDark(_ t: Double) -> Bool {

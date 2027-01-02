@@ -61,7 +61,7 @@ extension Posting {
             from(.cutter, "154-foot cutter", owner: "On patrol offshore", .sector, ["Top speed": "28 kn", "Range": "2,500 nm", "Stays out": "5 days"]),
             jayhawk(),
         ]
-        case .marquette: return []
+        default: return []
         }
     }
 }

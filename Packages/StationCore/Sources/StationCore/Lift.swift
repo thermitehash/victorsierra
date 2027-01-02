@@ -11,7 +11,9 @@ import Foundation
 public enum Airfield: Int, Codable, CaseIterable, Sendable {
     /// The first stands for the airport nearest the station at every coast. Saved by number, so new ones go at the end.
     case mason, traverse, manistee, muskegon, manitowoc, frankfort, munising, accomack, newportNews
-    public var name: String { Script.shown(["Mason County Airport", "Traverse City", "Manistee airport", "Muskegon airport", "Manitowoc airport", "Frankfort airport", "Munising airfield", "Accomack airport", "Newport News airport"][rawValue]) }
+    /// The second airport near a place that only weekly events use.
+    case farther
+    public var name: String { Script.shown(["Mason County Airport", "Traverse City", "Manistee airport", "Muskegon airport", "Manitowoc airport", "Frankfort airport", "Munising airfield", "Accomack airport", "Newport News airport", Coast.now.event?.airports.last?.name ?? ""][rawValue]) }
     var spoken: String { self == .manistee ? Script.list("fields")[2] : isFar ? Script.list("airport")[Self.here.firstIndex(of: self)!] : Script.list("airfield")[rawValue] }
     public var position: Vec {
         switch self {
@@ -24,8 +26,9 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
         case .munising: return Self.hanley
         case .accomack: return Self.accomackCounty
         case .newportNews: return Self.williamsburg
+        case .farther: return Coast.now.event?.airports.last?.position ?? Place.airStation
         }
-        return switch Coast.now.id { case .ludington: Self.masonCounty; case .marquette: Self.sawyer; case .littlecreek: Self.norfolk }
+        return switch Coast.now.id { case .ludington: Self.masonCounty; case .marquette: Self.sawyer; case .littlecreek: Self.norfolk; default: Coast.now.event!.airports[0].position }
     }
     /// SOURCE: Manistee County-Blacker Airport, three miles northeast of Manistee, runways of 5,501 and 2,721 feet (airnav.com/airport/KMBL).
     private static let blacker = Place.c.position(latitude: 44.2725, longitude: -86.2469)
@@ -42,7 +45,7 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
     /// Five minutes to set off, as at the docks (GUESS), and the drive by the roads in `Roads`. Traverse City's and Norfolk's drives are GUESSES.
     var ambulanceMinutes: Double { 5 + driveMinutes }
     /// The six newest are GUESSES: a town ambulance a few miles away.
-    var driveMinutes: Double { rawValue > 2 ? [.munising: 8, .accomack: 12][self] ?? 7 : self == .mason ? [.ludington: 6, .marquette: 19, .littlecreek: 3][Coast.now.id]! : self == .traverse ? 6 : 4 }
+    var driveMinutes: Double { if let e = Coast.now.event, self != .traverse { return e.airports[self == .farther ? 1 : 0].driveMinutes }; return rawValue > 2 ? [.munising: 8, .accomack: 12][self] ?? 7 : self == .mason ? [.ludington: 6, .marquette: 19, .littlecreek: 3][Coast.now.id]! : self == .traverse ? 6 : 4 }
 }
 
 extension Story {

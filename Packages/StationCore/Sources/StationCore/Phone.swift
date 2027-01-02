@@ -22,7 +22,7 @@ extension Game {
     private static var masts: [Vec] { Coast.now.towers }
     private static let westFaces = [315.0, 225]
     /// The sides of a tower that look out over the lake.
-    private static var faces: [Double] { Coast.now.id == .ludington ? westFaces : Coast.now.id == .littlecreek ? [315, 45] : [45, 135] }
+    private static var faces: [Double] { Coast.now.event?.towerFaces ?? (Coast.now.id == .ludington ? westFaces : Coast.now.id == .littlecreek ? [315, 45] : [45, 135]) }
 
     /// Where the phone has been placed, for the chart.
     public var phoneAreas: [PhoneArea] {

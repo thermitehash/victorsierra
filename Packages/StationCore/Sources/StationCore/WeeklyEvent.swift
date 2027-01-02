@@ -2,22 +2,33 @@ import Foundation
 
 /// One shared case a week at one place, the same for every player. All of it is in the app, so it works offline.
 ///
-/// It is played at Marquette on Lake Superior, which is not a posting. The weather is a real day recorded there. The people and the case are invented.
-/// Four kinds of case take turns, so a kind comes back once in four weeks. Heather, on "new cases and new people" (December 30, 2026): "Yes".
+/// Heather, January 1, 2027: "Why does Marquette have so many weekly events? They should move around the globe each week." So the places take turns, and each
+/// has a kind of case of its own. None of them is a posting. The weather is a real day there. The people and the cases are invented.
 public struct WeeklyEvent: Equatable, Sendable {
     /// Weeks since Monday, January 5, 1970.
     public let week: Int
     public let kind: CaseKind
     let record: Day
+    let stop: Stop
 
-    static let kinds: [CaseKind] = [.kayak, .sinking, .disabled, .breakwater]
+    /// One place in the round.
+    struct Stop: Equatable, Sendable { let coast: Coast.ID, kind: CaseKind, name: String, place: String }
+    /// In the order they come. A place may be added at any time, but that changes which week each one has.
+    static let stops = [
+        Stop(coast: .marquette, kind: .kayak, name: "Marquette", place: "Lake Superior, Michigan"),
+        Stop(coast: .sanjuan, kind: .breakwater, name: "San Juan", place: "Puerto Rico"),
+    ]
+    /// Every place there are events at, for the world map.
+    public static var coasts: [Coast.ID] { stops.map(\.coast) }
+
     /// One recorded day and the night after it, by the hour from midnight, in tenths of a metre a second.
     struct Day: Codable, Equatable, Sendable { let year: Int, month: Int, day: Int, speed: [Int], angle: [Int], sight: Int }
-    /// SOURCE: NOAA Integrated Surface Database. `tools/events/make_days.py` picks the days for the kinds without a kayak.
-    static let days: [String: [Day]] = {
-        guard let u = Bundle.module.url(forResource: "marquette-days", withExtension: "json"), let d = try? Data(contentsOf: u), let w = try? JSONDecoder().decode([String: [Day]].self, from: d) else { return [:] }
-        return w
-    }()
+    /// The days of each place but Marquette's kayak weeks. SOURCE: at Marquette, NOAA's Integrated Surface Database (`tools/events/make_days.py`, kinds that no week
+    /// uses now). Elsewhere ERA5, modified Copernicus Climate Change Service information (`tools/events/make_world_days.py`).
+    static let days: [Coast.ID: [String: [Day]]] = Dictionary(uniqueKeysWithValues: Set(stops.map(\.coast)).map { c in
+        guard let u = Bundle.module.url(forResource: "\(c.rawValue)-days", withExtension: "json"), let d = try? Data(contentsOf: u), let w = try? JSONDecoder().decode([String: [Day]].self, from: d) else { return (c, [:]) }
+        return (c, w)
+    })
 
     struct Week: Codable, Equatable, Sendable {
         let year: Int, month: Int, day: Int, speed: [Int], angle: [Int], sight: [Int]
@@ -40,17 +51,26 @@ public struct WeeklyEvent: Equatable, Sendable {
     public static func week(day: Int) -> Int { Int((Double(day) / 7).rounded(.down)) }
     public static func on(week w: Int) -> WeeklyEvent {
         func turn(_ a: Int, _ n: Int) -> Int { ((a % n) + n) % n }
-        let kind = kinds[turn(w, kinds.count)]
-        if let all = days[kind.rawValue], !all.isEmpty { return WeeklyEvent(week: w, kind: kind, record: all[turn(Int((Double(w) / Double(kinds.count)).rounded(.down)), all.count)]) }
-        // The day of the recorded week moves on by one each week, so a recorded week that comes around again brings other weather.
-        return WeeklyEvent(week: w, kind: .kayak, record: weeks[turn(w, weeks.count)].on(turn(w, 7)))
+        return on(stops[turn(w, stops.count)], week: w, round: Int((Double(w) / Double(stops.count)).rounded(.down)))
+    }
+    /// A place's case, where `round` counts the times it has had its turn.
+    static func on(_ s: Stop, week w: Int, round n: Int) -> WeeklyEvent {
+        func turn(_ a: Int, _ n: Int) -> Int { ((a % n) + n) % n }
+        if let all = days[s.coast]?[s.kind.rawValue], !all.isEmpty { return WeeklyEvent(week: w, kind: s.kind, record: all[turn(n, all.count)], stop: s) }
+        // The day of the recorded week moves on by one each time, so a recorded week that comes around again brings other weather.
+        return WeeklyEvent(week: w, kind: .kayak, record: weeks[turn(n, weeks.count)].on(turn(n, 7)), stop: s)
+    }
+    /// A place's turn number `n` with any kind of case that has days there, for tests and practice runs. Nil when there are none.
+    public static func sample(_ c: Coast.ID, _ k: CaseKind, _ n: Int) -> WeeklyEvent? {
+        guard let s = stops.first(where: { $0.coast == c }), c == .marquette && k == .kayak || days[c]?[k.rawValue]?.isEmpty == false else { return nil }
+        return on(Stop(coast: c, kind: k, name: s.name, place: s.place), week: 2974 + n * stops.count, round: n)
     }
     public var closes: Date { Self.firstDay.addingTimeInterval(Double(week + 1) * 7 * 86400) }
 
     /// Heather: "Weekly events should typically not be at bases you can play."
-    public let coast = Coast.ID.marquette
-    public var name: String { "Marquette" }
-    public var place: String { "Lake Superior, Michigan" }
+    public var coast: Coast.ID { stop.coast }
+    public var name: String { stop.name }
+    public var place: String { stop.place }
     public var latitude: Double { Coast.byID(coast).latitude }
     public var longitude: Double { Coast.byID(coast).longitude }
     /// "July 2021", when the weather was recorded.
@@ -61,7 +81,7 @@ public struct WeeklyEvent: Equatable, Sendable {
     var weather: Weather {
         let date = record
         // GUESS: no water temperature was recorded there, so it is the usual one for the middle or the edge of that month.
-        let climate = Coast.byID(coast).climate, here = climate[date.month - 1].mean, beside = climate[date.day < 16 ? date.month - 2 : date.month].mean
+        let climate = Coast.byID(coast).climate, here = climate[date.month - 1].mean, beside = climate[(date.day < 16 ? date.month + 10 : date.month) % 12].mean
         let water = here + (beside - here) * abs(Double(date.day) - 15.5) / 31
         return Weather(month: date.month, day: date.day, speedKnots: record.speed.map { Double($0) / 10 / Unit.knot }, fromDegrees: record.angle.map(Double.init),
                        waterC: (water * 10).rounded() / 10, visibilityNM: Double(record.sight))

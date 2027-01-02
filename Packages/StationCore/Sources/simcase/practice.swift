@@ -5,9 +5,9 @@ import StationCore
 /// Every call with its time, every order offered with its note whenever that changes, the order times, the outcome and the review.
 func practice(_ k: CaseKind, _ coast: Coast.ID, seeds: Int) {
     // The weekly events bring their own weather, without which some can't be made.
-    let weeks = coast == .marquette ? (0..<400).filter { WeeklyEvent.on(week: $0).kind == k } : []
-    func make(_ i: UInt64) -> Game { coast == .marquette ? WeeklyEvent.on(week: weeks[Int(i)]).game() : Game(seed: i, edition: .phone, isFirst: false, kind: k, coast: coast) }
-    for i in 0..<UInt64(min(seeds, coast == .marquette ? weeks.count : seeds)) {
+    let isEvent = WeeklyEvent.coasts.contains(coast)
+    func make(_ i: UInt64) -> Game { isEvent ? WeeklyEvent.sample(coast, k, Int(i))!.game() : Game(seed: i, edition: .phone, isFirst: false, kind: k, coast: coast) }
+    for i in 0..<UInt64(seeds) {
         for (name, without) in [("all", []), ("noboat", [Order.launch]), ("noaircraft", [.helicopter, .broadcast])] {
             let g = make(i); let log = PracticeLog(g, "\(k.rawValue)@\(coast.rawValue) seed \(i) \(name)")
             _ = AutoPlay.run(g, without: without) { log.note($0) }

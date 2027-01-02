@@ -19,7 +19,7 @@ P = dict(marquette=dict(box=(46.40, 47.05, -88.00, -86.55), water=(46.80, -87.20
                           # GUESS for their size here: about 450 by 100 metres, end to end along the road.
                           islands=[(36.9650, -76.1131, 20), (36.9825, -76.1058, 20), (37.0315, -76.0848, 48), (37.0465, -76.0621, 48)]),
          # San Juan, Puerto Rico. A small sheet, because only weekly events are played here. Depths there are below mean sea level, as the survey tiles say.
-         sanjuan=dict(box=(18.36, 18.72, -66.36, -65.84), water=(18.55, -66.10), lake=0.0, low=.5, steep=60))[place]
+         sanjuan=dict(box=(18.36, 18.72, -66.36, -65.84), water=(18.55, -66.10), lake=0.0, low=.5, steep=60, survey=True))[place]
 LAT0, LAT1, LON0, LON1 = P['box']; LAKE = P['lake']
 NM = 1852.0; KX = 60 * NM * math.cos(math.radians((LAT0 + LAT1) / 2)); KY = 60 * NM; CELL = 50.0
 W, H = (int(round(v / 2)) * 2 for v in ((LON1 - LON0) * KX / CELL, (LAT1 - LAT0) * KY / CELL))
@@ -63,6 +63,9 @@ with ThreadPoolExecutor(8) as ex:
     for o in ex.map(one, hit): z = np.where(np.isfinite(o), o, z)
 print(len(hit), 'depth tiles, resolutions', sorted({str(d['Resolution']) for d in hit}), 'water covered', round(float(np.isfinite(z[lake]).mean()), 3))
 
+# `survey`: the land tiles can lie a hundred metres off, which closes half of a narrow harbor. Where the survey has been, on land too, it says what is water.
+if P.get('survey'):
+    lake = np.where(np.isfinite(z), z < LAKE - .2, lake); lab, _ = nd.label(lake); lake = lab == lab[wj, wi]; elev = np.where(~lake & (elev < flat + 1), flat + 1, elev)
 # The land tiles have false strips a metre high along the seams between them. Low specks that the depth survey covers are water.
 isl, k = nd.label(~lake)
 for i, b in enumerate(nd.find_objects(isl), 1):

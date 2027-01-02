@@ -180,6 +180,7 @@ extension Story {
     /// A place beside the outer leg of the north breakwater, or of Marquette's: so far from the light toward the shore, and so far out into the lake.
     /// A negative `out` is on the harbor side.
     static func beside(_ light: Vec, along: Double, out: Double) -> Vec {
+        if let b = Coast.now.event?.beside { return b(light, along, out) }
         // Marquette's breakwater runs out from the north, with the lake to the east of it.
         let home = Coast.now.id == .ludington, a = (home ? Place.breakwaters[0][1] : Place.marquetteWalls.lines[0][1]) - light, u = a * (1 / a.length); return light + u * along + Vec(-u.y, u.x) * (home ? out : -out)
     }
@@ -190,7 +191,7 @@ extension Story {
         guard (3.4...5.2).contains(w.seasFeet(open)), w.seasFeet(open + 2 * 3600) < 5.6, w.windKnots(open) < 23 else { return nil }
         let lake = r.chance(0.6), light = Place.breakwaterLight
         let p = beside(light, along: r.uniform(60, 420), out: lake ? r.uniform(60, 190) : -r.uniform(12, 30))
-        guard c.depth(p) > 2 else { return nil }
+        guard c.depth(p) > 2 || Coast.now.event != nil && c.isWater(p) else { return nil }
         let since = open - r.uniform(100, 200)
         var t = truth(.person, at: p, &r, opened: open, since: since, reported: beside(light, along: 200, out: 0), jacket: false, current: 0.4)
         // Inside the breakwater the water is sheltered, and they are holding on to the rocks.
@@ -205,7 +206,7 @@ extension Story {
     }
 
     /// The places a skipper gives a distance from: the harbor, and Big Sable Light or Granite Island. They stand in this order in the word list "mark".
-    static var marks: [Vec] { [Place.harborEntrance, Coast.now.id == .marquette ? granite : Place.farLight] }
+    static var marks: [Vec] { Coast.now.event?.marks ?? [Place.harborEntrance, Coast.now.id == .marquette ? granite : Place.farLight] }
     /// SOURCE for its light's position: Coast Pilot 6, chapter 13.
     private static let granite = SeaChart.marquette.position(latitude: 46.72083, longitude: -87.41139)
 

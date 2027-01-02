@@ -81,9 +81,9 @@ extension Script {
     ]
     /// Some words as they are said on this coast.
     static func local(_ words: String, _ coast: Coast.ID) -> String {
-        coast == .ludington ? words : (coast == .marquette ? marquetteNames : littlecreekNames).reduce(words) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        coast == .ludington ? words : (coast == .marquette ? marquetteNames : coast == .littlecreek ? littlecreekNames : EventCoast.of(coast)!.names).reduce(words) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
-    static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : coast == .littlecreek ? littlecreekLists[name] : nil) ?? lists[name]! }
+    static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : coast == .littlecreek ? littlecreekLists[name] : EventCoast.of(coast)?.lists[name]) ?? lists[name]! }
     /// Lines that are never heard away from Ludington: the overdue sailboat and the ice, the ferry, passing ships and the towing company.
     static let onlyLittleCreek: Set<String> = ["skBridge", "rogerBridge", "skBridgeSeen"]
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {

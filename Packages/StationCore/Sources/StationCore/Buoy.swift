@@ -61,12 +61,12 @@ public struct Buoy: Decodable, Sendable, Identifiable, Equatable {
     }
 
     private struct File: Decodable { let source: String, buoys: [Buoy] }
-    private static let ludington = read(.ludington), marquette = read(.marquette), littlecreek = read(.littlecreek)
+    private static let ludington = read(.ludington), marquette = read(.marquette), littlecreek = read(.littlecreek), sanjuan = read(.sanjuan)
     private static func read(_ c: Coast.ID) -> File {
         guard let u = Bundle.module.url(forResource: "\(c.rawValue)-buoys", withExtension: "json"), let d = try? Data(contentsOf: u) else { fatalError("The buoys of \(c.rawValue) are missing from the app") }
         do { return try JSONDecoder().decode(File.self, from: d) } catch { fatalError("The buoys of \(c.rawValue) can't be read: \(error)") }
     }
-    private static func file(_ c: Coast.ID) -> File { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    private static func file(_ c: Coast.ID) -> File { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan } }
     public static func all(_ c: Coast.ID) -> [Buoy] { file(c).buoys }
     /// Where they come from, with the date of the list.
     public static func source(_ c: Coast.ID) -> String { file(c).source }

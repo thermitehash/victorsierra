@@ -38,7 +38,7 @@ public struct WeatherStation: Equatable, Sendable {
                             WeatherStation(code: "KMBL", name: "Manistee Airport", latitude: 44.2725, longitude: -86.2469, minutes: [56], hearsThunder: true, isAuto: true, isNearHarbor: false)]
     static let marquette = [WeatherStation(code: "KSAW", name: "Sawyer Airport", latitude: 46.3536, longitude: -87.3954, minutes: [18, 38, 58], hearsThunder: false, isAuto: true, isNearHarbor: false)]
     static let littlecreek = [WeatherStation(code: "KORF", name: "Norfolk Airport", latitude: 36.8946, longitude: -76.2012, minutes: [51], hearsThunder: true, isAuto: false, isNearHarbor: false)]
-    public static func all(_ c: Coast.ID) -> [WeatherStation] { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    public static func all(_ c: Coast.ID) -> [WeatherStation] { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; default: Coast.byID(c).event!.reports } }
 }
 
 extension Game {
@@ -87,7 +87,7 @@ struct Air {
         miles = sight
         let hour = (t / 3600).truncatingRemainder(dividingBy: 24)
         // Warmest about four in the afternoon. GUESS.
-        var c = Self.usual[sky.coast]![w.month - 1] + 5 * (sky.scene == .fair ? 1 : 0.5) * cos((hour - 16) / 24 * 2 * .pi) + sky.noise(Vec(day, 3)) * 5 - 2.5
+        var c = (Self.usual[sky.coast] ?? Coast.byID(sky.coast).event!.airC)[w.month - 1] + 5 * (sky.scene == .fair ? 1 : 0.5) * cos((hour - 16) / 24 * 2 * .pi) + sky.noise(Vec(day, 3)) * 5 - 2.5
         if thunder { c -= 7 }
         celsius = c; isSnow = c <= 0.5
         dew = isFog ? c : rain > 0 ? c - 1.2 : low != nil ? c - 2 : c - 2 - min(sight, 10) * 0.7 - 1.5 * (1 + wobble(4))
@@ -126,7 +126,7 @@ struct Air {
     func report(_ a: WeatherStation, _ w: Weather, _ t: Double, isSpecial: Bool) -> Metar {
         func two(_ n: Int) -> String { String(format: "%02d", n) }
         // Local time there is four hours behind in summer and five in winter, as in `Weather.daylight`.
-        let utc = t + (w.month < 4 || w.month > 10 ? 5 : 4) * 3600, days = Int((utc / 86400).rounded(.down)), stamp = "\(two(Game.date(w, days).day))\(Clock.text(utc - Double(days) * 86400))Z"
+        let utc = t + (-Coast.now.utc(w.month)) * 3600, days = Int((utc / 86400).rounded(.down)), stamp = "\(two(Game.date(w, days).day))\(Clock.text(utc - Double(days) * 86400))Z"
         let speed = Int(knots.rounded()), isCalm = speed < 3, gust = Int((knots * 1.45).rounded()), gusts = speed >= 14 && gust - speed >= 6
         let ten = Int((normalizedDegrees(from) / 10).rounded()) * 10, way = ten == 0 ? 360 : ten
         let blow = isCalm ? "00000KT" : "\(String(format: "%03d", way))\(two(speed))\(gusts ? "G\(gust)" : "")KT"

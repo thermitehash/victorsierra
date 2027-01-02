@@ -17,7 +17,7 @@ public struct StationSheet: Sendable {
     /// The station gives its own crews orders. Everyone else decides for themselves, and is asked through somebody.
     public enum Control: Equatable, Sendable { case commands, asks(through: String) }
     /// The kinds of boat a station can have, with the numbers that `Tuning` has for them.
-    public enum Hull: String, Codable, Sendable { case response29, response45 }
+    public enum Hull: String, Codable, Sendable { case response29, response45, craft33 }
 
     public struct Asset: Identifiable, Equatable, Sendable {
         public let role: Role
@@ -46,7 +46,7 @@ public struct StationSheet: Sendable {
 
     public static func at(_ c: Coast.ID) -> StationSheet {
         if let t = testing, t.coast == c { return t }
-        return switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek }
+        return switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan }
     }
     static var here: StationSheet { at(Coast.now.id) }
     /// Tests put a station here that has two of everything.
@@ -95,5 +95,14 @@ public struct StationSheet: Sendable {
         Asset(role: .officers, name: "Officers", what: "Police on foot", model: nil, control: .asks(through: "Dispatch"), home: "Virginia Beach", source: "The news release of September 2024."),
         Asset(role: .beachRescue, name: "Beach rescue", what: "Rescue boards and a drone", model: nil, control: .asks(through: "Dispatch"), home: "Virginia Beach", source: "The same release: police and fire \"marine, land and drone units\"."),
         Asset(role: .divers, name: "Divers", what: "Police divers", model: nil, control: .asks(through: "Dispatch"), home: "Virginia Beach", source: "See docs/SOURCES.md, Little Creek's cases."),
+    ])
+    /// Weekly events only. SOURCE: news.uscg.mil, articles 4258324 and 4438081.
+    public static let sanjuan = StationSheet(coast: .sanjuan, name: "Station San Juan", assets: [
+        Asset(role: .boat1, name: "33190", what: "33-foot special purpose craft", model: "response29", control: .commands, home: "Station San Juan",
+              source: "The releases name a 33-foot Special Purpose Craft. The number is invented. It is drawn as the 29-foot boat, which looks much like it.", hull: .craft33),
+        Asset(role: .aircraft1, name: "Rescue 6033", what: "Rescue helicopter", model: "jayhawk", control: .asks(through: "Sector"), home: "Air Station Borinquen",
+              source: "The same releases. The number is invented."),
+        Asset(role: .policeBoat, name: "Marine Patrol", what: "Police boat", model: "patrol25", control: .asks(through: "radio"), home: "San Juan harbor", source: "The San Juan maritime police unit, in the same releases."),
+        Asset(role: .officers, name: "Officers", what: "On foot, with a rope to throw", model: nil, control: .asks(through: "Dispatch"), home: "San Juan", source: "GUESS, as at Ludington."),
     ])
 }

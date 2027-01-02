@@ -413,5 +413,19 @@
     {"order": "recall"},
     {"order": "recall2", "state": "unlocked", "when": ["boat2IsOut"]},
     {"order": "suspend", "grades": ["Knowing when to stop"]}
+  ]},
+  {"station": "sanjuan", "kind": "breakwater", "orders": [
+    {"order": "callBack", "detail": "the callers", "grades": ["Something that floats", "Sorting out the callers"]},
+    {"order": "deputies", "detail": "officers, by the breakwater", "grades": ["Help close by"]},
+    {"order": "launch", "grades": ["Getting the boat out"]},
+    {"order": "patrol", "grades": ["Help close by"]},
+    {"order": "resume", "state": "unlocked", "when": ["searchWasLeft"]},
+    {"order": "search", "grades": ["Search plans"]},
+    {"order": "pattern", "state": "unlocked", "when": ["othersCanSearch"]},
+    {"order": "broadcast"},
+    {"order": "helicopter"},
+    {"order": "updateHelo", "grades": ["Keeping the aircraft informed"]},
+    {"order": "recall"},
+    {"order": "suspend", "grades": ["Knowing when to stop"]}
   ]}
 ]

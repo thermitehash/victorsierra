@@ -380,7 +380,7 @@ extension Game {
         // Whoever says where they are is there. Everyone else has to be worked out.
         let p = isBay && story.isLocated && state.kind != .offshore ? kayak.position : datum ?? kayak.position
         // Keep to water the boat can float in.
-        for back in stride(from: 0.0, through: 1600, by: 100) { let q = p + Vec(Coast.now.seaward * back, 0); if SeaChart.now.depth(q) >= 1.5, Router.route(from: state.boat.position, to: q) != nil { return q } }
+        for back in stride(from: 0.0, through: 1600, by: 100) { let q = p + Coast.now.out * back; if SeaChart.now.depth(q) >= 1.5, Router.route(from: state.boat.position, to: q) != nil { return q } }
         return nil
     }
     /// Where something really is. Only the rules use it, never the chart.

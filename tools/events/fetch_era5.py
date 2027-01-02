@@ -2,12 +2,12 @@
 SOURCE: ERA5, the hourly reanalysis of the European Union's Copernicus Climate Change Service, 10 metre wind on a quarter-degree grid. Licence CC BY 4.0: the
 app credits it. Read from NCAR's public copy, nsf-ncar-era5.s3.amazonaws.com, only the pieces of each file that hold the place.
 NOAA's station records (ISD) can't be used abroad: they may not be passed on for stations outside the United States (WMO Resolution 40, the archive's readme.txt).
-Usage: fetch_era5.py OUT_DIR            writes PLACE.npz with t (hours since 1900), u and v in metres a second"""
+Usage: fetch_era5.py OUT_DIR [PLACE ...]            writes PLACE.npz with t (hours since 1900), u and v in metres a second"""
 import calendar, io, sys, time, urllib.request
 from multiprocessing import Pool
 import h5py, numpy as np
 # A point in open water, and the months and years that are read.
-PLACES = dict(sanjuan=(18.75, -66.0, range(1, 13), range(2021, 2024)), falmouth=(50.0, -5.0, range(5, 10), range(2016, 2024)), auckland=(-36.5, 175.0, (10, 11, 12, 1, 2, 3, 4), range(2018, 2024)))
+PLACES = dict(sanjuan=(18.75, -66.0, range(1, 13), range(2021, 2024)), falmouth=(50.0, -5.0, range(5, 10), range(2016, 2024)), auckland=(-36.5, 175.0, (10, 11, 12, 1, 2, 3, 4), range(2004, 2024)))
 class Remote(io.RawIOBase):
     """A file on the web that is read in blocks."""
     def __init__(s, u, block=1 << 19):
@@ -35,6 +35,7 @@ def one(job):
     with h5py.File(Remote(f'https://nsf-ncar-era5.s3.amazonaws.com/e5.oper.an.sfc/{y}{m:02}/e5.oper.an.sfc.128_{code}_{name}.ll025sc.{y}{m:02}0100_{y}{m:02}{n}23.nc'), 'r') as f:
         i, j = int(round((90 - la) * 4)), int(round(lo % 360 * 4)); return place, name, f['time'][:].astype(int), f[f'VAR_{name.upper()}'][:, i, j]
 if __name__ == '__main__':
+    PLACES = {k: v for k, v in PLACES.items() if k in (sys.argv[2:] or PLACES)}
     jobs = [(p, y, m, *v) for p, (_, _, months, years) in PLACES.items() for y in years for m in months for v in (('10u', 165), ('10v', 166))]; got = {}
     with Pool(24) as pool:
         for k, (p, name, t, a) in enumerate(pool.imap_unordered(one, jobs)):

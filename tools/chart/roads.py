@@ -11,8 +11,8 @@ s, w, n, e = map(float, sys.argv[2].split(','))
 places = [tuple(map(float, a.split(','))) for a in sys.argv[3:]]
 def far(a, b): return math.hypot((a[0] - b[0]) * 111200, (a[1] - b[1]) * 111320 * math.cos(math.radians(a[0])))
 graph, names = {}, {}
-for f in sorted(glob.glob(sys.argv[1] + '/**/Trans_RoadSegment_*.shp', recursive=True)):
-    r = shapefile.Reader(f); fields = [x[0].lower() for x in r.fields[1:]]
+for f in sorted(glob.glob(sys.argv[1] + '/**/Trans_RoadSegment*.shp', recursive=True)):
+    r = shapefile.Reader(f, encodingErrors='replace'); fields = [x[0].lower() for x in r.fields[1:]]
     code, name = fields.index('mtfcc_code'), fields.index('full_street') if 'full_street' in fields else fields.index('name')
     for sh in r.iterShapes(bbox=[w, s, e, n]):
         rec = r.record(sh.oid); mph = MPH.get(rec[code])
