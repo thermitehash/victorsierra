@@ -545,3 +545,11 @@ Things to tell me:
 
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
+
+## The next build: the same figures on every boat
+
+1. On the station screen, tap the strip with the boat and the helicopter. Every boat shows its top speed, range, rated seas and crew, in that order. A "~" marks an estimate.
+
+Things to tell me:
+
+- Is it clear that "~" means about?

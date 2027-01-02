@@ -77,16 +77,16 @@ private struct AssetCard: View {
                 Text(asset.type).font(.radio(12.5)).foregroundStyle(.white)
                 Text(asset.whose).font(.radio(11.5)).foregroundStyle(asset.isOurs ? MenuInk.sand : tone.dim)
                 Spacer(minLength: 2)
-                // A small phone has room for three figures, not four.
-                ViewThatFits(in: .horizontal) { facts(asset.facts.count); facts(3); facts(2) }
+                // A small phone has the same figures, closer together.
+                ViewThatFits(in: .horizontal) { facts(isTight: false); facts(isTight: true) }
             }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 10).padding(.vertical, 7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }.frame(height: 101).background(tone.key).clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityElement(children: .ignore).accessibilityLabel(asset.spoken).accessibilityIdentifier("asset-\(asset.id)")
     }
-    private func facts(_ n: Int) -> some View {
-        HStack(alignment: .top, spacing: 11) {
-            ForEach(asset.facts.prefix(n), id: \.name) { f in
-                VStack(alignment: .leading, spacing: 0) { Text(f.name).font(.radio(10.5)).foregroundStyle(Tone.menu.dim); Text(f.value).font(.radio(13.5, bold: true)).foregroundStyle(.white) }
+    private func facts(isTight: Bool) -> some View {
+        HStack(alignment: .top, spacing: isTight ? 6 : 11) {
+            ForEach(asset.facts, id: \.name) { f in
+                VStack(alignment: .leading, spacing: 0) { Text(f.name).font(.radio(isTight ? 9.7 : 10.5)).foregroundStyle(Tone.menu.dim); Text(isTight ? f.short : f.value).font(.radio(isTight ? 12.5 : 13.5, bold: true)).foregroundStyle(.white) }
             }
         }.fixedSize()
     }

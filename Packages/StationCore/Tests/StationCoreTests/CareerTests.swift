@@ -52,7 +52,7 @@ final class CareerTests: XCTestCase {
         for k in CaseKind.allCases.suffix(4) { for _ in 0..<3 { s.add(marks(0.5, planning: 0.2, k)) }; s.add(marks(0.9, k)) }
         s.move(to: .byID(.chesapeake)); var l: BoardLetter?
         for (i, k) in CaseKind.littleCreek.prefix(8).enumerated() { XCTAssertNil(l); l = s.add(Marks(.sample([(.planning, i == 4 ? 70 : 90, 100)]), at: .chesapeake, kind: k)) }
-        XCTAssertEqual(l?.isPromoted, false); XCTAssertEqual(s.sentBack, [CaseKind.littleCreek[4]], "the weakest one here"); XCTAssertEqual(s.casesToBoard, 1); XCTAssertTrue(l!.faults.contains("You failed “Overboard from a ship at night” 3 times."))
+        XCTAssertEqual(l?.isPromoted, false); XCTAssertEqual(s.sentBack, [CaseKind.littleCreek[4]], "the weakest one here"); XCTAssertEqual(s.casesToBoard, 1); XCTAssertTrue(l!.faults.contains("You failed “Person overboard” 3 times."))
         XCTAssertFalse(l!.faults.contains { $0.contains(CaseKind.littleCreek[4].title) }, "it was never failed"); s.add(marks(0.9, CaseKind.littleCreek[4])); XCTAssertEqual(s.rank, .lieutenant)
     }
     /// Someone who passed more than enough while this version's boards didn't exist. Each case counts once, and none is lost.
