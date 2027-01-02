@@ -17,7 +17,9 @@ P = dict(marquette=dict(box=(46.40, 47.05, -88.00, -86.55), water=(46.80, -87.20
          littlecreek=dict(box=(36.55, 37.45, -76.45, -75.45), water=(37.05, -76.10), lake=-0.5, low=.2,
                           # The four islands of the bridge-tunnel, which the survey leaves out. SOURCE for the first two: Coast Pilot 3, chapter 9. The others are the ends of the road.
                           # GUESS for their size here: about 450 by 100 metres, end to end along the road.
-                          islands=[(36.9650, -76.1131, 20), (36.9825, -76.1058, 20), (37.0315, -76.0848, 48), (37.0465, -76.0621, 48)]))[place]
+                          islands=[(36.9650, -76.1131, 20), (36.9825, -76.1058, 20), (37.0315, -76.0848, 48), (37.0465, -76.0621, 48)]),
+         # San Juan, Puerto Rico. A small sheet, because only weekly events are played here. Depths there are below mean sea level, as the survey tiles say.
+         sanjuan=dict(box=(18.36, 18.72, -66.36, -65.84), water=(18.55, -66.10), lake=0.0, low=.5, steep=60))[place]
 LAT0, LAT1, LON0, LON1 = P['box']; LAKE = P['lake']
 NM = 1852.0; KX = 60 * NM * math.cos(math.radians((LAT0 + LAT1) / 2)); KY = 60 * NM; CELL = 50.0
 W, H = (int(round(v / 2)) * 2 for v in ((LON1 - LON0) * KX / CELL, (LAT1 - LAT0) * KY / CELL))
@@ -72,7 +74,9 @@ depth = LAKE - z; depth[~lake] = np.nan
 def fill(a, mask): return a[tuple(nd.distance_transform_edt(mask, return_distances=False, return_indices=True))]
 bad = ~np.isfinite(depth); d0 = fill(depth, bad); med = nd.median_filter(d0, 21); near = nd.distance_transform_edt(lake) * CELL
 spike = (np.abs(d0 - med) > np.maximum(12, .5 * med)) & (near > 1500); d0 = fill(depth, bad | spike)
-d0 = np.where(near < 150, np.minimum(d0, np.maximum(np.minimum(near / 60, 3), .3)), d0); d0 = np.maximum(nd.gaussian_filter(d0, 1.0), .3); depth = np.where(lake, d0, -1)
+# The survey stops short of most shores, so the water shoals over the last 150 metres. Where it reaches the rocks it is believed, up to `steep`.
+shoal = P.get('steep', 150)
+d0 = np.where(near < shoal, np.minimum(d0, np.maximum(np.minimum(near / (shoal / 2.5), 3), .3)), d0); d0 = np.maximum(nd.gaussian_filter(d0, 1.0), .3); depth = np.where(lake, d0, -1)
 g = np.where(lake, np.clip(np.round(depth * 10), 1, 32000), 0).astype('<i2')[::2, ::2]; g.tofile(f'{res}/{place}-depth.bin')
 json.dump(dict(width=g.shape[1], height=g.shape[0], cellMetres=CELL * 2, north=LAT1, west=LON0, originX=0, originY=0, middleLatitude=(P['box'][0] + P['box'][1]) / 2,
                note=f'Row 0 is the northern edge. Int16 little endian, decimetres of water below {LAKE} m NAVD88, 0 is land.'), open(f'{res}/{place}-depth.json', 'w'), indent=1)

@@ -142,7 +142,9 @@ def piers(f):
     if HOME: return f'<path d="{walls}" stroke-linejoin="round" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>'
     # ends at the lights; where each one leaves the shore is read off the depth grid, and so is approximate
     those = {'marquette': [((46.5455, -87.3765), (46.5385, -87.3775), (46.53389, -87.37472)), ((46.5800, -87.3835), (46.57444, -87.37444))],
-             'littlecreek': TRESTLES}[PLACE]
+             # drawn along the survey, which shows this one well
+             'sanjuan': [((18.47152, -66.12557), (18.47192, -66.12544), (18.47222, -66.12497), (18.47215, -66.12379))],
+             'littlecreek': TRESTLES}.get(PLACE, [])
     return ''.join(f'<path d="M{"L".join(f"{a:.2f} {b:.2f}" for a, b in (xy(*p) for p in w))}" stroke="{ink}" stroke-width="{1.6*f}" fill="none"/>' for w in those)
 def sheet(x, y, w, h, f=1):       # f makes lines finer
     part = f'x="{x}" y="{y}" width="{w}" height="{h}"'; C_ = lambda k: cut(k, x, y, w, h); ground = C_(land)
