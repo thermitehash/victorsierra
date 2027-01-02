@@ -115,6 +115,8 @@ public struct GameState: Codable, Equatable {
     var held: [HeldOrder]?, called: Called?
     /// The case's own sheet, when it isn't the one that comes with the app. Added with the order book, so optional.
     var sheet: CaseSheet?
+    /// Every order given, in turn. Added with the order book, so optional.
+    var history: [GivenOrder]?
     /// Search patterns on their way to other crews. Added after build 23.
     var assigned: [Assignment]?
     /// The car ferry's calls. Optional so older saves still open.
@@ -796,6 +798,7 @@ public final class Game {
         if o == .nearby { return nearbyAvailable() }
         if o == .nearbyJob { return jobAvailable() }
         if o == .pattern { return patternAvailable() }
+        if [.launch2, .recall2, .helicopter2].contains(o) { return secondAvailable(o) }
         if let a = storyAvailable(o) { return a }
         switch o {
         case .resume: return resumeAvailable()
@@ -828,6 +831,7 @@ public final class Game {
 
     public func perform(_ o: Order) {
         guard available(o).allowed else { return }
+        note(o)
         addressing(o) { carryOut(o) }; if ![.seek, .suspend, .callBack].contains(o) { expectAnswer(from: owesAnswer(o)) }
     }
     private func carryOut(_ o: Order) {
@@ -835,6 +839,7 @@ public final class Game {
         let t = state.clock
         if o == .nearby { askNearby(); return }
         if o == .nearbyJob { giveJob(); return }
+        if [.launch2, .recall2, .helicopter2].contains(o) { secondPerform(o); return }
         if o == .pattern { return }        // see `send(_:to:)`
         if storyPerform(o) { return }
         switch o {
@@ -900,6 +905,7 @@ public final class Game {
     private func give(_ p: SearchPlan) -> Bool {
         guard available(.search).allowed else { return false }
         let f = frame(p, state.clock)
+        note(.search)
         say("search", place(f).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
         if let (id, v) = objectionLine(p) { state.log.refusals += 1; say(id, v); return false }
         // The chance is the plain one. How good the plan was is judged by what it adds to the aircraft's search, both plans at the same time.
@@ -1185,6 +1191,7 @@ public final class Game {
 
     @discardableResult
     func say(_ line: String, _ values: [String: String] = [:]) -> Int {
+        noteAnswer(line)
         let line = Script.variant(line, state.kind), (speaker, pieces) = Script.pieces(line, values)
         return say(Message(id: state.messages.count, time: state.clock, speaker: speaker, line: line, pieces: pieces, quality: 1, lost: []), again: false)
     }

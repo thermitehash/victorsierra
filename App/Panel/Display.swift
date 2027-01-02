@@ -165,7 +165,7 @@ struct SoftKeys: View {
         case .lessons: return [back { model.closeLessons() }]
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
-        case .record: return [back { model.screen = .career(.service) }]
+        case .record, .stats: return [back { model.screen = .career(.service) }]
         case .past: return [back { model.closePast() }]
         case .about, .testers: return [back { model.screen = .settings }]
         case .howTo: return [back { model.closeHow() }, model.afterHow == nil ? nil : go("START") { model.startAfterHow() }].compactMap { $0 }
@@ -347,7 +347,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o), held = model.heldOrders.first { $0.isFor(o) }
-                    Row(title: g.title(of: o), note: held.map { "Waiting to send to \($0.to.name). Tap to send it now." } ?? a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
+                    Row(title: g.title(of: o), note: held.map { "Waiting to send to \($0.to.name). Tap to send it now." } ?? a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall || o == .recall2 ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }

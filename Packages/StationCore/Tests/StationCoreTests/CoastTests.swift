@@ -29,7 +29,7 @@ final class CoastTests: XCTestCase {
             XCTAssertTrue(SeaChart.marquette.startsCases(t.kayakPosition)); XCTAssertNotNil(Router.route(from: Coast.now.entrance, to: t.kayakPosition), "seed \(seed) can't be reached")
             areas.append(Double(g.probabilityMap?.columns ?? 0)); XCTAssertNotNil(g.datum)
             g.perform(.launch); g.perform(.patrol); g.perform(.helicopter); g.perform(.harborOne); XCTAssertNotNil(g.state.harborOne)
-            XCTAssertTrue(Game.onlyLudington.isDisjoint(with: g.orders)); XCTAssertNil(g.ferry); XCTAssertTrue(g.passing.allSatisfy { ![Traffic.voyager, Traffic.coho, "KESTREL"].contains($0.name) })
+            XCTAssertFalse(g.orders.contains(.towboat), "the Muskegon tow boat is Ludington's"); XCTAssertNil(g.ferry); XCTAssertTrue(g.passing.allSatisfy { ![Traffic.voyager, Traffic.coho, "KESTREL"].contains($0.name) })
             XCTAssertGreaterThan(g.patrolPath(nearKayak: false).count, 4, "seed \(seed)")
             for q in g.patrolPath(nearKayak: false) { XCTAssertTrue(SeaChart.marquette.isWater(q)) }
             for _ in 0..<200 where !g.isClosed { _ = g.advance(240) }

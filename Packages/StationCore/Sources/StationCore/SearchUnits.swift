@@ -9,15 +9,18 @@ import Foundation
 /// Somebody who can be given a search pattern.
 public enum Searcher: String, Codable, CaseIterable, Sendable {
     case boat, aircraft, manistee, muskegon
-    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6033"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat" } }
-    var home: Neighbor.Home? { self == .manistee ? .manistee : self == .muskegon ? .muskegon : nil }
+    /// The second boat and aircraft. Added with the order book.
+    case boat2, aircraft2
+    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6033"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "Boat 2"; case .aircraft2: StationSheet.here.asset(.aircraft2)?.name ?? "Aircraft 2" } }
+    var home: Neighbor.Home? { switch self { case .boat, .aircraft: nil; case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .aircraft2: .air2 } }
+    var isAircraft: Bool { self == .aircraft || self == .aircraft2 }
     var speaker: Speaker { home?.speaker ?? (self == .aircraft ? .helo : .rescue29) }
     /// How its radio lines begin.
     var line: String { home?.line ?? "helo" }
     /// On the chart.
     public var ship: Ship { switch self { case .boat: .ours; case .aircraft: .helicopter; default: Ship(home!.kind) } }
     public init?(_ s: Ship) { guard let u = Self.allCases.first(where: { $0.ship == s }) else { return nil }; self = u }
-    init(_ h: Neighbor.Home) { self = h == .manistee ? .manistee : .muskegon }
+    init(_ h: Neighbor.Home) { self = switch h { case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .air2: .aircraft2 } }
 }
 
 /// A pattern that has been sent and not yet answered.
@@ -53,15 +56,15 @@ extension Game {
 
     // MARK: How each would run it
 
-    private func searchSpeed(_ u: Searcher) -> Double { (u == .aircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock))) * Unit.knot }
-    func width(_ u: Searcher, at t: Double) -> Double { u == .aircraft ? Spotting.sweepWidth(state.weather, t, state.sought, lifeJacket: 0.5, air: true) : sweepWidth(at: t) }
+    private func searchSpeed(_ u: Searcher) -> Double { (u.isAircraft ? Tuning.heloSearchKnots : searchKnots(seasFeet: state.weather.seasFeet(state.clock))) * Unit.knot }
+    func width(_ u: Searcher, at t: Double) -> Double { u.isAircraft ? Spotting.sweepWidth(state.weather, t, state.sought, lifeJacket: 0.5, air: true) : sweepWidth(at: t) }
     /// How far apart lanes should be for them to see everything between, for the size of the planner's steps.
     public func laneWidth(_ u: Searcher) -> Double { nice(max(width(u, at: state.clock), 100)) }
     private func timing(_ p: SearchPlan, _ u: Searcher) -> (transit: Double, search: Double) {
         let to = frame(p, state.clock) + p.path[0], search = p.totalLength / searchSpeed(u)
         if u == .aircraft { return ((aircraftOnCase?.position ?? to).distance(to: to) / (Tuning.heloKnots * Unit.knot), search) }
         guard let n = neighbors.first(where: { $0.home == u.home }) else { return (0, search) }
-        return (Router.time(from: n.position, lakeWay(n.position, to), speed: knots(n.home) * Unit.knot), search)
+        return (Router.time(from: n.position, way(n.home, n.position, to), speed: knots(n.home) * Unit.knot), search)
     }
     /// The plan over the ground, as they would run it.
     public func groundTrack(_ p: SearchPlan, for u: Searcher) -> (points: [Vec], centers: [Vec]) {
@@ -92,8 +95,8 @@ extension Game {
 
     /// Two boats, or a boat on a search like that and another given one. SOURCE: two craft never run a Victor Sierra together (SAR Unit Operations CI 16101.13, 4.8.6).
     func crossesSectors(_ p: SearchPlan, except u: Searcher) -> Bool {
-        guard p.kind == .victorSierra, u != .aircraft else { return false }
-        var all: [SearchPlan] = neighbors.compactMap { Searcher($0.home) != u && $0.isFree ? $0.plan : nil } + (state.assigned ?? []).filter { $0.to != u && $0.to != .aircraft }.map(\.plan)
+        guard p.kind == .victorSierra, !u.isAircraft else { return false }
+        var all: [SearchPlan] = neighbors.compactMap { Searcher($0.home) != u && !$0.home.isAircraft && $0.isFree ? $0.plan : nil } + (state.assigned ?? []).filter { $0.to != u && !$0.to.isAircraft }.map(\.plan)
         if u != .boat, state.boat.isOut, state.boat.phase != .returning, let q = state.plan { all.append(q) }
         let t = state.clock
         return all.contains { $0.kind == .victorSierra && frame($0, t).distance(to: frame(p, t)) < $0.spacing + p.spacing }
@@ -103,7 +106,7 @@ extension Game {
         if u == .aircraft { return t.transit + 10 * 60 > aircraftTime ? "heloNoFuel" : nil }       // GUESS: ten minutes there is the least worth flying to
         guard let n = neighbors.first(where: { $0.home == u.home }) else { return nil }
         let pts = groundTrack(p, for: u).points, c = SeaChart.now
-        if c.depth(pts[0]) < 1.5 || !zip(pts, pts.dropFirst()).allSatisfy({ c.isClear(from: $0, to: $1) }) { return n.home.line + "Shoal" }
+        if !u.isAircraft, c.depth(pts[0]) < 1.5 || !zip(pts, pts.dropFirst()).allSatisfy({ c.isClear(from: $0, to: $1) }) { return n.home.line + "Shoal" }
         if crossesSectors(p, except: u) { return n.home.line + "Sectors" }
         return spare(n, after: t.transit, search: t.search, from: pts.last!) > 0 ? nil : n.home.line + "TooLong"
     }
@@ -153,6 +156,7 @@ extension Game {
         if u == .boat { return order(p) }
         guard canSearch(u) else { return false }
         let taken = addressing(u.speaker) { () -> Bool in
+            note(.pattern, to: u.speaker)
             say(u.line + "Plan", place(frame(p, state.clock)).merging(["pattern": Self.word(p.kind), "heading": three(p.heading)]) { a, _ in a })
             stamp(.pattern)
             if let no = refusal(p, u) { state.log.refusals += 1; say(no); return false }
@@ -265,7 +269,7 @@ extension Script {
         Line("harborOn", .station, "Harbor One, Station Ludington, roger. Carry on with your search. Out."),
         Line("harborRoger", .harborOne, "Station Ludington, Harbor One. Wilco. Out."),
     ] + Neighbor.Home.allCases.flatMap { h -> [Line] in
-        let m = h == .manistee, id = h.line, who = h.speaker, call = m ? "Four seven two eight four" : "Muskegon boat", s = m ? "Station, two eight four" : "Station Ludington, Muskegon boat"
+        let id = h.line, who = h.speaker, call = h.call, s = h.opening
         return [
             Line(id + "Plan", .station, "\(call), Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
             Line(id + "PlanRoger", who, "\(s), roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),

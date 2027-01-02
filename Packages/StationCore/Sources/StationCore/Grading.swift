@@ -9,7 +9,9 @@ import Foundation
 struct Grading {
     let opened: Double, log: DecisionLog
     private(set) var items: [Review.Item] = []
-    init(_ s: GameState) { opened = s.opened; log = s.log }
+    /// Parts that only orders that are turned off in the case's sheet count for. They leave the grade.
+    private let left: Set<String>
+    init(_ g: Game) { opened = g.state.opened; log = g.state.log; left = g.sheet.ungraded }
 
     /// All of the points until `full` minutes, none from `none` minutes on.
     func fade(_ m: Double?, _ full: Double, _ none: Double, _ out: Int) -> Int {
@@ -17,7 +19,7 @@ struct Grading {
     }
     /// Minutes into the case. A case saved before build 11 kept no times, and counts as prompt.
     func after(_ tag: String, _ happened: Bool) -> Double? { happened ? log.when.map { (($0[tag] ?? opened) - opened) / 60 } ?? 0 : nil }
-    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { items.append(.init(title: title, note: Script.shown(note), points: min(max(points, 0), outOf), outOf: outOf)) }
+    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { if left.contains(title) { return }; items.append(.init(title: title, note: Script.shown(note), points: min(max(points, 0), outOf), outOf: outOf)) }
 
     /// Plans, against the best one the station knew of. The station's own, sent as drawn, earns most of the points.
     static let asDrawn = 0.85

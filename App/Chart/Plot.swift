@@ -52,7 +52,7 @@ struct Plot {
         }
         // While a search is planned, what the others are doing stays on the chart, fainter.
         if model.isPlanning {
-            for a in g.shownAssets where a.kind != .helicopter && Searcher(Ship(a.kind)) != model.planFor { let way = g.courseAhead(a); if way.count > 1 { course(&c, s, [model.position(of: a)] + way.dropFirst(), Ink.black.opacity(0.4)) } }
+            for a in g.shownAssets where !a.kind.isAircraft && Searcher(Ship(a.kind)) != model.planFor { let way = g.courseAhead(a); if way.count > 1 { course(&c, s, [model.position(of: a)] + way.dropFirst(), Ink.black.opacity(0.4)) } }
             if model.planFor != .boat { course(&c, s, g.courseAhead, Ink.blue.opacity(0.5)); planned(&c, s, g) }
         }
         if model.isPlanning, let d = model.draft { draft(&c, s, g, d) }
@@ -367,7 +367,7 @@ struct Plot {
         for p in [g.shipOnChart, g.tugOnChart] { if let p { for d in stride(from: -36.0, through: 36, by: 18) { block(p.position + Vec.polar(p.heading, d / view.scale), 20, 20) } } }
         // The smoke would hide whatever is written under it.
         if let w = g.smoke { let q = view.point(g.kayak.position, s), a = w * .pi / 180; for d in stride(from: 14.0, through: 66, by: 13) { block(at: CGPoint(x: q.x + d * sin(a), y: q.y - d * cos(a)), 30, 30) } }
-        for a in g.shownAssets { let w: CGFloat = a.kind == .helicopter ? 42 : 18; block(model.position(of: a), w, w) }
+        for a in g.shownAssets { let w: CGFloat = a.kind.isAircraft ? 42 : 18; block(model.position(of: a), w, w) }
         for p in g.passing { block(p.position, 18, 18) }
         if let k = model.card { block(model.drawn(k), 58, 58) }        // the ring around the boat on the radio's screen
         taken += countdowns(&c, s, g, draws: false)
@@ -444,9 +444,9 @@ struct Plot {
         if let left = g.launchCountdown { harbor.append((Script.shown("29500"), left, Ink.orange, .ours, Place.station)) }
         for p in g.helperCountdowns { harbor.append((p.owner.name, p.seconds, Ink.gray, p.owner == .sheriff ? .sheriff : .city, Place.harborEntrance)) }
         for a in g.assetCountdowns {
-            if a.kind == .helicopter { away.insert((a.name, a.seconds, Ink.air, .helicopter, a.position), at: 0) }
+            if a.kind.isAircraft { away.insert((a.name, a.seconds, Ink.air, Ship(a.kind), a.position), at: a.kind == .helicopter ? 0 : away.count) }
             else if [.towboat, .tug, .lifeboat47, .response45].contains(a.kind) { away.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
-            else { harbor.append((a.name, a.seconds, Ink.gray, Ship(a.kind), a.position)) }
+            else { harbor.append((a.name, a.seconds, a.kind == .secondBoat ? Ink.orange : Ink.gray, Ship(a.kind), a.position)) }
         }
         let all = harbor + away; guard !all.isEmpty else { if draws { model.placed([]) }; return [] }
         func title(_ i: Item) -> GraphicsContext.ResolvedText { c.resolve(Text("\(i.name) \(i.ship == .helicopter && g.isRefueling ? "REFUELING" : "GETTING READY")").font(.plot(10, bold: true)).kerning(0.3).foregroundColor(Ink.black)) }
@@ -543,7 +543,7 @@ struct Plot {
         // Close in, the pieces float. Farther out, they turn into the symbols a chart plotter uses. Every boat changes at the same zoom.
         let sym = SeaLook.symbols(view.zoom), sea = model.water, time = still ? nil : Optional(model.waterTime)
         let boat = g.shownBoat, faces = model.eased(0, boat.heading)
-        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter, .lifeboat47, .response45], isKayak = (g.state.kind ?? .kayak) == .kayak
+        let assets = g.shownAssets, onWater: [Asset.Kind] = [.towboat, .tug, .sheriff, .airboat, .goodBoat, .fireBoat, .cutter, .lifeboat47, .response45, .secondBoat], isKayak = (g.state.kind ?? .kayak) == .kayak
         typealias Piece = (position: Vec, speedKnots: Double, faces: Double, phase: Double, look: Fleet.Look)
         var helpers: [Piece] = g.shownHelpers.map { (position: $0.position, speedKnots: $0.speedKnots, faces: model.eased($0.owner == .sheriff ? 1 : 2, $0.heading), phase: $0.owner == .city ? 2.0 : 3.0, look: Fleet.look($0)) }
         for a in assets where onWater.contains(a.kind) { if let look = Fleet.look(a) { helpers.append((position: model.position(of: a), speedKnots: a.speedKnots, faces: model.eased(GameModel.turner(a), a.heading), phase: 5, look: look)) } }
@@ -594,7 +594,7 @@ struct Plot {
         if isInLight { return }
         selection(&c, s)
         searchlight(&c, s)
-        for a in assets where a.kind == .helicopter { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
+        for a in assets where a.kind.isAircraft { helicopter(&c, at: view.point(model.position(of: a), s), heading: model.eased(GameModel.turner(a), a.heading), time: time) }
     }
     /// The aircraft's base, and rings around it every 50 nautical miles as far as it can go and still have time to help.
     private func airStation(_ c: inout GraphicsContext, _ s: CGSize) {

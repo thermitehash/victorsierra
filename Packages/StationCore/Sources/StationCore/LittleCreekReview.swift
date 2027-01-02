@@ -75,7 +75,7 @@ extension Game {
     func bayReview() -> Review? {
         guard isClosed, let end = state.closed, let kind = state.kind else { return nil }
         let l = state.log, open = state.opened, s = story, minutes = (end - open) / 60
-        var g = Grading(state)
+        var g = Grading(self)
         func when(_ tag: String) -> Double? { g.after(tag, s.used.contains(tag)) }
         func ordered(_ o: Order) -> Double? { l.when?["order " + o.rawValue].map { ($0 - open) / 60 } }
         func said(_ m: Double?, _ what: String, _ never: String) -> String { m.map { $0 < 1 ? "You \(what) right away." : "You \(what) after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s")." } ?? never }
@@ -125,7 +125,7 @@ extension Game {
             one("Checking the truck", ordered(.divers), "asked for divers", "You never asked for divers, so nobody could be sure that he got out.", 20, 80, 6); aircraft(5, 30, 14, "A person in the water is reason enough."); plans(14)
         case .lynnhaven:
             asked([("lcvPlan", "ask where he was going"), ("lcvWear", "ask what he wore"), ("lcvHabit", "ask if this was like him")], "You learned where he meant to go, what he wore and how unlike him this was.", 20, by: 3, 20)
-            let calls = [(ordered(.county), "check the ramp"), (ordered(.phoneCompany), "trace the phone"), (ordered(.broadcast), "ask other vessels")], missed = calls.filter { $0.0 == nil }, fair = missed.isEmpty || minutes > 20 ? calls : calls.filter { $0.0 != nil }
+            let calls = [(Order.county, "check the ramp"), (.phoneCompany, "trace the phone"), (.broadcast, "ask other vessels")].filter { !isOff($0.0) }.map { (ordered($0.0), $0.1) }, missed = calls.filter { $0.0 == nil }, fair = missed.isEmpty || minutes > 20 ? calls : calls.filter { $0.0 != nil }
             if !fair.isEmpty { add("Finding out more", missed.isEmpty ? "You checked the ramp, traced the phone and asked other vessels." : "You didn't \(missed.map(\.1).joined(separator: " or ")).", fair.reduce(0) { $0 + g.fade($1.0, 8, 50, 24) } / fair.count, 24) }
             if state.outcome == .safeAshore, bay.flag { add("Sending help", helo == nil ? "The ramp check settled it before an aircraft was needed." : "He was ashore all along. The ramp check would have shown it.", helo == nil ? 16 : 10, 16) }
             else { one("Getting the boat out", launch, sent, never, 25, 100, 14); aircraft(25, 100, 14, "Nine hours of drift is too much water for one boat."); plans(16) }

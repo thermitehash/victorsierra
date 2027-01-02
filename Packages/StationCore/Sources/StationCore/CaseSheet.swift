@@ -71,6 +71,9 @@ public struct CaseSheet: Codable, Equatable, Sendable {
         let off = orders.filter { $0.state == .off }.flatMap(\.grades); return Set(off).subtracting(orders.filter { $0.state != .off }.flatMap(\.grades))
     }
 
+    /// Whether the question that gets this answer is turned off. A broadcast has no answer of its own.
+    func isOff(tag: String) -> Bool { tag == "broadcast" ? isOff(.broadcast) : orders.contains { $0.ask?.tag == tag } && orders.allSatisfy { $0.ask?.tag != tag || $0.state == .off } }
+
     // MARK: The sheets that come with the app
 
     public static let all: [CaseSheet] = {

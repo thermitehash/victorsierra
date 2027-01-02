@@ -118,7 +118,7 @@ final class PromptReplyTests: XCTestCase {
         var later = 0
         for seed in 0..<6 as Range<UInt64> {
             let g = Game(seed: seed, edition: .phone, kind: .disabled); guard !g.isUrgentNow else { continue }
-            XCTAssertFalse(g.available(.broadcast).allowed); XCTAssertTrue(g.orders.contains(.broadcast)); XCTAssertEqual(g.title(of: .broadcast), "Broadcast a pan-pan")
+            XCTAssertFalse(g.available(.broadcast).allowed); XCTAssertTrue(g.orders.contains(.broadcast)); XCTAssertEqual(g.title(of: .broadcast), "Broadcast to all vessels: a pan-pan")
             while !g.isClosed, !g.available(.broadcast).allowed { if g.state.prompt != nil { g.reply(0) }; g.advance(60) }
             guard !g.isClosed else { continue }
             later += 1; g.perform(.broadcast); XCTAssertEqual(g.state.messages.last?.line, "broadcast@disabled"); XCTAssertFalse(g.available(.broadcast).allowed)

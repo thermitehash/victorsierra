@@ -149,7 +149,7 @@ extension Game {
             guard h.told != true, h.given == nil else { return }
             // One order at a time: 29500 answers the last one first.
             if h.boat == 0, state.queue.contains(where: { $0.tag == "boatToRoger" }) { schedule(.medicTell, in: 5); return }
-            state.handover!.told = true; say(["medicTell", "patrolMedic", "harborMedic", "manisteeMedic", "muskegonMedic"][h.boat], h.namesPlace ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
+            state.handover!.told = true; say(["medicTell", "patrolMedic", "harborMedic", "manisteeMedic", "muskegonMedic", "boat2Medic"][h.boat], h.namesPlace ? ["landing": l.spoken] : [:]); if h.boat == 0 { schedule(.medicRoger, in: answerTime()) }
         default: say("medicHeard")
         }
     }
@@ -170,7 +170,7 @@ extension Game {
         if h.moored == nil, sail(h, dt) {
             h.moored = t
             if h.ambulance == nil || h.ambulance! > t + 60 {
-                h.waited = true; say((h.ambulance == nil ? ["dockNone", "patrolNone", "harborNone", "manisteeNone", "muskegonNone"] : ["dockWaits", "patrolWaits", "harborWaits", "manisteeWaits", "muskegonWaits"])[h.boat], h.namesPlace ? ["landing": h.course!.spoken] : [:])
+                h.waited = true; say((h.ambulance == nil ? ["dockNone", "patrolNone", "harborNone", "manisteeNone", "muskegonNone", "boat2None"] : ["dockWaits", "patrolWaits", "harborWaits", "manisteeWaits", "muskegonWaits", "boat2Waits"])[h.boat], h.namesPlace ? ["landing": h.course!.spoken] : [:])
             }
             state.handover = h
         }
@@ -181,7 +181,7 @@ extension Game {
         }
         guard h.given == nil, let m = h.moored, h.isThere, t >= max(m, h.ambulance!) + Self.atDock else { return }
         // A boat that has said it is moored doesn't say so again.
-        if h.waited == true { say(["handoverThen", "patrolThen", "harborThen", "manisteeThen", "muskegonThen"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover", "manisteeHandover", "muskegonHandover"][h.boat], h.namesPlace ? ["landing": h.landing!.spoken] : [:]) }
+        if h.waited == true { say(["handoverThen", "patrolThen", "harborThen", "manisteeThen", "muskegonThen", "boat2Then"][h.boat]) } else { say(["handover", "patrolHandover", "harborHandover", "manisteeHandover", "muskegonHandover", "boat2Handover"][h.boat], h.namesPlace ? ["landing": h.landing!.spoken] : [:]) }
         let o: Outcome = isBay ? bayOutcome(max(h.condition, state.kind == .rocks ? story.worst ?? 0 : 0)) : state.kind?.hasTwoSearches == true || state.kind == .fire || state.kind == .hoax ? (state.story?.worst == 2 ? .someLost : .allFound) : [.foundWell, .foundPoor, .foundDeceased][h.condition]
         state.handover!.given = t; finish(o)
     }

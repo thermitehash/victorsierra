@@ -37,7 +37,8 @@ import StationCore
         case .cutter: Look(model: "cutter")
         case .lifeboat47: Look(model: "lifeboat47")
         case .response45: Look(model: "response45", paint: 1)        // orange is for the station's own
-        case .helicopter, .iceTeam: nil
+        case .secondBoat: Look(model: StationSheet.at(Coast.now.id).asset(.boat2)?.model ?? "response29")
+        case .helicopter, .secondAircraft, .iceTeam: nil
         }
     }
     static func look(_ p: Patrol) -> Look { p.owner == .sheriff ? police : fire }

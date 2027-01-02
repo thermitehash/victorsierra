@@ -499,3 +499,17 @@ Read on January 1, 2027.
 | 133 knots | [PMC8008477](https://pmc.ncbi.nlm.nih.gov/articles/PMC8008477), assumed for Alabama | Yes |
 | Least weather by sight away from home: 800 feet by day, 1,000 by night, and 3 miles with night vision goggles. The game holds Traverse City's to this too, though it can fly on instruments | 14 CFR 135.609, as first published at https://www.govinfo.gov/content/pkg/FR-2014-02-21/html/2014-03689.htm | Yes, in 2014 |
 | Asked for through Sector, the words, one in four being away on another flight, two minutes for an answer, and ten to load | None | Guess |
+
+## What each station has
+
+Behind `StationSheet.swift`. Looked up on January 2, 2027, for boats and aircraft by number.
+
+| What | Source | Confirmed |
+|---|---|---|
+| Station Ludington had one 25-foot boat | [Station Ludington information sheet, 2013](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Ludington_Unit_Info_Sheet.pdf) | In 2013 |
+| A "2010 Response Boat Plan" in its overview gives it one RB-M (the 45-foot kind) and one RB-S (a smaller one). Two more craft are listed by hull number only, UTM 304444 and SKI 144348 | [Station Ludington unit overview](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Ludington_Unit_Overview.pdf) | A plan only. No source shows two rescue boats there now, so there is no boat 2 |
+| Station Little Creek sends one 45-foot boat in each release that was read, and got its first on April 7, 2008 | [Release of September 2024](https://www.news.uscg.mil/Press-Releases/Article/3913570/coast-guard-suspends-search-for-missing-swimmers-off-virginia-beach/), https://content.govdelivery.com/accounts/USDHSCG/bulletins/19c077d, and for 2008 https://www.dvidshub.net/image/1086646 | One boat each time. No boat 2 |
+| Air Station Traverse City has three MH-60 helicopters | https://content.govdelivery.com/accounts/USDHSCG/bulletins/194f706 | Yes, but no source with two on one case was found, so there is no aircraft 2 |
+| Station Marquette's page lists no boats | The station's own page | Nothing to go on |
+
+GUESS: the ten minutes, the words and the limits of a second crew. Only a test station uses them.

@@ -554,3 +554,19 @@ Heather, January 1, 2027: "Could potentially even meet civilian MedEvac", then t
 | It can say no: away on another flight, or weather below its limits | GUESS for one in four being away | `medevacBusy` in `Medevac.swift` |
 | It changes no points and not whether anyone lives | No published rule says which is right | |
 | No company is named, and the chart shows a plain H in a box | Rights. The same as the ambulance's A | `Roads.swift` |
+
+## The same orders at every station
+
+Heather, January 1, 2027: "a launch station boat order is programatically the same for every station with a boat. Case rule sets can choose what order types are available", and "Should have launch boat 1, launch boat 2 for station with multiple boats. Same with aircraft. Launch ice." Heather approved the plan the same day, first step only.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Every order is written once, with one lasting name in saved cases. The button's words come from the station and the case | The same order can be compared from one station to the next | `OrderBook.swift` |
+| What a station has is one sheet: boats, aircraft, ice team, agencies. An order for something it doesn't have never shows | A new station fills in a sheet, not code | `StationSheet.swift` |
+| Each case has a sheet that switches every order on, off, or on once something has happened | Heather's "case rule sets". A case builder can write the same sheets later | `case-sheets.json`, read by `CaseSheet.swift` |
+| The old `request1` and `request2` became divers, medics, a beach rescue, a beacon check, a cutter, tugs, the tide and the surgeon. A saved case is matched by its kind | They meant something else in every case | `Order.saved` in `OrderBook.swift` |
+| An order that a case switches off can't cost points in its review | Nobody is graded on what they couldn't do | `ungraded` in `CaseSheet.swift` |
+| A second boat or aircraft is ready in the code, but no real station shows one | No published source shows a second one sent from either station now. See SOURCES | `SecondCrews.swift` |
+| A second aircraft reports and holds over the people it finds, and doesn't hoist | A simplification, until a station has one | `SecondCrews.swift` |
+| A finished case keeps each order, when it was given, to whom, and a yes, a no or something found. Nothing that was said is kept | Heather: "Don't save case radio log" | `OrderHistory.swift` |
+| The stats page shows the middle time to the first use of an order. Cases finished before this build have no orders to show | One slow case doesn't spoil a middle as it does an average | `StatsPage.swift` |

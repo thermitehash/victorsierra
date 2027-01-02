@@ -89,10 +89,10 @@ extension Script {
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
         if isLittleCreek(l.id) { return coast == .littlecreek }
         if coast == .ludington { return true }
-        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady, .manisteeBoat, .muskegonBoat].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
+        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady, .manisteeBoat, .muskegonBoat, .boat2, .aircraft2].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }
-    private static let awayFrom = ["ferry", "nearby", "askNearby", "manistee", "muskegon", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
+    private static let awayFrom = ["ferry", "nearby", "askNearby", "manistee", "muskegon", "boat2", "air2", "launch2", "askAir2", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
                                    "heloSail", "heloHoldRoger", "heloHoistRoger", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "heloGuided", "askGuide", "guideRoger", "tellHold", "tellHoist", "divert", "liftSector"]
     /// The lines from the rest of the script that Little Creek's ten cases use. Its voices say only these and its own (`simcase 30 kind:truck@littlecreek lines` finds them).
     static func isPlayed(_ l: Line, on coast: Coast.ID) -> Bool { coast != .littlecreek || isLittleCreek(l.id) && !onlyLittleCreek.contains(l.id) || usedAtLittleCreek.contains(l.id) }

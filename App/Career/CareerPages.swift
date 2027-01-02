@@ -37,7 +37,7 @@ struct MoreBelow: ViewModifier {
     }
 }
 
-private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 extension ServiceRecord {
     var nextBoard: String {
         if !sentBack.isEmpty { return "The \(rank.next!.name.lowercased()) board meets again when you have passed \(sentBack.map { "“\($0.title)”" }.joined(separator: " and "))." }
@@ -120,6 +120,7 @@ private struct ServicePage: View {
                 }
                 Row(title: "Your year of flags", note: "\(model.eventLog.year(model.thisYear, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags, one for each weekly event you finish", tone: tone, id: "service-year") { model.screen = .career(.year(model.thisYear)) }
                 Row(title: "Past cases", note: count(model.career.records.count, "case"), tone: tone, id: "cases") { model.screen = .record }
+                Row(title: "Your orders", note: "How soon you give each one, by case and station", tone: tone, id: "orderStats") { model.screen = .stats }
                 ForEach(s.letters.reversed()) { l in Row(title: l.isPromoted ? "Promoted to \(l.rank.name)" : "Not selected for \(l.rank.name)", note: "Board letter, after \(count(l.atCase, "case"))", tone: tone, id: "letter-\(l.atCase)") { model.screen = .career(.letter(l.atCase)) } }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())

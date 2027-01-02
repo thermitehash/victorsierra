@@ -14,6 +14,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
     case lady
     // Added in build 23
     case manisteeBoat, muskegonBoat
+    // The second boat and aircraft, where a station has them
+    case boat2, aircraft2
     /// As the screen shows it, with the boats and crews of the coast being played.
     public var name: String { Script.shown(title) }
     private var title: String {
@@ -63,6 +65,8 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .lady: "THIRD COAST LADY"
         case .manisteeBoat: Neighbor.Home.manistee.name
         case .muskegonBoat: Neighbor.Home.muskegon.name
+        case .boat2: Neighbor.Home.boat2.name
+        case .aircraft2: Neighbor.Home.air2.name
         }
     }
     /// Telephone voices. County's own line never fades, but a caller's cell phone can cut out. The console only writes.
@@ -283,7 +287,7 @@ public enum Script {
         Line("bearing", .console, "Direction finder, {tower:tower} tower: bearing {bearing:#} true."),
     ]
     static let byID: [String: Line] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines + patternLines
+    static let all = lines + closingLines + storyLines + ferryLines + trafficLines + newerLines + littleCreekLines + nearbyLines + teamLines + patternLines + secondLines
     /// The calls that say an aircraft is being launched. The alarm sounds with each of them.
     public static let launchesAircraft = all.map(\.id).filter { $0.hasPrefix("heloYes") }
     /// A line can have its own words for one kind of case: "launch@ice" stands in for "launch".
@@ -378,7 +382,7 @@ public enum Script {
     }
     /// Lines that wait for voices, with the instructor's talks at the world map. Until they are recorded, the game shows them as text.
     /// New lines go in `unrecorded` until the voice tool has recorded them, and so do the voices and names that only Marquette has.
-    static let unrecorded: [Line] = nearbyLines + teamLines + patternLines + storyLines.filter { $0.id.hasPrefix("fuel") || $0.id.hasPrefix("fly") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
+    static let unrecorded: [Line] = nearbyLines + teamLines + patternLines + secondLines + storyLines.filter { $0.id.hasPrefix("fuel") || $0.id.hasPrefix("fly") || ["farTo", "farRoger", "farSector", "farSectorYes", "farGoes", "farUrgent", "farWaits", "farDone"].contains($0.id) }
     /// Said at Ludington already, and waiting for Little Creek's own voices.
     static let unrecordedAtLittleCreek: Set<String> = ["patrolRoger"]
     static let marquetteIsRecorded = false, littleCreekIsRecorded = true

@@ -55,9 +55,9 @@ public enum Order: String, Codable, CaseIterable, Sendable {
     private static let crewNo = ["refuseWeather", "refuseShoal", "refuseSectors", "refuseHours", "refuseFuel"]
     private static let book: [Order: Entry] = [
         .launch: .init(name: "Launch boat 1", family: .boats, to: .rescue29, needs: .boat1, yes: ["mustering"], no: ["refuseWeather"]),
-        .launch2: .init(name: "Launch boat 2", family: .boats, to: .rescue29, needs: .boat2, yes: ["boat2Mustering"], no: ["boat2Rough"]),
+        .launch2: .init(name: "Launch boat 2", family: .boats, to: .boat2, needs: .boat2, yes: ["boat2Mustering"], no: ["boat2Refuses"]),
         .iceTeam: .init(name: "Launch ice team", family: .iceTeam, to: .iceTeam, needs: .iceTeam, yes: ["iceTeamRoger"]),
-        .helicopter: .init(name: "Ask for aircraft 1", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm", "heloNo", "heloFog"]),
+        .helicopter: .init(name: "Ask for aircraft 1", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm"]),
         .helicopter2: .init(name: "Ask for aircraft 2", family: .aircraft, to: .sector, needs: .aircraft2, yes: ["air2Yes"], no: ["air2No"]),
         .search: .init(name: "Search an area", family: .search, to: .rescue29, needs: .boat1, yes: ["searchRoger"], no: crewNo),
         .pattern: .init(name: "Search an area", family: .search, to: nil, yes: ["heloPlanRoger", "heloPlanNear", "manisteePlanRoger", "manisteePlanNear", "muskegonPlanRoger", "muskegonPlanNear", "boat2PlanRoger", "boat2PlanNear", "air2PlanRoger", "air2PlanNear"],
@@ -100,7 +100,7 @@ public enum Order: String, Codable, CaseIterable, Sendable {
         .relieve: .init(name: "Have boat 1 take the people aboard", family: .boats, to: .rescue29, needs: .boat1),
         .standBy: .init(name: "Have boat 1 stand by the boat", family: .boats, to: .rescue29, needs: .boat1, yes: ["frGuardRoger"]),
         .recall: .init(name: "Bring boat 1 home", family: .ending, to: .rescue29, needs: .boat1),
-        .recall2: .init(name: "Bring boat 2 home", family: .ending, to: .rescue29, needs: .boat2, yes: ["boat2Home"]),
+        .recall2: .init(name: "Bring boat 2 home", family: .ending, to: .boat2, needs: .boat2, yes: ["boat2Returning"]),
         .suspend: .init(name: "Suspend the search", family: .ending, to: nil),
     ]
 
@@ -126,6 +126,11 @@ public enum Order: String, Codable, CaseIterable, Sendable {
 extension GameState {
     /// A case from before the order book keeps what was ordered and when, under the names that orders have now.
     mutating func renameOrders() {
+        // A case begun in an earlier build knows when each order was first given, and not what came of it.
+        if history == nil, outcome == nil, let w = log.when {
+            let all = w.compactMap { k, t in k.hasPrefix("order ") ? Order.saved(String(k.dropFirst(6)), in: kind).map { GivenOrder(order: $0, at: t - opened, to: nil) } : nil }
+            if !all.isEmpty { history = all.sorted { ($0.at, $0.order!.rawValue) < ($1.at, $1.order!.rawValue) } }
+        }
         if let w = log.when, w.keys.contains(where: { $0.hasPrefix("order request") }) {
             log.when = w.reduce(into: [:]) { all, x in
                 let name = x.key.hasPrefix("order ") ? Order.saved(String(x.key.dropFirst(6)), in: kind).map { "order " + $0.rawValue } ?? x.key : x.key
@@ -169,7 +174,7 @@ extension Game {
         case .searchWasLeft: canResume
         case .othersCanCome: hasNeighbors && state.handover == nil
         case .otherBoatIsOut: hasNeighbors && state.handover == nil && neighbors.contains { $0.isFree && !$0.home.isOurs }
-        case .boat2IsOut: false
+        case .boat2IsOut: state.handover == nil && neighbors.contains { $0.home == .boat2 && $0.isOut }
         case .othersCanSearch: !patternOrders().isEmpty
         case .boatIsMissing: !story.isLocated
         case .boatIsFound: story.isLocated

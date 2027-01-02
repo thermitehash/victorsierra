@@ -77,7 +77,9 @@ struct Story: Codable, Equatable {
 
 /// A helper the station asks for but does not steer: a helicopter, a tow, the county's airboat, an ice team.
 public struct Asset: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter, lifeboat47, response45 }
+    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter, lifeboat47, response45, secondBoat, secondAircraft
+        public var isAircraft: Bool { self == .helicopter || self == .secondAircraft }
+    }
     public enum Phase: String, Codable, Sendable { case getting, coming, searching, working, leaving, waiting, gone }
     public let kind: Kind
     public internal(set) var phase = Phase.getting, position: Vec, heading = 270.0, speedKnots = 0.0
@@ -86,7 +88,7 @@ public struct Asset: Codable, Equatable, Sendable {
     /// Something to draw on the chart.
     public var isOut: Bool { ![.getting, .gone].contains(phase) }
     public var name: String {
-        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL"; case .lifeboat47: Neighbor.Home.manistee.name; case .response45: Neighbor.Home.muskegon.name }
+        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL"; case .lifeboat47: Neighbor.Home.manistee.name; case .response45: Neighbor.Home.muskegon.name; case .secondBoat: Neighbor.Home.boat2.name; case .secondAircraft: Neighbor.Home.air2.name }
     }
 }
 

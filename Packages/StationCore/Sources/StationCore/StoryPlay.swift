@@ -605,7 +605,7 @@ extension Game {
     /// On the way out the line ends where the station last heard the drifting boat was, not where it really is.
     public func courseAhead(_ a: Asset) -> [Vec] {
         if let n = neighbor(a.kind) { return isClosed ? [] : course(n) }
-        guard [.towboat, .tug, .sheriff, .lifeboat47, .response45].contains(a.kind), !isClosed, !a.route.isEmpty else { return [] }
+        guard [.towboat, .tug, .sheriff, .lifeboat47, .response45, .secondBoat].contains(a.kind), !isClosed, !a.route.isEmpty else { return [] }
         let heard = [.getting, .coming].contains(a.phase) ? story.known.last?.position : nil
         return [a.position] + a.route.dropLast() + [heard ?? a.route.last!]
     }
@@ -680,7 +680,8 @@ extension Game {
         switch a.kind {
         case .helicopter: moveHelo(&a, dt)
         case .cutter: moveCutter(&a, dt)
-        case .towboat, .tug, .sheriff, .lifeboat47, .response45:
+        case .secondAircraft: break
+        case .towboat, .tug, .sheriff, .lifeboat47, .response45, .secondBoat:
             let h = Tuning.towHelp(a.kind), rough = w.windKnots(t) > h.windLimit || w.seasFeet(t) > h.seaLimit
             switch a.phase {
             case .getting: if t >= a.until { a.phase = .coming }

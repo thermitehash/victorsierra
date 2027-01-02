@@ -521,3 +521,17 @@ Things to tell me:
 Things to tell me:
 
 - Is it clear why you would ask for both?
+
+## The build after 23: the same orders everywhere
+
+The cases should play as they did. What you can see is steadier names in ORDERS, and a new page.
+
+1. Play any case. Look for an order whose name reads oddly, or that is missing where you expect it.
+2. Finish it, then open YOUR SERVICE RECORD from the menu and tap the line about your orders.
+3. Play a case at the other station, then look at the same order there.
+
+Things to tell me:
+
+- Is there an order you looked for and couldn't find?
+- Are these the numbers you want to follow over time?
+- Cases finished before this build show nothing there, because their orders were never kept. Is that clear?

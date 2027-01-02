@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// What the radio's screen is showing.
-enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, settings, about, confirmClear, howTo, testers, lessons, lesson, career(CareerPage) }
+enum Screen: Equatable { case home, cases, log, ship, weather, reply, orders, plan, confirmSuspend, review, record, past, stats, settings, about, confirmClear, howTo, testers, lessons, lesson, career(CareerPage) }
 
 enum Rate: Int { case paused = 0, live = 1, fast = 60, faster = 240 }
 
@@ -836,6 +836,12 @@ final class GameModel {
         if name == "home" { return }
         if showCareerScene(name) { return }
         if name == "record" { career.records = CaseRecord.samples; screen = .record; return }
+        if name.hasPrefix("stats") {        // "stats" after a case of every kind that two stations have, "stats-none" before the first
+            if name == "stats" { career.records = [(CaseKind.kayak, Coast.ID.ludington), (.sinking, .ludington), (.overboard, .ludington), (.squall, .littlecreek), (.truck, .littlecreek)].enumerated().map { i, k in
+                let g = Game(seed: UInt64(i + 2), edition: AppInfo.edition, isFirst: false, kind: k.0, coast: k.1); _ = AutoPlay.run(g); return CaseRecord(game: g, review: g.review()!)
+            }; Coast.goHome() }
+            screen = .stats; return
+        }
         if name == "settings" { screen = .settings; return }
         if name == "howto" { showHowFirst { self.playCareer() }; return }
         if name == "testers" { screen = .testers; return }
