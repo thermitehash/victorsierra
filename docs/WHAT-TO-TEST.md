@@ -553,3 +553,5 @@ Things to tell me:
 Things to tell me:
 
 - Is it clear that "~" means about?
+
+At Ludington, the county airboat and the ice team have cards too. You can send both in the ice fishermen case.

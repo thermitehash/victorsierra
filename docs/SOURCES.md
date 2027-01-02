@@ -541,4 +541,9 @@ What the list on a station's page says (`StationAssets.swift`). A "~" on a card 
 | Helicopter: 700 miles | [Fact sheet](https://www.dcms.uscg.mil/Portals/10/CG-9/Acquisition%20PDFs/Factsheets/MH-60T.pdf). It gives 6.5 hours aloft, where the game flies 3.5, so the list doesn't say how long |
 | Its crew of four | [Air Station Cape Cod](https://www.atlanticarea.uscg.mil/Our-Organization/Northeast-District/Units/Air-Station-Cape-Cod/MH60-JAYHAWK/), which gives about 600 miles |
 | Its 125 knots | SAR Addendum M16130.2D, table 5-6 |
+| County airboat: about 30 knots | The Bay County sheriff's in Michigan, [MLive, January 2026](https://www.mlive.com/news/saginaw-bay-city/2026/01/bay-county-deputies-use-state-of-the-art-airboat-to-save-4-from-saginaw-bay.html). That Mason County has one is a GUESS: no source was found |
+| Its range, about 50 miles, and crew, about two | GUESS, from the 40-gallon tank on [a maker's sheet](https://www.nauticexpo.com/prod/1000-island-airboats/product-22528-523490.html) |
+| Its seas, about 3 feet | GUESS, the same as the rules have (`StoryPlay.swift`) |
+| Ice team: 2-foot seas | SAR Addendum M16130.2D, 4.9 |
+| Its crew of four, about 600 yards out, two people a trip | GUESS, the same as the rules have (`Tuning.iceTeamReach`). A skiff on the ice: [Station Grand Haven, Fox 17](https://www.fox17online.com/news/local-news/venturing-out-on-lake-michigan-ice-heres-how-the-coast-guard-prepares-for-rescues) |
 | A crew of four on the station's own boat | The game's own number |

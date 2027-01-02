@@ -580,7 +580,8 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | --- | --- | --- |
 | The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
 | The count takes in what the station can ask for, not only what it owns. Each card says whose it is, and not how to ask for it | The own boat alone would be a list of one. Heather, January 2: "Don't need ask sector etc. just information." | `StationAssets.swift` |
-| No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
+| The ice team and the county airboat have cards. The team is not in the count of boats, and its card says how far it goes out and how many it brings back instead of a speed and a range | Heather, January 2: "Add ice team, air boat, and c-130 to game and card if appropriate". Both were already in the ice case | `StationAssets.swift` |
+| No tow boats or tugs | They are businesses that come only in some cases | `StationAssets.swift` |
 | Every boat shows the same four figures: top speed, range, rated seas and crew. Where none is published, an estimate from a similar boat stands with a "~" | Heather, January 2, 2027: "For boat make them all show the same stats" and "Don't need things like busiest etc" | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
 | Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |

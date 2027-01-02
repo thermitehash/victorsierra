@@ -11,36 +11,41 @@ public struct StationAsset: Identifiable, Equatable, Sendable {
         public var short: String { value.replacingOccurrences(of: " seas", with: "") }
         var spoken: String { "\(name) \(value.replacingOccurrences(of: "~", with: "about "))" }
     }
-    public let id: String, name: String, type: String
+    public enum Kind: Sendable { case boat, aircraft, team }
+    public let id: String, name: String, type: String, kind: Kind
     /// Whose it is. The station's own boat needs no other word than "Yours".
     public let owner: String, isOurs: Bool
     public let facts: [Fact]
-    /// Its model in `fleet.json` and the number of its color set. Nil for an aircraft, which has a picture.
+    /// Its model in `fleet.json` and the number of its color set. Nil for an aircraft or a team, which has a picture.
     public let model: String?, paint: Int
-    public var isAircraft: Bool { model == nil }
+    public var isAircraft: Bool { kind == .aircraft }
+    /// Shown on the ice instead of the water.
+    public var isOnIce: Bool { kind == .team || id == StationSheet.Role.airboat.rawValue }
     public var whose: String { isOurs ? "Yours" : owner }
     /// The whole card in one breath, for VoiceOver.
     public var spoken: String { "\(name). \(type). \(whose). " + facts.map(\.spoken).joined(separator: ", ") }
 
-    init(_ id: String, _ name: String, _ type: String, owner: String, isOurs: Bool = false, model: String?, paint: Int = 0, _ facts: KeyValuePairs<String, String>) {
-        self.id = id; self.name = name; self.type = type; self.owner = owner; self.isOurs = isOurs; self.model = model; self.paint = paint
+    init(_ id: String, _ name: String, _ type: String, owner: String, isOurs: Bool = false, kind: Kind = .boat, model: String?, paint: Int = 0, _ facts: KeyValuePairs<String, String>) {
+        self.id = id; self.name = name; self.type = type; self.owner = owner; self.isOurs = isOurs; self.kind = kind; self.model = model; self.paint = paint
         self.facts = facts.map { Fact(name: $0.key, value: $0.value) }
     }
 }
 
 extension Posting {
-    /// Its boats first, its own at the top, then its aircraft. Empty until the posting is built.
+    /// Its boats first, its own at the top, then its aircraft, then its team on foot. Empty until the posting is built.
     public var fleet: [StationAsset] { coast.map(Self.fleet(at:)) ?? [] }
-    public var boats: [StationAsset] { fleet.filter { !$0.isAircraft } }
+    public var boats: [StationAsset] { fleet.filter { $0.kind == .boat } }
     public var aircraft: [StationAsset] { fleet.filter(\.isAircraft) }
+    /// A crew on foot, with a card but not in the count of boats and aircraft.
+    public var teams: [StationAsset] { fleet.filter { $0.kind == .team } }
 
     private static func fleet(at c: Coast.ID) -> [StationAsset] {
         let sheet = StationSheet.at(c)
         func boat(_ speed: String, _ range: String, seas: String, crew: String) -> KeyValuePairs<String, String> { ["Top speed": "\(speed) kn", "Range": "\(range) nm", "Rated for": "\(seas) ft seas", "Crew": crew] }
-        /// An aircraft has a painting instead of a model.
+        /// An aircraft or a team has a picture instead of a model.
         func from(_ r: StationSheet.Role, _ type: String, owner: String, isOurs: Bool = false, paint: Int = 0, _ facts: KeyValuePairs<String, String>) -> StationAsset {
             let a = sheet.asset(r)!
-            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, model: r == .aircraft1 ? nil : a.model, paint: paint, facts)
+            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, kind: r == .iceTeam ? .team : r == .aircraft1 || r == .aircraft2 ? .aircraft : .boat, model: r == .aircraft1 || r == .aircraft2 ? nil : a.model, paint: paint, facts)
         }
         func jayhawk() -> StationAsset {
             from(.aircraft1, "Rescue helicopter", owner: sheet.asset(.aircraft1)!.home, ["Cruises at": "125 kn", "Range": "700 nm", "Lifts": "By hoist", "Crew": "4"])
@@ -52,7 +57,9 @@ extension Posting {
             .init("muskegon", "Muskegon boat", "45-foot response boat", owner: "Station Muskegon", model: "response45", paint: 1, boat("42", "250", seas: "8", crew: "4")),
             from(.policeBoat, "25-foot patrol boat", owner: "County sheriff", boat("~45", "~175", seas: "~6", crew: "2")),
             from(.fireBoat, "26-foot fire and police boat", owner: "City of Ludington", boat("~40", "~150", seas: "~4", crew: "~3")),
+            from(.airboat, "Runs on ice and water", owner: "County sheriff", boat("~30", "~50", seas: "~3", crew: "~2")),
             jayhawk(),
+            from(.iceTeam, "On foot, with a skiff", owner: "Station Ludington", isOurs: true, ["Goes out": "~600 yd", "Rated for": "2 ft seas", "Brings back": "2 a trip", "Crew": "4"]),
         ]
         case .littlecreek: return [
             from(.boat1, "45-foot response boat", owner: "Station Little Creek", isOurs: true, boat("42", "250", seas: "8", crew: "4")),
