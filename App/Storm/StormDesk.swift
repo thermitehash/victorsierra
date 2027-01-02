@@ -96,7 +96,7 @@ final class StormDesk {
         game.reply(i); page = .log; acted()
     }
     func give(_ o: StormOrder) {
-        if o == .suspend, page != .suspend { page = .suspend; return }
+        if o == .suspend, page != .suspend { if game.orders.contains(where: { $0.order == o && $0.isOpen }) { page = .suspend }; return }
         game.give(o); page = .log; acted()
     }
     /// It opens over the last drift that was worked out, or over the last known position.

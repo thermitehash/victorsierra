@@ -181,7 +181,7 @@ extension GameModel {
             screen = .career(.station); return true
         case "assets", "assetsbay": screen = .career(.assets(name == "assets" ? .ludington : .chesapeake, fromMap: false)); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
-        default: return false
+        default: return showStormScene(name)
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
         if name == "mapdone" { career.records = CaseKind.allCases.map { k in var r = CaseRecord.samples[0]; r.id = UUID(); r.kind = k; return r } }
@@ -194,7 +194,6 @@ extension GameModel {
             for w in (thisWeek - 60...thisWeek).filter({ EventLog.year(ofWeek: $0) == thisYear }).suffix(n) { _ = e.start(w, now: w); e.finish(w, score: 70, now: w) }
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
-        if showStormScene(name) { return true }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
         screen = .career(name.hasSuffix("service") ? .service : name == "posting" ? .posting(.iceTug) : name == "postingopen" ? .posting(.chesapeake) : name == "postinghere" ? .posting(.ludington) : name.hasPrefix("event") ? .event : ["letter", "promoted", "lieutenant", "captain", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }

@@ -170,8 +170,8 @@ public final class StormGame {
     }()
     static func place(_ g: Guess, _ t: Double) -> Vec { g.start + (StormWeather.run(cutAt, max(t, cutAt)) * g.share).rotated(clockwise: g.turn) }
     /// Both pieces of wreckage, fitted to the record: at 8:07 AM and 9:05 AM.
-    static let wreck: [Guess] = [(8 * 3600 + 7 * 60.0, Vec(9, 0)), (9 * 3600 + 5 * 60.0, Vec(9, -4))].map { t, miles in
-        let run = StormWeather.run(cutAt, 86400 + t), to = miles * Unit.nm
+    static let wreck: [Guess] = [(487.0, Vec(9, 0)), (545.0, Vec(9, -4))].map { (minutes: Double, miles: Vec) -> Guess in
+        let run: Vec = StormWeather.run(cutAt, 86400 + minutes * 60), to: Vec = miles * Unit.nm
         return Guess(start: lastKnown, share: to.length / run.length, turn: angleDifference(Vec.zero.bearing(to: to), Vec.zero.bearing(to: run)))
     }
     static func wreckage(_ i: Int, _ t: Double) -> Vec { place(wreck[i], t) }

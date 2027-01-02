@@ -11,7 +11,7 @@ extension StormGame {
         func part(_ t: Double?, from: Double, _ a: Double, _ b: Double, _ most: Double) -> Double { t.map { most * min(max((b - ($0 - from) / 60) / (b - a), 0), 1) } ?? 0 }
         func add(_ title: String, _ note: String, _ p: Double, _ of: Int) { items.append(.init(title: title, note: note, points: min(max(Int(p.rounded()), 0), of), outOf: of)) }
         func list(_ a: [String]) -> String { a.count < 2 ? a.first ?? "" : a.dropLast().joined(separator: ", ") + " and " + a.last! }
-        let lost = Self.cutAt, distress = Self.maydayAt
+        let distress = Self.maydayAt
 
         // 1. The first call
         let air = [t(.plane), t(.helo1)].compactMap { $0 }.min(), early = air.map { $0 < distress } == true, alone = [(t(.watch), "ask the ship behind them to keep watch"), (t(.panAll), "tell other ships")].filter { $0.0 == nil }.map(\.1)
