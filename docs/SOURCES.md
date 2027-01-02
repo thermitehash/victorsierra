@@ -444,6 +444,22 @@ The manuals above dated 2004 to 2008 have since been replaced. In October 2026 f
 
 GUESSES: whether a crew is free (9 in 10 at Manistee, 7 in 10 at Muskegon), speed in waves, five minutes to bring people aboard, and the words of the calls. No published script for handing a search from one boat to another was found. In the game the station says how each boat is used, a simplification: Sector or the on-scene coordinator would.
 
+## Search patterns for everyone
+
+Behind `SearchUnits.swift`. All from the [2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf) of the SAR Addendum M16130.2D unless it says otherwise. It has been replaced since, see "Boats and aircraft together".
+
+| What | Source | Confirmed |
+|---|---|---|
+| The search mission coordinator "usually assigns an SRU to each subarea, designates search pattern execution and direction of pattern creep, and assigns search altitudes for aircraft" | H.6.3(a) | Yes. In the game the station does it, a simplification |
+| Sometimes the on-scene coordinator picks the patterns, the spacing and who searches where | H.6.3(b) | Yes |
+| Changing patterns "becomes difficult" once a large search is under way | H.7.1.2 | Yes. In the game it only costs the time to get there |
+| Two craft never run a Victor Sierra together | SAR Unit Operations CI 16101.13, 4.8.6, see "Boats and aircraft together" | Yes |
+| State and local boats and Good Samaritans are "acceptable sources" of help "when volunteered or available". If "their expertise is unknown", the coordinator "shall more closely monitor the assistance provided", above all from Good Samaritans | 4.1.5.2 | Yes |
+| Before planning with another agency's boat, ask its limits, its response time and how long it can stay | 1.5.2.2 | Yes |
+| Merchant ships "should be used sparingly for extended searches" | 1.6.6.2, note | Yes. So no patterns for passing ships |
+| That a sheriff's boat is given a place in plain words instead of a pattern | | No source found. Heather's idea |
+| "Unable" and the wording of the read-back | The form of 29500's own, see "Radio" | Partly: no published example for an aircraft or another station's boat |
+
 ## Airports near the stations
 
 Read on January 1, 2027. The hours are local.

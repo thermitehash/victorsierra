@@ -39,6 +39,7 @@ extension Game {
         var all = caseOrders
         if canResume { all.insert(.resume, at: all.firstIndex(of: .search) ?? 0) }
         all.insert(contentsOf: nearbyOrders(), at: (all.firstIndex(of: .updateHelo) ?? all.firstIndex(of: .helicopter)).map { $0 + 1 } ?? all.count)
+        all.insert(contentsOf: patternOrders(), at: all.firstIndex(of: .search).map { $0 + 1 } ?? all.count)
         return all
     }
     private var caseOrders: [Order] {

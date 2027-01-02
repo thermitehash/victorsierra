@@ -23,12 +23,13 @@ struct Grading {
     static let asDrawn = 0.85
     mutating func plans(_ outOf: Int, _ extra: String = "") {
         let l = log; guard !l.plans.isEmpty else { return }
-        let ratios = l.plans.map { $0.best > 0.001 ? min(1, $0.chance / $0.best) : 1 }, mean = ratios.reduce(0, +) / Double(ratios.count), drawn = l.plans.filter { $0.isOwn == false }.count
-        let worth = zip(ratios, l.plans).reduce(0) { $0 + min(max(($1.0 - 0.4) / 0.55, 0), $1.1.isOwn == false ? Self.asDrawn : 1) } / Double(ratios.count)
-        var note = "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((mean * 100).rounded()))% as good as the best one available at the time.\(extra)"
+        let all = l.plans + (l.given ?? [])
+        let ratios = all.map { $0.best > 0.001 ? min(1, $0.chance / $0.best) : 1 }, mean = ratios.reduce(0, +) / Double(ratios.count), drawn = l.plans.filter { $0.isOwn == false }.count
+        let worth = zip(ratios, all).reduce(0) { $0 + min(max(($1.0 - 0.4) / 0.55, 0), $1.1.isOwn == false ? Self.asDrawn : 1) } / Double(ratios.count)
+        var note = "\(all.count) plan\(all.count == 1 ? "" : "s"), on average \(Int((mean * 100).rounded()))% as good as the best one available at the time.\(extra)"
         if l.refusals > 0 { note += " The crew turned down \(l.refusals)." }
         if mean < 0.85 { note += " Center it on the likely area, and keep the lanes close enough to see between them." }
-        else if drawn == l.plans.count { note += " You sent the station's suggestion as drawn. A plan of your own that is just as good earns the rest." }
+        else if drawn == all.count { note += " You sent the station's suggestion as drawn. A plan of your own that is just as good earns the rest." }
         add("Search plans", note, Int((Double(outOf) * worth).rounded()) - 3 * l.refusals, outOf)
     }
     /// An aircraft searches where it was told to, until someone tells it more. The times are GUESSES.
@@ -55,7 +56,7 @@ struct Grading {
 
 extension Game {
     /// A real question, not one that only wants a roger.
-    func isDecision(_ p: Prompt) -> Bool { p.replies.filter { $0.effect != .sayAgain }.count > 1 && p.replies.contains { $0.effect != .none && $0.effect != .sayAgain } }
+    func isDecision(_ p: Prompt) -> Bool { p.replies.filter { $0.effect != .sayAgain }.count > 1 && p.replies[0].tag?.hasPrefix("area.") != true && p.replies.contains { $0.effect != .none && $0.effect != .sayAgain } }
     /// From when the question had been heard, or came up again after another call.
     func noteWait(_ p: Prompt) {
         // Nobody can answer before the call is over, so that time is never held against them. Calls are heard one after another.

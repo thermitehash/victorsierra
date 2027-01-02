@@ -81,7 +81,7 @@ extension Game {
     }
     /// Whether the station would divide the water with the boat on this search, `due` seconds from now.
     func wouldSplit(_ p: SearchPlan, due: Double, sample: [(Vec, Double)], at t: Double) -> Bool {
-        guard canSplit, let a = aircraftOnCase, due <= aircraftDue(a) + Tuning.splitLateness else { return false }
+        guard canSplit, state.flight?.brief?.plan == nil, state.assigned?.contains(where: { $0.to == .aircraft }) != true, let a = aircraftOnCase, due <= aircraftDue(a) + Tuning.splitLateness else { return false }
         let b = box(p, along: p.heading), c = frame(p, t), all = sample.reduce(0) { $0 + $1.1 }
         let inside = sample.filter { (q, _) in let d = (q - c).rotated(clockwise: -p.heading); return d.x >= b.low.x && d.x <= b.high.x && d.y >= b.low.y && d.y <= b.high.y }
         return all > 0 && 1 - inside.reduce(0) { $0 + $1.1 } / all >= Tuning.splitOutside && doesItsShare(p, sample: inside, at: t)

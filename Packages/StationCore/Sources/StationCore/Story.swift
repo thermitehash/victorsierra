@@ -18,7 +18,10 @@ struct Story: Codable, Equatable {
     // Added in build 11. Optional, so older saves still open.
     /// What the aircraft was last told: where to look, and for what. It works from this until the station updates it.
     var brief: Brief?
-    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String; var clear: Clear? }
+    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String; var clear: Clear?
+        /// The pattern that the player gave it. Without one the crew lays lanes over the whole area. Added after build 23.
+        var plan: SearchPlan?
+    }
     var heloTrail: [Vec]?
     /// Rescue 6033 with someone in sight, then with people aboard, and what is kept of that.
     var hold: Hold?, lift: Lift?, air: Air?
