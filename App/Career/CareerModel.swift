@@ -2,7 +2,7 @@ import Foundation
 import StationCore
 
 /// The pages about the player's career. `MenuStage` shows them, some beside the world map or the player's ship.
-enum CareerPage: Equatable { case station, map, posting(Posting.ID), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
+enum CareerPage: Equatable { case station, map, posting(Posting.ID), assets(Posting.ID, fromMap: Bool), service, letter(Int), event, special(SpecialEvent.ID), year(Int), flags(Int) }
 
 /// Which kind of case is being played.
 enum Play: Codable, Equatable {
@@ -178,6 +178,7 @@ extension GameModel {
             career.service = s
             career.records = kinds.prefix(n).enumerated().map { i, k in CaseRecord(seed: UInt64(i), edition: .phone, wasFirst: false, month: 7, day: 3 + i, opened: 50000, minutes: 80, outcome: .foundWell, score: name == "station" && i >= n - 2 ? [58, 31][i - n + 2] : [94, 81, 88, 72, 90][i % 5], kind: k, coast: bay ? .littlecreek : nil) }
             screen = .career(.station); return true
+        case "assets", "assetsbay": screen = .career(.assets(name == "assets" ? .ludington : .chesapeake, fromMap: false)); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
         default: return false
         }

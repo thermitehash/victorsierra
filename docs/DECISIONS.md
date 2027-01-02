@@ -570,3 +570,16 @@ Heather, January 1, 2027: "a launch station boat order is programatically the sa
 | A second aircraft reports and holds over the people it finds, and doesn't hoist | A simplification, until a station has one | `SecondCrews.swift` |
 | A finished case keeps each order, when it was given, to whom, and a yes, a no or something found. Nothing that was said is kept | Heather: "Don't save case radio log" | `OrderHistory.swift` |
 | The stats page shows the middle time to the first use of an order. Cases finished before this build have no orders to show | One slow case doesn't spoil a middle as it does an average | `StatsPage.swift` |
+
+## Each station's boats and aircraft
+
+Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?", then "Show boats and aircraft only with count but better icons. On click open submenu listing all with better images and details. Type, ownership, stats, etc." and, to the second draft, "Nice. Let's do it."
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
+| The count takes in what the station can ask for, not only what it owns. Each card says whose it is and how to get it | The own boat alone would be a list of one | `StationAssets.swift` |
+| No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
+| Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
+| The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
+| Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |

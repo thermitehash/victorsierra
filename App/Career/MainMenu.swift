@@ -19,6 +19,8 @@ struct MenuStage: View {
                 BoardStage(letter: l, size: size, k: k).id(n)
             } else if page == .station, !isTeaching {
                 StationStage(size: size, k: k)
+            } else if case .assets(let id, _)? = page, !isTeaching {
+                AssetsStage(posting: .byID(id), size: size, k: k)
             } else if let y = model.yearShown {
                 YearView(year: y, size: size)
                 SidePanel().scaled(size, k)
