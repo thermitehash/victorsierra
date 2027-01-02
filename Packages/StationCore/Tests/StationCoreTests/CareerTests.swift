@@ -217,7 +217,8 @@ final class WeeklyEventTests: XCTestCase {
         let start = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)))
         let all = (start..<start + 364).map { WeeklyEvent.on(week: $0) }; XCTAssertEqual(Set(all.prefix(WeeklyEvent.stops.count).map(\.kind)).count, WeeklyEvent.stops.count)
         for s in WeeklyEvent.stops { let days = all.filter { $0.coast == s.coast }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }; XCTAssertGreaterThan(Set(days).count, min(days.count * 8 / 10, 40), s.name) }
-        DispatchQueue.concurrentPerform(iterations: 364) { i in
+        // One after the other, because the place in play is one for the whole app.
+        for i in 0..<364 {
             let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.record, g = e.game()
             let real = DateComponents(calendar: Calendar(identifier: .gregorian), year: d.year, month: d.month, day: d.day); XCTAssertTrue(real.isValidDate, "\(d)")
             XCTAssertTrue(e.coast != .marquette || (5...10).contains(x.month)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...31).contains(x.waterC))
