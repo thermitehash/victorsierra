@@ -28,7 +28,7 @@ private struct StormSky: View {
         let t = desk.clock, w = StormWeather.wind(t), knots = Int((w.knots / 5).rounded()) * 5, from = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Int((w.from / 45).rounded()) % 8]
         VStack(alignment: .leading, spacing: 1) {
             Text(StormGame.words(t).date).foregroundStyle(tone.amber)
-            Text("Wind \(knots) knots, \(from)"); Text("Waves \(Int(StormWeather.seasFeet(t).rounded())) feet"); Text("Water \(Int((StormWeather.waterC * 9 / 5 + 32).rounded()))°F").foregroundStyle(tone.dim)
+            Text("Wind \(knots) knots"); Text("from the \(from)"); Text("Waves \(Int(StormWeather.seasFeet(t).rounded())) feet"); Text("Water \(Int((StormWeather.waterC * 9 / 5 + 32).rounded()))°F").foregroundStyle(tone.dim)
         }.font(.radio(13)).foregroundStyle(tone.onChart).padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 7).fill(tone.back.opacity(0.9)))
             .accessibilityElement(children: .combine).accessibilityIdentifier("storm-sky")
     }
@@ -98,11 +98,11 @@ private struct StormDisplay: View {
         VStack(spacing: 3) {
             HStack(alignment: .top, spacing: 7) {
                 Text("16").font(.radio(36, bold: true)).foregroundStyle(tone.amber).frame(height: 32).accessibilityLabel("Channel 16")
-                Text("SEARCH DESK\nSAULT STE. MARIE").font(.radio(11)).foregroundStyle(tone.dim).padding(.top, 3)
+                Text("SEARCH DESK\nSAULT STE. MARIE").font(.radio(11)).lineLimit(2).minimumScaleFactor(0.7).foregroundStyle(tone.dim).padding(.top, 3)
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(StormGame.words(desk.clock).time).font(.radio(23, bold: true)).monospacedDigit().lineLimit(1).accessibilityIdentifier("clock")
-                    Text("SIMULATED RADIO").font(.radio(11)).foregroundStyle(tone.dim)
+                    Text(StormGame.words(desk.clock).time).font(.radio(23, bold: true)).monospacedDigit().lineLimit(1).fixedSize().accessibilityIdentifier("clock")
+                    Text("SIMULATED RADIO").font(.radio(11)).lineLimit(1).fixedSize().foregroundStyle(tone.dim)
                 }
             }
             Rectangle().fill(tone.line).frame(height: 1)

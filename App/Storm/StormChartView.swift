@@ -30,7 +30,7 @@ struct StormChartView: View {
 
     var body: some View {
         let v = view ?? .start(size), _ = (desk.beat, desk.draft, desk.page)        // what the marks below depend on
-        ZStack(alignment: .bottomTrailing) {
+        ZStack(alignment: .topTrailing) {
             StormPaper(view: v, isNight: isNight).equatable()
             Canvas { c, s in marks(&c, s, v) }
             Button { view = .start(size) } label: {
@@ -60,30 +60,39 @@ struct StormChartView: View {
 
     private func marks(_ c: inout GraphicsContext, _ s: CGSize, _ v: StormView) {
         let _ = desk.beat
-        let g = desk.game; var taken: [CGRect] = []
+        let g = desk.game, k = s.height / MenuStage.height
+        func box(_ q: CGPoint, _ r: Double) -> CGRect { CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r) }
+        // No words go under the weather, the key in the corner or another mark.
+        var taken = [CGRect(x: 0, y: 0, width: 172 * k, height: 158 * k), CGRect(x: s.width - 60, y: 0, width: 60, height: 60)]
+        taken += ([g.reported.position] + g.state.finds.map(\.position) + StormUnit.allCases.compactMap(g.position)).map { box(v.point($0, s), 6) }
         func square(_ a: StormArea) -> CGRect { let q = v.point(a.center, s), w = a.side / v.metres; return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
-        /// Words beside a mark, moved down until they lie on no others.
+        /// Words beside a mark, on whichever side and line near it is free.
         func label(_ t: String, _ q: CGPoint, _ color: Color, bold: Bool = true) {
             let r = c.resolve(Text(t).font(.plot(12, bold: bold)).foregroundStyle(color)), z = r.measure(in: CGSize(width: 220, height: 40))
-            var box = CGRect(x: q.x + 9, y: q.y - z.height / 2, width: z.width, height: z.height)
-            if box.maxX > s.width - 4 { box.origin.x = q.x - 9 - z.width }
-            var n = 0; while n < 12, let hit = taken.first(where: { $0.intersects(box) }) { box.origin.y = hit.maxY + 1; n += 1 }
+            let right = CGRect(x: q.x + 9, y: q.y - z.height / 2, width: z.width, height: z.height), left = right.offsetBy(dx: -18 - z.width, dy: 0), window = CGRect(origin: .zero, size: s).insetBy(dx: 4, dy: 2)
+            let spots = [0.0, 1, -1, 2, -2, 3, -3, 4, 5, 6].flatMap { n in [right, left].map { $0.offsetBy(dx: 0, dy: n * (z.height + 1)) } }
+            let box = spots.first { b in window.contains(b) && !taken.contains { $0.intersects(b) } } ?? (right.maxX > window.maxX ? left : right)
             taken.append(box)
             c.fill(Path(roundedRect: box.insetBy(dx: -3, dy: 0), cornerRadius: 3), with: .color(Ink.paper.opacity(isNight ? 0.62 : 0.72))); c.draw(r, in: box)
         }
         guard desk.page != .intro else { return }
-        // Water already searched, the latest over the earlier.
-        for a in g.state.searched.suffix(40) { let r = Path(square(a.area)), ink = a.unit.isAircraft ? Ink.aircraft(isNight) : Ink.blue; c.fill(r, with: .color(ink.opacity(0.07))); c.stroke(r, with: .color(ink.opacity(0.4)), lineWidth: 0.8) }
+        // Water already searched. The same square is drawn once, however often it was searched.
+        var drawn: [CGRect] = []
+        for a in g.state.searched.suffix(40).reversed() where !drawn.contains(square(a.area)) { drawn.append(square(a.area)); let r = Path(square(a.area)), ink = a.unit.isAircraft ? Ink.aircraft(isNight) : Ink.blue; c.fill(r, with: .color(ink.opacity(0.07))); c.stroke(r, with: .color(ink.opacity(0.4)), lineWidth: 0.8) }
         // Water given to a crew that isn't there yet.
         for u in g.searchers { if let crew = g.state.crews[u], crew.phase != .searching, let a = crew.area { c.stroke(Path(square(a)), with: .color((u.isAircraft ? Ink.aircraft(isNight) : Ink.blue).opacity(0.8)), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])) } }
+        if desk.page == .area, let d = desk.draft {
+            let r = square(d); c.fill(Path(r), with: .color(Ink.orange.opacity(0.16))); c.stroke(Path(r), with: .color(Ink.orange), lineWidth: 3)
+            c.fill(Path(ellipseIn: CGRect(x: r.midX - 3, y: r.midY - 3, width: 6, height: 6)), with: .color(Ink.orange))
+        }
+        let at = g.reported, q = v.point(at.position, s); var cross = Path()
+        for k in [-1.0, 1] { cross.move(to: CGPoint(x: q.x - 6, y: q.y - 6 * k)); cross.addLine(to: CGPoint(x: q.x + 6, y: q.y + 6 * k)) }
+        c.stroke(cross, with: .color(Ink.red), style: StrokeStyle(lineWidth: 2.4, lineCap: .round)); label("Aiden Marsh, \(StormGame.words(at.time).time)", q, Ink.red)
         if let d = g.state.drift {
             let q = v.point(d.center, s), r = d.radius / v.metres
             c.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(Ink.red), style: StrokeStyle(lineWidth: 1.6, dash: [7, 4]))
             label("Drift, \(StormGame.words(d.time).time)", CGPoint(x: q.x - 9, y: q.y - r - 9), Ink.red)
         }
-        let at = g.reported, q = v.point(at.position, s); var cross = Path()
-        for k in [-1.0, 1] { cross.move(to: CGPoint(x: q.x - 6, y: q.y - 6 * k)); cross.addLine(to: CGPoint(x: q.x + 6, y: q.y + 6 * k)) }
-        c.stroke(cross, with: .color(Ink.red), style: StrokeStyle(lineWidth: 2.4, lineCap: .round)); label("Aiden Marsh, \(StormGame.words(at.time).time)", q, Ink.red)
         for (i, f) in g.state.finds.enumerated() {
             let q = v.point(f.position, s), r = CGRect(x: q.x - 4, y: q.y - 4, width: 8, height: 8)
             c.fill(Path(r), with: .color(Ink.orange)); c.stroke(Path(r), with: .color(Ink.print), lineWidth: 1); label("\(i == 0 ? "Part of a lifeboat" : "Second lifeboat"), \(StormGame.words(f.time).time)", q, Ink.print)
@@ -96,10 +105,6 @@ struct StormChartView: View {
             var m = Path()
             if u.isAircraft { m.move(to: CGPoint(x: q.x, y: q.y - 6)); m.addLine(to: CGPoint(x: q.x + 5.5, y: q.y + 4.5)); m.addLine(to: CGPoint(x: q.x - 5.5, y: q.y + 4.5)); m.closeSubpath() } else { m.addEllipse(in: CGRect(x: q.x - 4.5, y: q.y - 4.5, width: 9, height: 9)) }
             c.fill(m, with: .color(ink)); c.stroke(m, with: .color(Ink.paper), lineWidth: 1); label(g.name(u), q, ink)
-        }
-        if desk.page == .area, let d = desk.draft {
-            let r = square(d); c.fill(Path(r), with: .color(Ink.orange.opacity(0.16))); c.stroke(Path(r), with: .color(Ink.orange), lineWidth: 3)
-            c.fill(Path(ellipseIn: CGRect(x: r.midX - 3, y: r.midY - 3, width: 6, height: 6)), with: .color(Ink.orange))
         }
     }
     /// What the chart shows, for VoiceOver.
@@ -140,7 +145,7 @@ private struct StormPaper: View, Equatable {
             }
         }
         // How far ten miles is.
-        let ten = 10 * Unit.nm / v.metres, y = s.height - 18, x = s.width - 70 - ten
+        let ten = 10 * Unit.nm / v.metres, y = s.height - 18, x = 60.0
         var bar = Path(); bar.move(to: CGPoint(x: x, y: y - 4)); bar.addLine(to: CGPoint(x: x, y: y)); bar.addLine(to: CGPoint(x: x + ten, y: y)); bar.addLine(to: CGPoint(x: x + ten, y: y - 4))
         c.stroke(bar, with: .color(Ink.print), lineWidth: 1.2); c.draw(Text("10 nautical miles").font(.plot(10)).foregroundStyle(Ink.print), at: CGPoint(x: x + ten / 2, y: y - 9))
     }
