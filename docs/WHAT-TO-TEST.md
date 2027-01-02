@@ -545,3 +545,19 @@ Things to tell me:
 
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
+
+## Not in a build yet: weekly events around the globe
+
+Marquette, San Juan, Falmouth and Auckland take turns, a new place every Monday. In a test copy you can play all four now. All calls at the three new places are text.
+
+1. Open the world map and drag it around. It reaches Europe, Africa, Asia and New Zealand now. Tap the event.
+2. Play the case at San Juan: someone swept off the rocks.
+3. Play the case at Falmouth, England: a boat taking on water, and then a search.
+4. Play the case at Auckland, New Zealand: a dead engine with a front coming. Positions there are south and east.
+5. Zoom in on the lighthouses of each place.
+
+Things to tell me:
+
+- Does each place feel like somewhere else, or like Ludington with other names?
+- Does anyone say something that doesn't belong there?
+- Are the words final? Nothing is recorded until you say so.
