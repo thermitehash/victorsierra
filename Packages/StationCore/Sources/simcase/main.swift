@@ -17,6 +17,9 @@ if CommandLine.arguments.contains("lines") {     // every line said in many game
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { said.formUnion(playWildly(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, UInt64(i))) }
     for l in said.sorted() { print(l) }; exit(0)
 }
+if CommandLine.arguments.contains("practice") {     // simcase practice kind:truck@littlecreek 4
+    let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"); practice(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, seeds: Int(CommandLine.arguments[3]) ?? 3); exit(0)
+}
 if CommandLine.arguments.contains("spread") {
     let words = CommandLine.arguments.dropFirst(), named = words.filter { $0.hasPrefix("kind:") }, kinds = named.compactMap { CaseKind(rawValue: String($0.dropFirst(5))) }
     guard kinds.count == named.count else { print("No such kind:", named.joined(separator: " ")); exit(1) }

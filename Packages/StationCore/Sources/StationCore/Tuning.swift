@@ -56,7 +56,7 @@ public enum Tuning {
     /// SOURCE: data sheet "Nominal 29 Ft RB-S II Information": 6-foot seas, 25 knots of wind, 45 knots at most, 25 cruising.
     /// Marquette's is a 45-foot boat, and so is Little Creek's (uscg.mil, article 1825025). SOURCE: its operator's manual, general description (wow.uscgaux.info, 070-13-08): 8-foot seas and 30 knots of wind for
     /// operations, 30 knots cruising, 520 gallons of which 495 can be used, and 250 miles at 30 knots.
-    private static var isBig: Bool { Coast.now.id != .ludington }
+    private static var isBig: Bool { StationSheet.here.asset(.boat1)?.hull == .response45 }
     static var boatSeaLimitFeet: Double { isBig ? 8 : 6 }
     static var boatWindLimitKnots: Double { isBig ? 30 : 25 }
     /// Those figures are what the boats are rated for, and a commander can allow more (BOAT Manual volume I, CI 16114.32F, part 4, C.2, "Operational
