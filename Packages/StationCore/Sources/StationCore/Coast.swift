@@ -39,6 +39,11 @@ public struct Coast: @unchecked Sendable {
     }
     /// 1 where the lake lies to the east of the harbor, -1 where it lies to the west.
     public var seaward: Double { id == .ludington ? -1 : 1 }
+    public var isLake: Bool { id == .ludington || id == .marquette }
+    /// What its chart shows, in words.
+    public var waters: String {
+        switch id { case .ludington: "Lake Michigan off Ludington"; case .marquette: "Lake Superior off Marquette"; case .littlecreek: "the mouth of Chesapeake Bay"; default: event?.waters ?? "" }
+    }
     /// The way out to open water, one metre long.
     var out: Vec { event?.out ?? Vec(seaward, 0) }
     /// What a place that only weekly events use needs besides. Nil at the stations, and at Marquette, which came before there were more.

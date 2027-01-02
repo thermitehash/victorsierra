@@ -1,0 +1,11 @@
+{
+ "width": 606,
+ "height": 556,
+ "cellMetres": 100.0,
+ "north": 50.3,
+ "west": -5.45,
+ "originX": 0,
+ "originY": 0,
+ "middleLatitude": 50.05,
+ "note": "Row 0 is the northern edge. Int16 little endian, decimetres of water below 0.0 m NAVD88, 0 is land."
+}

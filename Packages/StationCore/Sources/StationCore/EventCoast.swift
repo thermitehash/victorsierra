@@ -24,6 +24,15 @@ struct EventCoast: Sendable {
         let hours: [ClosedRange<Double>]
     }
 
+    /// What passes on an ordinary day. The lanes are laid along the deep water of the depth grid, not taken from a chart. How many pass is a GUESS, and every name is invented.
+    struct Seaway: Sendable {
+        let lanes: [(way: [Vec], gap: ClosedRange<Double>, knots: Double)], ships: [String], charters: [String], yachts: [String]
+        /// The months that pleasure boats go out in.
+        let months: Set<Int>
+    }
+
+    /// What its chart shows, in words.
+    let waters: String
     // The harbor
     /// From open water to the station's dock, the docks' own speed limit, and the stretch a crew passes before it calls itself clear.
     let way: [Vec], inside: Box, gate: Box
@@ -34,9 +43,12 @@ struct EventCoast: Sendable {
     var beside: (@Sendable (_ light: Vec, _ along: Double, _ out: Double) -> Vec)? = nil
     /// Two places a skipper gives a distance from, in the order of the word list "mark".
     let marks: [Vec]
-    /// Where boats get into trouble: true bearings from the entrance, nautical miles from it, and metres from the nearest land.
-    var offing: (bearings: [Double], miles: ClosedRange<Double>, clear: Double) = ([0, 45, 90], 4...13, 5500)
+    /// Where boats get into trouble: between two true bearings from the entrance, the compass points someone gives from one of `marks` (0 is north, 2 east),
+    /// nautical miles from there, and metres from the nearest land.
+    var offing: (arc: ClosedRange<Double>, points: [Int], miles: ClosedRange<Double>, clear: Double) = (0...90, [0, 1, 2], 4...13, 5500)
     let landings: [String]
+
+    let seaway: Seaway
 
     // Roads, and who comes by them
     let ambulance: [[Vec]], toAirport: [Vec]

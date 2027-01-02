@@ -10,7 +10,7 @@ here = os.path.dirname(os.path.abspath(__file__)); folder, place = sys.argv[1:3]
 P = dict(
     sanjuan=dict(kind='breakwater', months=range(1, 13), utc=lambda m: -4, fetch=[300, 300, 300, 300, 60, 8, 6, 6, 8, 60, 300, 300], sight=[10, 10, 10, 9, 8, 7]),
     falmouth=dict(kind='sinking', months=range(5, 10), utc=lambda m: 1 if 4 <= m <= 10 else 0, fetch=[6, 6, 15, 45, 180, 180, 180, 300, 90, 20, 8, 6], sight=[10, 10, 9, 8, 7, 6]),
-    auckland=dict(kind='disabled', months=(10, 11, 12, 1, 2, 3, 4), utc=lambda m: 13 if m >= 10 or m <= 3 else 12, fetch=[150, 120, 50, 45, 40, 45, 20, 10, 10, 15, 20, 60], sight=[10, 10, 10, 9, 8]))[place]
+    auckland=dict(kind='disabled', months=range(1, 13), utc=lambda m: 13 if m >= 10 or m <= 3 else 12, fetch=[150, 120, 50, 45, 40, 45, 20, 10, 10, 15, 20, 60], sight=[10, 10, 10, 9, 8]))[place]
 Z = np.load(f'{folder}/{place}.npz'); at = {int(t): i for i, t in enumerate(Z['t'])}
 def record(day):
     """49 hours of wind from midnight."""
@@ -29,9 +29,9 @@ def seas(w, t):
     return max(.3, .283 * math.tanh(.0125 * (9.81 * f / u / u) ** .42) * u * u / 9.81 / .3048)
 def gale(w):
     """A quiet start, then a front with more wind than a small boat should be out in while the case runs."""
-    for o in (12, 13, 14, 15, 16):
+    for o in range(9, 16):
         s = next((o + k / 6 for k in range(48) if knots(w, o + k / 6) > 25.2), None)
-        if s and s > o + 1.3 and knots(w, o) < 20 and seas(w, o) < 2.95 and max(knots(w, s + k / 2) for k in range(9)) >= 27: return True
+        if s and s > o + 1.4 and knots(w, o) < 21 and seas(w, o) < 2.9 and max(knots(w, s + k / 2) for k in range(9)) >= 25.7: return True
     return False
 def waves(w):
     """Waves from the open ocean onto the rocks, in a wind the boat can go out in."""

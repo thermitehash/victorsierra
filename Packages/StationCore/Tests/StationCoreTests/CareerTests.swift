@@ -202,17 +202,26 @@ final class WeeklyEventTests: XCTestCase {
         let f = ISO8601DateFormatter(), at = { (t: String) in WeeklyEvent.week(day: WeeklyEvent.day(f.date(from: t)!)) }, w = at("2027-01-04T08:00:00Z")
         XCTAssertEqual(at("2027-01-04T07:59:59Z"), w - 1); XCTAssertEqual(at("2027-01-11T07:59:59Z"), w); XCTAssertEqual(WeeklyEvent.on(week: w).closes, f.date(from: "2027-01-11T08:00:00Z")!)
     }
-    /// Seven years of weeks, so every recorded day is used once.
+    /// Heather, January 1, 2027: "They should move around the globe each week."
+    func testEachWeekIsAtAnotherPlace() {
+        let n = WeeklyEvent.stops.count; XCTAssertEqual(Set(WeeklyEvent.coasts).count, n)
+        for w in 2970..<3100 {
+            XCTAssertEqual(Set((w..<w + n).map { WeeklyEvent.on(week: $0).coast }).count, n, "week \(w)"); let a = WeeklyEvent.on(week: w), b = WeeklyEvent.on(week: w + n)
+            XCTAssertEqual(a.kind, b.kind); XCTAssertEqual(a.coast, b.coast); XCTAssertNotEqual(a.record, b.record, "the next turn has other weather")
+        }
+        for p in Posting.all where p.coast != nil { XCTAssertFalse(WeeklyEvent.coasts.contains(p.coast!), "events are not at a base you can play") }
+    }
+    /// Seven years of weeks.
     func testEveryWeekHasAFairCase() {
         XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(week: 0).name) }, "events are not at a base you can play")
         let start = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)))
-        let all = (start..<start + 364).map { WeeklyEvent.on(week: $0) }; XCTAssertEqual(Set(all.prefix(4).map(\.kind)).count, 4)
-        for k in WeeklyEvent.kinds { XCTAssertGreaterThan(Set(all.filter { $0.kind == k }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }).count, 80, "\(k)") }
+        let all = (start..<start + 364).map { WeeklyEvent.on(week: $0) }; XCTAssertEqual(Set(all.prefix(WeeklyEvent.stops.count).map(\.kind)).count, WeeklyEvent.stops.count)
+        for s in WeeklyEvent.stops { let days = all.filter { $0.coast == s.coast }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }; XCTAssertGreaterThan(Set(days).count, days.count * 8 / 10, s.name) }
         DispatchQueue.concurrentPerform(iterations: 364) { i in
             let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.record, g = e.game()
             let real = DateComponents(calendar: Calendar(identifier: .gregorian), year: d.year, month: d.month, day: d.day); XCTAssertTrue(real.isValidDate, "\(d)")
-            XCTAssertTrue((5...10).contains(x.month)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...24).contains(x.waterC))
-            XCTAssertEqual(g.state.weather, x); XCTAssertEqual(g.state.coast, .marquette); XCTAssertEqual(g.state.kind ?? .kayak, e.kind); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
+            XCTAssertTrue(e.coast != .marquette || (5...10).contains(x.month)); XCTAssertEqual(x.speedKnots.count, 49); XCTAssertTrue((1...10).contains(x.visibilityNM)); XCTAssertTrue((2...31).contains(x.waterC))
+            XCTAssertEqual(g.state.weather, x); XCTAssertEqual(g.state.coast, e.coast); XCTAssertEqual(g.state.kind ?? .kayak, e.kind); XCTAssertFalse(g.isClosed); XCTAssertNotNil(g.state.prompt)
             XCTAssertLessThan(x.windKnots(g.clock), Tuning.boatWindLimitKnots, "the boat can go, week \(e.week)")
         }
     }

@@ -108,7 +108,7 @@ extension GameModel {
     func playEvent(_ week: Int, isTest: Bool = false) {
         refreshDay()
         let isScored = week == thisWeek && !isTest
-        guard isScored ? canPlay(week) : canPractice && (status(of: week) == .replay || (isTest && AppInfo.isForTesting && week == thisWeek)) else { return }
+        guard isScored ? canPlay(week) : canPractice && (status(of: week) == .replay || (isTest && AppInfo.isForTesting && (thisWeek..<thisWeek + WeeklyEvent.coasts.count).contains(week))) else { return }
         let wanted = Play.event(week: week, isScored: isScored)
         if play == wanted, game != nil, review == nil { continueCase(); return }
         save()

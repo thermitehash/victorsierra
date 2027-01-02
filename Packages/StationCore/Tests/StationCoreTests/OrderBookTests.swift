@@ -5,13 +5,13 @@ import XCTest
 final class OrderBookTests: XCTestCase {
     private func game(_ s: CaseSheet, _ seed: UInt64 = 3) -> Game { Game(seed: seed, edition: .phone, kind: s.kind, coast: s.station) }
     /// Weekly events supply Marquette's weather, and a case there can take forever to make without it, so its sheets are only read.
-    private var played: [CaseSheet] { CaseSheet.all.filter { $0.station != .marquette } }
+    private var played: [CaseSheet] { CaseSheet.all.filter { $0.station == .ludington || $0.station == .littlecreek } }
 
     func testEveryCaseHasASheetThatMakesSense() {
-        for (k, c) in CaseKind.allCases.map({ ($0, Coast.ID.ludington) }) + CaseKind.littleCreek.map({ ($0, .littlecreek) }) + [CaseKind.kayak, .sinking, .disabled, .breakwater].map({ ($0, .marquette) }) {
+        for (k, c) in CaseKind.allCases.map({ ($0, Coast.ID.ludington) }) + CaseKind.littleCreek.map({ ($0, .littlecreek) }) + [CaseKind.kayak, .sinking, .disabled, .breakwater].map({ ($0, .marquette) }) + WeeklyEvent.stops.map({ ($0.kind, $0.coast) }).filter({ $0.1 != .marquette }) {
             XCTAssertEqual(CaseSheet.all.filter { $0.kind == k && $0.station == c }.count, 1, "\(k) at \(c)")
         }
-        XCTAssertEqual(CaseSheet.all.count, 26)
+        XCTAssertEqual(CaseSheet.all.count, 26 + WeeklyEvent.stops.count - 1)
         for s in CaseSheet.all {
             XCTAssertTrue(s.orders.allSatisfy { $0.order != nil }, "\(s.kind) has an order nobody knows")
             XCTAssertNotNil(s.orders.first { $0.order == .launch }, "\(s.kind)")

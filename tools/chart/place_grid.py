@@ -1,6 +1,7 @@
 """Depth and land grid for a coast away from Ludington. Ludington has its own scripts, because its first grid must never change.
 
 Sources: NOAA BlueTopo for depths, Terrarium elevation tiles at zoom 12 for land.
+Abroad, EMODnet Bathymetry or GEBCO for depths (see `file` below).
 Usage: place_grid.py PLACE TILE_SCHEME.gpkg WORK_DIR PACKAGE_RESOURCE_DIR
 """
 import json, math, os, sqlite3, struct, sys, urllib.request
@@ -19,7 +20,12 @@ P = dict(marquette=dict(box=(46.40, 47.05, -88.00, -86.55), water=(46.80, -87.20
                           # GUESS for their size here: about 450 by 100 metres, end to end along the road.
                           islands=[(36.9650, -76.1131, 20), (36.9825, -76.1058, 20), (37.0315, -76.0848, 48), (37.0465, -76.0621, 48)]),
          # San Juan, Puerto Rico. A small sheet, because only weekly events are played here. Depths there are below mean sea level, as the survey tiles say.
-         sanjuan=dict(box=(18.36, 18.72, -66.36, -65.84), water=(18.55, -66.10), lake=0.0, low=.5, steep=60, survey=True))[place]
+         sanjuan=dict(box=(18.36, 18.72, -66.36, -65.84), water=(18.55, -66.10), lake=0.0, low=.5, steep=60, survey=True),
+         # Falmouth, Cornwall. TILE_SCHEME is then a GeoTIFF of heights cut from EMODnet Bathymetry's "emodnet__mean" (ows.emodnet-bathymetry.eu), cells of about 115 metres.
+         # Its depths are below the lowest tide, so at other times there is more water.
+         falmouth=dict(box=(49.80, 50.30, -5.45, -4.60), water=(49.95, -4.90), lake=0.0, low=.5, steep=120, file=True),
+         # Auckland, New Zealand. The same from the GEBCO 2024 grid, cells of about 450 metres, so small channels are smoothed away.
+         auckland=dict(box=(-36.95, -36.40, 174.65, 175.45), water=(-36.60, 175.00), lake=0.0, low=.5, steep=150, file=True))[place]
 LAT0, LAT1, LON0, LON1 = P['box']; LAKE = P['lake']
 NM = 1852.0; KX = 60 * NM * math.cos(math.radians((LAT0 + LAT1) / 2)); KY = 60 * NM; CELL = 50.0
 W, H = (int(round(v / 2)) * 2 for v in ((LON1 - LON0) * KX / CELL, (LAT1 - LAT0) * KY / CELL))
@@ -39,26 +45,29 @@ with ThreadPoolExecutor(12) as ex:
 gy, gx = np.meshgrid(py - y0 * 256 - .5, px - x0 * 256 - .5, indexing='ij')
 elev = nd.map_coordinates(E, [gy, gx], order=1, mode='nearest')
 wj, wi = int((LAT1 - P['water'][0]) * KY / CELL), int((P['water'][1] - LON0) * KX / CELL)
-flat = float(elev[wj, wi]); print('lake drawn at', flat)
+flat = 0.0 if P.get('file') else float(elev[wj, wi]); print('lake drawn at', flat)
 lab, _ = nd.label(elev < flat + .6); lake = lab == lab[wj, wi]
 
-db = sqlite3.connect(scheme); t = db.execute('select table_name, column_name from gpkg_geometry_columns').fetchone()
-cols = [c[1] for c in db.execute(f'pragma table_info("{t[0]}")')]; hit = []
-for r in db.execute(f'select "{t[1]}", * from "{t[0]}"'):
-    g = r[0]
-    if not (g[3] >> 1) & 7: continue
-    a, b, c, d = struct.unpack(('<' if g[3] & 1 else '>') + '4d', g[8:40])
-    if b > LON0 and a < LON1 and d > LAT0 and c < LAT1:
-        v = dict(zip(cols, r[1:]))
-        if v.get('GeoTIFF_Link'): hit.append(v)
-hit.sort(key=lambda d: -float(str(d['Resolution']).rstrip('m')))
+hit = []
+if not P.get('file'):
+    db = sqlite3.connect(scheme); t = db.execute('select table_name, column_name from gpkg_geometry_columns').fetchone()
+    cols = [c[1] for c in db.execute(f'pragma table_info("{t[0]}")')]; hit = []
+    for r in db.execute(f'select "{t[1]}", * from "{t[0]}"'):
+        g = r[0]
+        if not (g[3] >> 1) & 7: continue
+        a, b, c, d = struct.unpack(('<' if g[3] & 1 else '>') + '4d', g[8:40])
+        if b > LON0 and a < LON1 and d > LAT0 and c < LAT1:
+            v = dict(zip(cols, r[1:]))
+            if v.get('GeoTIFF_Link'): hit.append(v)
+    hit.sort(key=lambda d: -float(str(d['Resolution']).rstrip('m')))
 tr = from_origin(LON0, LAT1, CELL / KX, CELL / KY)
-def one(d):
-    with rasterio.open('/vsicurl/' + d['GeoTIFF_Link']) as s:
+def one(d, smooth=False):
+    with rasterio.open(d['GeoTIFF_Link'] if smooth else '/vsicurl/' + d['GeoTIFF_Link']) as s:
         a = s.read(1); a = np.where(np.isfinite(a) & (np.abs(a) < 1e5), a, np.nan).astype('f4'); o = np.full((H, W), np.nan, 'f4')
-        reproject(a, o, src_transform=s.transform, src_crs=s.crs, src_nodata=np.nan, dst_nodata=np.nan, dst_transform=tr, dst_crs='EPSG:4326', resampling=Resampling.average)
+        reproject(a, o, src_transform=s.transform, src_crs=s.crs, src_nodata=np.nan, dst_nodata=np.nan, dst_transform=tr, dst_crs='EPSG:4326', resampling=Resampling.bilinear if smooth else Resampling.average)
         return o
 z = np.full((H, W), np.nan, 'f4')
+if P.get('file'): z = one(dict(GeoTIFF_Link=scheme), smooth=True); z[z >= -.3] = np.nan
 with ThreadPoolExecutor(8) as ex:
     for o in ex.map(one, hit): z = np.where(np.isfinite(o), o, z)
 print(len(hit), 'depth tiles, resolutions', sorted({str(d['Resolution']) for d in hit}), 'water covered', round(float(np.isfinite(z[lake]).mean()), 3))
@@ -70,7 +79,7 @@ if P.get('survey'):
 isl, k = nd.label(~lake)
 for i, b in enumerate(nd.find_objects(isl), 1):
     m = isl[b] == i
-    if elev[b][m].max() < flat + 2 and np.isfinite(z[b][m]).mean() > .5: lake[b] |= m; print('false island removed', round(LAT1 - b[0].start * CELL / KY, 3), round(LON0 + b[1].start * CELL / KX, 3), int(m.sum()))
+    if elev[b][m].max() < flat + 2 and np.isfinite(z[b][m]).mean() > .5: lake[b] |= m; P.get('file') or print('false island removed', round(LAT1 - b[0].start * CELL / KY, 3), round(LON0 + b[1].start * CELL / KX, 3), int(m.sum()))
 for a, o, way in P.get('islands', []):
     e, n = (lon[None] - o) * KX, (lat[:, None] - a) * KY; t = math.radians(way); lake &= ~((np.abs(e * math.sin(t) + n * math.cos(t)) < 230) & (np.abs(e * math.cos(t) - n * math.sin(t)) < 55))
 depth = LAKE - z; depth[~lake] = np.nan

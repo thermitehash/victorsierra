@@ -3,13 +3,15 @@ import StationCore
 
 /// The window on the world that `tools/world/make_world.py` draws. The numbers must match the script.
 struct WorldView: Equatable {
-    static let art = CGSize(width: 3344, height: 2354), west = 131.0, east = 319.0, north = 71.0
+    static let art = CGSize(width: 4412, height: 2800), west = 131.0, east = 379.0, north = 71.0
+    /// How close the map opens: from Asia's coast to the middle of the Atlantic, so the stations have room. Everything that depends on the zoom is counted from there.
+    static let open = 1.32
     /// 1 fits the whole map to the window. The middle is in pixels of the picture.
-    var zoom = 1.0, middle = CGPoint(x: art.width / 2, y: 956)        // from Alaska down to Guam
+    var zoom = open, middle = CGPoint(x: 2100, y: 956)        // from Alaska down to Guam, with America in the middle
     /// How much of the window's right side a page covers, in points. The map can be moved further, so what is behind the page can be brought out.
     var aside = 0.0
     /// About 300 km across on a phone: one station and its coast.
-    static let closest = 40.0
+    static let closest = 52.8
 
     private static func rise(_ lat: Double) -> Double { log(tan(.pi / 4 + lat * .pi / 360)) * 180 / .pi }
     static func pixel(latitude: Double, longitude: Double) -> CGPoint {
@@ -17,7 +19,7 @@ struct WorldView: Equatable {
         return CGPoint(x: (lon - west) * k, y: (rise(north) - rise(latitude)) * k)
     }
     /// All the way out there are only symbols. A step closer, each has its name. The rest is on the page that a tap opens.
-    var hasNames: Bool { zoom >= 1.5 }
+    var hasNames: Bool { zoom >= 1.5 * Self.open }
     func scale(_ s: CGSize) -> Double { max(s.width / Self.art.width, s.height / Self.art.height) * zoom }
     func point(_ p: CGPoint, _ s: CGSize) -> CGPoint { let k = scale(s); return CGPoint(x: s.width / 2 + (p.x - middle.x) * k, y: s.height / 2 + (p.y - middle.y) * k) }
     /// Zooms while the place under a point of the window, such as the middle of two fingers, stays where it is.
@@ -55,7 +57,7 @@ struct Spot: Equatable {
         case .newEngland: Spot(12, -9)
         case .florida: Spot(14, 3)
         case .pugetSound: Spot(-12, -7, left: true, nudge: CGSize(width: 3, height: -5))
-        case .iceTug: Spot(20, -40, nudge: CGSize(width: 5, height: 5))
+        case .iceTug: Spot(20, -40, nudge: CGSize(width: 4, height: 2))
         case .guam: Spot(12, 0)
         case .columbiaBar: Spot(-12, 14, left: true, nudge: CGSize(width: -3, height: 5))
         case .alaskaTender: Spot(-12, 6, left: true)
@@ -71,8 +73,14 @@ struct Spot: Equatable {
     }
     /// Close in, neighbors are far apart, so the name stands right beside its marker without a line.
     var near: Spot { Spot(isLeft ? -13 : 13, 0, left: isLeft) }
-    static let event = Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))
-    func place(_ p: CGPoint, zoom: Double) -> CGPoint { let k = stays ? min(max(2 - zoom / 10, 0), 1) : min(max(2 - zoom, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
+    static func of(event c: Coast.ID) -> Spot {
+        switch c {
+        case .marquette: Spot(-13, -6, left: true, nudge: CGSize(width: -12, height: -4))      // clear of the Great Lakes' other markers
+        case .falmouth: Spot(-13, 0, left: true)           // near the picture's right edge
+        default: Spot(13, 0)
+        }
+    }
+    func place(_ p: CGPoint, zoom: Double) -> CGPoint { let z = zoom / WorldView.open, k = stays ? min(max(2 - z / 10, 0), 1) : min(max(2 - z, 0), 1); return CGPoint(x: p.x + nudge.width * k, y: p.y + nudge.height * k) }
 }
 
 /// The marks on the world map. The shape says what it is, and the color repeats it.
@@ -132,7 +140,7 @@ struct WorldMap: View {
     }
     private var places: [MapPlace] {
         let e = model.event, service = model.service, page = model.careerPage
-        var all = [MapPlace(id: "event", page: .event, mark: .event, spot: .event, pixel: WorldView.pixel(latitude: e.latitude, longitude: e.longitude), name: e.name, spoken: "This week's event, \(e.name), \(e.place)", isChosen: page == .event)]
+        var all = [MapPlace(id: "event", page: .event, mark: .event, spot: .of(event: e.coast), pixel: WorldView.pixel(latitude: e.latitude, longitude: e.longitude), name: e.name, spoken: "This week's event, \(e.name), \(e.place)", isChosen: page == .event)]
         for x in SpecialEvent.onMap(isTestCopy: AppInfo.isForTesting) {
             let isOpen = x.isOpen(model.today, isTestCopy: AppInfo.isForTesting), note = !x.isBuilt ? "Still being made" : isOpen ? "Open now" : "Closed"
             all.append(MapPlace(id: "special-\(x.id.rawValue)", page: .special(x.id), mark: .special, spot: .of(x.id), pixel: WorldView.pixel(latitude: x.latitude, longitude: x.longitude), name: x.name,
@@ -178,7 +186,7 @@ private struct WorldStage: View {
             if isNight { Lamp(size: size, full: full) }
             ForEach(places) { p in
                 let at = marker(p)
-                MapMarker(place: p, hasName: view.hasNames || p.isChosen, isNear: view.zoom >= 8, isNight: isNight) { open(p.page) }.equatable()
+                MapMarker(place: p, hasName: view.hasNames || p.isChosen, isNear: view.zoom >= 8 * WorldView.open, isNight: isNight) { open(p.page) }.equatable()
                     .frame(width: 0, height: 0, alignment: .topLeading).offset(x: at.x, y: at.y).zIndex(p.isChosen ? 1 : 0)
             }
             MapKey(hasSpecial: places.contains { $0.mark == .special }).colorMultiply(WorldMark.shade(isNight)).frame(width: size.width, height: size.height, alignment: .bottomLeading).zIndex(2)
@@ -197,7 +205,7 @@ private struct WorldStage: View {
             // For the automatic pictures: `mapclose`, `mapnear` over Lake Michigan, `mapcoast` over Puget Sound. `mapbench` times a long zoom.
             let words = ProcessInfo.processInfo.arguments
             if words.contains("mapclose") { view.zoom(by: 3, about: CGPoint(x: size.width * 0.74, y: size.height * 0.4), size) }
-            for (word, id, z) in [("mapnear", Posting.ID.ludington, 14.0), ("mapcoast", .pugetSound, WorldView.closest)] where words.contains(word) {
+            for (word, id, z) in [("mapnear", Posting.ID.ludington, 18.5), ("mapcoast", .pugetSound, WorldView.closest)] where words.contains(word) {
                 let p = Posting.byID(id); view.zoom = z; view.middle = WorldView.pixel(latitude: p.latitude, longitude: p.longitude); view.settle(size)
             }
             if words.contains("mapbench") {
@@ -223,7 +231,7 @@ private struct WorldStage: View {
     // MARK: The sharp coast
 
     /// Further out than this, the picture is sharp enough.
-    private static let sharpFrom = 1.15
+    private static let sharpFrom = 1.15 * WorldView.open
     /// Draws the coast again when the piece in hand no longer covers the window or has been stretched. While the fingers move, a rougher one does.
     private func sharpen() {
         guard !isDrawing, view.zoom > Self.sharpFrom else { return }

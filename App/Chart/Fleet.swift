@@ -19,7 +19,7 @@ import StationCore
     static func look(_ p: Passing) -> Look {
         if p.id == -4 { return Look(model: "liner") }
         return switch p.kind {
-        case .freighter: look(p.name, Coast.now.id == .littlecreek ? "bulker" : "laker")
+        case .freighter: look(p.name, Coast.now.isLake ? "laker" : "bulker")
         case .barge: look(p.name, "tugbarge")
         case .charter: look(p.name, "charter")
         case .sail: look(p.name, "sailboat")
@@ -33,7 +33,7 @@ import StationCore
         case .airboat: Look(model: "airboat")
         case .goodBoat: look(a.name, "cruiser")
         case .fireBoat: fire
-        case .searchShip: look(a.name, "laker")
+        case .searchShip: look(a.name, Coast.now.isLake ? "laker" : "bulker")
         case .cutter: Look(model: "cutter")
         case .lifeboat47: Look(model: "lifeboat47")
         case .response45: Look(model: "response45", paint: 1)        // orange is for the station's own
@@ -48,8 +48,8 @@ import StationCore
     static var fire: Look { Look(model: Coast.now.id == .ludington ? "fireboat26" : Coast.now.id == .marquette ? "jetski" : "fireboat38") }
     /// The fishing boat that found the kayak.
     static var finder: Look { look(Script.shown("SECOND WIND"), "charter") }
-    /// The station's own boat: 29500, or a 45-foot response boat at the other stations.
-    static var ours: Look { Look(model: Coast.now.id == .ludington ? "response29" : "response45") }
+    /// The station's own boat: 29500, or what the sheet of another station says.
+    static var ours: Look { Look(model: StationSheet.at(Coast.now.id).asset(.boat1)?.model ?? "response45") }
 
     // MARK: Drawing
 

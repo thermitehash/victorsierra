@@ -40,9 +40,9 @@ final class CoastTests: XCTestCase {
         }
         print("ENDS", ends)
     }
-    /// Every weekly event of seven years that has no kayak, played by following the station's advice.
+    /// The kinds the weekly events had at Marquette through build 24, for saved cases and a later return, played by following the station's advice.
     func testTheOtherKindsPlayOutAtMarquette() {
-        let start = 2974, events = (start..<start + 364).map { WeeklyEvent.on(week: $0) }.filter { $0.kind != .kayak }
+        let events = [CaseKind.sinking, .disabled, .breakwater].flatMap { k in (0..<60).compactMap { WeeklyEvent.sample(.marquette, k, $0) } }; XCTAssertEqual(events.count, 180)
         var ends: [String: [String: Int]] = [:], scores: [String: [Int]] = [:], unheard = Set<String>(), used = Set<String>()
         for e in events {
             let g = e.game(), s = g.state.story!; XCTAssertEqual(g.state.kind, e.kind); XCTAssertTrue(SeaChart.now.isWater(g.state.truth.position))

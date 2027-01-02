@@ -5,7 +5,7 @@ Run: python3 make_coast.py [folder for downloads]. Needs shapely and Pillow. Run
 Written for `WorldCoast` in App/Career/WorldCoast.swift, which must match. All little-endian:
   two levels, a coarse one and a fine one, each COLS x ROWS squares of the picture from the top left, and in each square
   four groups (land, lakes, coast, lake shores), each a count of outlines, and each outline a count of points and the points,
-  every number 16 bits. A point is (pixel of the picture + 8) x 19.
+  every number 16 bits. A point is (pixel of the picture + 8) x 14.
 """
 import json, math, os, struct, sys, urllib.request
 from shapely import affinity, make_valid, set_precision
@@ -15,8 +15,8 @@ from shapely import transform
 from shapely.strtree import STRtree
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else '/tmp/world'; os.makedirs(cache, exist_ok=True)
-W, H, WEST, EAST, NORTH = 3344, 2354, 131, 319, 71          # as in make_world.py
-COLS, ROWS, PAD, STEP = 32, 23, 8, 19
+W, H, WEST, EAST, NORTH = 4412, 2800, 131, 379, 71          # as in make_world.py
+COLS, ROWS, PAD, STEP = 42, 27, 8, 14
 k = W / (EAST - WEST)
 def load(n):
     p = f'{cache}/{n}.geojson'

@@ -116,7 +116,7 @@ struct StationPicture: View {
     // Each is unpacked only when it is first shown. A station whose photograph isn't in the app yet has the menu's sea.
     private static let ludington = load("station-ludington"), littlecreek = load("station-littlecreek")
     private static func load(_ n: String) -> UIImage { Bundle.main.path(forResource: n, ofType: "jpg") == nil ? MenuStage.Sea.art : Art.load(n, "jpg") }
-    static func picture(_ c: Coast.ID) -> UIImage { switch c { case .ludington: ludington; case .littlecreek: littlecreek; case .marquette: MenuStage.Sea.art } }
+    static func picture(_ c: Coast.ID) -> UIImage { switch c { case .ludington: ludington; case .littlecreek: littlecreek; default: MenuStage.Sea.art } }
     var body: some View {
         Image(uiImage: Self.picture(coast)).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
             .overlay { if isNight { Color(red: 0.42, green: 0.47, blue: 0.60).blendMode(.multiply) } }

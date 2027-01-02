@@ -107,9 +107,9 @@ final class SkyTests: XCTestCase {
     }
     /// The sea map leaves out the harbor, and nothing of the water off it. These are the places the chart asks about around it at zoom 1.25.
     func testNoSeasInsideTheHarbor() {
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] {
-            let g = Game(seed: 5, edition: .phone, kind: c == .littlecreek ? .rocks : .kayak, coast: c), v = g.skyView, t = v.seasTime(at: g.clock), here = Coast.now
-            XCTAssertNotNil(v.seas(at: here.entrance, taken: t), "\(c)"); XCTAssertNotNil(v.seas(at: here.entrance + Vec(3000 * here.seaward, 0), taken: t), "\(c)")
+        for c in Coast.ID.allCases {
+            let g = EventCoast.of(c) != nil ? WeeklyEvent.on(week: WeeklyEvent.coasts.firstIndex(of: c)!).game() : Game(seed: 5, edition: .phone, kind: c == .littlecreek ? .rocks : .kayak, coast: c), v = g.skyView, t = v.seasTime(at: g.clock), here = Coast.now
+            XCTAssertNotNil(v.seas(at: here.entrance, taken: t), "\(c)"); XCTAssertNotNil(v.seas(at: here.entrance + here.out * 3000, taken: t), "\(c)")
             guard c == .ludington else { continue }
             XCTAssertNil(v.seas(at: here.station, taken: t))
             var inside = 0, off = 0

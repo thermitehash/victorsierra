@@ -13,7 +13,7 @@ final class ForecastTests: XCTestCase {
         var seen: Set<String> = []
         every { g in
             let f = g.forecast; XCTAssertEqual(f.periods.count, 3); XCTAssertLessThanOrEqual(f.issued, g.clock); XCTAssertGreaterThan(f.issued, g.clock - 6.7 * 3600)
-            XCTAssertEqual(f.zone, g.state.coast == .marquette ? "Marquette to Munising" : "Pentwater to Manistee"); XCTAssertEqual(Set(f.periods.map(\.name)).count, 3)
+            XCTAssertEqual(f.zone, g.state.coast == nil ? "Pentwater to Manistee" : g.state.coast == .marquette ? "Marquette to Munising" : EventCoast.of(g.state.coast!)!.zone); XCTAssertEqual(Set(f.periods.map(\.name)).count, 3)
             XCTAssertNotNil(f.stamp.range(of: "^[0-2][0-9][0-5][0-9] (Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [0-9]{1,2}$", options: .regularExpression), f.stamp)
             for p in f.periods {
                 XCTAssertNotNil(p.text.range(of: "^" + wind, options: .regularExpression), p.text); XCTAssertTrue(p.text.contains(g.state.kind == .ice ? "Waves omitted" : " Waves "), p.text)
