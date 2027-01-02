@@ -151,6 +151,10 @@ private struct EventPage: View {
                 Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) }
                 if AppInfo.isForTesting {
                     Row(title: "Test this week's case", note: model.canPractice ? "Test copies only. Not scored, and your one play stays." : "Finish this week's case first", tone: tone, id: "event-test", enabled: model.canPractice) { model.playEvent(e.week, isTest: true) }
+                    // Heather, January 1, 2027: "All weekly events stay unlocked for now." Four kinds take turns, and the two rows above have only this week's and last week's.
+                    ForEach([e.week - 2, e.week - 3], id: \.self) { w in
+                        Row(title: "Test: \(WeeklyEvent.on(week: w).kind.title)", note: model.canPractice ? "Test copies only. Not scored." : "Finish this week's case first", tone: tone, id: "event-test-\(e.week - w)", enabled: model.canPractice) { model.playEvent(w) }
+                    }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
