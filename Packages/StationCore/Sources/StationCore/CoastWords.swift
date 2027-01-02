@@ -36,6 +36,7 @@ extension Script {
         ("their county", "the city"), ("the county", "the city"), ("The county", "The city"), ("County", "Dispatch"), ("COUNTY", "DISPATCH"),
         ("The sheriff's boat", "The city police boat"), ("the sheriff's boat", "the city police boat"), ("the sheriff", "the police"), ("a deputy", "an officer"), ("the deputy", "the officer"), ("The deputy", "The officer"), ("deputies", "officers"), ("DEPUTY", "OFFICER"),
         ("Two nine five zero zero", "Four five seven nine one"), ("Five zero zero", "Seven nine one"), ("five zero zero", "seven nine one"), ("29500", "45791"), ("29-foot rescue boat", "45-foot response boat"),
+        ("six zero five niner", "six zero three three"), ("6059", "6033"),        // an invented number, until Little Creek's own 6024 is recorded
         ("Second Wind", "Ebb Tide"), ("SECOND WIND", "EBB TIDE"), ("Kestrel", "Sandpiper"), ("KESTREL", "SANDPIPER"), ("Lazy Daze", "Knot Working"), ("LAZY DAZE", "KNOT WORKING"), ("Silver Lining", "Tidewater Belle"), ("SILVER LINING", "TIDEWATER BELLE"),
         ("Lake Runner", "Hampton Pride"), ("LAKE RUNNER", "HAMPTON PRIDE"),
         ("the north breakwater", "the west jetty"), ("the breakwaters", "the jetties"), ("the breakwater", "the jetty"),

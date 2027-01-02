@@ -6,7 +6,7 @@ struct AssetPicture: View {
     let asset: StationAsset
     var body: some View {
         if let m = asset.model { (Fleet.portrait(.init(model: m, paint: asset.paint)) ?? Art.cardBoat).resizable().scaledToFit() }
-        else { Art.cardAircraft.resizable().scaledToFit() }
+        else { Art.cardAircraft(asset.name).resizable().scaledToFit() }
     }
 }
 
