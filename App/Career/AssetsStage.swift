@@ -102,7 +102,8 @@ private struct AssetCard: View {
                     AssetPicture(asset: asset).frame(width: side, height: side).position(x: w / 2, y: middle)
                 } else if asset.isAircraft {
                     LinearGradient(colors: [Color(red: 0.36, green: 0.56, blue: 0.66), Color(red: 0.66, green: 0.77, blue: 0.81)], startPoint: .top, endPoint: .bottom)
-                    AssetPicture(asset: asset).frame(width: w * 0.93)
+                    if asset.model == nil { AssetPicture(asset: asset).frame(width: w * 0.93) }
+                    else { AssetPicture(asset: asset).frame(width: side, height: side).position(x: w * 0.53, y: h / 2 + side * 0.10) }
                 } else {
                     Self.sky
                     AssetPicture(asset: asset).frame(width: side, height: side).position(x: w / 2, y: middle)

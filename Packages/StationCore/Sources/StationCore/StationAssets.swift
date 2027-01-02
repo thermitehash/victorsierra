@@ -16,7 +16,7 @@ public struct StationAsset: Identifiable, Equatable, Sendable {
     /// Whose it is. The station's own boat needs no other word than "Yours".
     public let owner: String, isOurs: Bool
     public let facts: [Fact]
-    /// Its model in `fleet.json` and the number of its color set. Nil for an aircraft or a team, which has a picture.
+    /// Its model in `fleet.json` and the number of its color set. Nil for the helicopter, which has a painting, and for a team.
     public let model: String?, paint: Int
     public var isAircraft: Bool { kind == .aircraft }
     /// Shown on the ice instead of the water.
@@ -42,10 +42,10 @@ extension Posting {
     private static func fleet(at c: Coast.ID) -> [StationAsset] {
         let sheet = StationSheet.at(c)
         func boat(_ speed: String, _ range: String, seas: String, crew: String) -> KeyValuePairs<String, String> { ["Top speed": "\(speed) kn", "Range": "\(range) nm", "Rated for": "\(seas) ft seas", "Crew": crew] }
-        /// An aircraft or a team has a picture instead of a model.
+        /// The helicopter's model is made to be seen from above, so its card has its painting.
         func from(_ r: StationSheet.Role, _ type: String, owner: String, isOurs: Bool = false, paint: Int = 0, _ facts: KeyValuePairs<String, String>) -> StationAsset {
             let a = sheet.asset(r)!
-            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, kind: r == .iceTeam ? .team : r == .aircraft1 || r == .aircraft2 ? .aircraft : .boat, model: r == .aircraft1 || r == .aircraft2 ? nil : a.model, paint: paint, facts)
+            return .init(r.rawValue, a.name, type, owner: owner, isOurs: isOurs, kind: r == .iceTeam ? .team : r == .aircraft1 || r == .aircraft2 ? .aircraft : .boat, model: a.model == "jayhawk" ? nil : a.model, paint: paint, facts)
         }
         func jayhawk() -> StationAsset {
             from(.aircraft1, "Rescue helicopter", owner: sheet.asset(.aircraft1)!.home, ["Cruises at": "125 kn", "Range": "700 nm", "Lifts": "By hoist", "Crew": "4"])

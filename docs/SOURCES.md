@@ -364,6 +364,7 @@ Each is a model in meters in `tools/art/fleet.py`, drawn and colored by `Fleet.s
 | The 45-foot response boat: 44 feet 9 inches by 14 feet 8 inches, water jets | https://en.wikipedia.org/wiki/Response_Boat_%E2%80%93_Medium |
 | The cutter: 154 by 25 feet, a 25 mm gun forward | uscg.mil fact sheet, article 1822563 |
 | The airboat: 24 feet by 7 feet 7 inches | A maker's sheet on nauticexpo.com |
+| The C-130: 97 feet 9 inches long, 132 feet 7 inches across, 38 feet 10 inches tall, six-bladed propellers | https://en.wikipedia.org/wiki/Lockheed_Martin_C-130J_Super_Hercules. The rest of its shape is a guess |
 | The fish tug: closed in from bow to stern | https://en.wikipedia.org/wiki/Fish_tug |
 | The tow boats, charter boats, sailboats, freighters, barge, harbor tug and cruise ship | Common shapes of their kind, at the lengths the game gives them: guess |
 
