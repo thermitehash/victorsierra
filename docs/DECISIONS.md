@@ -578,7 +578,7 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Choice | Why | Change it in |
 | --- | --- | --- |
 | The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
-| The count takes in what the station can ask for, not only what it owns. Each card says whose it is and how to get it | The own boat alone would be a list of one | `StationAssets.swift` |
+| The count takes in what the station can ask for, not only what it owns. Each card says whose it is, and not how to ask for it | The own boat alone would be a list of one. Heather, January 2: "Don't need ask sector etc. just information." | `StationAssets.swift` |
 | No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
 | Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
