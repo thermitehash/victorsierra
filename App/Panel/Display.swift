@@ -156,16 +156,16 @@ struct SoftKeys: View {
         case .cases: return [back { model.screen = .settings }]
         case .log: return model.review == nil ? [] : [back("FINISH") { model.putAwayReview() }, go("SEE THE REVIEW") { model.screen = .review }]
         case .review: return [back("CHART") { model.screen = .log }, go("FINISH") { model.putAwayReview() }]
-        case .ship: return [back("CLOSE") { model.closeShip() }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
+        case .ship: return [back("CLOSE") { model.closeShip() }, model.followed.flatMap(Searcher.init).flatMap { u in u != .boat && model.game?.canSearch(u) == true ? Soft(id: "plan", title: "SEARCH") { model.openPlanner(for: u) } : nil }, model.isFollowing ? nil : go("FOLLOW") { model.isFollowing = true }].compactMap { $0 }
         case .weather: return [back { model.screen = .log }]
         case .reply: return [back { model.pressReply() }]
         case .orders: return [back { model.pressOrders() }, Soft(id: "menu", title: "MENU") { model.openMenu() }]
-        case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil) { model.sendPlan() }]
+        case .plan: return [back { model.dropPlan() }, go("SEND", enabled: model.draft != nil && !model.isChoosing) { model.sendPlan() }]
         case .confirmSuspend: return [back { model.screen = .orders }, go("SUSPEND") { model.suspend() }]
         case .lessons: return [back { model.closeLessons() }]
         case .lesson: return [back(model.isIntroducing ? "SKIP" : "CLOSE") { model.closeLessons() }, go("NEXT") { model.nextStep() }]
         case .settings: return [back { model.screen = .home }, Soft(id: "about", title: "ABOUT") { model.screen = .about }]
-        case .record: return [back { model.screen = .career(.service) }]
+        case .record, .stats: return [back { model.screen = .career(.service) }]
         case .past: return [back { model.closePast() }]
         case .about, .testers: return [back { model.screen = .settings }]
         case .howTo: return [back { model.closeHow() }, model.afterHow == nil ? nil : go("START") { model.startAfterHow() }].compactMap { $0 }
@@ -347,7 +347,7 @@ struct OrdersList: View {
             VStack(spacing: 4) {
                 if let g = model.game { ForEach(g.orders, id: \.self) { o in
                     let a = g.available(o), held = model.heldOrders.first { $0.isFor(o) }
-                    Row(title: g.title(of: o), note: held.map { "Waiting to send to \($0.to.name). Tap to send it now." } ?? a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
+                    Row(title: g.title(of: o), note: held.map { "Waiting to send to \($0.to.name). Tap to send it now." } ?? a.note, tone: tone, id: "order-\(o.rawValue)", enabled: a.allowed, mark: o == .recall || o == .recall2 ? .home : o == .suspend ? .stop : nil, isAir: o.isForAircraft) { model.perform(o) }
                 } }
             }.padding(.horizontal, 9).padding(.vertical, 5)
         }
@@ -400,16 +400,18 @@ struct Planner: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         if isBar { bar } else if let g = model.game, let d = model.draft {
-            let e = g.estimate(d), objection = g.objection(to: d)
+            let u = model.planFor, e = g.estimate(d, for: u), objection = g.objection(to: d, for: u), caution = g.caution(d, for: u), picks = model.searchers.count > 1
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
+                HStack(spacing: 10) { if picks || u != .boat { who(u) } else { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1) }; Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(Brief(isShort: picks || u != .boat)).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
+                if model.isChoosing { choices(g) } else {
                 PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
-                if g.canSplit { split(d) }
+                if u == .boat, g.canSplit { split(d) }
                 // A crew that can't do it has no time on scene, and what they say needs the room.
-                if objection == nil { Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("onScene") }
+                if objection == nil { Text("On scene \(Clock.text(e.onScene)), \(length(e, d))." + (u == .boat ? " Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h." : "")).font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("onScene") }
                 ScrollView {
-                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.\(d.around == nil ? "" : " The violet ring moves the aircraft's water.")")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(objection ?? (caution.map { $0 + " " } ?? "") + (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.\(d.around == nil ? "" : " The violet ring moves the aircraft's water.")")).font(.radio(12)).foregroundStyle(objection == nil && caution == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 }
             }.padding(.horizontal, 9)
         } else {
@@ -418,7 +420,7 @@ struct Planner: View {
     }
     @ViewBuilder private var bar: some View {
         if let g = model.game, let d = model.draft {
-            let e = g.estimate(d), objection = g.objection(to: d)
+            let u = model.planFor, e = g.estimate(d, for: u), objection = g.objection(to: d, for: u), caution = g.caution(d, for: u), picks = model.searchers.count > 1 || u != .boat, splits = u == .boat && g.canSplit
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
@@ -430,17 +432,42 @@ struct Planner: View {
                     }
                     HStack(spacing: 6) {
                         sizes(d).environment(\.stepperHeight, 40)
-                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).accessibilityIdentifier("bar-send")
+                        Button { model.sendPlan() } label: { Text("SEND").font(.radio(16, bold: true)).foregroundStyle(tone.back).frame(width: 74, height: 40).background(tone.amber, ignoresSafeAreaEdges: []) }.buttonStyle(.plain).disabled(model.isChoosing).opacity(model.isChoosing ? 0.4 : 1).accessibilityIdentifier("bar-send")
                     }
                 }
                 .modifier(Slab(tone: tone))
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("bar-text")
-                    if g.canSplit { split(d).frame(width: 190) }
+                    if model.isChoosing { chips } else {
+                    if picks { who(u).frame(maxWidth: 126, minHeight: 32).padding(.horizontal, 6).background(tone.key, ignoresSafeAreaEdges: []) }
+                    Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). \(caution ?? (picks ? "Drag the ring or a corner." : "Drag the ring to move it, or a corner to turn it."))").font(.radio(12)).foregroundStyle(objection == nil && caution == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("bar-text")
+                    if splits { split(d).frame(width: picks ? 150 : 190) }
+                    }
                 }.modifier(Slab(tone: tone))
             }.padding(.vertical, 12)
         }
+    }
+    /// Whom the plan is for. A tap shows everyone who could have one.
+    private func who(_ u: Searcher) -> some View {
+        Button { model.isChoosing.toggle() } label: {
+            HStack(spacing: 4) { Text(Script.shown(u.name).uppercased()).font(.radio(14, bold: true)).lineLimit(1).minimumScaleFactor(0.7); if model.searchers.count > 1 { Image(systemName: model.isChoosing ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold)) } }
+                .foregroundStyle(u == .aircraft ? Ink.air : tone.amber).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(model.searchers.count < 2).accessibilityIdentifier("planFor").accessibilityLabel("Plan for \(Script.shown(u.name))").accessibilityHint("Pick another crew to plan for")
+    }
+    private func choices(_ g: Game) -> some View {
+        ScrollView { VStack(spacing: 4) { ForEach(model.searchers, id: \.self) { u in
+            Row(title: Script.shown(u.name), note: u == model.planFor ? "You're planning for them now." : g.pattern(of: u) == nil ? "No pattern from you yet." : "Replaces the pattern you gave them.", tone: tone, id: "for-\(u.rawValue)", isAir: u == .aircraft) { model.openPlanner(for: u) }
+        } } }
+    }
+    private var chips: some View {
+        HStack(spacing: 6) { ForEach(model.searchers, id: \.self) { u in
+            Button { model.openPlanner(for: u) } label: { Text(Script.shown(u.name)).font(.radio(12, bold: true)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(u == model.planFor ? tone.back : u == .aircraft ? Ink.air : tone.text).frame(maxWidth: .infinity, minHeight: 34).background(u == model.planFor ? tone.amber : tone.key, ignoresSafeAreaEdges: []).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("for-\(u.rawValue)")
+        } }
+    }
+    /// Without its word where the crew's name needs the room.
+    private struct Brief: LabelStyle {
+        let isShort: Bool
+        func makeBody(configuration: Configuration) -> some View { HStack(spacing: 4) { configuration.icon; if !isShort { configuration.title } }.accessibilityElement(children: .combine) }
     }
     /// How much of the chart each bar covers, with its margin.
     static let topBar: CGFloat = 124, bottomBar: CGFloat = 62
@@ -475,7 +502,7 @@ struct Planner: View {
         return Button { model.toggleSplit() } label: {
             HStack(spacing: 7) {
                 Image(systemName: isOn ? "checkmark.square.fill" : "square").font(.system(size: 14, weight: .bold)).foregroundStyle(isOn ? Ink.air : tone.dim)
-                Text("Aircraft searches around it").font(.radio(12, bold: true)).foregroundStyle(tone.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0)
+                Text(isBar && model.searchers.count > 1 ? "Aircraft around it" : "Aircraft searches around it").font(.radio(12, bold: true)).foregroundStyle(tone.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0)
             }.padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 32).background(tone.key, ignoresSafeAreaEdges: []).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("split").accessibilityAddTraits(isOn ? .isSelected : [])
     }

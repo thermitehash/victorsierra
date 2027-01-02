@@ -27,6 +27,8 @@ final class AppTests: XCTestCase {
         for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
         XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
         for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
+        // Every boat on a station's page has a model of its own, and a color set that exists.
+        for a in Posting.all.flatMap(\.boats) { let n = a.model!; XCTAssertNotNil(Fleet.portrait(.init(model: n, paint: a.paint)), a.name); XCTAssertNotNil(b.models[n], a.name); XCTAssertLessThan(a.paint, max(b.paint[n]?.count ?? 1, 1), a.name) }
     }
     /// A boat that turns needs a new picture at once, so making one has to be quick.
     func testABoatIsDrawnQuickly() {
@@ -735,6 +737,20 @@ final class AppTests: XCTestCase {
         let n = GameModel(store: store(), arguments: ["-scene", "case-overboard-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
         n.reply(i, early: true); XCTAssertEqual(n.screen, .plan); XCTAssertNotNil(n.draft)
         XCTAssertNotNil(GameModel(store: store(), arguments: ["-scene", "case-overboard-lead"]).game?.lead)
+    }
+    /// Heather: "Allow user to set search patterns for all boats and aircraft."
+    func testASearchForAnotherCrew() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-overdue-pattern"]); XCTAssertEqual(m.screen, .plan); XCTAssertEqual(m.planFor, .aircraft)
+        let g = try XCTUnwrap(m.game); XCTAssertNotNil(m.draft); XCTAssertEqual(m.draft, m.advice?.plan); XCTAssertNil(m.draft?.around)
+        m.setKind(.expandingSquare); m.movePlan(to: try XCTUnwrap(m.draft).center + Vec(-3000, 0)); let sent = try XCTUnwrap(m.draft)
+        XCTAssertGreaterThan(m.track(sent).points.count, 3); m.sendPlan(); XCTAssertNil(m.draft); XCTAssertEqual(m.screen, .log)
+        if !g.heldOrders.isEmpty { m.sendHeldNow(0) }
+        for _ in 0..<12 where g.pattern(of: .aircraft) == nil { g.advance(10) }
+        XCTAssertEqual(g.pattern(of: .aircraft)?.kind, .expandingSquare); XCTAssertEqual(g.pattern(of: .aircraft)?.center, sent.center)
+        let n = GameModel(store: store(), arguments: ["-scene", "case-overdue-pattern-boat"]); XCTAssertNotNil(n.planFor.ship == .lifeboat47 || n.planFor.ship == .response45 ? n.draft : nil)
+        // Another crew from the list, and back to 29500 from its own order.
+        if let u = n.searchers.first(where: { $0 != n.planFor }) { n.openPlanner(for: u); XCTAssertEqual(n.planFor, u); XCTAssertFalse(n.isChoosing) }
+        n.openPlanner(); XCTAssertEqual(n.planFor, .boat)
     }
     func testAPlanCatchesOnTheKayakAndTurnsToAnyDegree() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"]), k = m.game!.kayak.position

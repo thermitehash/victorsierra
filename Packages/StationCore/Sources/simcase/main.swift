@@ -12,10 +12,13 @@ if CommandLine.arguments.contains("making") {     // how long each new case take
     all.sort(); print(w[0], "ms to make: middle", Int(all[all.count / 2]), "slowest", Int(all.last!)); exit(0)
 }
 if CommandLine.arguments.contains("lines") {     // every line said in many games played well and badly: simcase 40 kind:truck@littlecreek lines
-    let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"), skip: [[Order]] = [[], [.launch], [.request1], [.helicopter, .request2], [.broadcast]]; var said = Set<String>()
+    let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"), skip: [[Order]] = [[], [.launch], [.ambulances, .deputies, .surgeon, .county, .beacon, .beachRescue, .tugs], [.helicopter, .divers, .cutter, .tide], [.broadcast]]; var said = Set<String>()
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { let g = Game(seed: UInt64(i), edition: .phone, isFirst: false, kind: CaseKind(rawValue: String(w[0]))!, coast: Coast.ID(rawValue: String(w[1]))!); _ = AutoPlay.run(g, without: skip[i % 5]); said.formUnion(g.state.messages.map(\.line)) }
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { said.formUnion(playWildly(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, UInt64(i))) }
     for l in said.sorted() { print(l) }; exit(0)
+}
+if CommandLine.arguments.contains("practice") {     // simcase practice kind:truck@littlecreek 4
+    let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"); practice(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, seeds: Int(CommandLine.arguments[3]) ?? 3); exit(0)
 }
 if CommandLine.arguments.contains("spread") {
     let words = CommandLine.arguments.dropFirst(), named = words.filter { $0.hasPrefix("kind:") }, kinds = named.compactMap { CaseKind(rawValue: String($0.dropFirst(5))) }

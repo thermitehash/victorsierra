@@ -57,6 +57,8 @@ extension Story {
         var medic: Double?
         /// How the case ends once they are handed over.
         var outcome: Outcome?
+        /// When the ambulance crew took over, with the aircraft staying until the medical helicopter has been.
+        var handed: Double?
     }
     /// What the review and the closing list need to know about it afterwards.
     struct Air: Codable, Equatable { var chose = true, held = false, cutShort = false, wait: Double?, handed: Int = 0, field: Airfield?, at: Double? }
@@ -167,7 +169,10 @@ extension Game {
     func liftReply(_ tag: String) {
         guard story.lift != nil, let i = story.assets.lastIndex(where: { $0.kind == .helicopter }) else { return }
         if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: answerTime()); return }
-        if tag == "liftMedic" { if let g = story.lift!.goal { ambulance(to: g, story.assets[i]) }; return }
+        if tag == "liftMedic" || tag == "liftMedicBoth" {
+            if let g = story.lift!.goal { ambulance(to: g, story.assets[i]); if tag == "liftMedicBoth", offersMedevac(g) { askMedevac(g) } }
+            return
+        }
         let f = Int(tag.dropFirst(4)).flatMap(Airfield.init) ?? .mason
         sayLift("liftTo", f); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
     }
@@ -175,7 +180,11 @@ extension Game {
     func askAirMedic() {
         guard let l = story.lift, let g = l.goal, l.medic == nil else { return }
         let second = state.handover != nil || story.early != nil
-        ask(liftCall, [Reply(label: "Send \(second ? "a second" : "an") ambulance to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]); holdOpen(liftCall)
+        // With two answers each has to fit on one line.
+        let both = offersMedevac(g), what = "Send \(second ? "a second" : "an") ambulance"
+        var all = [Reply(label: both ? what : "\(what) to \(g.name)", line: "liftCounty", effect: .story, tag: "liftMedic")]
+        if both { all.append(Reply(label: "Add a medical helicopter", line: "liftCounty", effect: .story, tag: "liftMedicBoth")) }
+        ask(liftCall, all); holdOpen(liftCall)
     }
     var needsAirMedic: Bool { state.flight?.lift.map { $0.goal != nil && $0.medic == nil } ?? false }
     private func go(_ a: inout Asset, _ f: Airfield) { story.lift!.goal = f; story.air?.field = f; a.phase = .leaving; a.plan = nil; a.route = [f.position] }
@@ -221,8 +230,10 @@ extension Game {
                 return true
             }
             guard t >= max(down, l.medic ?? down) + Tuning.airfieldTurnover else { return true }
-            sayLift("liftDone", f, ["count": String(l.count)])
-            story.air?.handed += l.count; story.air?.at = t; story.lift = nil
+            if l.handed == nil { sayLift("liftDone", f, ["count": String(l.count)]); story.air?.handed += l.count; story.air?.at = t }
+            // With nothing else to do, it stays on the ground with them until the medical helicopter has been, and the case stays open.
+            if l.outcome != nil, awaitsMedevac { l.handed = l.handed ?? t; story.lift = l; return true }
+            story.lift = nil
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(state.kind == .tug ? tugOutcome(t) : o); return true }
             if someoneMissing, state.handover == nil, f != .traverse, t < heloLeaves(a) { say("liftBack"); a.phase = .coming; story.brief = briefing(); a.plan = nil }
@@ -309,6 +320,7 @@ extension Game {
             if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
         }
+        if let m = medevacFate { add("MEDICAL HELICOPTER", m) }
         for n in neighbors where n.wasSent {
             add(n.home.name, state.handover?.boat == n.home.carrier && state.handover?.moored != nil ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : n.phase == .towing ? "Brought the Windrose in to Ludington." : n.phase == .home ? "Back at \(n.home.station)." : "Released, and returning to \(n.home.station).")
         }

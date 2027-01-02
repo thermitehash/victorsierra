@@ -11,6 +11,20 @@ final class CareerAppTests: XCTestCase {
     /// Files a case as passed, without playing it.
     private func pass(_ m: GameModel) { m.newCase(); m.file(.sample([(.planning, 40, 50), (.response, 22, 25), (.asking, 23, 25)]), m.game!) }
 
+    /// Every order of a finished case is kept with it, and the page in the service record reads them.
+    func testTheOrdersPage() throws {
+        let s = store(), m = GameModel(store: s, arguments: [])
+        XCTAssertTrue(m.orderStats.played.allSatisfy(\.orders.isEmpty))
+        m.newCase(); m.perform(.launch); finish(m)
+        XCTAssertEqual(m.career.records.last?.orders?.first?.order, .launch)
+        let again = GameModel(store: s, arguments: []), row = try XCTUnwrap(again.orderStats.row(.order(.launch)))
+        XCTAssertEqual(again.career.records.last?.orders, m.career.records.last?.orders); XCTAssertEqual(row.cases, 1)
+        XCTAssertEqual(StatsPage.time(row.usual), "right away"); XCTAssertEqual(StatsPage.time(20 * 60), "20 min"); XCTAssertEqual(StatsPage.time(80 * 60), "1 h 20 min")
+        // A case finished before this build has no orders, and still opens.
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(m.career.records.last)) as? [String: Any]); old["orders"] = nil
+        XCTAssertNil(try JSONDecoder().decode(CaseRecord.self, from: JSONSerialization.data(withJSONObject: old)).orders)
+    }
+
     func testTheMapLinesUp() {
         XCTAssertEqual(Art.load("world", "jpg").size.width, WorldView.art.width, accuracy: 1)
         for s in [CGSize(width: 384, height: 375), CGSize(width: 555, height: 393), CGSize(width: 900, height: 1000)] {
@@ -99,6 +113,9 @@ final class CareerAppTests: XCTestCase {
         // A tile opens the latest play, and its BACK comes back here.
         m.open(try XCTUnwrap(m.latest(.kayak))); XCTAssertEqual(m.screen, .past); m.closePast(); XCTAssertEqual(m.screen, station); XCTAssertNil(m.latest(.disabled))
         for p in [CareerPage.map, .service] { m.screen = .career(p); try back(m); XCTAssertEqual(m.screen, station, "\(p)") }
+        // The boats and aircraft lead back to where they were opened.
+        m.screen = .career(.assets(.ludington, fromMap: false)); XCTAssertTrue(m.isAtMenu); try back(m); XCTAssertEqual(m.screen, station)
+        m.screen = .career(.assets(.chesapeake, fromMap: true)); try back(m); XCTAssertEqual(m.screen, .career(.posting(.chesapeake))); m.screen = station
         // The next case starts from here.
         m.playCareer(); XCTAssertTrue(m.hasCase); finish(m); XCTAssertEqual(m.screen, station)
         // From the menu the same pages lead back to the menu.

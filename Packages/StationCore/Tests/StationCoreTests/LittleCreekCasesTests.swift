@@ -48,6 +48,8 @@ final class LittleCreekCasesTests: XCTestCase {
                     // A plan worked out again after a reload may differ in its last digit. The words may not.
                     // The likely area is estimated afresh too, some 20 metres off. An aircraft given that area flies other lanes, and may see them sooner or later.
                     let moved = zip([g.state.story?.brief?.center], [there.state.story?.brief?.center]).contains { x, y in x.flatMap { x in y.map { x.distance(to: $0) > 1 } } ?? false }
+                        // The same for a sheriff's boat asked to look around that area: its lanes start from the same estimate.
+                        || zip([g.state.patrol], [there.state.patrol]).contains { x, y in x.flatMap { x in y.map { x.path.count != $0.path.count || zip(x.path, $0.path).contains { $0.distance(to: $1) > 1 } } } ?? false }
                     if !moved, a.text.filter({ !$0.isNumber }) != b.text.filter({ !$0.isNumber }) { XCTFail("\(k) \(seed), step \(i): the saved case went another way. First: \(Clock.text(a.time)) \(a.text) Saved: \(Clock.text(b.time)) \(b.text)") }; twin = nil
                 }
             }

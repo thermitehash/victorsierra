@@ -13,28 +13,39 @@ struct StationStage: View {
         ZStack(alignment: .topLeading) {
             StationPicture(coast: model.coast, isNight: model.isNight(system: scheme == .dark), size: size)
             HStack(alignment: .top, spacing: 18) {
-                VStack(alignment: .leading, spacing: 0) {
-                    MenuBack(title: "MENU") { model.screen = .home }
-                    Text(post.name).font(.radio(30, bold: true)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).padding(.top, 9)
-                    Text(post.place).font(.printed(16)).italic().foregroundStyle(MenuInk.sand)
-                    progress(passed, of: cases.count).padding(.top, 9)
-                    HStack(alignment: .top, spacing: 8) {
-                        Insignia(rank: model.service.rank, height: 20)
-                        Text(model.boardAsks ?? model.service.nextBoard).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
-                    }.font(.radio(12.5)).padding(.top, 10)
-                    if model.stationIsDone { Text(replays).font(.radio(12.5)).foregroundStyle(MenuInk.sand).fixedSize(horizontal: false, vertical: true).padding(.top, 8).accessibilityIdentifier("station-replays") }
-                    Spacer(minLength: 6)
-                    next
-                    HStack(spacing: 7) {
-                        key("WORLD MAP", id: "station-map") { model.screen = .career(.map) }
-                        key("SERVICE RECORD", id: "station-service") { model.screen = .career(.service) }
-                    }.padding(.top, 7)
+                // The strip of boats and aircraft needs a place of its own. Where the words leave none, a smaller one stands beside MENU.
+                ViewThatFits(in: .vertical) {
+                    side(post, cases, passed, isRoomy: true); side(post, cases, passed, isRoomy: false)
                 }.shadow(color: .black.opacity(0.5), radius: 3).frame(width: 268, alignment: .leading)
                 board(cases)
             }.padding(.horizontal, MenuStage.edge - 6).padding(.vertical, 14).scaled(size, k)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("station")
     }
 
+    private func side(_ post: Posting, _ cases: [StationCase], _ passed: Int, isRoomy: Bool) -> some View {
+        func assets() { model.screen = .career(.assets(post.id, fromMap: false)) }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                MenuBack(title: "MENU") { model.screen = .home }
+                if !isRoomy { AssetStrip(posting: post, isSmall: true, act: assets) }
+            }
+            Text(post.name).font(.radio(30, bold: true)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).padding(.top, 9)
+            Text(post.place).font(.printed(16)).italic().foregroundStyle(MenuInk.sand)
+            progress(passed, of: cases.count).padding(.top, 9)
+            HStack(alignment: .top, spacing: 8) {
+                Insignia(rank: model.service.rank, height: 20)
+                Text(model.boardAsks ?? model.service.nextBoard).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+            }.font(.radio(12.5)).padding(.top, 10)
+            if model.stationIsDone { Text(replays).font(.radio(12.5)).foregroundStyle(MenuInk.sand).fixedSize(horizontal: false, vertical: true).padding(.top, 8).accessibilityIdentifier("station-replays") }
+            if isRoomy { AssetStrip(posting: post, act: assets).padding(.top, 9) }
+            Spacer(minLength: 7)
+            next
+            HStack(spacing: 7) {
+                key("WORLD MAP", id: "station-map") { model.screen = .career(.map) }
+                key("SERVICE RECORD", id: "station-service") { model.screen = .career(.service) }
+            }.padding(.top, 7)
+        }
+    }
     private func progress(_ n: Int, of all: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(n) of \(all) cases passed").font(.radio(15, bold: true)).foregroundStyle(.white)

@@ -508,6 +508,26 @@ For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is 
 | Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
 | Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |
 
+## Search patterns for everyone
+
+For build 24. Heather, January 1, 2027: "Allow user to set search patterns for all boats and aircraft. They are ic." And about the sheriff's boat: "Maybe an order to marine patrol like search along the shore or breakwater etc".
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| The player can give Rescue 6033, 47284 and the Muskegon boat a Victor Sierra, an expanding square or parallel tracks, with the same planner as 29500. The crew's name at the top of the plan picks who it is for. The order "Plan a search for" and the SEARCH key on their card open it too | The one who runs the search gives each unit its area and its pattern | `SearchUnits.swift`, `Planner` |
+| They can be given one once they are under way, until they have found somebody or are going home | Before that there is no crew on the radio yet | `Game.canSearch` |
+| With no pattern from the player they do what they did before | Nobody has to plan for everyone | `Game.heloArea`, `Game.nextArea` |
+| The order goes by radio, waits for a conversation with somebody else, and is read back with the time they will be there | The same as 29500's | `Game.send(_:to:)` |
+| When they have run it, the aircraft goes back over the whole area and a boat picks its next area, and both say so | No crew should wait without a word | `Game.finishedPattern`, `choose` |
+| After fuel, the aircraft goes back to the pattern it was given. "Update Rescue 6033" takes it off the pattern, and the order says so first | The player chose the pattern, and only the player drops it | `Game.backFromFuel` |
+| A crew turns down shoal water, a search longer than its fuel or hours, and a Victor Sierra on top of another boat's. 29500 turns down the last one too | The first two as 29500 does. The third is in the manual | `Game.refusal` |
+| The aircraft takes a pattern longer than its fuel, and the planner says how much of it there is fuel for | Its usual lanes over a big area are often longer than one tank. It flies until it has to leave | `Game.caution` |
+| These plans are graded with 29500's, by the chance that they find somebody the others would miss, against what the station would have suggested. The suggestion as it stands costs nothing here | Rule 14: graded on decisions. Leaving the crews to it is never marked down | `Grade.plans` |
+| Marine Patrol gets an area in plain words: close to the beach, around the kayak or whatever was last seen, or around the breakwaters. It can be sent somewhere else while it is out. Harbor One chooses between the beaches by the harbor and the breakwaters | Heather's idea. They aren't the station's crews, so they are asked, and lay it out themselves | `Game.areas` |
+| Until they reach the water they search, Marine Patrol and Harbor One answer "En route to the search area", and their cards say so | They said "still searching" while still in the harbor. The wording is a GUESS | `Patrol.isOnTheWay` |
+| To move them, call them: they say how it goes, and the places are the answers | No new orders on the list | `Game.askArea` |
+| Passing boats keep watch and come to help, and get no pattern | They can be asked, but published guidance is to use them "sparingly" for long searches and to watch closely how those without training do. Left out until Heather wants it | |
+
 ## Closer airports for fuel and ambulances
 
 Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?", then "Always add closer airports like this as an option game wide. Both for refuel and EMS". Standing rule: every new station lists its closer airports in `Airfield.here`.
@@ -522,3 +542,44 @@ Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?
 | The choice isn't scored | No published rule says which is right | |
 | Survivors can go to the nearest airport, or the next one when it is no more than five minutes farther. The tug case keeps its own two | More names would crowd the page | `putLift` in `Lift.swift` |
 | An ambulance from another county is asked for through Sector | The game's County is Ludington's. GUESS | `liftEvent` in `Lift.swift` |
+
+## A civilian medical helicopter, as a rare option
+
+Heather, January 1, 2027: "Could potentially even meet civilian MedEvac", then the option "Add it as a rare option" on a card.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Offered beside the ambulance, only for someone alive and badly off, once in a case, and only at airports far from a big hospital | Rare, as Heather chose. A short drive is quicker than a flight | `offersMedevac` in `Medevac.swift` |
+| The ambulance always comes too. With someone still missing, the aircraft goes back to the search. Otherwise it waits with the patient, and the case closes once the medical helicopter has them | The ambulance is nearly always there first. Without the wait, the case was over before the player saw the helicopter | `Lift.swift` |
+| It can say no: away on another flight, or weather below its limits | GUESS for one in four being away | `medevacBusy` in `Medevac.swift` |
+| It changes no points and not whether anyone lives | No published rule says which is right | |
+| No company is named, and the chart shows a plain H in a box | Rights. The same as the ambulance's A | `Roads.swift` |
+
+## The same orders at every station
+
+Heather, January 1, 2027: "a launch station boat order is programatically the same for every station with a boat. Case rule sets can choose what order types are available", and "Should have launch boat 1, launch boat 2 for station with multiple boats. Same with aircraft. Launch ice." Heather approved the plan the same day, first step only.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Every order is written once, with one lasting name in saved cases. The button's words come from the station and the case | The same order can be compared from one station to the next | `OrderBook.swift` |
+| What a station has is one sheet: boats, aircraft, ice team, agencies. An order for something it doesn't have never shows | A new station fills in a sheet, not code | `StationSheet.swift` |
+| Each case has a sheet that switches every order on, off, or on once something has happened | Heather's "case rule sets". A case builder can write the same sheets later | `case-sheets.json`, read by `CaseSheet.swift` |
+| The old `request1` and `request2` became divers, medics, a beach rescue, a beacon check, a cutter, tugs, the tide and the surgeon. A saved case is matched by its kind | They meant something else in every case | `Order.saved` in `OrderBook.swift` |
+| An order that a case switches off can't cost points in its review | Nobody is graded on what they couldn't do | `ungraded` in `CaseSheet.swift` |
+| A second boat or aircraft is ready in the code, but no real station shows one | No published source shows a second one sent from either station now. See SOURCES | `SecondCrews.swift` |
+| A second aircraft reports and holds over the people it finds, and doesn't hoist | A simplification, until a station has one | `SecondCrews.swift` |
+| A finished case keeps each order, when it was given, to whom, and a yes, a no or something found. Nothing that was said is kept | Heather: "Don't save case radio log" | `OrderHistory.swift` |
+| The stats page shows the middle time to the first use of an order. Cases finished before this build have no orders to show | One slow case doesn't spoil a middle as it does an average | `StatsPage.swift` |
+
+## Each station's boats and aircraft
+
+Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?", then "Show boats and aircraft only with count but better icons. On click open submenu listing all with better images and details. Type, ownership, stats, etc." and, to the second draft, "Nice. Let's do it."
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
+| The count takes in what the station can ask for, not only what it owns. Each card says whose it is and how to get it | The own boat alone would be a list of one | `StationAssets.swift` |
+| No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
+| Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
+| The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
+| Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |

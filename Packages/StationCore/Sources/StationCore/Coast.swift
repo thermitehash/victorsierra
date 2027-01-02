@@ -3,7 +3,7 @@ import Foundation
 /// Everything about one coast that the rules need: its chart, harbor, lights, weather and launch sites.
 /// Ludington's numbers must not change, or saved cases there would no longer match.
 public struct Coast: @unchecked Sendable {
-    public enum ID: String, Codable, Sendable { case ludington, marquette, littlecreek }
+    public enum ID: String, Codable, CaseIterable, Sendable { case ludington, marquette, littlecreek }
     public let id: ID
     public let chart: SeaChart
     public let entrance: Vec, station: Vec, farLight: Vec, breakwaterLight: Vec

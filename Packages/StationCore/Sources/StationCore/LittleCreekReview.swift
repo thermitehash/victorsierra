@@ -43,29 +43,29 @@ extension Game {
         switch state.kind! {
         case .crossing: return [
             Before(first: at("lcxSlow"), then: at("lcxSee"), why: "Ask the ship to hold back before you ask what they can see. Holding back is what buys time."),
-            Before(first: launch, then: order(.request1), why: "Send the boat before you call for medics. Nobody is known to be hurt yet.")]
+            Before(first: launch, then: order(.ambulances), why: "Send the boat before you call for medics. Nobody is known to be hurt yet.")]
         case .squall: return [
             Before(first: at("lcqPeople"), then: soonest(at("lcqAnchor"), at("lcqLight")), why: "Life jackets and a head count come first. The boat could swamp at any moment."),
-            Before(first: launch, then: order(.request1), why: "Send your own boat before you call the beach.")]
+            Before(first: launch, then: order(.deputies), why: "Send your own boat before you call the beach.")]
         case .rocks: return [
             Before(first: at("lcrCount"), then: soonest(at("lcrHurt"), at("lcrStay")), why: "Ask how many were on the boat before anything else. Someone missing changes the whole case."),
             Before(first: launch, then: order(.helicopter), why: "Send your own boat before you ask for an aircraft. It is the quickest help there is.")]
         case .cruise: return [
             Before(first: at("lccPatient"), then: at("lccLee"), why: "Ask about the patient before you arrange the transfer. The flight surgeon needs it."),
-            Before(first: order(.request1), then: order(.helicopter), why: "Ask the flight surgeon before you ask for a helicopter. The doctor decides how he should be moved.")]
+            Before(first: order(.surgeon), then: order(.helicopter), why: "Ask the flight surgeon before you ask for a helicopter. The doctor decides how he should be moved.")]
         case .truck: return [
-            Before(first: launch, then: soonest(order(.request2), order(.request1)), why: "Send the boat before the calls to other agencies. He may be in the water now."),
+            Before(first: launch, then: soonest(order(.divers), order(.deputies)), why: "Send the boat before the calls to other agencies. He may be in the water now."),
             Before(first: at("lctSeen"), then: at("lctWear"), why: "Ask what the witness saw before you ask what he wore. It tells you whether he got out, and which way he went.")]
         case .lynnhaven: return [
             Before(first: at("lcvPlan"), then: at("lcvHabit"), why: "Ask where he meant to go before you ask if this is like him. It decides where you look."),
-            Before(first: order(.request1), then: soonest(launch, order(.helicopter)), why: "Have the ramp checked before you send crews out. Most overdue kayakers are ashore.")]
+            Before(first: order(.county), then: soonest(launch, order(.helicopter)), why: "Have the ramp checked before you send crews out. Most overdue kayakers are ashore.")]
         case .offshore: return [
             Before(first: at("lcfBeacon"), then: soonest(at("lcfPeople"), at("lcfRaft")), why: "The beacon comes first. Once the radio is gone, it is what leads everyone to them."),
             Before(first: soonest(launch, order(.helicopter)), then: order(.broadcast), why: "Get your own help moving before the relay.")]
         case .swimmers: return [
             // SOURCE: National Fire Chiefs Council, water survival guidance for callers: talk, reach, throw, and never go in.
             Before(first: at("lcsFloat"), then: soonest(at("lcsPoint"), at("lcsCount")), why: "Have them throw something that floats before you ask anything. It buys more time than any answer."),
-            Before(first: soonest(order(.request1), launch), then: soonest(order(.broadcast), order(.patrol)), why: "Send the help that is certain to come before you ask others. Beach rescue is minutes away.")]
+            Before(first: soonest(order(.beachRescue), launch), then: soonest(order(.broadcast), order(.patrol)), why: "Send the help that is certain to come before you ask others. Beach rescue is minutes away.")]
         default: return [
             Before(first: at("lcgHurt"), then: soonest(at("lcgTanks"), at("lcgBottom")), why: "People first, then the ship. Ask about the crew and any leak before the tanks and the bottom."),
             Before(first: at("lcgTanks"), then: at("lcgTry"), why: "Know that the tanks are sound before you let the ship move. A hole that sand is plugging opens when it floats.")]
@@ -75,7 +75,7 @@ extension Game {
     func bayReview() -> Review? {
         guard isClosed, let end = state.closed, let kind = state.kind else { return nil }
         let l = state.log, open = state.opened, s = story, minutes = (end - open) / 60
-        var g = Grading(state)
+        var g = Grading(self)
         func when(_ tag: String) -> Double? { g.after(tag, s.used.contains(tag)) }
         func ordered(_ o: Order) -> Double? { l.when?["order " + o.rawValue].map { ($0 - open) / 60 } }
         func said(_ m: Double?, _ what: String, _ never: String) -> String { m.map { $0 < 1 ? "You \(what) right away." : "You \(what) after \(Int($0.rounded())) minute\(Int($0.rounded()) == 1 ? "" : "s")." } ?? never }
@@ -94,12 +94,12 @@ extension Game {
         switch kind {
         case .crossing:
             asked([("lcxSlow", "ask the ship to hold back"), ("lcxHorn", "ask for the danger signal"), ("lcxSee", "ask what they could see")], "You had the ship hold back, sound its signal and tell you what it saw.", 28, by: 2, 12)
-            one("Getting the boat out", launch, sent, never, 2, 14, 24); one("Warning other vessels", ordered(.broadcast), "warned other vessels", "You didn't warn other vessels. More than one ship uses that channel.", 5, 20, 12); one("Ready for them ashore", ordered(.request1), "asked for medics", "Nobody asked for medics. Two days without sleep is an injury too.", 12, 40, 8)
+            one("Getting the boat out", launch, sent, never, 2, 14, 24); one("Warning other vessels", ordered(.broadcast), "warned other vessels", "You didn't warn other vessels. More than one ship uses that channel.", 5, 20, 12); one("Ready for them ashore", ordered(.ambulances), "asked for medics", "Nobody asked for medics. Two days without sleep is an injury too.", 12, 40, 8)
             let gone = s.used.contains("letgone"), off = s.choice?.isTow != true && s.choice != nil
             add("What to do with them", s.choice == nil ? "You never got a crew alongside to choose." : gone ? "You let a crew with nobody fit to steer sail on, and they turned back into the channel." : s.used.contains("crewChose") ? "You didn't answer, so the crew had to choose." : off ? "Taking them off left a boat adrift beside a ship channel. A tow would have cleared it." : "The tow cleared the channel and got them to rest.", s.choice == nil || gone ? 0 : s.used.contains("crewChose") ? 6 : off ? 8 : 18, 18)
         case .squall:
             asked([("lcqPeople", "check who was aboard and get life jackets on"), ("lcqAnchor", "have them anchor"), ("lcqLight", "have them show a light")], "You got life jackets on, an anchor down and a light showing.", 30, by: 2, 14)
-            one("Getting the boat out", launch, sent, never, 1.5, 15, 28); one("Help on the beach", ordered(.request1), "asked for officers on the beach", "Nobody was sent to the beach in case the boat got there first.", 6, 35, 12); one("Asking everyone nearby", ordered(.broadcast), "sent a pan-pan", "You didn't tell other boats.", 5, 25, 8)
+            one("Getting the boat out", launch, sent, never, 1.5, 15, 28); one("Help on the beach", ordered(.deputies), "asked for officers on the beach", "Nobody was sent to the beach in case the boat got there first.", 6, 35, 12); one("Asking everyone nearby", ordered(.broadcast), "sent a pan-pan", "You didn't tell other boats.", 5, 25, 8)
             if let c = s.choice, let seas = l.choseSeas, let at = l.chose {
                 let bad = seas > 2.5 || SeaChart.now.toLand(state.truth.position) < 900 && !c.isTow, tow = c.isTow || s.parted != nil
                 add("Tow, or take them off", tow ? bad ? "Six people in a small open boat is too many to tow through seas that high." : "The sea was low enough for a tow, and the boat came home too." : bad ? "Taking all six off was right with those seas and the beach so near." : "The sea was low enough for a tow. You left a boat adrift.", tow != bad ? 14 : 7, 14)
@@ -107,12 +107,12 @@ extension Game {
             } else if launch != nil, state.outcome != .aground { add("Tow, or take them off", "The crew had to choose without you.", 4, 14) }
         case .rocks:
             asked([("lcrCount", "ask how many were on the boat"), ("lcrStay", "keep them on the rocks"), ("lcrHurt", "ask who was hurt")], "You learned how many were aboard, kept them together and knew who was hurt.", 30, by: 1.5, 12)
-            one("Getting the boat out", launch, sent, never, 1.5, 12, 24); one("Checking the hull", ordered(.request1), "had the overturned boat checked", "Nobody looked at the overturned boat. Someone could have been holding on to it.", 5, 25, 10)
+            one("Getting the boat out", launch, sent, never, 1.5, 12, 24); one("Checking the hull", ordered(.deputies), "had the overturned boat checked", "Nobody looked at the overturned boat. Someone could have been holding on to it.", 5, 25, 10)
             if bay.flag { one("Asking everyone nearby", ordered(.broadcast), "asked every boat nearby", "You didn't ask other boats to look for the one who was missing.", 5, 25, 10); aircraft(6, 30, 12, "One person was missing in a strong tide."); plans(18) }
             else if let aloft { add(aloft.title, aloft.note, aloft.points, aloft.outOf) }
         case .cruise:
             asked([("lccPatient", "ask about the patient"), ("lccTurn", "have the ship turn back"), ("lccLee", "ask for a lee and a ladder")], "You learned how he was, brought the ship closer and had it ready for your crew.", 30, by: 3, 18)
-            one("Asking the flight surgeon", ordered(.request1), "asked for the flight surgeon", "You never asked the flight surgeon how he should be moved.", 4, 20, 18)
+            one("Asking the flight surgeon", ordered(.surgeon), "asked for the flight surgeon", "You never asked the flight surgeon how he should be moved.", 4, 20, 18)
             // The right way off depends on the sea at the ship's side.
             let rough = state.weather.seasFeet(open) >= Tuning.roughAlongside, right = rough ? helo : launch, way = rough ? "asked for a helicopter" : sent
             add("The right way to move him", said(right, way, rough ? "The seas were high for a boat, and you never asked for a helicopter." : "Your boat could have taken him in that sea, and it never went."), g.fade(right, 6, 30, 26), 26)
@@ -121,29 +121,29 @@ extension Game {
         case .truck:
             one("Getting the boat out", launch, sent, never, 1.5, 12, 24)
             asked([("lctSeen", "ask what the witness saw"), ("lctWhere", "get the exact place and time"), ("lctWear", "ask what he wore")], "You had the place, the time, the way he went and what he wore.", 24, by: 2, 14)
-            one("Looking under the bridge", ordered(.request1), "had the pilings checked", "Nobody looked along the pilings. A person in a strong tide grabs the first thing he meets.", 5, 25, 14)
-            one("Checking the truck", ordered(.request2), "asked for divers", "You never asked for divers, so nobody could be sure that he got out.", 20, 80, 6); aircraft(5, 30, 14, "A person in the water is reason enough."); plans(14)
+            one("Looking under the bridge", ordered(.deputies), "had the pilings checked", "Nobody looked along the pilings. A person in a strong tide grabs the first thing he meets.", 5, 25, 14)
+            one("Checking the truck", ordered(.divers), "asked for divers", "You never asked for divers, so nobody could be sure that he got out.", 20, 80, 6); aircraft(5, 30, 14, "A person in the water is reason enough."); plans(14)
         case .lynnhaven:
             asked([("lcvPlan", "ask where he was going"), ("lcvWear", "ask what he wore"), ("lcvHabit", "ask if this was like him")], "You learned where he meant to go, what he wore and how unlike him this was.", 20, by: 3, 20)
-            let calls = [(ordered(.request1), "check the ramp"), (ordered(.phoneCompany), "trace the phone"), (ordered(.broadcast), "ask other vessels")], missed = calls.filter { $0.0 == nil }, fair = missed.isEmpty || minutes > 20 ? calls : calls.filter { $0.0 != nil }
+            let calls = [(Order.county, "check the ramp"), (.phoneCompany, "trace the phone"), (.broadcast, "ask other vessels")].filter { !isOff($0.0) }.map { (ordered($0.0), $0.1) }, missed = calls.filter { $0.0 == nil }, fair = missed.isEmpty || minutes > 20 ? calls : calls.filter { $0.0 != nil }
             if !fair.isEmpty { add("Finding out more", missed.isEmpty ? "You checked the ramp, traced the phone and asked other vessels." : "You didn't \(missed.map(\.1).joined(separator: " or ")).", fair.reduce(0) { $0 + g.fade($1.0, 8, 50, 24) } / fair.count, 24) }
             if state.outcome == .safeAshore, bay.flag { add("Sending help", helo == nil ? "The ramp check settled it before an aircraft was needed." : "He was ashore all along. The ramp check would have shown it.", helo == nil ? 16 : 10, 16) }
             else { one("Getting the boat out", launch, sent, never, 25, 100, 14); aircraft(25, 100, 14, "Nine hours of drift is too much water for one boat."); plans(16) }
         case .offshore:
             asked([("lcfBeacon", "have them switch on the beacon"), ("lcfPeople", "ask how many were aboard"), ("lcfRaft", "tell them to stay with the raft")], "You used the last of the radio well: the beacon, the head count and the raft.", 24, by: 1.5, 8)
-            one("Asking about the beacon", ordered(.request1), "asked Sector for the beacon", "You never asked Sector for the beacon's position.", 4, 30, 14)
-            one("Getting the boat out", launch, sent, never, 3, 20, 14); one("Asking for a cutter", ordered(.request2), "asked for a cutter", "You never asked whether a cutter was at sea. One was closer than your boat.", 6, 40, 14); aircraft(4, 30, 14, "Twenty miles out, it is the fastest help.")
+            one("Asking about the beacon", ordered(.beacon), "asked Sector for the beacon", "You never asked Sector for the beacon's position.", 4, 30, 14)
+            one("Getting the boat out", launch, sent, never, 3, 20, 14); one("Asking for a cutter", ordered(.cutter), "asked for a cutter", "You never asked whether a cutter was at sea. One was closer than your boat.", 6, 40, 14); aircraft(4, 30, 14, "Twenty miles out, it is the fastest help.")
             one("Asking everyone nearby", ordered(.broadcast), "sent a mayday relay", "You didn't send a mayday relay.", 6, 30, 6); plans(8)
             if bay.onCutter, s.used.contains("lcfCutterDecided") { add("Passing them on", s.used.contains("lcfPass") ? "Your boat brought them in, and the cutter went back on patrol." : "The cutter had to leave its patrol to bring them in.", s.used.contains("lcfPass") ? 6 : 4, 6) }
         case .swimmers:
             asked([("lcsFloat", "have them throw something that floats"), ("lcsPoint", "keep someone pointing"), ("lcsCount", "ask how many were out there")], "You had a float thrown, someone pointing and a sure count.", 28, by: 1.5, 8)
-            one("Help from the beach", ordered(.request1), "asked for beach rescue", "You never asked for beach rescue. They were minutes away, and your boat was not.", 1.5, 12, 22)
+            one("Help from the beach", ordered(.beachRescue), "asked for beach rescue", "You never asked for beach rescue. They were minutes away, and your boat was not.", 1.5, 12, 22)
             one("Getting the boat out", launch, sent, never, 2, 12, 18); aircraft(3, 20, 18, "At night, its heat camera finds people that a boat can't."); one("Asking everyone nearby", ordered(.broadcast) ?? ordered(.patrol), "asked other boats", "You didn't ask other boats.", 6, 25, 6); plans(10)
         default:
             asked([("lcgHurt", "ask about the crew and any leak"), ("lcgTanks", "have every tank measured"), ("lcgBottom", "ask about the bottom and their draft")], "You knew the crew was safe, the tanks were sound and what the ship was sitting on.", 26, by: 4, 25)
-            one("Asking for tugs", ordered(.request1), "asked for tugs", "You never asked for tugs.", 8, 60, 16)
+            one("Asking for tugs", ordered(.tugs), "asked for tugs", "You never asked for tugs.", 8, 60, 16)
             add("Waiting for the tide", s.used.contains("lcgNow") ? "You let the ship try too early. It only dug itself in and heated its engine." : s.used.contains("lcgWait") ? "You held the ship until high water, when it floats best." : "You didn't tell the ship to wait.", s.used.contains("lcgNow") ? 0 : s.used.contains("lcgWait") ? 14 : 5, 10 + 4)
-            one("Knowing the tide", ordered(.request2), "asked when the tide would be high", "You never asked when the tide would be high.", 12, 90, 8); one("Your boat beside them", launch, sent, "You never sent 29500 to keep other boats clear.", 12, 80, 10)
+            one("Knowing the tide", ordered(.tide), "asked when the tide would be high", "You never asked when the tide would be high.", 12, 90, 8); one("Your boat beside them", launch, sent, "You never sent 29500 to keep other boats clear.", 12, 80, 10)
             one("Looking for oil", helo, "asked for a helicopter to look for oil", "Nobody looked for oil from the air. A sheen is hard to see from the deck.", 25, 150, 8); one("Warning other vessels", ordered(.broadcast), "warned other vessels", "You didn't warn other vessels.", 8, 45, 8)
             if bay.afloat != nil { add("Once it was afloat", s.used.contains("lcgDrift") ? "You didn't answer, so Sector sent the ship to anchor." : s.used.contains("lcgSail") ? "A ship that has been aground must be inspected first. Sector had to turn it back." : "You sent it to anchor to be inspected.", s.used.contains("lcgDrift") || s.used.contains("lcgSail") ? 0 : 10, 10) }
         }
@@ -253,15 +253,15 @@ extension Game {
     var bayFirst: [Order] {
         let t = state.clock - state.opened
         switch state.kind! {
-        case .crossing: return [.launch, .broadcast, .request1]
-        case .squall: return [.launch, .request1, .broadcast]
-        case .rocks: return [.launch, .request1] + (story.used.contains("missing") ? [.broadcast, .helicopter, .harborOne, .patrol] : [])
-        case .cruise: return state.weather.seasFeet(state.clock) < Tuning.roughAlongside ? [.request1, .launch] : [.request1] + (t > 60 ? [.helicopter] : [])
-        case .truck: return [.launch, .request1, .broadcast, .helicopter, .harborOne, .patrol, .request2]
-        case .lynnhaven: return [.request1, .phoneCompany, .broadcast] + (t > 20 * 60 ? [.launch, .helicopter] : [])
-        case .offshore: return [.request1, .launch, .helicopter, .request2, .broadcast]
-        case .swimmers: return [.request1, .launch, .helicopter, .harborOne, .patrol, .broadcast]
-        default: return [.request1, .request2, .launch, .broadcast, .helicopter]
+        case .crossing: return [.launch, .broadcast, .ambulances]
+        case .squall: return [.launch, .deputies, .broadcast]
+        case .rocks: return [.launch, .deputies] + (story.used.contains("missing") ? [.broadcast, .helicopter, .harborOne, .patrol] : [])
+        case .cruise: return state.weather.seasFeet(state.clock) < Tuning.roughAlongside ? [.surgeon, .launch] : [.surgeon] + (t > 60 ? [.helicopter] : [])
+        case .truck: return [.launch, .deputies, .broadcast, .helicopter, .harborOne, .patrol, .divers]
+        case .lynnhaven: return [.county, .phoneCompany, .broadcast] + (t > 20 * 60 ? [.launch, .helicopter] : [])
+        case .offshore: return [.beacon, .launch, .helicopter, .cutter, .broadcast]
+        case .swimmers: return [.beachRescue, .launch, .helicopter, .harborOne, .patrol, .broadcast]
+        default: return [.tugs, .tide, .launch, .broadcast, .helicopter]
         }
     }
 }

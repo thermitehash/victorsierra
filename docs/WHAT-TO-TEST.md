@@ -450,6 +450,18 @@ Searching as a team, new in build 23:
 - Is the violet ring easy to catch, and clear in what it does?
 - Are the aircraft's bearing calls too many, too few or about right?
 
+## Search patterns for everyone
+
+New in build 24.
+
+1. Play the overdue sailboat or the crewman overboard. Send 29500, ask for the aircraft, and ask Sector for another boat.
+2. Once the aircraft is on its way, open ORDERS and choose "Plan a search for Rescue 6033", or tap the aircraft on the chart and press SEARCH. Pick a pattern, drag it, and send it. The aircraft reads it back and flies it.
+3. With two or more out, tap the name at the top of the plan to switch to another crew. Try it with the radio away too.
+4. In the kayak case, call Marine Patrol. They ask where you want them: the beach, the kayak or the breakwaters. Call them again while they search to send them somewhere else.
+
+- Is it clear whose plan you are drawing?
+- Is it too much to look after, or does it feel like being in charge?
+
 ## Build 23
 
 1. Launch 29500 in any case. It calls itself clear only once it is past the breakwater lights, and you can send a plan before that.
@@ -499,3 +511,37 @@ Things to tell me:
 
 - Was the question clear, and did it come at a good time?
 - Is half an hour on the ground too long?
+
+## Build 24: a medical helicopter
+
+1. Play the kayak case slowly and ask for the aircraft. If the person it picks up is in a bad way, send it to an airport near Ludington.
+2. You can then send an ambulance, or add a medical helicopter to it. It doesn't come up often.
+3. Sector says whether the medical helicopter can come. If it can, a red H flies in from Traverse City on the chart.
+
+Things to tell me:
+
+- Is it clear why you would ask for both?
+
+## Build 24: the same orders everywhere
+
+The cases should play as they did. What you can see is steadier names in ORDERS, and a new page.
+
+1. Play any case. Look for an order whose name reads oddly, or that is missing where you expect it.
+2. Finish it, then open YOUR SERVICE RECORD from the menu and tap the line about your orders.
+3. Play a case at the other station, then look at the same order there.
+
+Things to tell me:
+
+- Is there an order you looked for and couldn't find?
+- Are these the numbers you want to follow over time?
+- Cases finished before this build show nothing there, because their orders were never kept. Is that clear?
+
+## Build 24: each station's boats and aircraft
+
+1. On the station screen, tap the strip with the boat and the helicopter. Every boat and aircraft is listed with its picture, type, owner and figures. STATION leads back.
+2. On the world map, tap Ludington and Little Creek. The same strip stands there, and BACK leads to the map's page.
+
+Things to tell me:
+
+- Do the pictures look like the real boats?
+- Is there a figure you miss, or one that means nothing to you?

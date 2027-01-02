@@ -13,6 +13,8 @@ struct CaseRecord: Codable, Identifiable, Equatable {
     var coast: Coast.ID?
     /// How many boats, aircraft and teams were sent. Optional, because it was not kept before build 13.
     var sent: Int?
+    /// Every order, when it was given and what came of it, for the stats. Optional, because it was not kept before the order book. It is not the radio log.
+    var orders: [GivenOrder]?
 }
 extension CaseRecord {
     /// What tells one case from another. Two stations can have the same kind.
@@ -20,7 +22,7 @@ extension CaseRecord {
     init(game: Game, review: Review) {
         let s = game.state
         self.init(seed: s.seed, edition: s.edition, wasFirst: s.isFirst, month: s.weather.month, day: s.weather.day, opened: s.opened,
-                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind, coast: s.coast, sent: game.assetsSent)
+                  minutes: ((s.closed ?? s.clock) - s.opened) / 60, outcome: s.outcome ?? .suspended, score: review.score, kind: s.kind, coast: s.coast, sent: game.assetsSent, orders: game.history)
     }
     static let samples = [
         CaseRecord(seed: 0, edition: .kayak, wasFirst: true, month: 9, day: 12, opened: 50000, minutes: 65, outcome: .foundWell, score: 94),

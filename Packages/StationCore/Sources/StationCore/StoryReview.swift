@@ -70,7 +70,7 @@ extension Game {
         if isBay { return bayReview() }
         guard isClosed, let end = state.closed, let kind = state.kind else { return nil }
         let l = state.log, open = state.opened, s = story, minutes = (end - open) / 60
-        var g = Grading(state)
+        var g = Grading(self)
         func fade(_ m: Double?, _ full: Double, _ none: Double, _ out: Int) -> Int { g.fade(m, full, none, out) }
         func after(_ t: Double?) -> Double? { t.map { ($0 - open) / 60 } }
         func when(_ tag: String) -> Double? { g.after(tag, s.used.contains(tag)) }
@@ -78,7 +78,7 @@ extension Game {
         func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { g.add(title, note, points, outOf) }
         /// Each question counts, and sooner is better. One there was no time for is left out.
         func asked(_ tags: [(String, String)], _ title: String, _ good: String, _ outOf: Int, by full: Double, _ none: Double) {
-            let fair = tags.filter { s.used.contains($0.0) || minutes > full + 6 }; guard !fair.isEmpty else { return }
+            let fair = tags.filter { (s.used.contains($0.0) || minutes > full + 6) && !sheet.isOff(tag: $0.0) }; guard !fair.isEmpty else { return }
             let missed = fair.filter { !s.used.contains($0.0) }, late = fair.compactMap { t in when(t.0).map { (t.1, $0) } }.filter { $0.1 > full + 2 }.max { $0.1 < $1.1 }
             let share = fair.reduce(0.0) { $0 + min(max(1 - ((when($1.0) ?? 1e9) - full) / (none - full), 0), 1) } / Double(fair.count)
             add(title, (missed.isEmpty ? good : "You didn't \(missed.map(\.1).joined(separator: " or ")).") + (late.map { " It took \(Int($0.1.rounded())) minutes to \($0.0)." } ?? ""), Int((Double(outOf) * share).rounded()), outOf)

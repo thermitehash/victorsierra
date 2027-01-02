@@ -30,7 +30,7 @@ final class NearbyBoatsTests: XCTestCase {
     /// From both harbors to the search and back, over water deep enough, round both points.
     func testTheWaysThere() {
         let g = Game(seed: 3, edition: .phone, kind: .overboard)
-        for h in Neighbor.Home.allCases { for to in [Vec(-20_000, 0), Vec(-9_000, 12_000), Vec(-9_000, -12_000)].map({ Coast.ludington.entrance + $0 }) + [g.datum!] {
+        for h in Neighbor.Home.away { for to in [Vec(-20_000, 0), Vec(-9_000, 12_000), Vec(-9_000, -12_000)].map({ Coast.ludington.entrance + $0 }) + [g.datum!] {
             for way in [[h.dock] + g.lakeWay(h.dock, to), [to] + g.lakeWay(to, h.dock)] {
                 for (a, b) in zip(way, way.dropFirst()) where SeaChart.now.contains(a) && SeaChart.now.contains(b) { XCTAssertTrue(SeaChart.now.isClear(from: a, to: b), "\(h) \(a) \(b)") }
                 let nm = zip(way, way.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / Unit.nm

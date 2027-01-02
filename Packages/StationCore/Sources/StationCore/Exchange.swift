@@ -39,6 +39,8 @@ public struct Exchange: Identifiable, Equatable, Sendable {
 public struct HeldOrder: Codable, Equatable, Sendable {
     let order: String, plan: SearchPlan?, since: Double
     public let to: Speaker
+    /// Whose search plan it is. Nil for 29500.
+    public var unit: Searcher?
     public var isPlan: Bool { plan != nil }
     public func isFor(_ o: Order) -> Bool { order == o.rawValue }
     var kind: Order { Order(rawValue: order) ?? .search }
@@ -54,7 +56,7 @@ extension Script {
         ("Two nine five zero zero", .rescue29), ("Five zero zero", .rescue29), ("Four five seven nine one", .rescue29), ("Seven nine one", .rescue29), ("Marine Patrol", .patrol), ("Harbor One", .harborOne), ("Fire Boat", .harborOne),
         ("County", .county), ("Dispatch", .county), ("Sector", .sector), ("Rescue six zero three three", .helo), ("Dorothy Kane", .tugMaster), ("Silver Lining", .sinking), ("Windrose", .windrose), ("Stardust", .burning), ("Thomas Harlan", .mate),
         ("Lazy Daze", .skipper), ("Blue Heron", .goodBoat), ("Wolverine", .ferry), ("Lucky Coho", .charter), ("Lake Voyager", .freighter), ("Third Coast Lady", .lady), ("Second Wind", .fishingBoat), ("Kestrel", .sailboat), ("Petrel", .cutter), ("Cutter Petrel", .cutter),
-        ("Muskegon Tow", .towboat), ("Wolverine", .ferry), ("Ice team", .iceTeam), ("Four seven two eight four", .manisteeBoat), ("Muskegon boat", .muskegonBoat), ("Manitowoc harbor", .harborOffice), ("Bridge police", .bridgePolice), ("Iron Harvest", .coalShip), ("Meridian Star", .pilot), ("Ocean Lark", .cruiseShip), ("Blue Errand", .sportFisher),
+        ("Muskegon Tow", .towboat), ("Wolverine", .ferry), ("Ice team", .iceTeam), ("Four seven two eight four", .manisteeBoat), ("Muskegon boat", .muskegonBoat), ("Two nine five zero one", .boat2), ("Rescue six zero three five", .aircraft2), ("Manitowoc harbor", .harborOffice), ("Bridge police", .bridgePolice), ("Iron Harvest", .coalShip), ("Meridian Star", .pilot), ("Ocean Lark", .cruiseShip), ("Blue Errand", .sportFisher),
         ("Pan-pan", .station), ("Mayday relay", .station), ("Securite", .station), ("All stations", .station)]
     private static let addressees: [String: Speaker] = byID.values.reduce(into: [:]) { all, l in
         if l.speaker == .station, let who = calledFirst.first(where: { l.template.hasPrefix($0.0) }) { all[l.id] = who.1 }
@@ -73,6 +75,7 @@ extension Game {
         case .patrol, .sheriffTow: .patrol
         case .harborOne, .fireBoat: .harborOne
         case .updateHelo: .helo
+        case .recall2: .boat2
         case .nearbyJob: jobBoat?.home.speaker
         case .towboat: .towboat
         case .meet: .tugMaster
@@ -97,13 +100,7 @@ extension Game {
     /// Somebody owes the station an answer to an order.
     func expectAnswer(from who: Speaker?) { if let who { state.called = Called(who: who, until: state.clock + 30) } }
     private func partner(_ o: Order) -> Speaker? {
-        switch o {
-        case .launch: .rescue29
-        case .county, .medic, .deputies, .phoneCompany, .airboat, .ambulances, .lookout: .county
-        case .helicopter, .locate, .surgeon, .forecast, .replay, .nearby: .sector
-        case .harborOffice: .harborOffice
-        default: radioParty(o) ?? ([.search, .recall, .resume].contains(o) ? .rescue29 : nil)
-        }
+        radioParty(o) ?? o.entry.to
     }
     /// Keeps track of who an order is said to while it is given.
     func addressing<T>(_ who: Speaker?, _ act: () -> T) -> T { let was = speakingTo; speakingTo = who; defer { speakingTo = was }; return act() }
@@ -113,7 +110,7 @@ extension Game {
     // MARK: Orders that wait
 
     public var heldOrders: [HeldOrder] { state.held ?? [] }
-    public func title(of h: HeldOrder) -> String { h.isPlan ? "Search plan" : title(of: h.kind) }
+    public func title(of h: HeldOrder) -> String { h.isPlan ? h.unit.map { "Search plan for \(Script.shown($0.name))" } ?? "Search plan" : title(of: h.kind) }
     /// Gives an order, or has it wait while the station talks with somebody else on the radio. Given a second time, it goes out at once.
     /// True when it has gone out.
     @discardableResult
@@ -125,13 +122,13 @@ extension Game {
     /// The same for a search plan. Nil when the crew turns it down.
     public func send(_ p: SearchPlan) -> Bool? {
         guard available(.search).allowed, objection(to: p) == nil, let who = radioParty(.search), isBusy(for: who) else { return order(p) ? true : nil }
-        state.held = heldOrders.filter { !$0.isPlan } + [HeldOrder(order: Order.search.rawValue, plan: p, since: state.clock, to: who)]; return false
+        state.held = heldOrders.filter { !$0.isPlan || $0.unit != nil } + [HeldOrder(order: Order.search.rawValue, plan: p, since: state.clock, to: who)]; return false
     }
-    private func isBusy(for who: Speaker) -> Bool { onTheRadio.map { party($0) != party(who) } ?? false || heldOrders.contains { $0.to != who } && onTheRadio != nil }
+    func isBusy(for who: Speaker) -> Bool { onTheRadio.map { party($0) != party(who) } ?? false || heldOrders.contains { $0.to != who } && onTheRadio != nil }
     /// The order can't wait for the other conversation.
     public func sendNow(_ i: Int) {
         guard heldOrders.indices.contains(i) else { return }
-        let h = state.held!.remove(at: i); if let p = h.plan { order(p) } else { perform(h.kind) }
+        let h = state.held!.remove(at: i); if let p = h.plan { assign(p, to: h.unit ?? .boat) } else { perform(h.kind) }
     }
     public func dropHeld(_ i: Int) { if heldOrders.indices.contains(i) { state.held!.remove(at: i) } }
     /// Sends the next order that waits, once the radio is free. Orders that no longer make sense are dropped. True when one went out.
@@ -139,7 +136,7 @@ extension Game {
     public func sendHeld() -> Bool {
         guard !heldOrders.isEmpty else { return false }
         if isClosed { state.held = nil; return false }
-        state.held = heldOrders.filter { available($0.isPlan ? .search : $0.kind).allowed }
+        state.held = heldOrders.filter { h in h.unit.map(canSearch) ?? available(h.isPlan ? .search : h.kind).allowed }
         guard onTheRadio == nil || heldOrders.first.map({ party(onTheRadio!) == party($0.to) }) == true, !heldOrders.isEmpty else { return false }
         sendNow(0); return true
     }

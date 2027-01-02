@@ -9,7 +9,7 @@ struct CareerPages: View {
     @Environment(GameModel.self) private var model
     var body: some View {
         switch page {
-        case .station, .map, .letter: EmptyView()        // `StationStage`, the map by itself, and `BoardStage`
+        case .station, .map, .letter, .assets: EmptyView()        // `StationStage`, the map by itself, `BoardStage` and `AssetsStage`
         case .posting(let id): head("POSTING", nil); PostingPage(posting: .byID(id), tone: tone)
         case .service: head("SERVICE RECORD", nil); ServicePage(tone: tone)
         case .event: head("THIS WEEK", model.weekLeft); EventPage(tone: tone)
@@ -37,7 +37,7 @@ struct MoreBelow: ViewModifier {
     }
 }
 
-private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 extension ServiceRecord {
     var nextBoard: String {
         if !sentBack.isEmpty { return "The \(rank.next!.name.lowercased()) board meets again when you have passed \(sentBack.map { "“\($0.title)”" }.joined(separator: " and "))." }
@@ -69,7 +69,8 @@ private struct PostingPage: View {
                     Text("\(posting.place). \(posting.isFinal ? "A final posting" : posting.isShip ? "Command of a ship" : "Command ashore").").font(.radio(13)).foregroundStyle(tone.dim)
                 }
                 Rectangle().fill(tone.line).frame(height: 1)
-                line("Has", posting.assets); line("Work", posting.work); 
+                if posting.fleet.isEmpty { line("Has", posting.assets) } else { AssetStrip(posting: posting) { model.screen = .career(.assets(posting.id, fromMap: true)) } }
+                line("Work", posting.work)
                 HStack(spacing: 6) { Text("Needs").foregroundStyle(tone.dim); Spacer(minLength: 8); Insignia(rank: posting.rank, height: 20); Text(posting.rank.name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }.font(.radio(14)).accessibilityElement(children: .combine)
                 Rectangle().fill(tone.line).frame(height: 1)
                 Text(says(status, s)).font(.radio(13)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("posting-says")
@@ -120,6 +121,7 @@ private struct ServicePage: View {
                 }
                 Row(title: "Your year of flags", note: "\(model.eventLog.year(model.thisYear, now: model.thisWeek).flags.count) of \(SignalFlag.all.count) flags, one for each weekly event you finish", tone: tone, id: "service-year") { model.screen = .career(.year(model.thisYear)) }
                 Row(title: "Past cases", note: count(model.career.records.count, "case"), tone: tone, id: "cases") { model.screen = .record }
+                Row(title: "Your orders", note: "How soon you give each one, by case and station", tone: tone, id: "orderStats") { model.screen = .stats }
                 ForEach(s.letters.reversed()) { l in Row(title: l.isPromoted ? "Promoted to \(l.rank.name)" : "Not selected for \(l.rank.name)", note: "Board letter, after \(count(l.atCase, "case"))", tone: tone, id: "letter-\(l.atCase)") { model.screen = .career(.letter(l.atCase)) } }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
@@ -171,6 +173,7 @@ extension GameModel {
         switch p {
         case .station: return []        // `StationStage` has its own keys
         case .map: return [back(hub)]
+        case .assets(let id, let fromMap): return [CareerKey(id: "back", title: fromMap ? "BACK" : "STATION") { self.screen = .career(fromMap ? .posting(id) : .station) }]        // `AssetsStage` has its own key
         case .service: return [back(hub), CareerKey(id: "scores", title: "SCORES") { self.showScores(all: true) }]
         case .letter: return [back(.career(.service))]        // `BoardStage` has its own keys
         case .posting(let id):

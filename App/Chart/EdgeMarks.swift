@@ -90,7 +90,7 @@ extension GameModel {
         return ships.compactMap { s in
             guard let c = g.card(s) else { return nil }
             let p = drawn(c), miles = p.distance(to: middle) / Unit.nm
-            return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter, isCalling: s == caller)
+            return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter || s == .secondAircraft, isCalling: s == caller)
         }
     }
     /// Where the ring for the aircraft's part of the draft goes: on one of its lanes, over water, and clear of the keys, the signs and the boat's own plan.

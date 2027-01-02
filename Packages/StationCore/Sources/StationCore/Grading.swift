@@ -9,7 +9,9 @@ import Foundation
 struct Grading {
     let opened: Double, log: DecisionLog
     private(set) var items: [Review.Item] = []
-    init(_ s: GameState) { opened = s.opened; log = s.log }
+    /// Parts that only orders that are turned off in the case's sheet count for. They leave the grade.
+    private let left: Set<String>
+    init(_ g: Game) { opened = g.state.opened; log = g.state.log; left = g.sheet.ungraded }
 
     /// All of the points until `full` minutes, none from `none` minutes on.
     func fade(_ m: Double?, _ full: Double, _ none: Double, _ out: Int) -> Int {
@@ -17,18 +19,19 @@ struct Grading {
     }
     /// Minutes into the case. A case saved before build 11 kept no times, and counts as prompt.
     func after(_ tag: String, _ happened: Bool) -> Double? { happened ? log.when.map { (($0[tag] ?? opened) - opened) / 60 } ?? 0 : nil }
-    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { items.append(.init(title: title, note: Script.shown(note), points: min(max(points, 0), outOf), outOf: outOf)) }
+    mutating func add(_ title: String, _ note: String, _ points: Int, _ outOf: Int) { if left.contains(title) { return }; items.append(.init(title: title, note: Script.shown(note), points: min(max(points, 0), outOf), outOf: outOf)) }
 
     /// Plans, against the best one the station knew of. The station's own, sent as drawn, earns most of the points.
     static let asDrawn = 0.85
     mutating func plans(_ outOf: Int, _ extra: String = "") {
         let l = log; guard !l.plans.isEmpty else { return }
-        let ratios = l.plans.map { $0.best > 0.001 ? min(1, $0.chance / $0.best) : 1 }, mean = ratios.reduce(0, +) / Double(ratios.count), drawn = l.plans.filter { $0.isOwn == false }.count
-        let worth = zip(ratios, l.plans).reduce(0) { $0 + min(max(($1.0 - 0.4) / 0.55, 0), $1.1.isOwn == false ? Self.asDrawn : 1) } / Double(ratios.count)
-        var note = "\(l.plans.count) plan\(l.plans.count == 1 ? "" : "s"), on average \(Int((mean * 100).rounded()))% as good as the best one available at the time.\(extra)"
+        let all = l.plans + (l.given ?? [])
+        let ratios = all.map { $0.best > 0.001 ? min(1, $0.chance / $0.best) : 1 }, mean = ratios.reduce(0, +) / Double(ratios.count), drawn = l.plans.filter { $0.isOwn == false }.count
+        let worth = zip(ratios, all).reduce(0) { $0 + min(max(($1.0 - 0.4) / 0.55, 0), $1.1.isOwn == false ? Self.asDrawn : 1) } / Double(ratios.count)
+        var note = "\(all.count) plan\(all.count == 1 ? "" : "s"), on average \(Int((mean * 100).rounded()))% as good as the best one available at the time.\(extra)"
         if l.refusals > 0 { note += " The crew turned down \(l.refusals)." }
         if mean < 0.85 { note += " Center it on the likely area, and keep the lanes close enough to see between them." }
-        else if drawn == l.plans.count { note += " You sent the station's suggestion as drawn. A plan of your own that is just as good earns the rest." }
+        else if drawn == all.count { note += " You sent the station's suggestion as drawn. A plan of your own that is just as good earns the rest." }
         add("Search plans", note, Int((Double(outOf) * worth).rounded()) - 3 * l.refusals, outOf)
     }
     /// An aircraft searches where it was told to, until someone tells it more. The times are GUESSES.
@@ -55,7 +58,7 @@ struct Grading {
 
 extension Game {
     /// A real question, not one that only wants a roger.
-    func isDecision(_ p: Prompt) -> Bool { p.replies.filter { $0.effect != .sayAgain }.count > 1 && p.replies.contains { $0.effect != .none && $0.effect != .sayAgain } }
+    func isDecision(_ p: Prompt) -> Bool { p.replies.filter { $0.effect != .sayAgain }.count > 1 && p.replies[0].tag?.hasPrefix("area.") != true && p.replies.contains { $0.effect != .none && $0.effect != .sayAgain } }
     /// From when the question had been heard, or came up again after another call.
     func noteWait(_ p: Prompt) {
         // Nobody can answer before the call is over, so that time is never held against them. Calls are heard one after another.

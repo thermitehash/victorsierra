@@ -24,6 +24,7 @@ extension Script {
         "offshore": ["about four hundred yards", "about half a mile", "about three quarters of a mile", "more than a mile", "about two miles"],
         "airfield": ["Mason County Airport", "Air Station Traverse City"],
         // In the order of `Airfield.here`.
+        "hospital": ["Traverse City"],
         "airport": ["Mason County Airport", "Manistee County Airport", "Muskegon County Airport", "Manitowoc County Airport", "Frankfort airport"],
         "which": ["an ambulance", "a second ambulance"],
         "news": ["The raft is recovered. One person is still missing.", "One person is recovered. The raft is still missing.", "Debris has been sighted.", "We have a newer position.", "We have revised the search area."],
@@ -219,6 +220,12 @@ extension Script {
         Line("fuelRoger", .helo, "Station Ludington, Rescue six zero three three, roger, refueling at {airport:airport}. We'll call when we're airborne again. Over."),
         Line("fuelDown", .helo, "Station Ludington, Rescue six zero three three. On deck at {airport:airport} for fuel. Airborne again in about {eta:longEta}. Over."),
         Line("fuelCrew", .helo, "Station Ludington, Rescue six zero three three. Our crew is at its limit for flight time, nothing sighted. Returning to Traverse City. Over."),
+        // A civilian medical helicopter for one badly hurt survivor. Every word of it is a GUESS.
+        Line("flyAsk", .station, "Sector Lake Michigan, Station Ludington. Rescue six zero three three has a patient in serious condition. Request a medical helicopter meet them at {airport:airport}. Over."),
+        Line("flyYes", .sector, "Station Ludington, Sector. A medical helicopter will meet them in about {eta:longEta}. Over."),
+        Line("flyBusy", .sector, "Station Ludington, Sector. The medical helicopter is on another flight. The ambulance will take your patient by road. Over."),
+        Line("flyWeather", .sector, "Station Ludington, Sector. The medical helicopter can't fly in this weather. The ambulance will take your patient by road. Over."),
+        Line("flyHas", .sector, "Station Ludington, Sector. The medical helicopter has your patient, and is on the way to the hospital in {hospital:hospital}. Over."),
         // What is left behind.
         Line("closeAdrift", .station, "Sector Lake Michigan, Station Ludington. Everyone is off the boat. It is adrift with nobody aboard, near {lat:#} north, {lon:#} west. Request a broadcast notice to mariners. Over."),
         Line("closeSunk", .station, "Sector Lake Michigan, Station Ludington. The boat went down near {lat:#} north, {lon:#} west. Request a broadcast notice to mariners. Over."),
