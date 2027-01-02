@@ -300,7 +300,7 @@ Nothing new to look for. The game can now make Morse code and the sound of older
 
 1. Ice fishermen adrift: stage the ambulances, send the ice team and ask for the helicopter. Two ambulances should drive to the beach on the chart.
 2. Once the ice team is at the beach, the best estimate should be gone and the floe marked "in sight".
-3. While the helicopter is on its way, open ORDERS and have the ice team guide Rescue 6059. It should fly straight to them. Try it once without the order too.
+3. While the helicopter is on its way, open ORDERS and have the ice team guide Rescue 6033. It should fly straight to them. Try it once without the order too.
 4. The sick crewman on the tug: ask how he is, then ask for the helicopter. Sector should get the flight surgeon by itself.
 5. In any case, a call with only a thank you left should end by itself, and you should still hear it.
 6. Zoom in on the land east of Ludington for Mason County Airport.
@@ -445,7 +445,7 @@ Searching as a team, new in build 23:
 1. Play the overdue sailboat or the hoax call, send 29500 and ask for the aircraft. Open the search plan once the aircraft is launching or out. "Aircraft searches around it" is a key on the plan, and the aircraft's lanes are violet.
 2. Drag the violet ring, then send the plan. The station tells the aircraft, and it answers.
 3. In the crewman overboard, when the aircraft finds someone it can't lift at once, have it hold for 29500. It calls bearings and distances, and a violet line shows the way.
-4. Let 29500 finish while the aircraft is still searching, and choose "Stand by near Rescue 6059". The review shouldn't count that time as waiting.
+4. Let 29500 finish while the aircraft is still searching, and choose "Stand by near Rescue 6033". The review shouldn't count that time as waiting.
 
 - Is the violet ring easy to catch, and clear in what it does?
 - Are the aircraft's bearing calls too many, too few or about right?
@@ -455,7 +455,7 @@ Searching as a team, new in build 23:
 New in build 24.
 
 1. Play the overdue sailboat or the crewman overboard. Send 29500, ask for the aircraft, and ask Sector for another boat.
-2. Once the aircraft is on its way, open ORDERS and choose "Plan a search for Rescue 6059", or tap the aircraft on the chart and press SEARCH. Pick a pattern, drag it, and send it. The aircraft reads it back and flies it.
+2. Once the aircraft is on its way, open ORDERS and choose "Plan a search for Rescue 6033", or tap the aircraft on the chart and press SEARCH. Pick a pattern, drag it, and send it. The aircraft reads it back and flies it.
 3. With two or more out, tap the name at the top of the plan to switch to another crew. Try it with the radio away too.
 4. In the kayak case, call Marine Patrol. They ask where you want them: the beach, the kayak or the breakwaters. Call them again while they search to send them somewhere else.
 
@@ -545,3 +545,14 @@ Things to tell me:
 
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
+
+## Build 25: Ludington's helicopter is Rescue 6059
+
+1. Play a Ludington case that needs the helicopter. Listen to the calls to and from it: the number should sound like part of each call.
+2. Look for the number in ORDERS, in the log, on the chart, and on the helicopter's side when you tap it.
+3. Play a Little Creek case with the helicopter. It is still Rescue 6033 there, in the voices and on the screen.
+
+Things to tell me:
+
+- Does any call sound cut or joined? The ones with CPR in progress matter most.
+- Did you see or hear 6033 anywhere at Ludington?
