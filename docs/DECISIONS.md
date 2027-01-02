@@ -522,3 +522,15 @@ Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?
 | The choice isn't scored | No published rule says which is right | |
 | Survivors can go to the nearest airport, or the next one when it is no more than five minutes farther. The tug case keeps its own two | More names would crowd the page | `putLift` in `Lift.swift` |
 | An ambulance from another county is asked for through Sector | The game's County is Ludington's. GUESS | `liftEvent` in `Lift.swift` |
+
+## A civilian medical helicopter, as a rare option
+
+Heather, January 1, 2027: "Could potentially even meet civilian MedEvac", then the option "Add it as a rare option" on a card.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Offered beside the ambulance, only for someone alive and badly off, once in a case, and only at airports far from a big hospital | Rare, as Heather chose. A short drive is quicker than a flight | `offersMedevac` in `Medevac.swift` |
+| The ambulance always comes too. With someone still missing, the aircraft goes back to the search. Otherwise it waits with the patient, and the case closes once the medical helicopter has them | The ambulance is nearly always there first. Without the wait, the case was over before the player saw the helicopter | `Lift.swift` |
+| It can say no: away on another flight, or weather below its limits | GUESS for one in four being away | `medevacBusy` in `Medevac.swift` |
+| It changes no points and not whether anyone lives | No published rule says which is right | |
+| No company is named, and the chart shows a plain H in a box | Rights. The same as the ambulance's A | `Roads.swift` |
