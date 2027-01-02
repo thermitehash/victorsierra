@@ -17,7 +17,7 @@ final class StationAssetsTests: XCTestCase {
             XCTAssertEqual(p.boats + p.aircraft, p.fleet, "boats before aircraft"); XCTAssertFalse(p.aircraft.isEmpty)
             XCTAssertEqual(Set(p.fleet.map(\.id)).count, p.fleet.count)
             for a in p.fleet {
-                XCTAssertTrue((1...4).contains(a.facts.count), a.name); XCTAssertEqual(Set(a.facts.map(\.name)).count, a.facts.count, a.name)
+                XCTAssertEqual(a.facts.count, 4, a.name); if !a.isAircraft { XCTAssertEqual(a.facts.map(\.name), ["Top speed", "Range", "Rated for", "Crew"], a.name) }; XCTAssertFalse(a.spoken.contains("~"), a.name)
                 XCTAssertFalse(a.spoken.contains("Ask"), "information only: \(a.name)")
                 for banned in ["Coast Guard", "USCG"] { XCTAssertFalse(a.spoken.contains(banned), a.name) }
             }
@@ -40,6 +40,9 @@ final class StationAssetsTests: XCTestCase {
         func fact(_ a: StationAsset, _ n: String) -> String? { a.facts.first { $0.name == n }?.value }
         let home = Posting.byID(.ludington), ours = home.fleet[0]
         XCTAssertEqual(fact(ours, "Rated for"), "\(Int(Tuning.boatSeaLimitFeet)) ft seas")
+        // An estimate for a boat that isn't the station's says no more than the rules allow it.
+        func seas(_ id: String) -> String? { home.fleet.first { $0.id == id }.flatMap { fact($0, "Rated for") } }
+        XCTAssertEqual(seas("policeBoat"), "~\(Int(Tuning.patrolSeaLimitFeet)) ft seas"); XCTAssertEqual(seas("fireBoat"), "~\(Int(Tuning.harborSeaLimitFeet)) ft seas")
         for h in Neighbor.Home.away { XCTAssertTrue(home.fleet.contains { $0.name.uppercased() == h.name && $0.owner == h.station }, h.name) }
         XCTAssertEqual(fact(try XCTUnwrap(home.aircraft.first), "Cruises at"), "\(Int(Tuning.heloKnots)) kn")
         XCTAssertEqual(Posting.byID(.chesapeake).fleet[0].name, Script.local("29500", .littlecreek))

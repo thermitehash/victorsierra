@@ -326,6 +326,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 |---|---|---|
 | A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
 | Each case that was played has its name, its level and whether it is passed. A tap opens the latest review. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| The case of a crewman lost from a ship at night is called "Person overboard" | Heather, January 2, 2027: the longer name took two lines. Saved progress goes by the kind of case, not its name | `CaseKind.title` |
 | The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
 | When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
 | The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |
@@ -580,7 +581,7 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | The station screen and the station's page on the world map show how many boats and aircraft there are, each with a picture. A tap lists them | Heather | `AssetsStage.swift` |
 | The count takes in what the station can ask for, not only what it owns. Each card says whose it is, and not how to ask for it | The own boat alone would be a list of one. Heather, January 2: "Don't need ask sector etc. just information." | `StationAssets.swift` |
 | No ice team, tow boats or tugs | "Boats and aircraft only", and the tow boats are businesses that come only in some cases | `StationAssets.swift` |
-| Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
+| Every boat shows the same four figures: top speed, range, rated seas and crew. Where none is published, an estimate from a similar boat stands with a "~" | Heather, January 2, 2027: "For boat make them all show the same stats" and "Don't need things like busiest etc" | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
 | Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |
 

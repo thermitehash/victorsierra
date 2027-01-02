@@ -31,7 +31,7 @@ public enum CaseKind: String, Codable, CaseIterable, Sendable {
         case .floatie: "Children blown out on a raft"
         case .fire: "Boat on fire"
         case .hoax: "A mayday with nobody there"
-        case .overboard: "Overboard from a ship at night"
+        case .overboard: "Person overboard"
         }
     }
     /// What makes it hard, for the list of cases that testers can pick from.

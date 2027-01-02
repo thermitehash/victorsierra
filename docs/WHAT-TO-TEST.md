@@ -573,3 +573,11 @@ Things to tell me:
 
 - Does any call sound cut or joined? The ones with CPR in progress matter most.
 - Did you see or hear 6033 anywhere at Ludington?
+
+## Build 25: the same figures on every boat
+
+1. On the station screen, tap the strip with the boat and the helicopter. Every boat shows its top speed, range, rated seas and crew, in that order. A "~" marks an estimate.
+
+Things to tell me:
+
+- Is it clear that "~" means about?
