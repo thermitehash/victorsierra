@@ -152,6 +152,19 @@ struct Store {
         guard let e = time(eventFile) else { return nil }
         return e >= time(caseFile) ?? .distantPast ? loadEvent() : nil
     }
+    /// The November storm, in a file of its own so that no other case is in its way.
+    private var stormFile: URL { folder.appending(path: "storm.json") }
+    func save(_ s: StormSave) {
+        if isThere(stormFile), read(StormSave.self, stormFile) == nil, !setAside(stormFile, "storm") { return }
+        _ = write(s, stormFile)
+    }
+    func loadStorm() -> StormSave? {
+        if let s = read(StormSave.self, stormFile) { return s }
+        if isThere(stormFile) { guard setAside(stormFile, "storm") else { return nil }; remove(stormFile) }
+        for f in asides("storm") { if let s = read(StormSave.self, f) { if write(s, stormFile) { remove(f) }; return s } }
+        return nil
+    }
+    func clearStorm() { ([stormFile] + asides("storm")).forEach(remove) }
     /// Keeps every finished case that is already in the file, even if `c` came from a file that could not be read.
     func save(_ c: Career) {
         var all = c
@@ -180,7 +193,7 @@ struct Store {
     func clearCase() { remove(caseFile) }
     /// Only the player's own CLEAR ALL does this.
     /// A daily case that is open stays, or clearing would give the player a second try at it.
-    func clearAll(keepsEvent: Bool = false) { clearCase(); if !keepsEvent { clearEvent() }; remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
+    func clearAll(keepsEvent: Bool = false) { clearCase(); if !keepsEvent { clearEvent(); clearStorm() }; remove(careerFile); (asides("case") + asides("career") + reports).forEach(remove) }
 }
 
 struct Settings: Codable, Equatable {

@@ -95,12 +95,13 @@ extension GameModel {
     /// player's one play.
     func openThisWeek() {
         refreshDay()
+        if storm != nil { closeStorm() }
         if review != nil { putAwayReview() }
         if screen == .lesson || screen == .lessons { closeLessons() }
         openMenu(); openEvent()
     }
     /// The week's page from the menu or a link. Its BACK goes to the menu, and to the map only if it was opened there.
-    func openEvent() { eventFromMap = false; screen = .career(.event) }
+    func openEvent() { eventFromMap = false; screen = .career(weekPage) }
     func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
     /// Only one event case is kept at a time, so practice waits until this week's one play is finished.
     var canPractice: Bool { status(of: thisWeek) != .playing }
@@ -193,6 +194,7 @@ extension GameModel {
             for w in (thisWeek - 60...thisWeek).filter({ EventLog.year(ofWeek: $0) == thisYear }).suffix(n) { _ = e.start(w, now: w); e.finish(w, score: 70, now: w) }
             career.events = e; screen = .career(name == "flags" ? .flags(thisYear) : .year(thisYear)); return true
         }
+        if showStormScene(name) { return true }
         if name == "special" { screen = .career(.special(.novemberStorm)); return true }
         screen = .career(name.hasSuffix("service") ? .service : name == "posting" ? .posting(.iceTug) : name == "postingopen" ? .posting(.chesapeake) : name == "postinghere" ? .posting(.ludington) : name.hasPrefix("event") ? .event : ["letter", "promoted", "lieutenant", "captain", "sealed"].contains(name) ? .letter(s.letters.last!.atCase) : .map)
         if name == "maplessons" { openLessons() }; if name == "maplesson" { open(Lesson.byID("career-insignia")!) }

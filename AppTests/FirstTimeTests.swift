@@ -29,7 +29,7 @@ final class FirstTimeTests: XCTestCase {
         let m = GameModel(store: store(), arguments: []), old = m.settings; defer { m.settings = old }
         m.settings.knowsHow = false; m.openEvent()
         try XCTUnwrap(m.careerKeys(.event).first { $0.id == "go" }).act(); XCTAssertEqual(m.screen, .howTo); XCTAssertEqual(m.status(of: m.thisWeek), .ready)
-        m.closeHow(); XCTAssertEqual(m.screen, .career(.event))
+        m.closeHow(); XCTAssertEqual(m.screen, .career(m.weekPage))
         try XCTUnwrap(m.careerKeys(.event).first { $0.id == "go" }).act(); m.startAfterHow(); XCTAssertTrue(m.isEvent)
     }
     /// A new player reads slowly, so the list of orders must not vanish because someone made a report.

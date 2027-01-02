@@ -330,7 +330,7 @@ public final class StormGame {
         if i == 0 { later("wreck2By", in: 5 * 3600) }
     }
     /// "9 miles east of the last known position"
-    static func from(_ a: Vec, _ b: Vec) -> String {
+    public static func from(_ a: Vec, _ b: Vec) -> String {
         let n = Int((a.distance(to: b) / Unit.nm).rounded()); guard n > 0 else { return "at the last known position" }
         return "\(n) mile\(n == 1 ? "" : "s") \(["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Int((a.bearing(to: b) / 45).rounded()) % 8]) of the last known position"
     }

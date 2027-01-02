@@ -253,6 +253,10 @@ final class WeeklyEventTests: XCTestCase {
         XCTAssertEqual(Set(SpecialEvent.all.map(\.id)), Set(SpecialEvent.ID.allCases))
         for e in SpecialEvent.all { if case .between(let a, let b) = e.opens { XCTAssertNotNil(SpecialEvent.dayNumber(a)); XCTAssertNotNil(SpecialEvent.dayNumber(b)) } }
     }
+    func testTheStormTakesItsWeek() {
+        let w = WeeklyEvent.week(day: day("2027-11-10")); XCTAssertEqual(SpecialEvent.takes(week: w), .novemberStorm); XCTAssertEqual(WeeklyEvent.week(day: day("2027-11-08")), w)
+        XCTAssertNil(SpecialEvent.takes(week: w - 1)); XCTAssertNil(SpecialEvent.takes(week: w + 1)); XCTAssertEqual((w - 20..<w + 240).filter { SpecialEvent.takes(week: $0) != nil }.count, 5, "once a year")
+    }
     func testEachWeekHoistsAFlag() {
         XCTAssertEqual(SignalFlag.all.count, 40); XCTAssertEqual(Set(SignalFlag.all.map(\.id)).count, 40); XCTAssertEqual(EventYear.goals.last?.flags, 40)
         let first = WeeklyEvent.week(day: day("2027-01-04")); XCTAssertEqual(EventLog.year(ofWeek: first), 2027); XCTAssertEqual(EventLog.year(ofWeek: first - 1), 2026, "December 28 to January 3")

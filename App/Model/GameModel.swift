@@ -52,6 +52,8 @@ final class GameModel {
     private(set) var today = WeeklyEvent.day(Date())
     func refreshDay() { let d = WeeklyEvent.day(Date()); if d != today { today = d } }
     let center = GameCenter()
+    /// The November storm, while it is on the screen. It has a clock and a radio of its own. See `StormDesk`.
+    var storm: StormDesk?
     var needsGameCenter = false
     var settings: Settings { didSet {
         settings.save(); radio.volume = settings.volume; radio.squelch = settings.squelch
@@ -133,6 +135,7 @@ final class GameModel {
 
     private func tick() {
         let now = Date(), dt = min(now.timeIntervalSince(lastTick), 0.25); lastTick = now
+        storm?.tick(now, dt)
         #if DEBUG
         // "-rate 60" holds that speed through every call, for measuring the cost of drawing.
         if let r = Self.heldRate, game?.isClosed == false { rate = r }
@@ -333,8 +336,8 @@ final class GameModel {
         switch phase { case .background: leave(); case .active: resume(); default: break }
     }
     /// Time and the voice stop while another app is in front, and go on by themselves after it, the voice from the same place.
-    func leave() { save(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
-    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
+    func leave() { save(); storm?.hold(); radio.pause(); if rate != .paused { wasRunning = rate; rate = .paused } }
+    func resume() { lookAgain(); lastTick = Date(); refreshDay(); sendScores(); storm?.release(); if let r = wasRunning { wasRunning = nil; if !isAtMenu { rate = r } }; radio.resume() }
     @ObservationIgnored private var wasRunning: Rate?
 
     // MARK: Events on the chart
@@ -757,7 +760,7 @@ final class GameModel {
     /// What a lesson says about the case or the career in front of the player.
     func note(_ l: Lesson) -> String? { careerPage != nil ? l.note(service) : game?.note(l, for: draft) }
     /// Opens a page about the career, putting away the instructor if they were talking.
-    func openCareer(_ p: CareerPage) { eventFromMap = p == .event; if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
+    func openCareer(_ p: CareerPage) { eventFromMap = [.event, .special(.novemberStorm)].contains(p); if careerPage != nil, !screen.isCareer { closeLessons() }; screen = .career(p) }
     /// The case waits while the instructor talks.
     private func pauseForLesson() { if screen != .lesson, screen != .lessons { lessonFrom = screen; lessonRate = rate; rate = .paused; hold() } }
     /// The first time a pattern is on the chart, the instructor explains it, and the markings before that. It can be skipped.
