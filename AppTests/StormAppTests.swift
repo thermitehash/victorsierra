@@ -71,7 +71,9 @@ final class StormAppTests: XCTestCase {
         g.give(.plane); let second = try await waits(for: 1000, 10); XCTAssertTrue(second, "help is ordered")
         while !g.state.messages.contains(where: { $0.line == "mayday" }) { g.advance(30) }; let third = try await waits(for: 1500, 10); XCTAssertTrue(third, "the Mayday")
         let fourth = try await waits(for: 2000, 24); XCTAssertTrue(fourth, "the peak follows by itself")
-        g.give(.suspend); for _ in 0..<100 { m.follow(g.state, plays: true, volume: 1); try await Task.sleep(for: .milliseconds(50)) }; XCTAssertFalse(m.engine.isRunning, "the case is closed")
+        // There is nothing to suspend until the search is under way.
+        while g.state.clock < 20 * 3600 { g.advance(30) }; g.give(.suspend); XCTAssertNotNil(g.state.closed)
+        for _ in 0..<100 { m.follow(g.state, plays: true, volume: 1); try await Task.sleep(for: .milliseconds(50)) }; XCTAssertFalse(m.engine.isRunning, "the case is closed")
     }
 }
 /// Which of some tones is the loudest in what reaches the speaker. It is called from the sound thread.
