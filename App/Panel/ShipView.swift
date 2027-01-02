@@ -71,7 +71,7 @@ struct ShipView: View {
             default: return model.asset(c.ship).flatMap(Fleet.look)
             }
         }
-        if c.ship == .helicopter { return Art.cardAircraft }
+        if c.ship == .helicopter || c.ship == .secondAircraft { return Art.cardAircraft }
         if c.ship == .kayak && isKayak { return Art.cardKayak }
         return look().flatMap(Fleet.card) ?? (c.ship == .ours ? Art.cardBoat : nil)
     }

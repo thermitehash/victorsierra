@@ -18,7 +18,10 @@ struct Story: Codable, Equatable {
     // Added in build 11. Optional, so older saves still open.
     /// What the aircraft was last told: where to look, and for what. It works from this until the station updates it.
     var brief: Brief?
-    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String; var clear: Clear? }
+    struct Brief: Codable, Equatable { var center: Vec, time: Double, long: Double, wide: Double, axis: Double, sought: Target, news: String; var clear: Clear?
+        /// The pattern that the player gave it. Without one the crew lays lanes over the whole area. Added after build 23.
+        var plan: SearchPlan?
+    }
     var heloTrail: [Vec]?
     /// Rescue 6033 with someone in sight, then with people aboard, and what is kept of that.
     var hold: Hold?, lift: Lift?, air: Air?
@@ -30,6 +33,8 @@ struct Story: Codable, Equatable {
     var airPump: AirPump?
     /// Low on fuel, and the stop for more. Added after build 22.
     var fuel: Fuel?
+    /// A civilian medical helicopter meeting the aircraft at an airport.
+    var medevac: Medevac?
     /// When the thing in `Truth`, and the raft, were reached.
     var found: Double?, raftFound: Double?, aboard = 0, worst: Int?
     /// It is known exactly where they are, so nobody has to search.
@@ -72,7 +77,9 @@ struct Story: Codable, Equatable {
 
 /// A helper the station asks for but does not steer: a helicopter, a tow, the county's airboat, an ice team.
 public struct Asset: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter, lifeboat47, response45 }
+    public enum Kind: String, Codable, Sendable { case helicopter, towboat, tug, sheriff, airboat, iceTeam, goodBoat, fireBoat, searchShip, cutter, lifeboat47, response45, secondBoat, secondAircraft
+        public var isAircraft: Bool { self == .helicopter || self == .secondAircraft }
+    }
     public enum Phase: String, Codable, Sendable { case getting, coming, searching, working, leaving, waiting, gone }
     public let kind: Kind
     public internal(set) var phase = Phase.getting, position: Vec, heading = 270.0, speedKnots = 0.0
@@ -81,7 +88,7 @@ public struct Asset: Codable, Equatable, Sendable {
     /// Something to draw on the chart.
     public var isOut: Bool { ![.getting, .gone].contains(phase) }
     public var name: String {
-        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL"; case .lifeboat47: Neighbor.Home.manistee.name; case .response45: Neighbor.Home.muskegon.name }
+        switch kind { case .helicopter: "RESCUE 6033"; case .towboat: "MUSKEGON TOW"; case .tug: Script.shown("TUG LAKE RUNNER"); case .sheriff: "MARINE PATROL"; case .airboat: "COUNTY AIRBOAT"; case .iceTeam: "ICE TEAM"; case .goodBoat: "BLUE HERON"; case .fireBoat: "HARBOR ONE"; case .searchShip: "THOMAS HARLAN"; case .cutter: "CUTTER PETREL"; case .lifeboat47: Neighbor.Home.manistee.name; case .response45: Neighbor.Home.muskegon.name; case .secondBoat: Neighbor.Home.boat2.name; case .secondAircraft: Neighbor.Home.air2.name }
     }
 }
 

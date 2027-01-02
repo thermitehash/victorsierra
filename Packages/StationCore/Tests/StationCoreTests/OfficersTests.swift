@@ -12,7 +12,7 @@ final class OfficersTests: XCTestCase {
         let g = Game(seed: seed, edition: .phone, kind: c.kind, coast: c.coast); var r = SeededRandom(seed: seed)
         while !g.isClosed, g.clock < g.state.opened + 1.2 * 3600 {
             if let p = g.question { g.reply(Int(r.uniform(0, Double(p.replies.count) - 0.01))) }
-            for o in g.orders where ![.suspend, .recall, .assist, .search].contains(o) && g.available(o).allowed && (o != .launch || g.clock > g.state.opened + 900) { g.perform(o); break }
+            for o in g.orders where ![.suspend, .recall, .assist, .search, .pattern].contains(o) && g.available(o).allowed && (o != .launch || g.clock > g.state.opened + 900) { g.perform(o); break }
             g.advance(10); if !g.isClosed { look(g, g.landVehicles) }
         }
     }

@@ -497,7 +497,7 @@ final class PatrolTests: XCTestCase {
     }
     func testTheFirstCaseMeetsThem() {
         let g = Game(seed: 0, edition: .kayak, isFirst: true); g.perform(.patrol); g.reply(1)
-        for _ in 0..<90 where g.state.patrol?.phase != .searching { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
+        for _ in 0..<90 where g.state.patrol?.phase != .searching || g.state.patrol?.isOnTheWay == true { g.advance(60); if g.state.prompt != nil { g.reply(0) } }
         XCTAssertEqual(g.state.patrol?.phase, .searching)
         g.perform(.patrol); g.advance(10); XCTAssertEqual(g.state.messages.last?.line, "patrolStatus")
     }

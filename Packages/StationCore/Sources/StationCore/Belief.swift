@@ -186,6 +186,8 @@ struct Belief {
     }
 
     var afloat: [Guess] { guesses.filter { !$0.ashore } }
+    /// Whether `summary` has anything to say. It stops at the first guess, where working out the middle and the size takes all of them.
+    var hasSummary: Bool { guesses.contains { !$0.ashore && $0.weight > 0 } }
     var shareAshore: Double { let t = guesses.reduce(0) { $0 + $1.weight }; return t > 0 ? guesses.reduce(0) { $0 + ($1.ashore ? $1.weight : 0) } / t : 0 }
 
     /// Weighted middle, the direction of greatest spread, and the spread along and across it.

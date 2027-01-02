@@ -444,6 +444,22 @@ The manuals above dated 2004 to 2008 have since been replaced. In October 2026 f
 
 GUESSES: whether a crew is free (9 in 10 at Manistee, 7 in 10 at Muskegon), speed in waves, five minutes to bring people aboard, and the words of the calls. No published script for handing a search from one boat to another was found. In the game the station says how each boat is used, a simplification: Sector or the on-scene coordinator would.
 
+## Search patterns for everyone
+
+Behind `SearchUnits.swift`. All from the [2008 archive copy](https://webarchive.library.unt.edu/eot2008/20080921153129mp_/http://uscg.mil/directives/cim/16000-16999/CIM_16130_2D.pdf) of the SAR Addendum M16130.2D unless it says otherwise. It has been replaced since, see "Boats and aircraft together".
+
+| What | Source | Confirmed |
+|---|---|---|
+| The search mission coordinator "usually assigns an SRU to each subarea, designates search pattern execution and direction of pattern creep, and assigns search altitudes for aircraft" | H.6.3(a) | Yes. In the game the station does it, a simplification |
+| Sometimes the on-scene coordinator picks the patterns, the spacing and who searches where | H.6.3(b) | Yes |
+| Changing patterns "becomes difficult" once a large search is under way | H.7.1.2 | Yes. In the game it only costs the time to get there |
+| Two craft never run a Victor Sierra together | SAR Unit Operations CI 16101.13, 4.8.6, see "Boats and aircraft together" | Yes |
+| State and local boats and Good Samaritans are "acceptable sources" of help "when volunteered or available". If "their expertise is unknown", the coordinator "shall more closely monitor the assistance provided", above all from Good Samaritans | 4.1.5.2 | Yes |
+| Before planning with another agency's boat, ask its limits, its response time and how long it can stay | 1.5.2.2 | Yes |
+| Merchant ships "should be used sparingly for extended searches" | 1.6.6.2, note | Yes. So no patterns for passing ships |
+| That a sheriff's boat is given a place in plain words instead of a pattern | | No source found. Heather's idea |
+| "Unable" and the wording of the read-back | The form of 29500's own, see "Radio" | Partly: no published example for an aircraft or another station's boat |
+
 ## Airports near the stations
 
 Read on January 1, 2027. The hours are local.
@@ -467,6 +483,36 @@ Read on January 1, 2027. The hours are local.
 | This aircraft refueling at one of these airports during a search | No published case found | Guess |
 | 30 minutes on the ground, 15 minutes' notice, no stop for less than 45 minutes more of searching, and the ambulances' drives to the newer airports | None | Guess |
 | What the crew and the station say about it | None. The form of the calls is the Radiotelephone Handbook's | Guess |
+
+## Civilian medical helicopters
+
+Read on January 1, 2027.
+
+| What | Source | Confirmed |
+|---|---|---|
+| A rescue crew lands and hands its patient to a civilian medical helicopter's crew, who fly on to a hospital: North Bend, Oregon, to Springfield, after a hoist from a cruise ship | https://hlcopters.com/coast-guard-medevacs-61-year-old-man-of-cruise-33-miles-of-coos-bay/ | Yes, at the crew's own airfield |
+| One stands at Traverse City and covers northern Michigan. Up to 180 miles an hour, and able to fly on instruments | https://www.munsonhealthcare.org/about-the-system/news-media-relations/news/north-flight-aero-med-adds-new-helicopter-its-fleet | Yes |
+| The one that serves Marquette stands at Escanaba | https://www.miningjournal.net/life/2018/09/above-and-beyond-in-patient-care/ | In 2018, from an advertisement |
+| One stands at the hospital in Norfolk, flies within 125 miles, and flies by sight | https://sentara.com/medicalservices/nightingale/about-nightingale and its page for requests | Yes |
+| Places of Escanaba's airport and the Norfolk hospital's pad | https://www.airnav.com/airport/KESC and https://airnav.com/airport/VA88 | Yes |
+| 5 to 10 minutes to warm up | [StatPearls, NBK518986](https://www.ncbi.nlm.nih.gov/books/NBK518986/) | Yes. The longer one is used |
+| 133 knots | [PMC8008477](https://pmc.ncbi.nlm.nih.gov/articles/PMC8008477), assumed for Alabama | Yes |
+| Least weather by sight away from home: 800 feet by day, 1,000 by night, and 3 miles with night vision goggles. The game holds Traverse City's to this too, though it can fly on instruments | 14 CFR 135.609, as first published at https://www.govinfo.gov/content/pkg/FR-2014-02-21/html/2014-03689.htm | Yes, in 2014 |
+| Asked for through Sector, the words, one in four being away on another flight, two minutes for an answer, and ten to load | None | Guess |
+
+## What each station has
+
+Behind `StationSheet.swift`. Looked up on January 2, 2027, for boats and aircraft by number.
+
+| What | Source | Confirmed |
+|---|---|---|
+| Station Ludington had one 25-foot boat | [Station Ludington information sheet, 2013](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Ludington_Unit_Info_Sheet.pdf) | In 2013 |
+| A "2010 Response Boat Plan" in its overview gives it one RB-M (the 45-foot kind) and one RB-S (a smaller one). Two more craft are listed by hull number only, UTM 304444 and SKI 144348 | [Station Ludington unit overview](https://www.atlanticarea.uscg.mil/Portals/7/Ninth%20District/Documents/Sector_Lake_Michigan_Documents/STA_Ludington_Unit_Overview.pdf) | A plan only. No source shows two rescue boats there now, so there is no boat 2 |
+| Station Little Creek sends one 45-foot boat in each release that was read, and got its first on April 7, 2008 | [Release of September 2024](https://www.news.uscg.mil/Press-Releases/Article/3913570/coast-guard-suspends-search-for-missing-swimmers-off-virginia-beach/), https://content.govdelivery.com/accounts/USDHSCG/bulletins/19c077d, and for 2008 https://www.dvidshub.net/image/1086646 | One boat each time. No boat 2 |
+| Air Station Traverse City has three MH-60 helicopters | https://content.govdelivery.com/accounts/USDHSCG/bulletins/194f706 | Yes, but no source with two on one case was found, so there is no aircraft 2 |
+| Station Marquette's page lists no boats | The station's own page | Nothing to go on |
+
+GUESS: the ten minutes, the words and the limits of a second crew. Only a test station uses them.
 
 ## Each station's boats and aircraft
 

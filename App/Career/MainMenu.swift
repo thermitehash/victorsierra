@@ -209,6 +209,7 @@ struct MenuPage: View {
         case .confirmClear: "CLEAR ALL PROGRESS?"
         case .record: "PAST CASES"
         case .past: "CASE RECORD"
+        case .stats: "YOUR ORDERS"
         case .lesson, .lessons: "YOUR INSTRUCTOR"
         default: "SERVICE RECORD"
         }
@@ -234,6 +235,7 @@ struct MenuContent: View {
         case .cases: CasesView(tone: tone)
         case .record: RecordView(tone: tone)
         case .past: PastView(tone: tone)
+        case .stats: StatsPage(tone: tone)
         case .confirmClear: Text("This erases your case record and any case in progress, and starts your career over. Weekly cases you have played stay played, and their flags stay. It can't be undone.").font(.radio(17)).lineSpacing(2).padding(12)
         default: EmptyView()
         }

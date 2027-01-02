@@ -175,35 +175,6 @@ extension Game {
 
     // MARK: Orders
 
-    var newerOrders: [Order] {
-        switch state.kind! {
-        case .tug: [.callBack, .surgeon, .meet, .helicopter, .ambulances] + (canRelease ? [.updateHelo] : []) + [.launch]
-        case .pier: (story.aboard > 0 ? [.medic] : []) + [.callBack, .launch, .manifest, .deputies, .patrol, .harborOne, .broadcast, .search, .helicopter, .updateHelo, .recall, .suspend]
-        case .floatie: [.callBack, .launch, .helicopter, .updateHelo, .lookout, .patrol, .harborOne, .broadcast, .search, .recall, .suspend]
-        case .fire: [.callBack] + (wreck == nil ? [.broadcast] : []) + [.launch, .fireBoat] + (wreck == nil ? [] : [.relieve, .standBy]) + [.ambulances, .helicopter] + (wreck == nil ? [] : [.towboat, .sheriffTow, .warn]) + [.recall]
-        case .hoax: [.replay, .broadcast, .launch, .county, .deputies, .helicopter, .updateHelo, .search, .recall, .suspend]
-        default: [.callBack, .retrace, .launch, .helicopter, .updateHelo, .broadcast, .search, .recall, .suspend]
-        }
-    }
-    func newerTitle(_ o: Order) -> String? {
-        switch (o, state.kind) {
-        case (.callBack, .tug?): "Call the Dorothy Kane"
-        case (.callBack, .fire?): "Call the Stardust"
-        case (.callBack, .overboard?): "Call the Thomas Harlan"
-        case (.callBack, _): "Back to the caller"
-        case (.forecast, .tug?): "Ask for the airport weather"
-        case (.ambulances, _): "Send an ambulance to the dock"
-        case (.broadcast, .fire?), (.broadcast, .pier?): "Send a mayday relay"
-        case (.county, .hoax?): "Ask County about overdue boats"
-        case (.deputies, .hoax?): "Have deputies check the lighthouse"
-        case (.launch, .hoax?): "Launch 29500 to look"
-        case (.launch, .tug?): "Launch 29500 to stay with the tug"
-        case (.warn, _): "Ask for a broadcast notice about the boat"
-        case (.standBy, _): "Have 29500 stand by the burned boat"
-        case (.relieve, _): "Have 29500 take them off \(more.holder == "fireBoat" ? "Harbor One" : "the Blue Heron")"
-        default: nil
-        }
-    }
     /// Nil leaves it to what the other cases do.
     func newerAvailable(_ o: Order) -> (allowed: Bool, note: String)? {
         let s = story, t = state.clock
@@ -218,7 +189,7 @@ extension Game {
         case .helicopter where state.kind == .tug && more.advice == nil && s.used.contains("surgeon"): return (false, "Sector is asking the flight surgeon first.")
         case .surgeon:
             if !patientIsKnown { return (false, "Ask how the patient is first. The surgeon will want to know.") }
-            return once("surgeon", "A doctor on call decides if a hoist is worth the risk.")
+            return nil
         case .meet:
             if s.found != nil || tugIsIn { return (false, "They don't need it any more.") }
             if more.steady != nil { return (false, "The aircraft is talking to them.") }
@@ -228,13 +199,8 @@ extension Game {
         case .launch where state.kind == .tug && state.boat.phase == .moored: return s.found != nil || tugIsIn ? (false, "They don't need it any more.") : (true, "Too rough to lift him across, but they can stay close.")
         case .helicopter where state.kind == .tug && (s.found != nil || tugIsIn): return (false, "They don't need it any more.")
         case .ambulances: return s.staged == nil ? (true, state.kind == .fire ? "Smoke can hurt people hours later. Everyone gets checked." : "For when the tug comes in.") : (false, "On the way since \(Clock.text(s.staged!)).")
-        case .manifest: return once("prManifest", "They know who went out this morning.")
-        case .deputies where state.kind == .hoax: return once("hxLight", "The bearing runs right through it. It's a long walk out.")
-        case .lookout: return once("lookout", "Rangers with binoculars, on high ground.")
         case .fireBoat: return s.found != nil ? (false, "Everyone is off.") : once("fireBoat", "The city's boat carries a pump.")
         case .broadcast where s.found != nil && state.kind == .fire: return (false, "Everyone is off.")
-        case .replay: return once("hxReplay", "What is behind the voice can say as much as the words.")
-        case .county: return once("hxCounty", "Is anyone overdue? Is there a trailer at a ramp?")
         case .retrace: return s.used.contains("retrace") ? (false, "They're going back along their track.") : (true, "The ship is already there, with lights and lookouts.")
         case .launch where state.boat.phase == .moored && state.kind == .fire && s.found != nil: return (false, "Everyone is off.")
         case .callBack where newerInTouch == false: return (false, state.kind == .fire ? "No answer on channel 16." : "They're not on the line.")
@@ -245,20 +211,13 @@ extension Game {
     func newerPerform(_ o: Order) -> Bool {
         let t = state.clock
         if wreckPerform(o) { return true }
-        func request(_ line: String, _ tag: String, _ wait: ClosedRange<Double>, roger: String? = nil) { say(line); story.used.append(tag); later(tag, in: shuffled(wait, tag + "wait")); if let roger { later(roger, in: answerTime()) } }
         switch o {
-        case .surgeon: request("askSurgeon", "surgeon", Tuning.surgeonMinutes, roger: "surgeonWait")
         case .meet: say("tgCall"); later("tgHere", in: answerTime())
         case .ambulances:
             say("askStage"); story.staged = t; story.early = t + (Landing.ludington.ambulanceMinutes + 0.5) * 60; later("staged", in: answerTime() + 3)
-        case .manifest: request("askOwner", "prManifest", Tuning.manifestMinutes, roger: "prOwnerWait")
         case .deputies where state.kind == .pier:
             say("askDeputies"); story.deputiesAt = "pier"; story.deputiesDue = t + shuffled(Tuning.deputyMinutes, "deputies"); later("prDeputiesRoger", in: answerTime())
-        case .deputies: request("askDeputies", "hxLight", Tuning.lightMinutes, roger: "hxDeputiesRoger")
-        case .lookout: request("askRangers", "lookout", Tuning.rangerMinutes, roger: "rgRoger")
         case .fireBoat: say("askFireBoat"); story.used.append("fireBoat"); later("fireBoat", in: answerTime() + 3)
-        case .replay: request("askReplay", "hxReplay", Tuning.replaySeconds.lowerBound / 60...Tuning.replaySeconds.upperBound / 60, roger: "hxReplayWait")
-        case .county: state.log.county = t; request("askRamps", "hxCounty", Tuning.rampMinutes, roger: "hxCountyWait")
         case .retrace: say("askRetrace"); turnBack(); later("obRetraceRoger", in: answerTime())
         case .suspend where state.kind == .hoax && more.radioFound: say("hxCloseTell"); say("hxCloseRoger"); close(.neverLaunched)
         default: return false

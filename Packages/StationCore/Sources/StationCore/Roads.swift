@@ -95,12 +95,12 @@ enum Roads {
 
 /// Something on land the station has been told about. It is drawn where it should be by now, not where it is.
 public struct LandVehicle: Equatable, Sendable {
-    public enum Kind: Sendable { case ambulance, officers, ranger }
+    public enum Kind: Sendable { case ambulance, officers, ranger, medevac }
     public let kind: Kind, position: Vec, road: [Vec], title: String, second: String
     /// The part of the way they go on foot, if any, after the road.
     public var foot: [Vec] = []
-    /// The letter in the box: D for a deputy, P for the police of a city or of the bridge, R for a park ranger.
-    public var letter: String { kind == .ambulance ? "A" : kind == .ranger ? "R" : Coast.now.id == .littlecreek ? "P" : "D" }
+    /// The letter in the box: A for an ambulance, H for the medical helicopter, D for a deputy, P for the police of a city or of the bridge, R for a park ranger.
+    public var letter: String { kind == .ambulance ? "A" : kind == .medevac ? "H" : kind == .ranger ? "R" : Coast.now.id == .littlecreek ? "P" : "D" }
 }
 
 extension Game {
@@ -134,7 +134,7 @@ extension Game {
             if let at = said("lcxMedic") { add(Roads.ambulance[0], at + home.ambulanceMinutes * 60, home.driveMinutes, home.name) }
             if let at = said("lcqBeach") { add(Roads.oceanViewAmbulance, at + (5 + Tuning.oceanViewMinutes) * 60, Tuning.oceanViewMinutes, "At the beach") }
         }
-        return all + officers
+        return all + [medevacShown].compactMap { $0 } + officers
     }
     /// When a line was last said.
     private func said(_ lines: String...) -> Double? { state.messages.last { lines.contains($0.line) }?.time }
