@@ -581,3 +581,7 @@ Things to tell me:
 Things to tell me:
 
 - Is it clear that "~" means about?
+
+## Build 25: boats and aircraft by name
+
+From your note on build 24. Open ORDERS in any case. The aircraft is just "Ask for" and its name, and the boat is just "Launch" and its name.

@@ -563,6 +563,7 @@ Heather, January 1, 2027: "a launch station boat order is programatically the sa
 | Choice | Why | Change it in |
 | --- | --- | --- |
 | Every order is written once, with one lasting name in saved cases. The button's words come from the station and the case | The same order can be compared from one station to the next | `OrderBook.swift` |
+| Boats and aircraft go by their names in every order, such as "Launch 29500" and "Ask for Rescue 6033". No order has "boat 1" or "aircraft 1" in it. The page that compares stations says "Launch the boat" and "Ask for the aircraft" | Heather, January 2, 2027, from playing build 24: "Don't need aircraft 1 labeled just name it" | `orderTitle` in `OrderBook.swift` |
 | What a station has is one sheet: boats, aircraft, ice team, agencies. An order for something it doesn't have never shows | A new station fills in a sheet, not code | `StationSheet.swift` |
 | Each case has a sheet that switches every order on, off, or on once something has happened | Heather's "case rule sets". A case builder can write the same sheets later | `case-sheets.json`, read by `CaseSheet.swift` |
 | The old `request1` and `request2` became divers, medics, a beach rescue, a beacon check, a cutter, tugs, the tide and the surgeon. A saved case is matched by its kind | They meant something else in every case | `Order.saved` in `OrderBook.swift` |

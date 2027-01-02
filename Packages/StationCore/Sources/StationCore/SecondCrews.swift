@@ -28,7 +28,7 @@ extension Game {
         if state.story != nil, !isListed(o) { return (false, "Not for this case.") }
         let h: Neighbor.Home = o == .helicopter2 ? .air2 : .boat2, n = second(h).map { neighbors[$0] }, t = state.clock
         if o == .recall2 {
-            guard let n, n.isFree else { return (false, "Boat 2 isn't out searching.") }
+            guard let n, n.isFree else { return (false, "\(StationSheet.here.asset(.boat2)?.name ?? "That boat") isn't out searching.") }
             return (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.")
         }
         guard needsNeighbors else { return (false, "Nobody is missing any more.") }
