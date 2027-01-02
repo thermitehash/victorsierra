@@ -80,7 +80,7 @@ jobs:
           mkdir -p shots; xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/VictorSierra.app
           # The first launch on a new simulator is slow, so open the app once before the pictures.
           xcrun simctl launch "$SIM" com.thermitehash.victorsierra -fresh; sleep 25
-          for s in station stationnew stationdone stationbay assets assetsbay map mapclose mapnear mapcoast special event eventdone year yearnight yearfull yearnew flags service laterservice captainservice letter promoted lieutenant captain sealed settings howto testers eventcase home open launch orders stats stats-none case-ice-orders bay-squall-orders intro plan lanes planbar search pass2 next askpatrol patrol night end review record about garbled bearings ashore phone call lessons lesson; do
+          for s in station stationnew stationdone stationbay assets assetsbay map mapclose mapnear mapcoast special storm stormlog stormorders stormnight stormarea stormday stormreview stormhistory event eventdone year yearnight yearfull yearnew flags service laterservice captainservice letter promoted lieutenant captain sealed settings howto testers eventcase home open launch orders stats stats-none case-ice-orders bay-squall-orders intro plan lanes planbar search pass2 next askpatrol patrol night end review record about garbled bearings ashore phone call lessons lesson; do
             xcrun simctl launch --terminate-running-process "$SIM" com.thermitehash.victorsierra -fresh -scene $s; sleep 14
             xcrun simctl io "$SIM" screenshot "shots/$s.png"
           done

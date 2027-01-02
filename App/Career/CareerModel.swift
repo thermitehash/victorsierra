@@ -95,12 +95,13 @@ extension GameModel {
     /// player's one play.
     func openThisWeek() {
         refreshDay()
+        if storm != nil { closeStorm() }
         if review != nil { putAwayReview() }
         if screen == .lesson || screen == .lessons { closeLessons() }
         openMenu(); openEvent()
     }
     /// The week's page from the menu or a link. Its BACK goes to the menu, and to the map only if it was opened there.
-    func openEvent() { eventFromMap = false; screen = .career(.event) }
+    func openEvent() { eventFromMap = false; screen = .career(weekPage) }
     func canPlay(_ week: Int) -> Bool { switch status(of: week) { case .ready, .playing, .replay: true; case .done, .ahead: false } }
     /// Only one event case is kept at a time, so practice waits until this week's one play is finished.
     var canPractice: Bool { status(of: thisWeek) != .playing }
@@ -180,7 +181,7 @@ extension GameModel {
             screen = .career(.station); return true
         case "assets", "assetsbay": screen = .career(.assets(name == "assets" ? .ludington : .chesapeake, fromMap: false)); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
-        default: return false
+        default: return showStormScene(name)
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples
         if name == "mapdone" { career.records = CaseKind.allCases.map { k in var r = CaseRecord.samples[0]; r.id = UUID(); r.kind = k; return r } }

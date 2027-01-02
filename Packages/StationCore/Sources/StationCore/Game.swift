@@ -66,7 +66,7 @@ public struct Contact: Codable, Equatable, Sendable {
     public var name: String { (what ?? "something").split(separator: " ").drop { ["a", "the", "an"].contains($0) }.joined(separator: " ").uppercased() }
     /// Whether another vessel only reported it, and none of the crews has looked.
     public var isHearsay: Bool { boat == 9 }
-    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6033", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady", "47284", "the Muskegon boat"][min(boat, 12)]) }
+    public var by: String { Script.shown(["29500", "Marine Patrol", "Harbor One", "Rescue 6059", "the Wolverine", "Lake Voyager", "Lucky Coho", "the Thomas Harlan", "the Petrel", "Kestrel", "Third Coast Lady", "47284", "the Muskegon boat"][min(boat, 12)]) }
 }
 
 /// Everything about a case in progress. This is the save file.
@@ -105,7 +105,7 @@ public struct GameState: Codable, Equatable {
     /// Which kind of case this is. None means the empty kayak, the only kind before build 10.
     public internal(set) var kind: CaseKind?
     var story: Story?
-    /// Rescue 6033 in the kayak case, which has no story of its own. Added in build 11, so optional.
+    /// Rescue 6059 in the kayak case, which has no story of its own. Added in build 11, so optional.
     var wing: Story?
     /// Wherever the aircraft is kept.
     var flight: Story? { story ?? wing }

@@ -288,16 +288,16 @@ final class CareerAppTests: XCTestCase {
         m.newCase(); m.perform(.launch); let calls = m.game!.state.messages
         for from in [Screen.log, .orders, .settings, .lessons] {
             if from == .lessons { m.continueCase(); m.openLessons() } else { m.screen = from }
-            XCTAssertTrue(m.center.follow(link: GameCenter.activity)); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.rate, .paused); XCTAssertNil(m.lesson)
+            XCTAssertTrue(m.center.follow(link: GameCenter.activity)); XCTAssertEqual(m.screen, .career(m.weekPage)); XCTAssertEqual(m.rate, .paused); XCTAssertNil(m.lesson)
         }
         XCTAssertEqual(m.status(of: m.thisWeek), .ready); XCTAssertEqual(m.game?.state.messages, calls); XCTAssertEqual(s.loadCase()?.messages, calls)
         // A link often arrives while the game is coming back from behind another app.
-        m.continueCase(); m.leave(); _ = m.center.follow(link: GameCenter.activity); m.resume(); XCTAssertEqual(m.rate, .paused); XCTAssertEqual(m.screen, .career(.event))
+        m.continueCase(); m.leave(); _ = m.center.follow(link: GameCenter.activity); m.resume(); XCTAssertEqual(m.rate, .paused); XCTAssertEqual(m.screen, .career(m.weekPage))
         // From a finished case, whose review is put away and stays on the record.
         m.continueCase(); m.suspend(); XCTAssertNotNil(m.review); _ = m.center.follow(link: GameCenter.activity)
-        XCTAssertNil(m.review); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.career.records.count, 1)
+        XCTAssertNil(m.review); XCTAssertEqual(m.screen, .career(m.weekPage)); XCTAssertEqual(m.career.records.count, 1)
         // While the event itself is being played.
-        m.playEvent(m.thisWeek); _ = m.center.follow(link: GameCenter.activity); XCTAssertEqual(m.screen, .career(.event)); XCTAssertEqual(m.status(of: m.thisWeek), .playing)
+        m.playEvent(m.thisWeek); _ = m.center.follow(link: GameCenter.activity); XCTAssertEqual(m.screen, .career(m.weekPage)); XCTAssertEqual(m.status(of: m.thisWeek), .playing)
     }
     func testTheBoardsComeFromTheRecord() {
         let s = store(), m = GameModel(store: s, arguments: []); XCTAssertTrue(m.standings.isEmpty)

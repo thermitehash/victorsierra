@@ -84,7 +84,7 @@ final class SearchUnitsTests: XCTestCase {
                 guard !was else { return }; was = true
                 g.state.called = Called(who: .charter, until: g.clock + 60)        // somebody else has the radio
                 let out = g.send(s.plan, to: .aircraft)
-                if out == false { held += 1; XCTAssertEqual(g.heldOrders.last?.unit, .aircraft); XCTAssertTrue(g.title(of: g.heldOrders.last!).contains("6033")); g.sendNow(g.heldOrders.count - 1) }
+                if out == false { held += 1; XCTAssertEqual(g.heldOrders.last?.unit, .aircraft); XCTAssertTrue(g.title(of: g.heldOrders.last!).contains("6059")); g.sendNow(g.heldOrders.count - 1) }
                 XCTAssertNotNil(g.state.assigned)
             }
         }

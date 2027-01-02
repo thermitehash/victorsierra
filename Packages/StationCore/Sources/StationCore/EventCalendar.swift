@@ -21,11 +21,14 @@ public struct SpecialEvent: Identifiable, Equatable, Sendable {
 
     public static let all: [SpecialEvent] = [
         // The marker is at Sault Ste. Marie, where the player's desk will be. The game never marks the real wreck.
-        .init(id: .novemberStorm, name: "November storm", place: "Sault Ste. Marie, Michigan", latitude: 46.50, longitude: -84.35, opens: .yearly(month: 11, day: 10), isBuilt: false),
+        .init(id: .novemberStorm, name: "November storm", place: "Sault Ste. Marie, Michigan", latitude: 46.50, longitude: -84.35, opens: .yearly(month: 11, day: 10), isBuilt: true),
     ]
     public static func byID(_ id: ID) -> SpecialEvent { all.first { $0.id == id }! }
     /// The ones the world map shows.
     public static func onMap(isTestCopy: Bool) -> [SpecialEvent] { all.filter { $0.isBuilt || isTestCopy } }
+
+    /// The special event that takes the place of the week's own case, if one does. It has the week's one play, its flag and its leaderboard.
+    public static func takes(week w: Int) -> ID? { all.first { e in if case .yearly = e.opens { return e.isBuilt && e.isInSeason(w * 7) }; return false }?.id }
 
     /// Whether its dates hold today, by the events' calendar.
     public func isInSeason(_ day: Int) -> Bool {

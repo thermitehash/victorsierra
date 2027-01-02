@@ -1,6 +1,6 @@
 import Foundation
 
-// What Rescue 6033 does once it has found someone: who goes in to get them, where it takes them, and the ambulance that meets it there.
+// What Rescue 6059 does once it has found someone: who goes in to get them, where it takes them, and the ambulance that meets it there.
 
 /// Where the aircraft hands people over.
 /// SOURCES: it takes survivors to the nearest airport, where an ambulance waits: Pellston in July 2025 (dvidshub.net/news/544074) and
@@ -316,9 +316,9 @@ extension Game {
             if state.kind == .tug { add("DOROTHY KANE", more.moored != nil ? "In at Ludington with her barge." : "Back on her course.") }
             if state.kind == .overboard { add("THOMAS HARLAN", "Released, and back on her way.") }
             if state.kind == .sinking, wentDown, o != .takenOff { add("THE LIFE RAFT", s.raftFound.map { "Found at \(Clock.text($0)). Everyone in it was taken off." } ?? "Not found.") }
-            if s.airPump?.ordered != nil, s.pumpAt != nil { add("THE PUMP", s.pumped == true ? "Lowered by Rescue 6033. It kept the boat afloat." : "Lowered by Rescue 6033. It couldn't keep up.") }
-            if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
-            else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
+            if s.airPump?.ordered != nil, s.pumpAt != nil { add("THE PUMP", s.pumped == true ? "Lowered by Rescue 6059. It kept the boat afloat." : "Lowered by Rescue 6059. It couldn't keep up.") }
+            if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6059", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
+            else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6059", "Released, and returning to Traverse City.") }
         }
         if let m = medevacFate { add("MEDICAL HELICOPTER", m) }
         for n in neighbors where n.wasSent {

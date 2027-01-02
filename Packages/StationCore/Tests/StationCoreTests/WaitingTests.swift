@@ -46,7 +46,7 @@ final class WaitingTests: XCTestCase {
             _ = play(k, seed, frees: false) { g in
                 guard !done, g.canRelease else { return }
                 done = true; n += 1
-                XCTAssertTrue(g.orders.contains(.updateHelo), "\(k)"); XCTAssertEqual(g.title(of: .updateHelo), "Release Rescue 6033"); XCTAssertTrue(g.available(.updateHelo).allowed)
+                XCTAssertTrue(g.orders.contains(.updateHelo), "\(k)"); XCTAssertEqual(g.title(of: .updateHelo), "Release Rescue 6059"); XCTAssertTrue(g.available(.updateHelo).allowed)
                 g.perform(.updateHelo); XCTAssertFalse(g.canRelease); XCTAssertFalse(g.state.isAskedAnywhere("airRelease"))
                 g.advance(60); if !g.isClosed { XCTAssertEqual(g.assets.last { $0.kind == .helicopter }?.phase, .leaving, "\(k) \(seed)") }
             }

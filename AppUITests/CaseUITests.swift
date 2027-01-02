@@ -18,7 +18,9 @@ final class CaseUITests: XCTestCase {
         // Touched where it is drawn: on a slow simulator XCTest can call a key in plain view "not hittable".
         let first = app.buttons["reply0"].firstMatch; XCTAssertTrue(first.waitForExistence(timeout: 5)); first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // The skipper answers seconds later, and a call closes the orders page, so pause first. An order starts the clock again.
-        app.buttons["time0"].tap(); secondary.tap(); app.buttons["order-launch"].tap()
+        app.buttons["time0"].tap(); secondary.tap()
+        // Touched where it is drawn, for the same reason. If anything covered it, the launch below would never be heard.
+        let launch = app.buttons["order-launch"].firstMatch; XCTAssertTrue(launch.waitForExistence(timeout: 5)); launch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // With recordings, an order waits its turn behind the calls before it.
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.waitForExistence(timeout: 60) || app.otherElements.containing(NSPredicate(format: "label CONTAINS 'Launch for a possible person'")).firstMatch.exists)
         // Run fast until the boat is outside and asks for a plan.

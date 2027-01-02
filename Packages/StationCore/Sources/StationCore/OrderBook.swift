@@ -54,17 +54,17 @@ public enum Order: String, Codable, CaseIterable, Sendable {
 
     private static let crewNo = ["refuseWeather", "refuseShoal", "refuseSectors", "refuseHours", "refuseFuel"]
     private static let book: [Order: Entry] = [
-        .launch: .init(name: "Launch boat 1", family: .boats, to: .rescue29, needs: .boat1, yes: ["mustering"], no: ["refuseWeather"]),
-        .launch2: .init(name: "Launch boat 2", family: .boats, to: .boat2, needs: .boat2, yes: ["boat2Mustering"], no: ["boat2Refuses"]),
+        .launch: .init(name: "Launch the boat", family: .boats, to: .rescue29, needs: .boat1, yes: ["mustering"], no: ["refuseWeather"]),
+        .launch2: .init(name: "Launch the second boat", family: .boats, to: .boat2, needs: .boat2, yes: ["boat2Mustering"], no: ["boat2Refuses"]),
         .iceTeam: .init(name: "Launch ice team", family: .iceTeam, to: .iceTeam, needs: .iceTeam, yes: ["iceTeamRoger"]),
-        .helicopter: .init(name: "Ask for aircraft 1", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm"]),
-        .helicopter2: .init(name: "Ask for aircraft 2", family: .aircraft, to: .sector, needs: .aircraft2, yes: ["air2Yes"], no: ["air2No"]),
+        .helicopter: .init(name: "Ask for the aircraft", family: .aircraft, to: .sector, needs: .aircraft1, yes: ["heloYes"], no: ["heloWait", "heloConfirm"]),
+        .helicopter2: .init(name: "Ask for the second aircraft", family: .aircraft, to: .sector, needs: .aircraft2, yes: ["air2Yes"], no: ["air2No"]),
         .search: .init(name: "Search an area", family: .search, to: .rescue29, needs: .boat1, yes: ["searchRoger", "searchRogerNear"], no: crewNo),
         .pattern: .init(name: "Search an area", family: .search, to: nil, yes: ["heloPlanRoger", "heloPlanNear", "manisteePlanRoger", "manisteePlanNear", "muskegonPlanRoger", "muskegonPlanNear", "boat2PlanRoger", "boat2PlanNear", "air2PlanRoger", "air2PlanNear"],
                         no: ["heloNoFuel", "refuseSectors"] + ["manistee", "muskegon", "boat2", "air2"].flatMap { [$0 + "Shoal", $0 + "Sectors", $0 + "TooLong"] }),
         .resume: .init(name: "Resume the search they left", family: .search, to: .rescue29, needs: .boat1, yes: ["resumeRoger"]),
         .seek: .init(name: "Change what you search for", family: .search, to: nil),
-        .updateHelo: .init(name: "Update Rescue 6033", family: .aircraft, to: .helo, needs: .aircraft1, yes: ["heloRoger", "guideRoger", "heloFreed"]),
+        .updateHelo: .init(name: "Update Rescue 6059", family: .aircraft, to: .helo, needs: .aircraft1, yes: ["heloRoger", "guideRoger", "heloFreed"]),
         .assist: .init(name: "Ask for a tow", family: .tow, to: nil, yes: ["tugYes"], no: ["noAnswerAssist"]),
         .towboat: .init(name: "Ask for a tow", family: .tow, to: .towboat, needs: .towBoat, yes: ["towboatYes"], no: ["towboatNo"]),
         .sheriffTow: .init(name: "Ask for a tow", family: .tow, to: .patrol, needs: .policeBoat, yes: ["sheriffYes"], no: ["sheriffFar", "patrolRough", "patrolNo"]),
@@ -97,10 +97,10 @@ public enum Order: String, Codable, CaseIterable, Sendable {
         .surgeon: .init(name: "Ask for the flight surgeon", family: .medical, to: .sector),
         .medic: .init(name: "Ask for an ambulance", family: .medical, to: .county, yes: ["medicYes"]),
         .ambulances: .init(name: "Stage ambulances", family: .medical, to: .county, yes: ["staged", "lcxMedic"]),
-        .relieve: .init(name: "Have boat 1 take the people aboard", family: .boats, to: .rescue29, needs: .boat1),
-        .standBy: .init(name: "Have boat 1 stand by the boat", family: .boats, to: .rescue29, needs: .boat1, yes: ["frGuardRoger"]),
-        .recall: .init(name: "Bring boat 1 home", family: .ending, to: .rescue29, needs: .boat1),
-        .recall2: .init(name: "Bring boat 2 home", family: .ending, to: .boat2, needs: .boat2, yes: ["boat2Returning"]),
+        .relieve: .init(name: "Have the boat take the people aboard", family: .boats, to: .rescue29, needs: .boat1),
+        .standBy: .init(name: "Have our boat stand by theirs", family: .boats, to: .rescue29, needs: .boat1, yes: ["frGuardRoger"]),
+        .recall: .init(name: "Bring the boat home", family: .ending, to: .rescue29, needs: .boat1),
+        .recall2: .init(name: "Bring the second boat home", family: .ending, to: .boat2, needs: .boat2, yes: ["boat2Returning"]),
         .suspend: .init(name: "Suspend the search", family: .ending, to: nil),
     ]
 
@@ -192,20 +192,25 @@ extension Game {
     public func title(of o: Order) -> String { Script.shown(orderTitle(o)) }
     private func orderTitle(_ o: Order) -> String {
         func with(_ detail: String?) -> String { detail.map { "\(o.entry.name): \($0)" } ?? o.entry.name }
+        func named(_ r: StationSheet.Role, _ words: (String) -> String) -> String { StationSheet.here.asset(r).map { words($0.name) } ?? o.entry.name }
         switch o {
-        case .launch, .recall: return with(StationSheet.here.asset(.boat1)?.name)
-        case .launch2, .recall2: return with(StationSheet.here.asset(.boat2)?.name)
-        case .helicopter: return with(StationSheet.here.asset(.aircraft1)?.name)
-        case .helicopter2: return with(StationSheet.here.asset(.aircraft2)?.name)
+        // By name, never by number. Heather, January 2, 2027: "Don't need aircraft 1 labeled just name it".
+        case .launch: return named(.boat1) { "Launch \($0)" }
+        case .launch2: return named(.boat2) { "Launch \($0)" }
+        case .recall: return named(.boat1) { "Bring \($0) home" }
+        case .recall2: return named(.boat2) { "Bring \($0) home" }
+        case .helicopter: return named(.aircraft1) { "Ask for \($0)" }
+        case .helicopter2: return named(.aircraft2) { "Ask for \($0)" }
+        case .standBy: return named(.boat1) { "Have \($0) stand by the boat" }
         case .search: return with(StationSheet.here.asset(.boat1)?.name)
         case .pattern: return with(patternDetail())
         case .nearby where neighbors.contains(where: { $0.wasSent && !$0.home.isOurs }): return "Ask Sector for a second boat"
         case .nearbyJob: return jobTitle()
         case .callBack where state.kind == .overdue: return with(hasSailRadio ? "the Windrose" : "the family")
-        case .relieve: return with("from " + (more.holder == "fireBoat" ? "Harbor One" : "the Blue Heron"))
-        case .updateHelo where canRelease: return "Release Rescue 6033"
-        case .updateHelo where state.kind == .overdue && sailHoldIsOpen: return "New orders for Rescue 6033"
-        case .updateHelo where state.kind == .ice && iceTeamSees && guidable != nil: return "Have the ice team guide Rescue 6033"
+        case .relieve: return named(.boat1) { "Have \($0) take the people aboard from " + (more.holder == "fireBoat" ? "Harbor One" : "the Blue Heron") }
+        case .updateHelo where canRelease: return "Release Rescue 6059"
+        case .updateHelo where state.kind == .overdue && sailHoldIsOpen: return "New orders for Rescue 6059"
+        case .updateHelo where state.kind == .ice && iceTeamSees && guidable != nil: return "Have the ice team guide Rescue 6059"
         case .seek: return state.story?.seeking == .raft ? "Plan for people in the water" : "Plan for a life raft"
         default: return with(item(o)?.detail)
         }

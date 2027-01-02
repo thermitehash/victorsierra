@@ -108,9 +108,9 @@ struct MainMenu: View {
     }
     private func note(_ s: EventLog.Status, _ e: WeeklyEvent) -> String {
         switch s {
-        case .playing: "\(e.name). Your case is waiting. \(model.weekLeft)."
+        case .playing: "\(model.weekEventName). Your case is waiting. \(model.weekLeft)."
         case .done(let n): "You scored \(n) of 100. A new case comes on Monday."
-        default: "\(e.name). \(model.weekLeft)."
+        default: "\(model.weekEventName). \(model.weekLeft)."
         }
     }
     private func first(_ e: Entry) -> some View {

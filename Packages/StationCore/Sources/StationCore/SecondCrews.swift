@@ -8,7 +8,7 @@ import Foundation
 
 extension Neighbor.Home {
     /// How the station calls them, and how they open a call once they have been heard.
-    /// The numbers are invented, like those of 29500 and Rescue 6033. A station that gets a second boat or aircraft names them in its own words, as `CoastWords` does for the first.
+    /// The numbers are invented, like that of 29500. A station that gets a second boat or aircraft names them in its own words, as `CoastWords` does for the first.
     var call: String { switch self { case .manistee: "Four seven two eight four"; case .muskegon: "Muskegon boat"; case .boat2: "Two nine five zero one"; case .air2: "Rescue six zero three five" } }
     var opening: String { switch self { case .manistee: "Station, two eight four"; case .muskegon: "Station Ludington, Muskegon boat"; case .boat2: "Station, five zero one"; case .air2: "Station Ludington, Rescue six zero three five" } }
 }
@@ -28,7 +28,7 @@ extension Game {
         if state.story != nil, !isListed(o) { return (false, "Not for this case.") }
         let h: Neighbor.Home = o == .helicopter2 ? .air2 : .boat2, n = second(h).map { neighbors[$0] }, t = state.clock
         if o == .recall2 {
-            guard let n, n.isFree else { return (false, "Boat 2 isn't out searching.") }
+            guard let n, n.isFree else { return (false, "\(StationSheet.here.asset(.boat2)?.name ?? "That boat") isn't out searching.") }
             return (true, "They refuel and can go again in about \(Int(Tuning.turnaroundMinutes)) minutes.")
         }
         guard needsNeighbors else { return (false, "Nobody is missing any more.") }
@@ -82,7 +82,7 @@ extension Game {
 }
 
 extension Script {
-    /// Text only, until a station has them. The wording follows the calls to and from 29500 and Sector's answers about Rescue 6033.
+    /// Text only, until a station has them. The wording follows the calls to and from 29500 and Sector's answers about Rescue 6059.
     static let secondLines: [Line] = [
         Line("launch2", .station, "Two nine five zero one, Station Ludington. Launch and join the search. Search plan to follow. Over."),
         Line("boat2Mustering", .boat2, "Station, five zero one, roger. Underway in about 10 minutes. Over."),

@@ -137,7 +137,7 @@ private struct EventPage: View {
     let tone: Tone
     @Environment(GameModel.self) private var model
     var body: some View {
-        let e = model.event, last = model.thisWeek - 1
+        let e = model.event, last = model.thisWeek - 1, wasStorm = model.isStorm(last)
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("\(e.kind.title). Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
@@ -148,9 +148,13 @@ private struct EventPage: View {
                 }
                 Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Finishing it adds a flag to your year. Events don't count for promotion. Last week's case is below, for practice.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if model.center.hasChallenge { Row(title: "Challenge friends", note: "They get the same case, and one try each", tone: tone, id: "event-challenge") { model.center.inviteFriends() } }
-                Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) }
+                if wasStorm { Row(title: "Replay the November storm", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + "For practice, not scored", tone: tone, id: "event-last", enabled: model.canPracticeStorm) { model.playStorm(isScored: false) } } else { Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) } }
                 if AppInfo.isForTesting {
                     Row(title: "Test this week's case", note: model.canPractice ? "Test copies only. Not scored, and your one play stays." : "Finish this week's case first", tone: tone, id: "event-test", enabled: model.canPractice) { model.playEvent(e.week, isTest: true) }
+                    // Heather, January 1, 2027: "All weekly events stay unlocked for now." Four kinds take turns, and the two rows above have only this week's and last week's.
+                    ForEach([e.week - 2, e.week - 3], id: \.self) { w in
+                        Row(title: "Test: \(WeeklyEvent.on(week: w).kind.title)", note: model.canPractice ? "Test copies only. Not scored." : "Finish this week's case first", tone: tone, id: "event-test-\(e.week - w)", enabled: model.canPractice) { model.playEvent(w) }
+                    }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())
@@ -179,7 +183,7 @@ extension GameModel {
         case .posting(let id):
             let x = Posting.byID(id)
             return [back(.career(.map))] + (service.status(of: x) == .open ? [CareerKey(id: "go", title: "REQUEST IT", main: true, enabled: mayMove && !careerCaseWaits) { self.move(to: x) }] : [])
-        case .special: return [back(.career(.map))]
+        case .special: return [back(eventFromMap ? .career(.map) : hub)] + stormKeys
         case .year(let y): return [back(y == thisYear ? afterReading : .career(.year(thisYear))), CareerKey(id: "flags", title: "FLAGS") { self.screen = .career(.flags(y)) }]
         case .flags(let y): return [back(.career(.year(y)))]
         case .event:

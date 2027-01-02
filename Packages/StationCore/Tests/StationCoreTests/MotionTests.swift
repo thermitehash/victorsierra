@@ -34,7 +34,7 @@ final class MotionTests: XCTestCase {
             }
             XCTAssertTrue(bad.isEmpty, "\(k) \(seed): \(bad.sorted())")
         } } }
-        XCTAssertTrue(moved.isSuperset(of: ["29500", "RESCUE 6033", "tug", "OCEAN LARK"]), "\(moved.sorted())")
+        XCTAssertTrue(moved.isSuperset(of: ["29500", "RESCUE 6059", "tug", "OCEAN LARK"]), "\(moved.sorted())")
     }
     /// From wherever she is, whichever way she was going, she comes round bow first, gets a berth, slows for the harbor and ties up at the wharf.
     func testTheTugComesInLikeAShip() {

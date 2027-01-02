@@ -132,7 +132,8 @@ struct WorldMap: View {
     }
     private var places: [MapPlace] {
         let e = model.event, service = model.service, page = model.careerPage
-        var all = [MapPlace(id: "event", page: .event, mark: .event, spot: .event, pixel: WorldView.pixel(latitude: e.latitude, longitude: e.longitude), name: e.name, spoken: "This week's event, \(e.name), \(e.place)", isChosen: page == .event)]
+        // In the week of a yearly event that one is the week's event, and its own mark stands for both.
+        var all = model.isStorm(model.thisWeek) ? [] : [MapPlace(id: "event", page: .event, mark: .event, spot: .event, pixel: WorldView.pixel(latitude: e.latitude, longitude: e.longitude), name: e.name, spoken: "This week's event, \(e.name), \(e.place)", isChosen: page == .event)]
         for x in SpecialEvent.onMap(isTestCopy: AppInfo.isForTesting) {
             let isOpen = x.isOpen(model.today, isTestCopy: AppInfo.isForTesting), note = !x.isBuilt ? "Still being made" : isOpen ? "Open now" : "Closed"
             all.append(MapPlace(id: "special-\(x.id.rawValue)", page: .special(x.id), mark: .special, spot: .of(x.id), pixel: WorldView.pixel(latitude: x.latitude, longitude: x.longitude), name: x.name,

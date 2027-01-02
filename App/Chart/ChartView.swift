@@ -31,7 +31,10 @@ enum Art {
     /// Where the printed chart lies, in chart points from the corner of the rules' chart. Ludington's reaches well past it on every side.
     static var sheet: CGRect { ground.sheet }
     /// The pictures on a tapped boat's page. Loaded once: that page redraws twenty times a second.
-    static let cardAircraft = Image(uiImage: load("card-aircraft", "png")), cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
+    /// The aircraft's shows its number on its side, so it goes by its name: Little Creek's is still 6033.
+    static func cardAircraft(_ name: String) -> Image { name.hasSuffix("6033") ? littlecreekAircraft : aircraft }
+    private static let aircraft = Image(uiImage: load("card-aircraft", "png")), littlecreekAircraft = Image(uiImage: load("littlecreek-card-aircraft", "png"))
+    static let cardBoat = Image(uiImage: load("card-boat", "png")), cardKayak = Image(uiImage: load("card-kayak", "png"))
     /// The ground of the harbor, as a soft shadow, and where it lies in chart points. `make_harbor.py` prints the numbers.
     static let harbor = Image(uiImage: load("harbor-ground", "webp")), harborAt = CGRect(x: 2746.048, y: 1678.771, width: 104.379, height: 104.797)
     static let grain = Image(uiImage: load("grain", "png"))
