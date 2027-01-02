@@ -204,6 +204,8 @@ struct Settings: Codable, Equatable {
     var volume = 0.8, squelch = 0.25
     /// Play by reading, with no radio sound at all.
     var readsOnly = false
+    /// The music of the November storm, the only music in the game.
+    var music = true
     /// The page about the controls has been read.
     var knowsHow = false
 
@@ -214,6 +216,7 @@ struct Settings: Codable, Equatable {
         chart = c.part(ChartLight.self, .chart, &bad) ?? chart; haptics = c.part(Bool.self, .haptics, &bad) ?? haptics
         volume = c.part(Double.self, .volume, &bad) ?? volume; squelch = c.part(Double.self, .squelch, &bad) ?? squelch
         readsOnly = c.part(Bool.self, .readsOnly, &bad) ?? readsOnly
+        music = c.part(Bool.self, .music, &bad) ?? music
         knowsHow = c.part(Bool.self, .knowsHow, &bad) ?? knowsHow
     }
 

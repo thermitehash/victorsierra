@@ -31,11 +31,14 @@ final class StormDesk {
     @ObservationIgnored private let keep: (StormSave) -> Void
     @ObservationIgnored private let file: (Review) -> Void
     @ObservationIgnored private let buzz: () -> Void
+    @ObservationIgnored private let music = StormMusic()
+    /// How loud the music may be, and 0 when it is off.
+    @ObservationIgnored private let loudness: () -> Double
 
-    init(_ s: StormSave?, week: Int, year: Int, isScored: Bool, keep: @escaping (StormSave) -> Void, file: @escaping (Review) -> Void, buzz: @escaping () -> Void = {}) {
+    init(_ s: StormSave?, week: Int, year: Int, isScored: Bool, keep: @escaping (StormSave) -> Void, file: @escaping (Review) -> Void, buzz: @escaping () -> Void = {}, loudness: @escaping () -> Double = { 0 }) {
         let g = s.map { StormGame(state: $0.state) } ?? StormGame(year: year)
         game = g
-        self.week = week; self.isScored = isScored; self.keep = keep; self.file = file; self.buzz = buzz
+        self.week = week; self.isScored = isScored; self.keep = keep; self.file = file; self.buzz = buzz; self.loudness = loudness
         page = s == nil ? .intro : .log; read = g.state.messages.count
         if s != nil { rate = .live }
     }
@@ -58,6 +61,7 @@ final class StormDesk {
     /// The player's own speed, but never faster than real time while a call is being read, a question waits or water is being picked.
     func pace(_ now: Date) -> Rate { rate.rawValue > 1 && (now < quietUntil || page == .area || game.prompt != nil && game.prompt != letPass) ? .live : rate }
     func tick(_ now: Date, _ dt: Double) {
+        music.follow(game.state, plays: rate != .paused && review == nil && page != .intro, volume: loudness())
         guard rate != .paused, review == nil, page != .intro else { return }
         let called = game.advance(dt * Double(pace(now).rawValue))
         heard(called)
@@ -74,8 +78,9 @@ final class StormDesk {
     }
     /// GUESS: three words a second, and a moment to take it in.
     private func hush(_ new: [StormMessage]) { quietUntil = max(quietUntil, Date()) + new.reduce(0) { $0 + Double($1.text.split(separator: " ").count) / 3 + 1 } }
+    func close() { save(); music.stop() }
     /// Another app is in front.
-    func hold() { save(); if rate != .paused { wasRunning = rate; rate = .paused } }
+    func hold() { save(); music.stop(); if rate != .paused { wasRunning = rate; rate = .paused } }
     func release() { if let r = wasRunning { wasRunning = nil; rate = r } }
     func save() { lastSave = Date(); if !game.isClosed, page != .intro { keep(StormSave(week: week, isScored: isScored, state: game.state)) } }
     private func finish() { guard let r = game.review else { return }; review = r; rate = .paused; page = .log; draft = nil; draftFor = nil; beat += 1; file(r) }
@@ -129,7 +134,8 @@ extension GameModel {
         if isScored, status(of: thisWeek) == .ready { var e = eventLog; _ = e.start(thisWeek, now: thisWeek); career.events = e; store.save(career) }
         let store = store, week = saved?.week ?? thisWeek
         storm = StormDesk(saved, week: week, year: EventLog.year(ofWeek: week), isScored: isScored, keep: { store.save($0) }, file: { [weak self] in self?.fileStorm($0, week: week, isScored: isScored) },
-                          buzz: { [weak self] in if self?.settings.haptics == true { UINotificationFeedbackGenerator().notificationOccurred(.warning) } })
+                          buzz: { [weak self] in if self?.settings.haptics == true { UINotificationFeedbackGenerator().notificationOccurred(.warning) } },
+                          loudness: { [weak self] in self.map { $0.settings.music ? $0.settings.volume : 0 } ?? 0 })
     }
     private func fileStorm(_ r: Review, week: Int, isScored: Bool) {
         if isScored { var e = eventLog; e.finish(week, score: r.score, now: WeeklyEvent.week(day: WeeklyEvent.day(Date()))); career.events = e; store.save(career) }
@@ -138,7 +144,7 @@ extension GameModel {
     /// Back to the event's page, or to the new flag after the play that counts.
     func closeStorm() {
         guard let s = storm else { return }
-        s.save(); storm = nil; screen = .career(s.isScored && s.review != nil ? .year(EventLog.year(ofWeek: s.week)) : .special(.novemberStorm))
+        s.close(); storm = nil; screen = .career(s.isScored && s.review != nil ? .year(EventLog.year(ofWeek: s.week)) : .special(.novemberStorm))
     }
     /// The keys under the event's page.
     var stormKeys: [CareerKey] {

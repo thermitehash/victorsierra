@@ -140,6 +140,7 @@ struct SettingsView: View {
                 if AppInfo.hasVoices {
                     Row(title: "Voices", note: model.settings.readsOnly ? "Off. Every call is there to read" : "On. Other audio pauses while someone speaks", tone: tone, id: "voices") { model.settings.readsOnly.toggle() }
                 }
+                if StormMusic.isThere { Row(title: "Music", note: model.settings.music ? "On in the November storm, unless another app is playing" : "Off", tone: tone, id: "music") { model.settings.music.toggle() } }
                 Row(title: "Vibration", note: model.settings.haptics ? "On for calls" : "Off", tone: tone, id: "haptics") { model.settings.haptics.toggle() }
                 if AppInfo.isForTesting {
                     Row(title: "Pick a case", note: model.hasCase ? "Finish the open case first" : "For testing. Not in the App Store version", tone: tone, id: "pickCase", enabled: !model.hasCase) { model.screen = .cases }

@@ -47,4 +47,12 @@ final class StormAppTests: XCTestCase {
         let f = s.folder.appending(path: "storm.json"); try Data("not a case".utf8).write(to: f); XCTAssertNil(s.loadStorm())
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: s.folder.path).contains { $0.hasPrefix("unread-storm-") })
     }
+    /// Only what the player has heard or ordered changes the music.
+    func testTheMusicFollowsWhatWasHeard() {
+        let g = StormGame(year: 2027); func now(_ since: Double? = nil) -> StormMusic.Cue? { StormMusic.cue(g.state, sinceCut: since) }
+        XCTAssertEqual(now(), .init(section: .quiet, level: 1)); g.give(.plane); XCTAssertEqual(now()?.section, .building)
+        while !g.state.messages.contains(where: { $0.line == "mayday" }) { g.advance(30) }; XCTAssertEqual(now()?.section, .rising)
+        while !g.state.messages.contains(where: { $0.line == "cut" }) { g.advance(30) }; XCTAssertNil(now(2)); XCTAssertEqual(now(30), .init(section: .building, level: 0.5))
+        g.give(.suspend); XCTAssertNil(now(30))
+    }
 }
