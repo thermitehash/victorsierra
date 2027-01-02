@@ -46,6 +46,12 @@ public final class SeaChart: @unchecked Sendable {
     public static let marquette = SeaChart("marquette-depth", west: -88, north: 47.05, height: 72200, middle: 46.725, cases: (Vec(27000, 5500), Vec(80000, 47000)))
     /// Cases there begin between Hampton Roads and ten miles outside the capes.
     public static let littlecreek = SeaChart("littlecreek-depth", west: -76.45, north: 37.45, height: 100000, middle: 37, cases: (Vec(13300, 27800), Vec(56800, 74400)))
+    /// The north shore of Puerto Rico and the ocean off it, for weekly events.
+    static let sanjuan = SeaChart("sanjuan-depth", west: -66.36, north: 18.72, height: 40000, middle: 18.54, cases: (Vec(3000, 8000), Vec(52000, 38000)))
+    /// The south coast of Cornwall from Mount's Bay to the Dodman, for weekly events.
+    static let falmouth = SeaChart("falmouth-depth", west: -5.45, north: 50.30, height: 55600, middle: 50.05, cases: (Vec(3000, 3000), Vec(57000, 52000)))
+    /// The Hauraki Gulf, for weekly events.
+    static let auckland = SeaChart("auckland-depth", west: 174.65, north: -36.40, height: 61100, middle: -36.675, cases: (Vec(3000, 3000), Vec(68300, 58100)))
     /// The chart of the coast in play.
     public static var now: SeaChart { Coast.now.chart }
 
@@ -133,7 +139,7 @@ public final class SeaChart: @unchecked Sendable {
     }
     /// True when a straight run would cross a breakwater. They are far thinner than the squares of the depth grid.
     public func crossesBreakwater(_ a: Vec, _ b: Vec) -> Bool {
-        let k = self === SeaChart.ludington ? Place.ludingtonWalls : self === SeaChart.marquette ? Place.marquetteWalls : nil
+        let k = self === SeaChart.ludington ? Place.ludingtonWalls : self === SeaChart.marquette ? Place.marquetteWalls : self === SeaChart.sanjuan ? EventCoast.sanjuan.walls : nil
         guard let k, min(a.x, b.x) < k.east, max(a.x, b.x) > k.west, min(a.y, b.y) < k.north, max(a.y, b.y) > k.south else { return false }
         func side(_ p: Vec, _ q: Vec, _ r: Vec) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
         return k.lines.contains { w in zip(w, w.dropFirst()).contains { c, d in side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 } }
@@ -154,7 +160,7 @@ public enum Place {
     /// Where the rescue aircraft is kept.
     /// SOURCE for Little Creek: Air Station Elizabeth City flies the same aircraft, from 36.2606 north, 76.1746 west (airnav.com/airport/KECG).
     /// Air Station Traverse City, at Cherry Capital Airport. It covers Lake Michigan and Lake Superior, and stands about 130 miles from Marquette.
-    public static var airStation: Vec { switch Coast.now.id { case .ludington: homeStation; case .marquette: awayStation; case .littlecreek: elizabethCity } }
+    public static var airStation: Vec { switch Coast.now.id { case .ludington: homeStation; case .marquette: awayStation; case .littlecreek: elizabethCity; default: Coast.now.event!.airStation } }
     private static let elizabethCity = SeaChart.littlecreek.position(latitude: 36.2606, longitude: -76.1746)
     private static let homeStation = c.position(latitude: 44.7406, longitude: -85.5822), awayStation = SeaChart.marquette.position(latitude: 44.7406, longitude: -85.5822)
     /// In nautical miles. SOURCE: SAR Addendum M16130.2D, table 5-6, page 5-17: radius of action of the H-60, which flies from there.

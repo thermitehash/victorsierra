@@ -185,6 +185,32 @@ Breakwater lines, launch sites and radio towers are approximate or invented. The
 - The fire department's jet ski: [WNMU-FM, October 3, 2025](https://www.wnmufm.org/).
 - Airfield: Sawyer International Airport, 46.3536 N, 87.3954 W. GUESS: 27 minutes by ambulance.
 
+### Weekly events at San Juan, Falmouth and Auckland
+
+Read January 2, 2027. The sources for single numbers stand beside them in `EventSanJuan.swift`, `EventFalmouth.swift` and `EventAuckland.swift`.
+
+| What | Source | Confirmed? |
+| --- | --- | --- |
+| San Juan: station, command, boat, police and aircraft | News releases on rescues there, news.uscg.mil articles 4258324 and 4438081; United States Coast Pilot 5, chapter 13; Light List, volume 3 | Yes. Boat and aircraft numbers are invented |
+| Falmouth: the rescue center, the helicopter Rescue 924 from Newquay, the hospital in Truro | gov.uk, two stories of November 2019 (withdrawn December 22, 2025) | In 2019. The aircraft type may have changed |
+| Falmouth: a Shannon class lifeboat since June 2025 | rnli.org, June 22, 2026 | Yes. Its number here is invented |
+| Auckland: the police launch Deodar III at Mechanics Bay, and the harbourmaster's boat | nzsar.govt.nz, Maritime Unit; police.govt.nz, December 16, 2026 | Yes |
+| Auckland: two rescue helicopters at Ardmore, 135 knots | northernrescue.org.nz | Yes. The call sign "Rescue One" is invented |
+| North Shore Airport: jet fuel by card, curfew from 22:30 | Aeronautical Information Publication New Zealand, NZNE, page 52.1 | Yes. Its end at 6 is a guess |
+| "Navigational warning" | IMO resolution A.706(17) | Yes |
+| Wind on the event days | ERA5, hourly, 10 m, a quarter-degree grid, Copernicus Climate Change Service, 2004 to 2023 | A model of past weather. How far one could see is a guess |
+| Water temperature by month | NOAA daily OISST v2.1, 2016 to 2025 | Yes |
+| Tidal currents at Falmouth and Auckland | NOAA STOFS-2D-Global, 29 days. In a week kept out of the fit, Falmouth is off by 0.06 m/s on average where the current is 0.27, and Auckland by 0.03 where it is 0.16 | Yes, in open water. Inside harbors it is too coarse |
+| Depths at San Juan | NOAA BlueTopo | Yes |
+| Depths at Falmouth | EMODnet Bathymetry, `emodnet__mean`, about 115 m | Yes, coarse |
+| Depths at Auckland | GEBCO 2024 Grid, about 450 m | Yes, very coarse. Small channels are missing |
+| Shores at Falmouth and Auckland | ESA WorldCover 2021 v200, 10 m, read at 50 m | Yes. The terrain tiles alone drew false islands off Cornwall |
+| Lights | Lighthouse Directory, ibiblio.org/lighthouse, for looks, heights and rhythm; positions from Wikipedia | Rhythm within a group of flashes is a guess |
+| Models of the seven lighthouses | The same descriptions in words | House sizes, windows and roof colors are guesses |
+| Names on the charts | Placed from memory and by the depth grids | Guess, for lettering only |
+| Roads in Puerto Rico | USGS National Transportation Dataset | Yes |
+| Roads at Falmouth and Auckland, and the ambulance times | Drawn by hand | Guess |
+
 ## The six newer Ludington cases
 
 Each case starts from something that happened on Lake Michigan. The people, boats and details in the game are invented, and the endings are the game's own.

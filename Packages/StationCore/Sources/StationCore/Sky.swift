@@ -135,6 +135,7 @@ public struct RadarSite: Sendable {
         case .ludington: RadarSite(code: "KGRR", name: "Grand Rapids", latitude: 42.893889, longitude: -85.544889, feet: 875)
         case .marquette: RadarSite(code: "KMQT", name: "Marquette", latitude: 46.531111, longitude: -87.548333, feet: 1525)
         case .littlecreek: RadarSite(code: "KAKQ", name: "Wakefield", latitude: 36.98405, longitude: -77.007361, feet: 255)
+        default: Coast.byID(c).event!.radar
         }
     }
     /// Metres. GUESS: the usual long picture of a single radar, 248 nautical miles.

@@ -175,7 +175,42 @@ def marquette(b):
     for z in (5, 13.5): windows(b, -1.02, z, (-7.5, -4.6), 1.9, 5, W); windows(b, -1.05, z + .5, (-7.5, -4.6), 1.2, 4)
     M = type(b)(); square(M, R, 3.9, 3.7, 2, 36); [(windows(M, -3.9, z, (0,), 2, 4.6, W), windows(M, -3.95, z + .5, (0,), 1.2, 3.6)) for z in (14, 25)]; windows(M, -3.95, 2.5, (0,), 1.8, 6, '#5d5a55'); square(M, R, 4.2, 4.5, 34.5, 36.5); square(M, W, 4.9, 4.9, 36.5, 37.6); M.line(W, [(x * 4.7, y * 4.7, 41) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))], .3); [M.line(W, [(x, -4.7, 37.6), (x, -4.7, 41)], .25) for x in (-4.7, -2.3, 0, 2.3, 4.7)]
     drum(M, W, 3, 3, 37.6, 40, 10); drum(M, PANE, 2.9, 2.9, 40, 43.4, 10); [M.line(W, [(3 * math.cos(a), 3 * math.sin(a), 40), (3 * math.cos(a), 3 * math.sin(a), 43.4)], .4) for a in [-math.pi * i / 5 for i in range(6)]]; M.loft(W, [turned(0, 0, 43.4, 3.5, 10), turned(0, 0, 45.2, 1.4, 10)], '#b3262f'); M.ball('#b3262f', 0, 0, 46, 1.3); b.parts += [moved(p, 0, 0) for p in M.parts]; b.lamp = 41.7
+def sanjuan(b):
+    """Port San Juan: a square buff tower with a parapet on an eight-sided base, on the gray wall of the old fort."""
+    W, K = '#c9ab7c', '#8d8271'; block(b, K, -17, 17, -9, 9, 0, 9, '#a39a86'); [block(b, K, x - 1.6, x + 1.6, -9, -7.4, 9, 11) for x in (-14, -7, 7, 14)]; windows(b, -9, 2, (-11, 11), 2, 3.4, '#4d463c')
+    drum(b, '#b99b6e', 6.8, 6.6, 9, 17, 8, O); square(b, W, 4, 3.8, 17, 35); windows(b, -4, 20, (0,), 1.6, 3.6); windows(b, -4, 28, (0,), 1.4, 2.8); square(b, '#d8c096', 4.6, 4.6, 35, 36.6); [block(b, '#d8c096', x - .8, x + .8, -4.6, -3.4, 36.6, 38) for x in (-3.8, 0, 3.8)]; lantern(b, 36.6, 3.4, '#2f4a46', '#2f4a46', room=2.2)
+def stanthony(b):
+    """St Anthony Head: a white tower with eight sides, low by the water, and a white building behind it."""
+    block(b, '#8b8779', -8, 17, -6.5, 8, 0, 2.5); block(b, WHITE, 2, 15, -2, 6.5, 2.5, 12); roof(b, '#5c6266', 2, 15, -2, 6.5, 12, 4.5, hip=3); windows(b, -2, 5, (7.5, 11.5), 1.4, 3.6)
+    drum(b, WHITE, 5.2, 4.3, 2.5, 27, 8, O); windows(b, -4.6, 9, (0,), 1.3, 3); windows(b, -4.2, 18, (0,), 1.2, 2.8); drum(b, WHITE, 4.4, 5, 26, 28, 8, O); lantern(b, 28, 4.9, WHITE, BLACK, room=2.7, rail=BLACK)
+def blackrock(b):
+    """Black Rock Beacon: a rough stone cone in the harbor entrance with a black and red mast on it."""
+    b.loft('#77746b', [turned(0, 0, 0, 7.5, 9), turned(0, 0, 7, 5.6, 9), turned(0, 0, 14, 2.2, 9)], '#8a877c'); drum(b, BLACK, .9, .9, 14, 19); drum(b, RED, .9, .9, 19, 24); drum(b, BLACK, .9, .9, 24, 28); b.ball(BLACK, 0, 0, 29.4, 1.1); b.ball(BLACK, 0, 0, 32, 1.1); b.lamp = 34; b.ball(GLASS, 0, 0, 34, .8)
+def lizard(b):
+    """The Lizard: two white towers with eight sides, joined by a long white building. The east one has the lamp."""
+    G = '#6b7074'; block(b, WHITE, -35, 0, -3.5, 5, 0, 10); roof(b, G, -35, 0, -3.5, 5, 10, 4.5, over=.4); windows(b, -3.5, 3, (-29, -25, -21, -17, -13, -9), 1.4, 3.6); chimney(b, -25, 1, 13, 18, WHITE); chimney(b, -13, 1, 13, 18, WHITE)
+    drum(b, WHITE, 5, 4.2, 0, 25, 8, O, x=-36); drum(b, WHITE, 4.8, 4.8, 25, 26.4, 8, O, x=-36); windows(b, -4.7, 8, (-36,), 1.3, 3); windows(b, -4.4, 17, (-36,), 1.2, 2.8)
+    drum(b, WHITE, 5, 4.2, 0, 26, 8, O); windows(b, -4.7, 8, (0,), 1.3, 3); windows(b, -4.4, 17, (0,), 1.2, 2.8); lantern(b, 26, 4.9, WHITE, BLACK, room=2.9, rail=BLACK, under=1.4)
+def tiritiri(b):
+    """Tiritiri Matangi: a round white iron tower, alone on the grass."""
+    drum(b, CONCRETE, 6, 6, 0, 1.2); drum(b, WHITE, 4.7, 3.7, 1.2, 36); [b.line('#bcbbb5', [(r * math.cos(a), r * math.sin(a), z) for a in [-math.pi * i / 10 for i in range(11)]], .22) for z, r in ((9, 4.5), (18, 4.25), (27, 3.98))]
+    windows(b, -4.75, 2, (0,), 1.8, 5); windows(b, -4.3, 15, (0,), 1.1, 2.6); windows(b, -4, 25, (0,), 1.1, 2.6); lantern(b, 36, 4.8, WHITE, WHITE, room=2.7, rail='#8f9396', post='#8f9396', under=1.6)
+def rangitoto(b):
+    """Rangitoto: a round white concrete tower with narrow red bands, standing in the water."""
+    drum(b, CONCRETE, 6.6, 6.2, 0, 4); z = 4
+    for k, h in enumerate((7, 2.6) * 3 + (4,)): drum(b, RED if k % 2 else WHITE, 4.3 - .035 * (z - 4), 4.3 - .035 * (z + h - 4), z, z + h); z += h
+    windows(b, -4.35, 5, (0,), 1.6, 4.4); lantern(b, z, 4.3, WHITE, RED, room=2.3, rail='#8f9396')
+def beanrock(b):
+    """Bean Rock: a white wooden house with six sides on braced iron legs."""
+    K = '#4a4038'; P = [(7.4 * math.cos(i * math.tau / 6), 7.4 * math.sin(i * math.tau / 6)) for i in range(6)]; drum(b, '#6f6a5f', 9.5, 8.5, 0, 1.2, 12)
+    for x, y in sorted(P, key=lambda p: -p[1]): b.line(K, [(x * 1.12, y * 1.12, 1), (x * .88, y * .88, 15)], .9)
+    for i in (3, 4, 5): (x, y), (u, v) = P[i], P[(i + 1) % 6]; b.line(K, [(x * 1.1, y * 1.1, 2), (u * .9, v * .9, 14)], .35); b.line(K, [(u * 1.1, v * 1.1, 2), (x * .9, y * .9, 14)], .35)
+    drum(b, '#8b8477', 8.6, 8.6, 15, 16.2, 6); drum(b, WHITE, 6.5, 6.5, 16.2, 25, 6); windows(b, -5.63, 18.6, (-1.5, 1.5), 1.3, 3.6); R = [(8.4 * math.cos(i * math.tau / 6), 8.4 * math.sin(i * math.tau / 6), 19.2) for i in range(7)]; b.line('#e6e4dc', R[3:], .35)
+    [b.line('#e6e4dc', [(x, y, 16.2), (x, y, 19.2)], .3) for x, y, z in R[3:]]; b.loft('#8c3b34', [turned(0, 0, 25, 7.4, 6), turned(0, 0, 29, 2.8, 6)], '#8c3b34'); drum(b, WHITE, 2.9, 2.7, 28.6, 32, 12); drum(b, GLASS, 2.4, 2.4, 32, 38, 12); [b.line('#7c8083', [(2.4 * math.cos(a), 2.4 * math.sin(a), 32), (2.4 * math.cos(a), 2.4 * math.sin(a), 38)], .28) for a in [-math.pi * (i + .5) / 5 for i in range(5)]]; b.loft('#8c3b34', [turned(0, 0, 38, 2.9, 12), turned(0, 0, 40.2, .4, 12)]); b.lamp = 35
+# The places of the weekly events abroad and San Juan. SOURCE: the descriptions in `looks` in each `<coast>-marks.json`, from the Lighthouse Directory (ibiblio.org/lighthouse) and, for San Juan, Coast Pilot 5,
+# January 2, 2027. GUESS: everything those words don't say, such as the sizes of the houses, where windows are and the color of a roof.
 TOWERS = {'big-sable-light': bigsable, 'ludington-light': ludington, 'little-sable-light': littlesable, 'manistee-light': manistee, 'manitowoc-light': manitowoc, 'muskegon-light': muskegon, 'point-betsie-light': pointbetsie, 'frankfort-light': frankfort, 'grand-haven-light': grandhaven,
     'holland-light': holland, 'white-river-light': whiteriver, 'south-manitou-light': southmanitou, 'mission-point-light': missionpoint, 'milwaukee-light': milwaukee, 'port-washington-light': portwashington, 'sheboygan-light': sheboygan, 'kewaunee-light': kewaunee, 'algoma-light': algoma,
     'sturgeon-bay-light': sturgeonbay, 'green-bay-light': greenbay, 'pentwater-south-pierhead-light': pentwatersouth, 'rawley-point-light': rawleypoint, 'presque-isle-light': presqueisle, 'big-bay-point-light': bigbaypoint, 'granite-island-light': graniteisland, 'grand-island-light': grandisland,
-    'thimble-shoal-light': thimbleshoal, 'old-point-comfort-light': oldpointcomfort, 'cape-henry-light': capehenry, 'marquette-light': marquette}
+    'thimble-shoal-light': thimbleshoal, 'old-point-comfort-light': oldpointcomfort, 'cape-henry-light': capehenry, 'marquette-light': marquette,
+    'puerto-san-juan-light': sanjuan, 'st-anthony-light': stanthony, 'black-rock-light': blackrock, 'lizard-light': lizard, 'tiritiri-light': tiritiri, 'rangitoto-light': rangitoto, 'bean-rock-light': beanrock}

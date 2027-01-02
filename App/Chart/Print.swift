@@ -78,7 +78,8 @@ struct Print: View {
     @MainActor static func rows(_ v: Viewport, _ s: CGSize) -> [Double] { latitudes.map { v.point($0.at, s).y }.filter { $0 > -50 && $0 < s.height + 50 } }
     @MainActor static func columns(_ v: Viewport, _ s: CGSize) -> [Double] { longitudes.map { v.point($0.at, s).x }.filter { $0 > -50 && $0 < s.width + 400 } }
     private struct Mark { let at: Vec, text: String, minute: Int }
-    private static func name(_ minutes: Int) -> String { "\(minutes / 60)° \(String(format: "%02d", minutes % 60))′" }
+    /// Without a sign, as on a paper chart: the numbers grow to the south at Auckland, and to the east.
+    private static func name(_ minutes: Int) -> String { "\(abs(minutes) / 60)° \(String(format: "%02d", abs(minutes) % 60))′" }
     /// Every five minutes across the chart, and at Ludington across the wide one under it too. They are worked out once for each coast.
     private struct Lines { let coast: Coast.ID, latitudes: [Mark], longitudes: [Mark] }
     @MainActor private static var lines = make()

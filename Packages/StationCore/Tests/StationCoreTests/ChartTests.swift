@@ -8,14 +8,15 @@ final class ChartTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
     func testEveryMarkIsCompleteAndOnItsChart() {
-        for c in [Coast.ludington, .marquette, .littlecreek] {
+        for c in Coast.ID.allCases.map(Coast.byID) {
             let all = ChartMark.all(c.id); XCTAssertEqual(Set(all.map(\.id)).count, all.count)
             for m in all {
                 XCTAssertFalse(m.source.isEmpty, m.id); XCTAssertFalse(m.name.isEmpty, m.id)
                 XCTAssertEqual(m.kind == .light, m.label == nil, m.id); if m.kind != .light { XCTAssertNotNil(m.zoom, m.id); XCTAssertFalse(m.isSmall, m.id) } else if !m.isSmall { XCTAssertNil(m.zoom, m.id) }; XCTAssertTrue(m.offset == nil || m.offset?.count == 2, m.id); XCTAssertTrue(m.side == nil || m.side == "left", m.id)
                 for w in ["Coast Guard", "USCG"] { XCTAssertFalse((m.name + (m.label ?? "") + (m.looks ?? "")).contains(w), m.id) }
             }
-            // The two lights that the rules know are the first two on the chart.
+            // The two lights that the rules know are the first two on the chart. At San Juan the second one is the point under the fort, which has no light of its own.
+            guard c.id != .sanjuan else { XCTAssertEqual(c.lights[0], c.farLight); continue }
             XCTAssertEqual(c.lights.prefix(2).map(\.x), [c.farLight.x, c.breakwaterLight.x]); XCTAssertEqual(c.lights.prefix(2).map(\.y), [c.farLight.y, c.breakwaterLight.y])
             XCTAssertEqual(all.first { $0.kind == .light }?.feet, c.farLightFeet); XCTAssertEqual(all.filter { $0.kind == .light }[1].feet, c.breakwaterFeet)
         }
@@ -25,7 +26,7 @@ final class ChartTests: XCTestCase {
     // MARK: Lights
     private func light(_ c: Coast.ID, _ id: String) -> ChartMark { ChartMark.all(c).first { $0.id == id }! }
     func testEveryLampAndHornIsComplete() {
-        for m in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(ChartMark.all) where m.kind == .light {
+        for m in Coast.ID.allCases.flatMap(ChartMark.all) where m.kind == .light {
             if let l = m.lamp {
                 XCTAssertNotNil(m.feet, m.id); XCTAssertEqual(l.period == nil, l.kind == "F", m.id); XCTAssertEqual(l.lit == nil, l.kind == "F", m.id); XCTAssertTrue(l.colors == nil || l.colors?.count == l.lit?.count, m.id)
                 if let p = l.period, let lit = l.lit {
@@ -55,12 +56,12 @@ final class ChartTests: XCTestCase {
             let g = light(c, a), r = light(c, b); XCTAssertEqual(g.lamp?.color, .green, a); XCTAssertEqual(r.lamp?.color, .red, b)
             if c == .ludington { XCTAssertGreaterThan(g.latitude, r.latitude, a) } else { XCTAssertGreaterThan(g.longitude, r.longitude, a) }
         } }
-        for m in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(ChartMark.all) where m.isSmall {
+        for m in Coast.ID.allCases.flatMap(ChartMark.all) where m.isSmall {
             XCTAssertEqual(m.kind, .light); XCTAssertTrue(["pole-red", "pole-green", "post-red", "post-green", "tower-red"].contains(m.tower!), m.id); XCTAssertEqual(m.tower!.hasSuffix("red"), m.lamp?.color == .red, m.id); XCTAssertTrue(m.source.contains("number "), m.id)
         }
         XCTAssertEqual(light(.littlecreek, "little-creek-jetty-3-light").short, "Q G 25ft")
         // None stands far from water, and none is in the middle of nowhere.
-        for c in [Coast.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c.id) where m.isSmall {
+        for c in Coast.ID.allCases.map(Coast.byID) { for m in ChartMark.all(c.id) where m.isSmall {
             let p = c.chart.position(latitude: m.latitude, longitude: m.longitude); guard c.chart.contains(p) else { continue }
             XCTAssertTrue((0..<16).contains { k in c.chart.isWater(p + Vec.polar(Double(k) * 22.5, 250)) }, m.id); XCTAssertTrue((0..<32).contains { k in !c.chart.isWater(p + Vec.polar(Double(k) * 11.25, 900)) } || m.id.contains("breakwater") || m.id.contains("shoal"), m.id)
         } }

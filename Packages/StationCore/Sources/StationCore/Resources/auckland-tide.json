@@ -1,0 +1,31 @@
+{
+ "rows": 28,
+ "columns": 33,
+ "south": -36.95,
+ "west": 174.65,
+ "step": [
+  0.02,
+  0.024937
+ ],
+ "speeds": [
+  28.9841042,
+  30.0,
+  28.4397295,
+  15.0410686,
+  13.9430356
+ ],
+ "height": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "note": "Tidal current: mean, then cosine and sine for each speed, east and north, mm/s. NOAA STOFS-2D-Global, 29 days. No heights."
+}

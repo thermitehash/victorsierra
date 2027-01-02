@@ -12,9 +12,9 @@ enum Harbor {
     private static var isLudington: Bool { Coast.now.id == .ludington }
     private static func at(_ lat: Double, _ lon: Double) -> Vec { Place.c.position(latitude: lat, longitude: lon) }
     /// From open water to the innermost slip. Every dock is a point on it.
-    static var way: [Vec] { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    static var way: [Vec] { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; default: Coast.now.event!.way } }
     /// The station's own dock on the coast being played.
-    static var dock: Vec { switch Coast.now.id { case .ludington: stationDock; case .marquette: marquetteDock; case .littlecreek: littlecreek.last! } }
+    static var dock: Vec { switch Coast.now.id { case .ludington: stationDock; case .marquette: marquetteDock; case .littlecreek: littlecreek.last!; default: Coast.now.event!.way.last! } }
     private static let ludington = [Coast.ludington.entrance, Place.basin, at(43.95245, -86.4632), stationDock, patrolDock, at(43.9524, -86.4568), at(43.9529, -86.45585), at(43.9537, -86.4558), marina]
     static let stationDock = at(43.95253, -86.4594), patrolDock = at(43.95251, -86.4587), marina = at(43.9540, -86.4550)
     /// Marquette's lower harbor: round the end of its breakwater, then north behind it to the station.
@@ -36,6 +36,7 @@ enum Harbor {
     /// Inside the breakwaters, where boats keep their speed down.
     static func contains(_ p: Vec) -> Bool {
         let c = SeaChart.now.coordinate(p)
+        if let e = Coast.now.event { return e.inside.contains(c) }
         // GUESS: boats keep to the same speed behind Marquette's breakwater.
         if Coast.now.id == .littlecreek { return c.longitude < -76.172 && c.longitude > -76.183 && c.latitude > 36.912 && c.latitude < 36.9315 }
         guard isLudington else { return c.longitude < -87.3752 && c.longitude > -87.396 && c.latitude > 46.5322 && c.latitude < 46.5456 }
@@ -50,6 +51,7 @@ enum Harbor {
         case .ludington: return !(c.longitude > -86.4701 && c.longitude < -86.4690 && c.latitude > 43.9512 && c.latitude < 43.9542)
         case .marquette: return !(c.longitude > -87.3758 && c.longitude < -87.3742 && c.latitude > 46.5320 && c.latitude < 46.5345)
         case .littlecreek: return !(c.longitude > -76.1835 && c.longitude < -76.1715 && c.latitude > 36.9300 && c.latitude < 36.9335)
+        default: return !Coast.now.event!.gate.contains(c)
         }
     }
     /// Home, for a boat on its way in. A case saved before build 11 ends its run at the entrance.

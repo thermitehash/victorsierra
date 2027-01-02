@@ -140,17 +140,22 @@ private struct EventPage: View {
         let e = model.event, last = model.thisWeek - 1
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: -1) { Text("\(e.name), Lake Superior").font(.radio(18, bold: true)); Text("\(e.kind.title). Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
+                VStack(alignment: .leading, spacing: -1) { Text("\(e.name), \(e.place)").font(.radio(18, bold: true)); Text("\(e.kind.title). Real wind from \(e.recorded). Invented people.").font(.radio(12.5)).foregroundStyle(tone.dim) }
                 Rectangle().fill(tone.line).frame(height: 1)
                 HStack(alignment: .firstTextBaseline) {
                     Text(says(model.status(of: e.week))).font(.radio(15)).foregroundStyle(tone.amber).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("event-says")
                     if case .done(let n) = model.status(of: e.week) { Spacer(minLength: 8); Text("\(n)").font(.radio(28, bold: true)).accessibilityLabel("\(n) of 100") }
                 }
-                Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then a new one starts. Finishing it adds a flag to your year. Events don't count for promotion. Last week's case is below, for practice.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
+                Text("Everyone gets the same case. It closes \(e.closes.formatted(.dateTime.weekday(.wide).hour().minute())), and then one starts at another place. Finishing it adds a flag to your year. Events don't count for promotion. Last week's case is below, for practice.").font(.radio(12.5)).foregroundStyle(tone.dim).fixedSize(horizontal: false, vertical: true)
                 if model.center.hasChallenge { Row(title: "Challenge friends", note: "They get the same case, and one try each", tone: tone, id: "event-challenge") { model.center.inviteFriends() } }
                 Row(title: "Replay last week's case", note: (model.eventLog[last]?.score.map { "You scored \($0). " } ?? "") + (model.canPractice ? "For practice, not scored" : "Finish this week's case first"), tone: tone, id: "event-last", enabled: model.canPractice) { model.playEvent(last) }
                 if AppInfo.isForTesting {
                     Row(title: "Test this week's case", note: model.canPractice ? "Test copies only. Not scored, and your one play stays." : "Finish this week's case first", tone: tone, id: "event-test", enabled: model.canPractice) { model.playEvent(e.week, isTest: true) }
+                    // Heather, January 1, 2027: "All weekly events stay unlocked for now."
+                    ForEach(1..<WeeklyEvent.coasts.count, id: \.self) { n in
+                        let next = WeeklyEvent.on(week: e.week + n)
+                        Row(title: "Test the case at \(next.name)", note: "\(next.kind.title). Its turn is in \(n == 1 ? "1 week" : "\(n) weeks").", tone: tone, id: "event-test-\(n)", enabled: model.canPractice) { model.playEvent(next.week, isTest: true) }
+                    }
                 }
             }.padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }.modifier(MoreBelow())

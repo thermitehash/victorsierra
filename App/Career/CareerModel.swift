@@ -108,7 +108,7 @@ extension GameModel {
     func playEvent(_ week: Int, isTest: Bool = false) {
         refreshDay()
         let isScored = week == thisWeek && !isTest
-        guard isScored ? canPlay(week) : canPractice && (status(of: week) == .replay || (isTest && AppInfo.isForTesting && week == thisWeek)) else { return }
+        guard isScored ? canPlay(week) : canPractice && (status(of: week) == .replay || (isTest && AppInfo.isForTesting && (thisWeek..<thisWeek + WeeklyEvent.coasts.count).contains(week))) else { return }
         let wanted = Play.event(week: week, isScored: isScored)
         if play == wanted, game != nil, review == nil { continueCase(); return }
         save()
@@ -180,6 +180,10 @@ extension GameModel {
             screen = .career(.station); return true
         case "assets", "assetsbay": screen = .career(.assets(name == "assets" ? .ludington : .chesapeake, fromMap: false)); return true
         case "eventcase": playEvent(thisWeek); perform(.launch); game?.advance(1500); return true
+        // "eventat-falmouth": the next case at one place of the weekly events.
+        case let n where n.hasPrefix("eventat-"):
+            guard let w = (thisWeek..<thisWeek + WeeklyEvent.coasts.count).first(where: { WeeklyEvent.on(week: $0).coast.rawValue == n.dropFirst(8) }) else { return false }
+            playEvent(w, isTest: true); perform(.launch); game?.advance(1500); return true
         default: return false
         }
         career.service = s; career.records = s.marks.isEmpty ? [] : CaseRecord.samples

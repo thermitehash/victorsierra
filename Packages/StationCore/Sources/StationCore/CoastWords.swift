@@ -44,8 +44,10 @@ extension Script {
     ]
     /// Speakers with another voice at Marquette, because they are other people there. The station is the player's own voice everywhere, and the aircraft is the same crew.
     static let marquetteCast: Set<Speaker> = [.rescue29, .fishingBoat, .sailboat, .county, .sector, .patrol, .harborOne, .skipper, .sinking, .witness0, .witness1, .caller, .paddler, .tug]
+    /// Abroad only the player's own voice stays, so nobody there is heard with a crew's voice from home. Their calls are text until they are recorded.
+    static func isAbroad(_ c: Coast.ID) -> Bool { c == .falmouth || c == .auckland }
     /// Whose voice says a line. The file names of the recordings begin with it.
-    static func voice(_ s: Speaker, _ coast: Coast.ID = Coast.now.id) -> String { coast != .ludington && marquetteCast.contains(s) || coast == .littlecreek && s == .family ? coast.rawValue + s.rawValue.prefix(1).uppercased() + String(s.rawValue.dropFirst()) : s.rawValue }
+    static func voice(_ s: Speaker, _ coast: Coast.ID = Coast.now.id) -> String { coast != .ludington && marquetteCast.contains(s) || coast == .littlecreek && s == .family || isAbroad(coast) && s != .station && s != .instructor ? coast.rawValue + s.rawValue.prefix(1).uppercased() + String(s.rawValue.dropFirst()) : s.rawValue }
     /// Words for the screen, with the names of the coast being played.
     public static func shown(_ words: String) -> String { local(words, Coast.now.id) }
     /// Whether words use a name that Marquette got after its first recordings.
@@ -81,14 +83,16 @@ extension Script {
     ]
     /// Some words as they are said on this coast.
     static func local(_ words: String, _ coast: Coast.ID) -> String {
-        coast == .ludington ? words : (coast == .marquette ? marquetteNames : littlecreekNames).reduce(words) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        coast == .ludington ? words : (coast == .marquette ? marquetteNames : coast == .littlecreek ? littlecreekNames : EventCoast.of(coast)!.names).reduce(words) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
-    static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : coast == .littlecreek ? littlecreekLists[name] : nil) ?? lists[name]! }
+    static func list(_ name: String, _ coast: Coast.ID = Coast.now.id) -> [String] { (coast == .marquette ? marquetteLists[name] : coast == .littlecreek ? littlecreekLists[name] : EventCoast.of(coast)?.lists[name]) ?? lists[name]! }
     /// Lines that are never heard away from Ludington: the overdue sailboat and the ice, the ferry, passing ships and the towing company.
     static let onlyLittleCreek: Set<String> = ["skBridge", "rogerBridge", "skBridgeSeen"]
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
         if isLittleCreek(l.id) { return coast == .littlecreek }
         if coast == .ludington { return true }
+        // No fire boat and no lake ship at the places for weekly events, and a tug only where there is a tow to give.
+        if let e = EventCoast.of(coast), l.speaker == .harborOne || ["harbor", "askHarbor", "rogerVoyager"].contains(where: { l.id.hasPrefix($0) }) || (l.speaker == .tug || l.id.hasPrefix("tug")) && !e.hasTug { return false }
         if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady, .manisteeBoat, .muskegonBoat, .boat2, .aircraft2].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }

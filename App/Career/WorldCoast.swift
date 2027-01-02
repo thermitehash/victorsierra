@@ -3,9 +3,9 @@ import UIKit
 /// The sharp coastline drawn over the world's picture once the player comes closer. `tools/world/make_coast.py` packs it and describes the file.
 final class WorldCoast: Sendable {
     static let shared = WorldCoast()
-    private static let columns = 32, rows = 23, pad = 8.0, step = 19.0
+    private static let columns = 42, rows = 27, pad = 8.0, step = 14.0
     /// Under this zoom the coarse outlines do, and are quicker.
-    private static let fineFrom = 6.0
+    private static let fineFrom = 7.9
     private let data: [UInt16]
     /// Where each group begins: by level, then square, then land, lakes, coast and lake shores.
     private let starts: [Int]
@@ -73,7 +73,7 @@ final class WorldCoast: Sendable {
     private func grid(_ c: CGContext, _ part: CGRect, _ k: CGFloat, _ zoom: CGFloat) {
         let every = zoom < 5 ? 20 : zoom < 14 ? 5 : 1
         c.setStrokeColor(UIColor(red: 0.663, green: 0.608, blue: 0.471, alpha: 0.7).cgColor); c.setLineWidth(min(0.31 * zoom, 0.7))
-        for a in stride(from: 140, to: 320, by: every) { let x = (WorldView.pixel(latitude: 0, longitude: Double(a)).x - part.minX) * k; if x > 0, x < part.width * k { c.move(to: CGPoint(x: x, y: 0)); c.addLine(to: CGPoint(x: x, y: part.height * k)) } }
+        for a in stride(from: 140, to: 380, by: every) { let x = (WorldView.pixel(latitude: 0, longitude: Double(a)).x - part.minX) * k; if x > 0, x < part.width * k { c.move(to: CGPoint(x: x, y: 0)); c.addLine(to: CGPoint(x: x, y: part.height * k)) } }
         for a in stride(from: -60, to: 72, by: every) { let y = (WorldView.pixel(latitude: Double(a), longitude: 180).y - part.minY) * k; if y > 0, y < part.height * k { c.move(to: CGPoint(x: 0, y: y)); c.addLine(to: CGPoint(x: part.width * k, y: y)) } }
         c.strokePath()
     }

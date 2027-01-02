@@ -163,13 +163,13 @@ extension Story {
     static func minute(_ t: Double) -> Double { (t / 60).rounded() * 60 }
 
     private static func disabled(_ r: inout SeededRandom, _ given: Weather?) -> (Weather, Truth, Story, Double)? {
-        let open = minute(r.uniform(12, 16) * 3600), storm = open / 3600 + r.uniform(1.4, 4.6), base = r.uniform(7, 12), peak = r.uniform(31, 36)
+        let sea = Coast.now.event?.offing, open = minute(r.uniform(sea == nil ? 12 : 9, 16) * 3600), storm = open / 3600 + r.uniform(1.4, 4.6), base = r.uniform(7, 12), peak = r.uniform(31, 36)
         let first = r.uniform(190, 235), later = r.uniform(270, 310)
         // A line of storms: half an hour from a breeze to a gale, and several hours of it.
         func rise(_ h: Double) -> Double { min(max((h - storm + 0.7) / 1.0, 0), 1) }
         let w = given ?? weather(&r, month: r.pick([6, 7, 7, 8, 8, 9]), visibility: 8) { base + (peak - base) * rise($0) } from: { first + (later - first) * rise($0) }
-        let p = Place.harborEntrance + Vec.polar(isHome ? r.uniform(225, 330) : r.uniform(-10, 85), r.uniform(4, 13) * Unit.nm)
-        guard c.startsCases(p), c.depth(p) > 6, toShore(p) > 5500, Router.route(from: Place.harborEntrance, to: p) != nil, w.seasFeet(open) < 3 else { return nil }
+        let p = Place.harborEntrance + (sea.map { Vec.polar(r.uniform($0.arc.lowerBound, $0.arc.upperBound), r.uniform($0.miles.lowerBound, $0.miles.upperBound) * Unit.nm) } ?? Vec.polar(isHome ? r.uniform(225, 330) : r.uniform(-10, 85), r.uniform(4, 13) * Unit.nm))
+        guard c.startsCases(p), c.depth(p) > 6, toShore(p) > sea?.clear ?? 5500, Router.route(from: Place.harborEntrance, to: p) != nil, w.seasFeet(open) < (sea == nil ? 3 : 4) else { return nil }
         guard let s = stride(from: open, to: open + 8 * 3600, by: 60).first(where: { w.windKnots($0) > Tuning.stormKnots }), s > open + 70 * 60 else { return nil }
         var story = Story(target: .powerboat, people: Int(r.uniform(2, 5.99)))
         story.stormAt = s; story.tugAnswers = r.chance(Tuning.tugInPort)
@@ -180,6 +180,7 @@ extension Story {
     /// A place beside the outer leg of the north breakwater, or of Marquette's: so far from the light toward the shore, and so far out into the lake.
     /// A negative `out` is on the harbor side.
     static func beside(_ light: Vec, along: Double, out: Double) -> Vec {
+        if let b = Coast.now.event?.beside { return b(light, along, out) }
         // Marquette's breakwater runs out from the north, with the lake to the east of it.
         let home = Coast.now.id == .ludington, a = (home ? Place.breakwaters[0][1] : Place.marquetteWalls.lines[0][1]) - light, u = a * (1 / a.length); return light + u * along + Vec(-u.y, u.x) * (home ? out : -out)
     }
@@ -190,13 +191,15 @@ extension Story {
         guard (3.4...5.2).contains(w.seasFeet(open)), w.seasFeet(open + 2 * 3600) < 5.6, w.windKnots(open) < 23 else { return nil }
         let lake = r.chance(0.6), light = Place.breakwaterLight
         let p = beside(light, along: r.uniform(60, 420), out: lake ? r.uniform(60, 190) : -r.uniform(12, 30))
-        guard c.depth(p) > 2 else { return nil }
+        guard c.depth(p) > 2 || Coast.now.event != nil && c.isWater(p) else { return nil }
         let since = open - r.uniform(100, 200)
         var t = truth(.person, at: p, &r, opened: open, since: since, reported: beside(light, along: 200, out: 0), jacket: false, current: 0.4)
         // Inside the breakwater the water is sheltered, and they are holding on to the rocks.
         if !lake { t.person.isStill = true }
         let last = r.uniform(Tuning.roughSwim.lowerBound, Tuning.roughSwim.upperBound) * 60 * min(max(w.waterC / 18, 0.6), 1.15) * (lake ? 1 : 1.5)
         t.exhaustion = since + last * 0.75; t.death = since + last; t.position = p + t.person.displacement(w, since, open, from: p)
+        // Nobody is ashore already when the call comes.
+        if Coast.now.event != nil, !c.isWater(t.position) { return nil }
         // The waves run along the breakwater toward the beach, not through it.
         guard !(1...12).contains(where: { c.crossesBreakwater(p, p + t.person.displacement(w, since, since + Double($0) * 900, from: p)) }) else { return nil }
         var story = Story(target: .person, people: 1)
@@ -205,7 +208,7 @@ extension Story {
     }
 
     /// The places a skipper gives a distance from: the harbor, and Big Sable Light or Granite Island. They stand in this order in the word list "mark".
-    static var marks: [Vec] { [Place.harborEntrance, Coast.now.id == .marquette ? granite : Place.farLight] }
+    static var marks: [Vec] { Coast.now.event?.marks ?? [Place.harborEntrance, Coast.now.id == .marquette ? granite : Place.farLight] }
     /// SOURCE for its light's position: Coast Pilot 6, chapter 13.
     private static let granite = SeaChart.marquette.position(latitude: 46.72083, longitude: -87.41139)
 
@@ -252,9 +255,9 @@ extension Story {
         let w = given ?? weather(&r, month: r.pick([5, 6, 7, 8, 9, 9, 10]), visibility: r.pick([10, 8, 6])) { _ in wind } from: { _ in from }
         guard (2...4.6).contains(w.seasFeet(open)), w.seasFeet(open + 5 * 3600) < 5.2 else { return nil }
         // They know roughly where they are: miles and a direction from something ashore.
-        let mark = r.pick(marks), miles = Double(Int(r.uniform(6, 13.99))), way = Double(r.pick(isHome ? [5, 6, 6, 7] : [0, 1, 1, 2])) * 45
+        let sea = Coast.now.event?.offing, mark = r.pick(marks), miles = Double(Int(r.uniform(sea?.miles.lowerBound ?? 6, (sea?.miles.upperBound ?? 13) + 0.99))), way = Double(r.pick(sea != nil ? sea!.points : isHome ? [5, 6, 6, 7] : [0, 1, 1, 2])) * 45
         let said = mark + Vec.polar(way, miles * Unit.nm), p = mark + Vec.polar(way + r.gaussian(0, 9), miles * Unit.nm + r.gaussian(0, 1300))
-        guard c.startsCases(p), c.startsCases(said), c.depth(p) > 15, toShore(p) > (isHome ? 7000 : 5000), Router.route(from: Place.harborEntrance, to: p) != nil else { return nil }
+        guard c.startsCases(p), c.startsCases(said), c.depth(p) > 15, toShore(p) > sea?.clear ?? (isHome ? 7000 : 5000), Router.route(from: Place.harborEntrance, to: p) != nil else { return nil }
         // Half of them flood slowly enough for a rescue boat to reach them. GUESS.
         let slow = r.chance(0.5), sinks = open + (slow ? r.uniform(55, 100) : r.uniform(5, 16)) * 60, jacket = r.chance(0.5)
         var t = truth(.person, at: p, &r, opened: open, since: sinks, reported: said, jacket: jacket)

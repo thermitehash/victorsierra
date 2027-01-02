@@ -1250,6 +1250,8 @@ public enum Clock {
             return String(format: "%0\(width)d %02d.%0\(places)d", d, parts / k, parts % k)
         }
         let c = SeaChart.now.coordinate(p)
-        return (f(c.latitude, 2), f(-c.longitude, 2))
+        return (f(abs(c.latitude), 2), f(abs(c.longitude), 2))
     }
+    /// The half of the world the coast being played lies in: "north" and "west" at home.
+    public static var sides: (String, String) { let c = Coast.now; return (c.latitude < 0 ? "south" : "north", c.longitude > 0 ? "east" : "west") }
 }

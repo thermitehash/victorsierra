@@ -1,5 +1,7 @@
 import Foundation
 
+// The places of `EventCoast` bring their own lanes and names, see `EventCoast.Seaway`.
+//
 // What passes Marquette and Little Creek on an ordinary day. Through build 19 only Ludington had any.
 //
 // MARQUETTE. SOURCE: Coast Pilot 6, chapter 13: iron ore is shipped from the dock at Presque Isle Harbor, and coal comes in there and to the
@@ -22,12 +24,12 @@ extension Traffic {
         // Dice of its own, so a case is the same whatever passes.
         var r = SeededRandom(seed: seed ^ 0x5452_4146_4649_4322), list: [Vessel] = []
         let c = SeaChart.now, bay = Coast.now.id == .littlecreek, month = w.month, harbor = Coast.now.entrance
-        let ships = bay ? ["ATLANTIC HARRIER", "CAPE TALISMAN", "OCEAN SABRE", "NORDVIND STAR", "PACIFIC JUNIPER", "MERIDIAN TRADER", "GULF ORIOLE", "CORAL MONARCH"] : ["HURON RANGER", "SUPERIOR CREST", "NORTHERN GRAIN", "IRON MERIDIAN", "KEWEENAW STAR"]
+        let own = Coast.now.event?.seaway, ships = own != nil ? own!.ships : bay ? ["ATLANTIC HARRIER", "CAPE TALISMAN", "OCEAN SABRE", "NORDVIND STAR", "PACIFIC JUNIPER", "MERIDIAN TRADER", "GULF ORIOLE", "CORAL MONARCH"] : ["HURON RANGER", "SUPERIOR CREST", "NORTHERN GRAIN", "IRON MERIDIAN", "KEWEENAW STAR"]
         func add(_ k: Passing.Kind, _ n: String, _ p: [Vec], _ t: Double, _ v: Double, _ f: (a: Vec, b: Vec, until: Double)? = nil) { if list.count < heron { list.append(Vessel(id: list.count, kind: k, name: n, path: p, start: t, knots: v, fish: f)) } }
-        let slow = bay && (month >= 11 || month <= 4), iced = !bay && [1, 2, 3].contains(month)
+        let slow = bay && (month >= 11 || month <= 4), iced = !bay && own == nil && [1, 2, 3].contains(month)
         var named = 0
-        for path in bay ? [thimble, thimble.reversed(), chesapeake, chesapeake.reversed()] : [ore, ore.reversed()] {
-            let whole = zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }, knots = slow ? 10.0 : 12.0, gap = bay ? 4.0...11.0 : 14.0...40.0
+        for (n, path) in (own != nil ? own!.lanes.flatMap { [$0.way, $0.way.reversed()] } : bay ? [thimble, thimble.reversed(), chesapeake, chesapeake.reversed()] : [ore, ore.reversed()]).enumerated() {
+            let whole = zip(path, path.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }, knots = own?.lanes[n / 2].knots ?? (slow ? 10.0 : 12.0), gap = own?.lanes[n / 2].gap ?? (bay ? 4.0...11.0 : 14.0...40.0)
             var t = opened - r.uniform(0.1, 0.9) * whole / (knots * Unit.knot) + (bay ? r.uniform(-1, 2) : r.uniform(-1, 8)) * 3600
             while t < opened + 34 * 3600 {
                 // Inbound and outbound keep to their own side.
@@ -42,9 +44,9 @@ extension Traffic {
         /// A place within reach by a straight run over deep enough water.
         func spot(_ from: Vec, _ near: Double, _ far: Double) -> Vec? { for _ in 0..<30 { let q = from + Vec.polar(r.uniform(0, 360), r.uniform(near, far)); if open(from, q) { return q } }; return nil }
         // A little outside the entrance, where the water is deep enough.
-        let gate = [0.0, 400, 800, 1200, 1800].map { harbor + Vec(bay ? 0 : $0, bay ? $0 : 0) }.first { c.depth($0) > 4 } ?? harbor
-        let summer = bay ? (4...11).contains(month) : (6...9).contains(month), warm = bay ? (4...11).contains(month) : (6...9).contains(month)
-        let charters = bay ? ["BAY RUNNER", "LINE DANCER", "DRUM MAJOR"] : ["BIG BAY BELLE", "LAKER TAKER"], yachts = bay ? ["SALT MARSH", "WINDWARD LADY", "HALF HITCH"] : ["SLOW WALTZ", "NORTH STAR"]
+        let gate = [0.0, 400, 800, 1200, 1800].map { harbor + Coast.now.out * $0 }.first { c.depth($0) > 4 } ?? harbor
+        let summer = own?.months.contains(month) ?? (bay ? (4...11).contains(month) : (6...9).contains(month)), warm = summer
+        let charters = own != nil ? own!.charters : bay ? ["BAY RUNNER", "LINE DANCER", "DRUM MAJOR"] : ["BIG BAY BELLE", "LAKER TAKER"], yachts = own != nil ? own!.yachts : bay ? ["SALT MARSH", "WINDWARD LADY", "HALF HITCH"] : ["SLOW WALTZ", "NORTH STAR"]
         for day in 0...1 {
             let midnight = Double(day) * 86400
             for n in charters where summer && r.chance(0.7) {

@@ -16,10 +16,11 @@ extension Airfield {
         case .ludington: [.mason, .manistee, .muskegon, .manitowoc, .frankfort]
         case .marquette: [.mason, .munising]
         case .littlecreek: [.mason, .accomack, .newportNews]
+        default: Coast.now.event!.airports.count > 1 ? [.mason, .farther] : [.mason]
         }
     }
     /// Jet fuel. Frankfort sells only gasoline for small airplanes, and Munising's grass field sells none.
-    var hasJetFuel: Bool { ![.frankfort, .munising, .traverse].contains(self) }
+    var hasJetFuel: Bool { if let e = Coast.now.event, self != .traverse { return e.airports[self == .farther ? 1 : 0].hasJetFuel }; return ![.frankfort, .munising, .traverse].contains(self) }
     /// Nobody clears the snow at Munising (airnav.com/airport/5Y7), so an ambulance is met there only from May through October. The months are a GUESS.
     func meetsAmbulance(_ w: Weather) -> Bool { self != .munising || (5...10).contains(w.month) }
     /// Whether someone is there to pump fuel. Some answer a telephone at night, but nobody publishes how soon they come, so that doesn't count.
@@ -28,6 +29,7 @@ extension Airfield {
         let t = self == .manitowoc ? t - 3600 : t
         let later = Int((t / 86400).rounded(.down)), h = (t - Double(later) * 86400) / 3600, d = Game.date(w, later), day = Game.dayOfWeek(w, later), weekend = day > 5
         func open(_ a: Double, _ b: Double) -> Bool { h >= a && h < b }
+        if let e = Coast.now.event, self != .traverse { return e.airports[self == .farther ? 1 : 0].hours.contains { open($0.lowerBound, $0.upperBound) } }
         switch self {
         case .mason where Coast.now.id == .marquette: return !open(0.5, 4.5)
         case .mason where Coast.now.id == .littlecreek: return true
@@ -39,7 +41,7 @@ extension Airfield {
         case .manitowoc: return day == 7 ? false : open(7, day == 6 ? 13 : 17)
         case .accomack: return open(8.5, 17.5)
         case .newportNews: return open(6, 22.5)
-        case .frankfort, .munising, .traverse: return false
+        case .frankfort, .munising, .traverse, .farther: return false
         }
     }
     /// The closer ones have recordings of their own. The others share lines that take any name.

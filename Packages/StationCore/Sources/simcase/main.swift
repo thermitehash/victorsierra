@@ -17,6 +17,15 @@ if CommandLine.arguments.contains("lines") {     // every line said in many game
     for i in 0..<(Int(CommandLine.arguments[1]) ?? 40) { said.formUnion(playWildly(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, UInt64(i))) }
     for l in said.sorted() { print(l) }; exit(0)
 }
+if CommandLine.arguments.count > 4, CommandLine.arguments[1] == "event" {     // turns of a place for weekly events: simcase event falmouth sinking 60, or one of them with every call: simcase event falmouth sinking 60 12
+    let a = CommandLine.arguments, c = Coast.ID(rawValue: a[2])!, k = CaseKind(rawValue: a[3])!, one = a.count > 5 ? Int(a[5]) : nil; var ends: [String: Int] = [:], scores = 0, n = 0
+    for i in one.map({ $0...$0 }) ?? 0...(Int(a[4])! - 1) {
+        let g = WeeklyEvent.sample(c, k, i)!.game(), from = g.clock, r = AutoPlay.run(g, aircraft: true); ends[r.outcome.rawValue, default: 0] += 1; scores += r.score; n += 1
+        print(i, r.outcome.rawValue, "score", r.score, "minutes", Int((g.clock - from) / 60), g.isClosed ? "" : "STILL OPEN", "wind", g.state.weather.windKnots(from), g.state.weather.windFrom(from), "seas", g.state.weather.seasFeet(from))
+        if one != nil { for m in g.state.messages.prefix(140) { print(Clock.text(m.time), m.speaker.name, m.text) }; for x in g.review()?.items ?? [] { print(x.points, "/", x.outOf, x.title, "-", x.note) } }
+    }
+    print(ends.sorted { $0.key < $1.key }, "average score", scores / max(n, 1)); exit(0)
+}
 if CommandLine.arguments.contains("practice") {     // simcase practice kind:truck@littlecreek 4
     let w = CommandLine.arguments[2].dropFirst(5).split(separator: "@"); practice(CaseKind(rawValue: String(w[0]))!, Coast.ID(rawValue: String(w[1]))!, seeds: Int(CommandLine.arguments[3]) ?? 3); exit(0)
 }

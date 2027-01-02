@@ -1,0 +1,18 @@
+{
+ "note": "Everything printed on the chart but the ground and the depths. A new kind of mark needs a kind in ChartMarks.swift and a drawing in Print.swift. looks and feet (above the water) are for telling the player about a mark. A light with no lamp stands dark. isNamed: its name is printed there already. isAway: the tower is ashore for repairs. zoom: from where a name shows. tower: a small light that shares a picture with others of its looks, added by tools/chart/harbor_lights.py. Its lettering waits for its own zoom, and without one it has none.",
+ "marks": [
+  {"id": "puerto-san-juan-light", "kind": "light", "name": "Puerto San Juan Light", "latitude": 18.471, "longitude": -66.1236, "feet": 169, "looks": "A buff-colored square tower on an eight-sided base, on top of the old fort.", "lamp": {"kind": "Fl(3)", "color": "W", "period": 40, "lit": [[0, 0.5], [5, 0.5], [10, 0.5]]}, "source": "Light List, volume 3, January 2027 weekly file, number 30735, and United States Coast Pilot 5, chapter 13. GUESS for how the three flashes are spaced"},
+  {"id": "san-juan-range-front-light", "kind": "light", "name": "San Juan Range Front Light", "tower": "post-red", "latitude": 18.4571, "longitude": -66.12846, "feet": 27, "lamp": {"kind": "Iso", "color": "R", "period": 2, "lit": [[0, 1.0]]}, "source": "Light List, volume 3, January 2027 weekly file, number 30745", "zoom": 3},
+  {"id": "san-juan", "kind": "town", "name": "San Juan", "label": "San Juan", "latitude": 18.4655, "longitude": -66.11, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "catano", "kind": "town", "name": "Cataño", "label": "Cataño", "latitude": 18.441, "longitude": -66.118, "zoom": 0.3, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "carolina", "kind": "town", "name": "Carolina", "label": "Carolina", "latitude": 18.381, "longitude": -65.957, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "loiza", "kind": "town", "name": "Loíza", "label": "Loíza", "latitude": 18.431, "longitude": -65.88, "zoom": 0.15, "side": "left", "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "dorado", "kind": "town", "name": "Dorado", "label": "Dorado", "latitude": 18.458, "longitude": -66.268, "zoom": 0.15, "source": "Placed from memory, for lettering only (GUESS)"},
+  {"id": "el-morro", "kind": "point", "name": "Punta del Morro", "label": "Pta. del Morro", "latitude": 18.4722, "longitude": -66.125, "zoom": 1, "offset": [-40, -42], "source": "United States Coast Pilot 5, chapter 13"},
+  {"id": "isla-de-cabras", "kind": "point", "name": "Isla de Cabras", "label": "I. de Cabras", "latitude": 18.4745, "longitude": -66.1385, "zoom": 0.6, "offset": [-80, -6], "source": "United States Coast Pilot 5, chapter 13. Placed in the survey"},
+  {"id": "punta-salinas", "kind": "point", "name": "Punta Salinas", "label": "Pta. Salinas", "latitude": 18.477, "longitude": -66.185, "zoom": 0.3, "source": "The point in the survey"},
+  {"id": "boca-de-cangrejos", "kind": "point", "name": "Boca de Cangrejos", "label": "Boca de Cangrejos", "latitude": 18.46, "longitude": -65.993, "zoom": 0.3, "source": "The inlet in the survey"},
+  {"id": "munoz-marin", "kind": "airport", "name": "Luis Muñoz Marín International Airport", "label": "San Juan\nAirport", "latitude": 18.4394, "longitude": -66.0018, "zoom": 0.6, "source": "airnav.com/airport/TJSJ"},
+  {"id": "isla-grande", "kind": "airport", "name": "Isla Grande Airport", "label": "Isla Grande\nAirport", "latitude": 18.4568, "longitude": -66.0981, "zoom": 1.2, "source": "airnav.com/airport/TJIG"}
+ ]
+}

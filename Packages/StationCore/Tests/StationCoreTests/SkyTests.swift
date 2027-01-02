@@ -24,10 +24,12 @@ final class SkyTests: XCTestCase {
         for s in 0..<4 as Range<UInt64> { let g = Game(seed: s, edition: .phone, kind: .sinking); for l in SkyPicture.Layer.allCases { try save("sinking\(s)", g, l) } }
     }
     func testReportsReadLikeRealOnes() {
-        let form = "^(SPECI )?K[A-Z]{3} [0-9]{6}Z (AUTO )?([0-9]{3}[0-9]{2}(G[0-9]{2})?)KT (M1/4|[0-9]{1,2}|[12] [13]/[24]|[13]/[24])SM ([-+]?(TS)?(RA|SN) |TS )?((FG|BR|HZ) )?(CLR|((FEW|SCT|BKN|OVC|VV)[0-9]{3} ?)+) M?[0-9]{2}/M?[0-9]{2} A[23][0-9]{3} RMK AO2$"
+        // Abroad: sight in metres, pressure in hectopascals, and no remarks.
+        let metric = "^(SPECI )?(EG|NZ)[A-Z]{2} [0-9]{6}Z [0-9]{5}(G[0-9]{2})?KT [0-9]{4} ([-+]?(TS)?(RA|SN) |TS )?((FG|BR|HZ) )?(NSC|((FEW|SCT|BKN|OVC|VV)[0-9]{3} ?)+) M?[0-9]{2}/M?[0-9]{2} Q(09|10)[0-9]{2}$"
+        let form = "^(SPECI )?(K[A-Z]{3}|TJSJ) [0-9]{6}Z (AUTO )?([0-9]{3}[0-9]{2}(G[0-9]{2})?)KT (M1/4|[0-9]{1,2}|[12] [13]/[24]|[13]/[24])SM ([-+]?(TS)?(RA|SN) |TS )?((FG|BR|HZ) )?(CLR|((FEW|SCT|BKN|OVC|VV)[0-9]{3} ?)+) M?[0-9]{2}/M?[0-9]{2} A[23][0-9]{3} RMK AO2$"
         every(0..<6) { g in
             for h in 0..<6 { g.state.clock = g.state.opened + Double(h) * 2700; for m in g.metars {
-                XCTAssertNotNil(m.raw.range(of: form, options: .regularExpression), m.raw); XCTAssertLessThanOrEqual(m.time, g.clock - 120); XCTAssertGreaterThan(m.time, g.clock - 3900)
+                XCTAssertNotNil(m.raw.range(of: ["EG", "NZ"].contains(m.station.code.prefix(2)) ? metric : form, options: .regularExpression), m.raw); XCTAssertLessThanOrEqual(m.time, g.clock - 120); XCTAssertGreaterThan(m.time, g.clock - 3900)
                 XCTAssertFalse(m.station.code == "KLDM" && m.raw.contains("TS"), "it can't tell thunder"); XCTAssertFalse((m.sky + m.sight).contains("  "))
             } }
         }
@@ -107,9 +109,9 @@ final class SkyTests: XCTestCase {
     }
     /// The sea map leaves out the harbor, and nothing of the water off it. These are the places the chart asks about around it at zoom 1.25.
     func testNoSeasInsideTheHarbor() {
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] {
-            let g = Game(seed: 5, edition: .phone, kind: c == .littlecreek ? .rocks : .kayak, coast: c), v = g.skyView, t = v.seasTime(at: g.clock), here = Coast.now
-            XCTAssertNotNil(v.seas(at: here.entrance, taken: t), "\(c)"); XCTAssertNotNil(v.seas(at: here.entrance + Vec(3000 * here.seaward, 0), taken: t), "\(c)")
+        for c in Coast.ID.allCases {
+            let g = EventCoast.of(c) != nil ? WeeklyEvent.on(week: WeeklyEvent.coasts.firstIndex(of: c)!).game() : Game(seed: 5, edition: .phone, kind: c == .littlecreek ? .rocks : .kayak, coast: c), v = g.skyView, t = v.seasTime(at: g.clock), here = Coast.now
+            XCTAssertNotNil(v.seas(at: here.entrance, taken: t), "\(c)"); XCTAssertNotNil(v.seas(at: here.entrance + here.out * 3000, taken: t), "\(c)")
             guard c == .ludington else { continue }
             XCTAssertNil(v.seas(at: here.station, taken: t))
             var inside = 0, off = 0

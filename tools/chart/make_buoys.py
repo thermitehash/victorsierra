@@ -1,5 +1,5 @@
 """Write <coast>-buoys.json for the rules: every buoy of the Light List that floats on a chart's water.
-Usage: python3 make_buoys.py {ludington|marquette|littlecreek} LIGHT_LIST.pdf GRID_DIR OUT.json [--look]     (needs numpy, pillow, pillow-heif, and pdftotext)
+Usage: python3 make_buoys.py {ludington|marquette|littlecreek|sanjuan} LIGHT_LIST.pdf GRID_DIR OUT.json [--look]     (needs numpy, pillow, pillow-heif, and pdftotext)
 GRID_DIR holds <place>-grid.npz and .json, the fine map grids the chart was drawn from.
 The names, places, lights, colors and dates are the Light List's own. What is worked out here: the picture each one gets, the zoom it shows from,
 how far the wind can build waves toward it, and the looks of the few whose entry leaves them out (see `looks`)."""
@@ -98,6 +98,7 @@ for r in listed:
     seen.add((r['name'], la, lo)); cx, cy = cell(la, lo)
     if not near(cx, cy) and not drawn(x, y): dry.append((r['number'], r['name'], la, lo)); continue
     lit = lamp(r['shows']); pic = looks(r, lit or ('Lighted' in r['name'] and r['structure'].lower() not in ('green can.', 'red nun.'))) if lit or 'Lighted' not in r['name'] else looks(r, dict(color=''))
+    if pic == 'can-yellow': print('left out, no drawing of a yellow can:', r['number'], r['name']); continue
     out_, away, instead = season(r); private = 'Private' in r['remarks']
     tag = re.search(r' ([A-Z]{0,3}\d+[A-Z]{0,3}|[A-Z]{1,3}|Mh)$', r['name'])
     b = dict(id=r['number'], name=r['name'], latitude=la, longitude=lo, looks=pic)
@@ -135,7 +136,7 @@ done.sort(key=lambda b: float(b['id']))
 vol = re.search(r'v(\d)d', os.path.basename(pdf))
 note = "Written by tools/chart/make_buoys.py; change that, not this. id is the number in the Light List. looks: which picture. out: the dates it is in the water, as month and day twice. away: the dates something else stands in for it, which instead names (can, nun, or dark for the same buoy without its light). fetch: kilometres of open water every 30 degrees from north. zoom and letters: where the mark and its lettering show from."
 with open(out, 'w') as f:
-    f.write('{\n "note": %s,\n "source": %s,\n "buoys": [\n' % (json.dumps(note), json.dumps(f'Light List, volume {7 if coast != "littlecreek" else 2}, {date}, published by the Navigation Center (navcen.uscg.gov)')))
+    f.write('{\n "note": %s,\n "source": %s,\n "buoys": [\n' % (json.dumps(note), json.dumps(f'Light List, volume {dict(littlecreek=2, sanjuan=3).get(coast, 7)}, {date}, published by the Navigation Center (navcen.uscg.gov)')))
     f.write(',\n'.join('  ' + json.dumps(b) for b in done)); f.write('\n ]\n}\n')
 print(coast, date, len(done), 'buoys,', len(dry), 'left out because the chart shows no water there'); [print('  dry', *d) for d in dry]
 if '--look' in sys.argv:

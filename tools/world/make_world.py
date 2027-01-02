@@ -6,8 +6,8 @@ The window here must match `WorldMap` in App/Career/WorldMap.swift.
 """
 import json, math, os, subprocess, sys, urllib.request
 here = os.path.dirname(os.path.abspath(__file__)); cache = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else '/tmp/world'; os.makedirs(cache, exist_ok=True)
-W, H = 3344, 2354                # over 2,048 tall, for iPad
-WEST, EAST, NORTH = 131, 319, 71
+W, H = 4412, 2800                # over 2,048 tall, for iPad
+WEST, EAST, NORTH = 131, 379, 71
 base = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/'
 def load(n):
     p = f'{cache}/{n}.geojson'
@@ -31,7 +31,7 @@ def shape(n):
                     ink.append(''.join(('M' if i == 0 or cut[i] and cut[i - 1] else 'L') + f'{a:.1f} {b:.1f}' for i, (a, b) in enumerate(p)))
     return ''.join(d), ''.join(ink)
 (land, coast), (lakes, _) = shape('ne_50m_land'), shape('ne_50m_lakes')
-grid = ''.join(f'<line x1="{(a - WEST) * k}" x2="{(a - WEST) * k}" y1="0" y2="{H}"/>' for a in range(140, 320, 20)) + ''.join(f'<line y1="{y(a)}" y2="{y(a)}" x1="0" x2="{W}"/>' for a in range(-40, 80, 20))
+grid = ''.join(f'<line x1="{(a - WEST) * k}" x2="{(a - WEST) * k}" y1="0" y2="{H}"/>' for a in range(140, 380, 20)) + ''.join(f'<line y1="{y(a)}" y2="{y(a)}" x1="0" x2="{W}"/>' for a in range(-40, 80, 20))
 font = os.path.join(here, '../../App/Resources/Fonts/IMFellEnglish-Roman.ttf')
 html = f'''<style>@font-face{{font-family:F;src:url(file://{os.path.abspath(font)})}}body{{margin:0}}path{{stroke-linejoin:round;stroke-linecap:round}}</style>
 <svg width="{W}" height="{H}"><defs><radialGradient id="v" cx=".5" cy=".45" r=".8"><stop offset=".5" stop-color="#e9dfc6"/><stop offset="1" stop-color="#d6c9a9"/></radialGradient>
@@ -40,7 +40,8 @@ html = f'''<style>@font-face{{font-family:F;src:url(file://{os.path.abspath(font
 <path d="{coast}" fill="none" stroke="#a9c0bd" stroke-width="32" opacity=".5"/><path d="{coast}" fill="none" stroke="#6f7f7b" stroke-width="12" opacity=".35"/>
 <path d="{land}" fill="#f4eddd" stroke="#f4eddd" stroke-width="1.5"/><path d="{coast}" fill="none" stroke="#3b3a33" stroke-width="3.4"/><path d="{lakes}" fill="#c9d6d0" stroke="#3b3a33" stroke-width="2"/>
 <rect width="{W}" height="{H}" filter="url(#t)" opacity=".35"/>
-<text x="760" y="1390" style="font:italic 104px F;letter-spacing:12px" fill="#4b4636" opacity=".85">Pacific Ocean</text></svg>'''
+<text x="760" y="1390" style="font:italic 104px F;letter-spacing:12px" fill="#4b4636" opacity=".85">Pacific Ocean</text>
+<text x="3150" y="1010" style="font:italic 64px F;letter-spacing:7px" fill="#4b4636" opacity=".85">Atlantic Ocean</text></svg>'''
 # The same paper with nothing on it lies behind the coastline that the app draws when the map is zoomed in (`make_coast.py`).
 paper = html[:html.index('<g stroke="#a99b78"')] + f'<rect width="{W}" height="{H}" filter="url(#t)" opacity=".35"/></svg>'
 art = os.path.abspath(os.path.join(here, '../../App/Resources/Art'))

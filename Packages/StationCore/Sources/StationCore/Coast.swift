@@ -3,7 +3,7 @@ import Foundation
 /// Everything about one coast that the rules need: its chart, harbor, lights, weather and launch sites.
 /// Ludington's numbers must not change, or saved cases there would no longer match.
 public struct Coast: @unchecked Sendable {
-    public enum ID: String, Codable, CaseIterable, Sendable { case ludington, marquette, littlecreek }
+    public enum ID: String, Codable, CaseIterable, Sendable { case ludington, marquette, littlecreek, sanjuan, falmouth, auckland }
     public let id: ID
     public let chart: SeaChart
     public let entrance: Vec, station: Vec, farLight: Vec, breakwaterLight: Vec
@@ -39,6 +39,20 @@ public struct Coast: @unchecked Sendable {
     }
     /// 1 where the lake lies to the east of the harbor, -1 where it lies to the west.
     public var seaward: Double { id == .ludington ? -1 : 1 }
+    /// Abroad, where a marine radio is set to the international channels instead of the American ones.
+    public var isAbroad: Bool { Script.isAbroad(id) }
+    public var isLake: Bool { id == .ludington || id == .marquette }
+    /// What its chart shows, in words.
+    public var waters: String {
+        switch id { case .ludington: "Lake Michigan off Ludington"; case .marquette: "Lake Superior off Marquette"; case .littlecreek: "the mouth of Chesapeake Bay"; default: event?.waters ?? "" }
+    }
+    /// The way out to open water, one metre long.
+    var out: Vec { event?.out ?? Vec(seaward, 0) }
+    /// What a place that only weekly events use needs besides. Nil at the stations, and at Marquette, which came before there were more.
+    var event: EventCoast? { EventCoast.of(id) }
+    /// How many hours the clocks there are ahead of universal time in a month. Near enough to the days the clocks change.
+    var utc: @Sendable (_ month: Int) -> Double = Coast.eastern
+    static let eastern: @Sendable (Int) -> Double = { $0 < 4 || $0 > 10 ? -5 : -4 }
     /// Back to the player's own coast, for when no case is open.
     public static func goHome() { now = ludington }
     /// Which waypoints see each other. The first two are always joined, as they were before there were more.
@@ -46,7 +60,7 @@ public struct Coast: @unchecked Sendable {
 
     /// The coast of the case being played. Only one case is open at a time, and opening or advancing it sets this.
     public internal(set) static var now = ludington
-    public static func byID(_ id: ID) -> Coast { switch id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
+    public static func byID(_ id: ID) -> Coast { switch id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan; case .falmouth: falmouth; case .auckland: auckland } }
 
     public static let ludington: Coast = {
         let c = SeaChart.ludington

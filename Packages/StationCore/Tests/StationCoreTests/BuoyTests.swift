@@ -6,8 +6,8 @@ final class BuoyTests: XCTestCase {
     private func buoy(_ c: Coast.ID, _ id: String) -> Buoy { Buoy.all(c).first { $0.id == id }! }
 
     func testEveryBuoyIsCompleteAndOnItsChart() {
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] {
-            let all = Buoy.all(c), chart = Coast.byID(c).chart; XCTAssertEqual(Set(all.map(\.id)).count, all.count); XCTAssertTrue(Buoy.source(c).contains("Light List"))
+        for c in Coast.ID.allCases {
+            let all = Buoy.all(c), chart = Coast.byID(c).chart; XCTAssertEqual(Set(all.map(\.id)).count, all.count); XCTAssertTrue(Buoy.source(c).contains("Light List") || all.isEmpty)
             for b in all {
                 XCTAssertEqual(b.fetch.count, 12, b.id); XCTAssertGreaterThan(b.zoom, 0.3, b.id); XCTAssertGreaterThanOrEqual(b.letters ?? 99, b.zoom, b.id); XCTAssertEqual(b.away == nil, b.instead == nil, b.id)
                 for d in [b.out, b.away] { if let d { XCTAssertEqual(d.count, 4, b.id); XCTAssertTrue((1...12).contains(d[0]) && (1...12).contains(d[2]) && (1...31).contains(d[1]) && (1...31).contains(d[3]), b.id) } }
@@ -16,7 +16,7 @@ final class BuoyTests: XCTestCase {
                 if c != .ludington { XCTAssertTrue(chart.contains(chart.position(latitude: b.latitude, longitude: b.longitude)), b.id); XCTAssertLessThan(b.zoom, 5, b.id) }
             }
         }
-        XCTAssertEqual([Coast.ID.ludington, .marquette, .littlecreek].map { Buoy.all($0).count }, [291, 20, 286])
+        XCTAssertEqual([Coast.ID.ludington, .marquette, .littlecreek, .sanjuan, .falmouth, .auckland].map { Buoy.all($0).count }, [291, 20, 286, 42, 0, 0])
     }
     func testTheyGoInForTheWinter() {
         let lake = buoy(.ludington, "18565")        // Pere Marquette Lake Lighted Buoy 1: May 14 to October 14
@@ -30,7 +30,7 @@ final class BuoyTests: XCTestCase {
         XCTAssertEqual(says(.ludington, "18570"), "C “3”"); XCTAssertEqual(says(.ludington, "18648"), "Fl Y 4s"); XCTAssertNil(says(.ludington, "18617"))
     }
     func testEachIsDrawnInItsOwnColorsWithItsOwnLantern() {
-        for b in [Coast.ID.ludington, .marquette, .littlecreek].flatMap(Buoy.all) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
+        for b in Coast.ID.allCases.flatMap(Buoy.all) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
             let day = BuoyArt(b, s, night: false), dark = BuoyArt(b, s, night: true); XCTAssertEqual(day.parts.count, dark.parts.count, b.id)
             for p in day.parts { XCTAssertGreaterThan(p.points.count, 1, b.id); XCTAssertFalse(p.colors.isEmpty, b.id); XCTAssertTrue(p.points.allSatisfy { abs($0.x) < 9 && $0.y > -17 && $0.y < 10 }, b.id) }
             if s.lamp != nil { XCTAssertGreaterThan(day.lantern, 4, b.id) }
@@ -42,7 +42,7 @@ final class BuoyTests: XCTestCase {
     func testThePaintedNumberIsTheOneOnTheChart() throws {
         func printed(_ b: Buoy, _ s: Buoy.Seen) -> String? { b.lettering(s).flatMap { $0.contains("“") ? $0.components(separatedBy: "“")[1].components(separatedBy: "”")[0] : nil } }
         var painted = 0
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for b in Buoy.all(c) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
+        for c in Coast.ID.allCases { for b in Buoy.all(c) { for month in [1, 7] { guard let s = b.seen(month: month, day: 20) else { continue }
             let p = BuoyArt(b, s, night: false).plate; XCTAssertEqual(p?.text, printed(b, s), "\(c) \(b.id) \(b.name)"); XCTAssertEqual(p?.text, b.tag, b.id); if p != nil { painted += 1 }
         } } }
         XCTAssertGreaterThan(painted, 570)

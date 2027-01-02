@@ -46,7 +46,7 @@ final class OfficersTests: XCTestCase {
     }
     /// The weekly events are the only place where a swimmer is lost off Marquette's breakwater.
     func testDeputiesAtMarquettesBreakwaterAreOnTheChart() {
-        let w = (0..<60).map { WeeklyEvent.on(week: $0) }.first { $0.kind == .breakwater }!, g = w.game(); var seen = false
+        let w = WeeklyEvent.sample(.marquette, .breakwater, 0)!, g = w.game(); var seen = false
         while !g.isClosed, g.clock < g.state.opened + 2400, !seen {
             if let p = g.question { g.reply(p.replies.firstIndex { ($0.tag ?? "").hasPrefix("deputies") } ?? 0) } else if g.orders.contains(.deputies), g.available(.deputies).allowed { g.perform(.deputies) }
             g.advance(5); if g.state.messages.contains(where: { $0.line == "bwDeputiesRoger" }) { seen = true; XCTAssertTrue(g.landVehicles.contains { $0.kind == .officers && $0.letter == "D" }) }

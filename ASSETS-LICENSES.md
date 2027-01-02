@@ -11,6 +11,13 @@
 | Water temperatures off Marquette in `Coast.swift` | NOAA daily OISST v2.1 | US government work | Yes | Yes |
 | `App/Resources/Art/world.jpg`, the world map | Natural Earth, 1:50m land and lakes, drawn by `tools/world/make_world.py` | Public domain | Yes | Yes |
 | `marquette-weeks.json`, recorded wind and visibility | NOAA Integrated Surface Database | US government work | Yes | Yes |
+| `sanjuan-*` in `App/Resources/Art`, and San Juan's roads | The same sources as Ludington's chart and roads | As above | Yes | Yes |
+| `falmouth-*` in `App/Resources/Art`: Falmouth's chart | Depths: EMODnet Bathymetry, `emodnet__mean`, simplified. Hills: Terrain Tiles, as above. Shores: ESA WorldCover 2021, next row but one | [CC BY 4.0](https://emodnet.ec.europa.eu/en/terms-use-emodnet-online-services-data-and-data-products). Credit: "This data product was created by EMODnet", owned by the EU. Single data owners may have terms of their own: **check the product's page before the App Store** | Yes, with credit | Yes |
+| `auckland-*` in `App/Resources/Art`: Auckland's chart | Depths: GEBCO Compilation Group (2024) GEBCO 2024 Grid. Hills: Terrain Tiles, as above. Shores: ESA WorldCover 2021, next row | Public domain. GEBCO must be credited, may not seem to endorse the game, and is not for navigation | Yes, with credit | Yes |
+| The shores of `falmouth-*` and `auckland-*` | ESA WorldCover 10 m 2021 v200, simplified to 50 m. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), written inside the files themselves | Yes, with credit | Yes |
+| `sanjuan-days.json`, `falmouth-days.json`, `auckland-days.json`, recorded wind | ERA5, Copernicus Climate Change Service. Contains modified Copernicus Climate Change Service information, 2004 to 2023 | CC BY 4.0. Neither the European Commission nor ECMWF is responsible for any use | Yes, with credit | Yes |
+| Tides in `falmouth-tide.*` and `auckland-tide.*` | NOAA STOFS-2D-Global | US government work | Yes | Yes |
+| Water temperatures off San Juan, Falmouth and Auckland | NOAA daily OISST v2.1 | US government work | Yes | Yes |
 | The boat, kayak and helicopter on a tapped boat's page, and the radio panel | Modeled for this game in Blender. Scripts in `tools/art` | Ours | Yes | Yes |
 | `App/Resources/Art/fleet.json`, the models of every boat, ship, lighthouse and other marker on the chart | Made for this game, in code. `tools/art/fleet.py`, `markers.py` and `towers.py` | Ours | Yes | Yes |
 | Buoys in `<coast>-buoys.json` | The Light List, from the Navigation Center | US government work | Yes | Yes |

@@ -308,9 +308,9 @@ public enum Script {
     }
     static func pieces(_ id: String, _ values: [String: String]) -> (Speaker, [Piece]) {
         guard let line = byID[id] else { preconditionFailure("No line called \(id)") }
-        return (line.speaker, parts(line.template).map { p in
+        return (line.speaker, parts(local(line.template, Coast.now.id)).map { p in
             switch p {
-            case .fixed(let s): return Piece(kind: .words, text: local(s, Coast.now.id))
+            case .fixed(let s): return Piece(kind: .words, text: s)
             case .digits(let slot): return Piece(kind: .digits, text: values[slot]!)
             case .time(let slot): return Piece(kind: .time, text: values[slot]!)
             case .list(let slot, let list):
@@ -504,7 +504,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     /// names with new ones.
     func refreshed() -> Message {
         guard let l = Script.byID[line] else { return self }
-        let parts = Script.parts(l.template)
+        let parts = Script.parts(Script.local(l.template, Coast.now.id))
         var old = pieces, gone = lost
         // Before build 5 the crew also said what they were wearing.
         if line == "mustering", old.count == parts.count + 2 { old.removeSubrange(1...2); gone = gone.compactMap { $0 == 0 ? 0 : $0 > 2 ? $0 - 2 : nil } }
@@ -512,7 +512,7 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
         var new: [Piece] = []
         for (p, o) in zip(parts, old) {
             switch p {
-            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: Script.local(s, Coast.now.id)))
+            case .fixed(let s): guard o.kind == .words else { return self }; new.append(Piece(kind: .words, text: s))
             case .digits, .time: guard o.kind != .words else { return self }; new.append(o)
             case .list(_, let list):
                 let was = Script.formerLaunchSites.firstIndex(of: o.text)

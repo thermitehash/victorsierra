@@ -11,7 +11,8 @@ public final class Tide: @unchecked Sendable {
     /// Hours from the start of 2016 in universal time, which the fit counts in, to the start of 2026 there. Cases have no year, and their days of the week are 2026's.
     private static let year2026 = 3653.0 * 24
 
-    init(_ name: String, on chart: SeaChart) {
+    init(_ name: String, on chart: SeaChart, utc: @escaping @Sendable (Int) -> Double = Coast.eastern) {
+        self.utc = utc
         func load(_ ext: String) -> Data {
             guard let u = Bundle.module.url(forResource: name, withExtension: ext), let d = try? Data(contentsOf: u) else { fatalError("The tide \(name) is missing from the app") }
             return d
@@ -34,9 +35,10 @@ public final class Tide: @unchecked Sendable {
         if kept.count > 6000 { kept = [:] }
         let m = work(Double(minute) * 60, days, w.month); kept[key] = m; return m
     }
+    private let utc: @Sendable (Int) -> Double
     private let lock = NSLock(); private var kept: [Int: Moment] = [:]
     private func work(_ t: Double, _ days: Int, _ month: Int) -> Moment {
-        let h = Self.year2026 + Double(days) * 24 + t / 3600 + (month < 4 || month > 10 ? 5 : 4)
+        let h = Self.year2026 + Double(days) * 24 + t / 3600 + -utc(month)
         let all = [1.0] + header.speeds.flatMap { s -> [Double] in let a = (s * h).truncatingRemainder(dividingBy: 360) * .pi / 180; return [cos(a), sin(a)] }
         return Moment(parts: all.map(Float.init), height: zip(all, header.height).reduce(0) { $0 + $1.0 * $1.1 })
     }

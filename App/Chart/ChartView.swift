@@ -23,8 +23,13 @@ enum Art {
     }
     static let sea = Image(uiImage: load("sea", "png"))
     /// The printed chart of the coast being played.
-    static var ground: Ground { switch Coast.now.id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek } }
-    private static let ludington = Ground(.ludington), marquette = Ground(.marquette), littlecreek = Ground(.littlecreek)
+    static var ground: Ground {
+        if let g = grounds[Coast.now.id] { return g }
+        // A weekly event's chart is let go when another place is played, so no more than one is kept beside the stations'.
+        for c in grounds.keys where WeeklyEvent.coasts.contains(c) { grounds[c] = nil }
+        let g = Ground(Coast.now.id); grounds[Coast.now.id] = g; return g
+    }
+    private static var grounds: [Coast.ID: Ground] = [:]
     static var chart: Image { ground.chart }
     static var water: [(at: CGRect, image: Image)] { ground.water }
     static var names: [Name] { ground.names }
@@ -84,7 +89,7 @@ struct Ground {
     static func prefix(_ c: Coast.ID) -> String { c == .ludington ? "" : "\(c.rawValue)-" }
     static func name(_ c: Coast.ID) -> String { c.rawValue }
     /// Which squares of each chart the phone draws by itself, and where the whole chart lies.
-    static let sheets: [Coast.ID: DrawnChart.Sheet] = Dictionary(uniqueKeysWithValues: [.ludington, .marquette, .littlecreek].compactMap { c in read(prefix(c) + "sheet").map { (c, $0) } })
+    static let sheets: [Coast.ID: DrawnChart.Sheet] = Dictionary(uniqueKeysWithValues: Coast.ID.allCases.compactMap { c in read(prefix(c) + "sheet").map { (c, $0) } })
     @MainActor init(_ c: Coast.ID) {
         let p = Self.prefix(c), s = Self.sheets[c], squares: Squares? = c == .ludington ? Self.read(p + "water-squares") : nil
         lights = ChartMark.all(c).filter { $0.kind == .light }.map { ($0, Coast.byID(c).chart.position(latitude: $0.latitude, longitude: $0.longitude)) }.sorted { $0.1.y > $1.1.y }
@@ -215,7 +220,7 @@ struct ChartView: View {
     var body: some View {
         watchingTheCase
         .accessibilityElement()
-        .accessibilityLabel(Coast.now.id == .ludington ? "Chart of Lake Michigan off Ludington" : Coast.now.id == .marquette ? "Chart of Lake Superior off Marquette" : "Chart of the mouth of Chesapeake Bay")
+        .accessibilityLabel("Chart of \(Coast.now.waters)")
         .accessibilityValue(spokenSummary)
         .accessibilityIdentifier("chart")
         // The sheet is as wide as the phone and lies under the radio too, so the signs start from its left edge, not its middle.
@@ -321,7 +326,7 @@ struct ChartView: View {
         let z = UserDefaults.standard.double(forKey: "zoom")
         if z > 0, let g = model.game { view.zoom = z; view.center = g.state.boat.position + Vec(-UserDefaults.standard.double(forKey: "west"), -UserDefaults.standard.double(forKey: "south"))
             // "-place 43.2273,-86.3465" looks there instead.
-            if let p = UserDefaults.standard.string(forKey: "place")?.split(separator: ",").compactMap({ Double($0) }), p.count == 2 { view.center = SeaChart.now.position(latitude: p[0], longitude: p[1]) }
+            if let p = UserDefaults.standard.string(forKey: "place")?.replacingOccurrences(of: "s", with: "-").split(separator: ",").compactMap({ Double($0) }), p.count == 2 { view.center = SeaChart.now.position(latitude: p[0], longitude: p[1]) }
             view.settle(size) }
         #endif
     }
@@ -383,12 +388,12 @@ struct ChartView: View {
     private var spokenSummary: String {
         guard let g = model.game else { return "No case open" }
         let k = Clock.coordinate(g.kayak.position), isKayak = (g.state.kind ?? .kayak) == .kayak, l = g.sceneLabel
-        var s = isKayak ? "Kayak found at \(k.0) north, \(k.1) west. " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.now.contains(g.kayak.position) ? ", \(k.0) north, \(k.1) west. " : ". ")
-        if !g.isReached, let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) north, \(c.1) west. " }
+        var s = isKayak ? "Kayak found at \(k.0) \(Clock.sides.0), \(k.1) \(Clock.sides.1). " : "\(l.title.capitalized), \(l.second.lowercased())" + (SeaChart.now.contains(g.kayak.position) ? ", \(k.0) \(Clock.sides.0), \(k.1) \(Clock.sides.1). " : ". ")
+        if !g.isReached, let d = g.datum { let c = Clock.coordinate(d); s += "Best estimate\(isKayak ? " of the paddler" : ""), \(c.0) \(Clock.sides.0), \(c.1) \(Clock.sides.1). " }
         s += "Boat \(Script.shown("29500")) is \(g.state.boat.isOut ? "out, heading \(Int(g.state.boat.heading))" : "at the station")."
         for p in g.helperCountdowns { s += " \(p.owner.name.capitalized) leaves the harbor in \(Int((p.seconds / 60).rounded(.up))) minutes." }
         if let f = g.finder { s += Script.shown(f.isHere ? " Second Wind is with the kayak." : " Second Wind last reported beside the kayak at \(Clock.text(f.heard)).") }
-        if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) \(k.isHearsay ? "reported" : "found") \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
+        if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) \(k.isHearsay ? "reported" : "found") \($0)." } ?? " \(k.by) sees something in the water at \(c.0) \(Clock.sides.0), \(c.1) \(Clock.sides.1)." }
         for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
         for v in g.landVehicles where v.kind != .ambulance { s += " \(v.title.capitalized): \(v.second.lowercased())." }
         if let l = g.lead { s += " The aircraft is guiding the boat in, bearing \(Int(l.bearing.rounded())), \(String(format: "%.1f", l.miles)) nautical miles." }

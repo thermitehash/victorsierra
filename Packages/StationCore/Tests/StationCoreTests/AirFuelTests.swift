@@ -70,7 +70,7 @@ final class AirFuelTests: XCTestCase {
     }
     /// The nearest airport is offered first at every station, and every one of them has its words, its place and an ambulance.
     func testEveryStationHasItsAirports() {
-        for id in [Coast.ID.ludington, .marquette, .littlecreek] {
+        for id in Coast.ID.allCases {
             Coast.now = Coast.byID(id)
             XCTAssertEqual(Script.list("airport").count, Airfield.here.count, "\(id)")
             for f in Airfield.here {
