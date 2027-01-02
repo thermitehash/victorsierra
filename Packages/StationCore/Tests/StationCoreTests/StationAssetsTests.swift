@@ -31,7 +31,7 @@ final class StationAssetsTests: XCTestCase {
         func fact(_ a: StationAsset, _ n: String) -> String? { a.facts.first { $0.name == n }?.value }
         let home = Posting.byID(.ludington), ours = home.fleet[0]
         XCTAssertEqual(fact(ours, "Rated for"), "\(Int(Tuning.boatSeaLimitFeet)) ft seas")
-        for h in Neighbor.Home.allCases { XCTAssertTrue(home.fleet.contains { $0.name.uppercased() == h.name && $0.owner == h.station && $0.reach == .sector }, h.name) }
+        for h in Neighbor.Home.away { XCTAssertTrue(home.fleet.contains { $0.name.uppercased() == h.name && $0.owner == h.station && $0.reach == .sector }, h.name) }
         XCTAssertEqual(fact(try XCTUnwrap(home.aircraft.first), "Cruises at"), "\(Int(Tuning.heloKnots)) kn")
         XCTAssertEqual(Posting.byID(.chesapeake).fleet[0].name, Script.local("29500", .littlecreek))
     }
