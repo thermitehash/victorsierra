@@ -22,6 +22,7 @@ from scipy.interpolate import PchipInterpolator
 
 WHITE, ORANGE, BLACK, GLASS = '#dedcd3', '#cf4a16', '#191b1d', '#0b141b'
 SIDE, PX, SCALE, AT = 24.0, 720, .06, (3.0, -2.0, .0)                # meters across, pixels across, scene units per meter
+NUMBER = os.environ.get('VS_NUMBER', '6059')                            # Ludington's. Little Creek's card, littlecreek-card-aircraft.png, was drawn with 6033
 HUB = 2.77                                                          # meters above the belly
 R = 8.18
 
@@ -159,7 +160,7 @@ def body(night=False, card=False):
             a = math.radians(22 + 90 * k); d = fw * math.cos(a) + up * math.sin(a); n = -fw * math.sin(a) + up * math.cos(a)
             for r0, r1, m in ((.14, 1.55, bld), (1.55, 1.675, tip)): mesh([tuple(O + d * r + n * h_ + ax * .012) for r, h_ in ((r0, -.12), (r1, -.12), (r1, .12), (r0, .12))], [(0, 1, 2, 3)], m)
         for s in (-1, 1):                                            # the plain number on the boom
-            f = bpy.data.curves.new('t', 'FONT'); f.body = '6033'; f.font = bpy.data.fonts.load(F + 'BSCBold.ttf', check_existing=True); f.size = .52; f.extrude = .004; f.align_x = f.align_y = 'CENTER'
+            f = bpy.data.curves.new('t', 'FONT'); f.body = NUMBER; f.font = bpy.data.fonts.load(F + 'BSCBold.ttf', check_existing=True); f.size = .52; f.extrude = .004; f.align_x = f.align_y = 'CENTER'
             o = link(bpy.data.objects.new('t', f), mat('#1d2226', .6)); o.location = (s * .452, -5.72, 1.09); o.rotation_euler = (math.pi / 2, 0, s * math.pi / 2 + s * .040)
     return collect(b)
 

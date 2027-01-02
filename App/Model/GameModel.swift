@@ -1070,7 +1070,7 @@ final class GameModel {
             }
             facing = [:]; swing(g, 10); screen = .log
         case "plan": play { g.available(.search).allowed && g.state.prompt == nil }; if !g.isClosed { openPlanner() }
-        case "pattern":   // a search for Rescue 6033, and with "-boat" for the boat from Manistee or Muskegon. "-who" opens the list, "-bar" puts the radio away
+        case "pattern":   // a search for Rescue 6059, and with "-boat" for the boat from Manistee or Muskegon. "-who" opens the list, "-bar" puts the radio away
             let boats = words.contains("boat")
             play { if boats || words.contains("who"), g.orders.contains(.nearby), g.available(.nearby).allowed, g.neighbors.isEmpty { g.perform(.nearby) }; return g.state.prompt == nil && g.searchers.contains { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft } && (!words.contains("who") || g.searchers.count > 2) }
             if let u = g.searchers.first(where: { boats ? ![.boat, .aircraft].contains($0) : $0 == .aircraft }) { openPlanner(for: u); if words.last == "bar" { toggleRadio() }; isChoosing = words.contains("who") }

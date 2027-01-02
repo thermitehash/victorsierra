@@ -37,7 +37,7 @@ struct Grading {
     /// An aircraft searches where it was told to, until someone tells it more. The times are GUESSES.
     mutating func informed(_ outOf: Int) {
         guard let s = log.stale.map({ $0 / 60 }) else { return }
-        add("Keeping the aircraft informed", s < 4 ? "Rescue 6033 heard what you learned right away." : "Rescue 6033 went \(Int(s.rounded())) minutes without hearing something you knew. Update it whenever a call changes the picture.", fade(s, 3, 25, outOf), outOf)
+        add("Keeping the aircraft informed", s < 4 ? "Rescue 6059 heard what you learned right away." : "Rescue 6059 went \(Int(s.rounded())) minutes without hearing something you knew. Update it whenever a call changes the picture.", fade(s, 3, 25, outOf), outOf)
     }
     mutating func sequence(_ g: Game) { if let s = g.inOrder() { add("First things first", s.note, s.points, s.outOf) } }
     /// How long people waited for an answer. The times are GUESSES: all of it up to ten seconds, nothing from a hundred seconds on.

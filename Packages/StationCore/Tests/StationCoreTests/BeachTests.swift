@@ -97,7 +97,7 @@ final class BeachTests: XCTestCase {
     func testTheIceTeamGuidesTheAircraftStraightToThem() throws {
         // Until a case where the skiff hasn't brought everybody off first.
         var g = try bothComing(), n = 0
-        repeat { n += 1; g = try bothComing(n * 5); XCTAssertEqual(g.title(of: .updateHelo), "Have the ice team guide Rescue 6033"); g.perform(.updateHelo); XCTAssertFalse(g.available(.updateHelo).allowed); run(g, 60) { said(g, "heloSeesFloe") != nil } } while said(g, "heloSeesFloe") == nil && n < 20
+        repeat { n += 1; g = try bothComing(n * 5); XCTAssertEqual(g.title(of: .updateHelo), "Have the ice team guide Rescue 6059"); g.perform(.updateHelo); XCTAssertFalse(g.available(.updateHelo).allowed); run(g, 60) { said(g, "heloSeesFloe") != nil } } while said(g, "heloSeesFloe") == nil && n < 20
         for l in ["askGuide", "guideRoger", "iceTeamGuides", "heloGuided", "heloSeesFloe"] { XCTAssertNotNil(said(g, l), l) }
         XCTAssertNil(said(g, "heloThere"), "nothing left to search for"); XCTAssertFalse(g.available(.updateHelo).allowed)
     }

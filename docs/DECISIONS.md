@@ -583,3 +583,12 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | Only published figures, so the cards don't all show the same ones | Guesses would read as facts here | `StationAssets.swift` |
 | The boats are the chart's own models, seen from lower down. The helicopter is its painting | One set of art. The helicopter's model is made to be seen from above | `Fleet.portrait` |
 | Where the station screen has no room, a smaller strip stands beside MENU | A long board message on a finished station | `StationStage.swift` |
+
+## Ludington's aircraft is Rescue 6059
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Ludington's and Marquette's aircraft is Rescue 6059 instead of the invented 6033 | Heather, January 1, 2027, on real numbers: "All three published numbers". 6059 flew with a Traverse City crew. See SOURCES | `StationSheet.swift`, the scripts |
+| Little Creek's stays Rescue 6033, on screen and in its voices, until its own number, 6024, is recorded | The voice and the screen always say the same number | the last swaps in `littlecreekNames`, `CoastWords.swift` |
+| Only the call signs were recorded again, 11 pieces, and the rest of the 28 calls is the old recordings | Heather: "not waste credits" | private repository, `voices/takes-6059` |
+| A case saved before this keeps the old number in the calls already in its log. Those calls show as text and can't be heard again | Their recordings are no longer in the app | |

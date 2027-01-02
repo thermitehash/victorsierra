@@ -1,6 +1,6 @@
 import Foundation
 
-// The airports near each station: where Rescue 6033 can take on fuel and come back, and where an ambulance can meet it.
+// The airports near each station: where Rescue 6059 can take on fuel and come back, and where an ambulance can meet it.
 //
 // Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?" and "Always add closer airports like this as an option game wide. Both for
 // refuel and EMS". So a new station lists its closer airports in `Airfield.here`, with hours from a published source.
@@ -166,6 +166,6 @@ extension Lesson {
         return s.fuel?.field != nil || a.phase == .searching && g.clock > g.heloLeaves(a) - 1800 ? 88 : 12
     }, here: { g, _ in
         guard let s = g.state.flight, let a = s.assets.last(where: { $0.kind == .helicopter && $0.phase == .searching }) else { return nil }
-        let m = Int(((g.heloLeaves(a) - g.clock) / 300).rounded()) * 5; return m > 0 ? "Rescue 6033 can search for about \(m) more minutes." : nil
+        let m = Int(((g.heloLeaves(a) - g.clock) / 300).rounded()) * 5; return m > 0 ? Script.shown("Rescue 6059") + " can search for about \(m) more minutes." : nil
     }, isUnvoiced: true)
 }

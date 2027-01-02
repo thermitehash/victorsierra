@@ -2,6 +2,14 @@ import XCTest
 @testable import StationCore
 
 final class StationAssetsTests: XCTestCase {
+    /// Heather: "Why do Ludington and little creek both have rescue 6033?" What a station's page shows, what the orders say and what is spoken are one number.
+    func testEachStationsAircraftHasOneNumber() {
+        defer { Coast.now = .ludington }
+        for (c, shown, said, other) in [(Coast.ID.ludington, "6059", "six zero five niner", "six zero three three"), (.marquette, "6059", "six zero five niner", "six zero three three"), (.littlecreek, "6033", "six zero three three", "six zero five niner")] {
+            Coast.now = Coast.byID(c); XCTAssertEqual(StationSheet.at(c).asset(.aircraft1)?.name, "Rescue " + shown); XCTAssertEqual(Speaker.helo.name, "RESCUE " + shown); XCTAssertEqual(Script.shown(Searcher.aircraft.name), "Rescue " + shown)
+            let words = Script.recordings(at: c).map(\.words); XCTAssertTrue(words.contains { $0.contains(said) }); XCTAssertEqual(words.filter { $0.contains(other) && (c == .littlecreek || !$0.contains("Little Creek")) }, [])        // one of Little Creek's calls is on every list, and heard only there
+        }
+    }
     /// Heather: "Show boats and aircraft only with count."
     func testEveryBuiltStationListsItsBoatsAndAircraft() {
         for p in Posting.all where p.isBuilt {
