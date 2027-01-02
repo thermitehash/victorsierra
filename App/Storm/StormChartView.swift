@@ -6,8 +6,8 @@ struct StormView: Equatable {
     var center = Vec(0, 0), metres = 0.0
     static func widest(_ s: CGSize) -> Double { let c = StormChart.shared; return min(c.width / s.width, c.height / s.height) }
     static func start(_ s: CGSize) -> StormView {
-        // From Grand Marais to the Sault, with the last known position in the upper middle.
-        var v = StormView(center: StormChart.shared.position(latitude: 46.92, longitude: -85.12), metres: 150_000 / s.width); v.settle(s); return v
+        // From Grand Marais to the Sault, with the last known position in the upper middle, and Caribou Island above the window so that MENU doesn't lie on it.
+        var v = StormView(center: StormChart.shared.position(latitude: 46.83, longitude: -85.12), metres: 150_000 / s.width); v.settle(s); return v
     }
     /// The paper always fills the window.
     mutating func settle(_ s: CGSize) {
@@ -65,6 +65,7 @@ struct StormChartView: View {
         // No words go under the weather, the key in the corner or another mark.
         var taken = [CGRect(x: 0, y: 0, width: 172 * k, height: 158 * k), CGRect(x: s.width - 60, y: 0, width: 60, height: 60)]
         taken += ([g.reported.position] + g.state.finds.map(\.position) + StormUnit.allCases.compactMap(g.position)).map { box(v.point($0, s), 6) }
+        taken += StormChart.shared.places.filter { $0.kind == .water }.map { p in let q = StormPaper.spot(p, v, s), w = Double(p.name.count) * (p.name == "Lake Superior" ? 11 : 6.5); return CGRect(x: q.x - w / 2, y: q.y - 7, width: w, height: 14) }
         func square(_ a: StormArea) -> CGRect { let q = v.point(a.center, s), w = a.side / v.metres; return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
         /// Words beside a mark, on whichever side and line near it is free.
         func label(_ t: String, _ q: CGPoint, _ color: Color, bold: Bool = true) {
@@ -122,6 +123,8 @@ private struct StormPaper: View, Equatable {
         Canvas { c, s in paper(&c, s, view) }.overlay { if isNight { Color(red: 0.60, green: 0.58, blue: 0.60).blendMode(.multiply) } }
     }
     nonisolated static func == (a: StormPaper, b: StormPaper) -> Bool { a.view == b.view && a.isNight == b.isNight }
+    /// Where a name of the water stands. Whitefish Bay's is clear of the ships at anchor.
+    static func spot(_ p: StormChart.Place, _ v: StormView, _ s: CGSize) -> CGPoint { let q = v.point(p.position, s); return p.name == "Whitefish Bay" ? CGPoint(x: q.x - 10, y: q.y - 14) : q }
     private static func color(_ hex: Int) -> Color { Color(red: Double(hex >> 16) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
     private func paper(_ c: inout GraphicsContext, _ s: CGSize, _ v: StormView) {
         c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Self.color(0xe4e1c8)))
@@ -136,12 +139,14 @@ private struct StormPaper: View, Equatable {
         for p in chart.places {
             let q = v.point(p.position, s)
             switch p.kind {
-            case .water: c.draw(Text(p.name).font(.printed(p.name == "Lake Superior" ? 24 : 15)).italic().foregroundStyle(Ink.print.opacity(0.75)), at: q)
+            case .water: c.draw(Text(p.name).font(.printed(p.name == "Lake Superior" ? 24 : 15)).italic().foregroundStyle(Ink.print.opacity(0.75)), at: Self.spot(p, v, s))
             case .island: c.draw(Text(p.name).font(.printed(13)).foregroundStyle(Ink.print), at: CGPoint(x: q.x, y: q.y + 16))
             case .town, .light:
                 c.fill(Path(ellipseIn: CGRect(x: q.x - 2.5, y: q.y - 2.5, width: 5, height: 5)), with: .color(p.kind == .light ? Ink.red : Ink.print))
-                // Names of the shore stand on the land, south of their places.
-                c.draw(Text(p.name).font(.printed(14)).foregroundStyle(Ink.print), at: CGPoint(x: q.x, y: q.y + 11))
+                // Names of the shore stand on the land, south of their places. The land is narrow at Whitefish Point, so a line leads to its name.
+                let by = p.name == "Crisp Point" ? CGPoint(x: 20, y: 16) : p.name == "Whitefish Point" ? CGPoint(x: -76, y: 43) : CGPoint(x: 0, y: 11)
+                if by.x < 0 { var lead = Path(); lead.move(to: CGPoint(x: q.x - 3, y: q.y + 4)); lead.addLine(to: CGPoint(x: q.x - 29, y: q.y + 37)); c.stroke(lead, with: .color(Ink.print.opacity(0.6)), lineWidth: 0.7) }
+                c.draw(Text(p.name).font(.printed(14)).foregroundStyle(Ink.print), at: CGPoint(x: q.x + by.x, y: q.y + by.y))
             }
         }
         // How far ten miles is.

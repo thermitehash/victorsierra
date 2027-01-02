@@ -169,15 +169,17 @@ extension StormDesk {
     func showScene(_ name: String) {
         begin(); rate = .paused
         func run(to t: Double) { while game.state.clock < t, !game.isClosed { game.advance(30); if let p = game.prompt, p.replies.first?.act != .giveArea { game.reply(0) } } }
+        // A square of its own for each crew, round the middle of the drift.
+        func spread(_ side: Double) { for (i, u) in game.searchers.enumerated() { let to = [Vec(-1, 1), Vec(1, 1), Vec(-1, -1), Vec(1, -1), Vec(0, 0), Vec(0, 2)][i % 6]; game.assign(StormArea(center: game.state.drift!.center + to * (5.5 * Unit.nm), side: side), to: u) } }
         game.reply(0); for o in [StormOrder.plane, .helo1, .panAll, .watch] { game.give(o) }
         if name == "stormorders" { page = .orders }
         if name != "stormlog", name != "stormorders" {
             run(to: 19 * 3600 + 30 * 60); for o in [StormOrder.helo2, .canada, .ships, .woodrush, .guardPlane, .eastPlane] { game.give(o) }
-            run(to: 23 * 3600); game.give(.drift); for u in game.searchers { game.assign(StormArea(center: game.state.drift!.center, side: StormArea.sides[1]), to: u) }
+            run(to: 23 * 3600); game.give(.drift); spread(StormArea.sides[1])
             if name == "stormarea" { pickArea(for: .plane) }
         }
         if ["stormday", "stormreview", "stormhistory"].contains(name) {
-            run(to: 86400 + 8.5 * 3600); game.give(.drift); for u in game.searchers { game.assign(StormArea(center: game.state.drift!.center, side: StormArea.sides[2]), to: u) }
+            run(to: 86400 + 8.5 * 3600); game.give(.drift); spread(StormArea.sides[2])
             run(to: 86400 + 12 * 3600)
         }
         if ["stormreview", "stormhistory"].contains(name) { game.give(.suspend); finish(); page = name == "stormreview" ? .review : .history }
