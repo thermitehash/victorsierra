@@ -75,7 +75,7 @@ private struct AssetCard: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(asset.name).font(.radio(17, bold: true)).foregroundStyle(.white)
                 Text(asset.type).font(.radio(12.5)).foregroundStyle(.white)
-                Text(asset.whose).font(.radio(11.5)).foregroundStyle(asset.reach == .ours ? MenuInk.sand : tone.dim)
+                Text(asset.whose).font(.radio(11.5)).foregroundStyle(asset.isOurs ? MenuInk.sand : tone.dim)
                 Spacer(minLength: 2)
                 // A small phone has room for three figures, not four.
                 ViewThatFits(in: .horizontal) { facts(asset.facts.count); facts(3); facts(2) }
