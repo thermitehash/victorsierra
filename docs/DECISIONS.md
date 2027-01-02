@@ -326,6 +326,7 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 |---|---|---|
 | A finished case leads to the station's screen, not the menu. So do the promotion board's letter, the week's flags and the event page when they follow a case | Heather, December 31, 2026: "Don't go back to main menu between missions" | `GameModel.hub`, `CareerModel.afterReview` |
 | Each case that was played has its name, its level and whether it is passed. A tap opens the latest review. The others are only a number and a question mark, also to VoiceOver | Heather: "Have station screen showing progress. Case scores. Type of case once run. Otherwise mystery" | `StationStage.swift`, `StationCase` in `NextCase.swift` |
+| The case of a crewman lost from a ship at night is called "Person overboard" | Heather, January 2, 2027: the longer name took two lines. Saved progress goes by the kind of case, not its name | `CaseKind.title` |
 | The number of cases at a station is shown | Ours. Progress needs an end, and the number gives nothing away about them | `StationStage.swift` |
 | When no case is open, the menu's first entry is YOUR STATION. Before the first case it is still NEW CASE, and with one open it is CONTINUE | Ours. Otherwise the screen could only be seen right after a case | `MainMenu.swift` |
 | The cases stand on the right, in two columns | Heather's pick from two drafts | `StationStage.swift` |
