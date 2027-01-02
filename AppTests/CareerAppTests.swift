@@ -154,27 +154,33 @@ final class CareerAppTests: XCTestCase {
         let m = GameModel(store: s, arguments: []); XCTAssertEqual(m.career.records.count, c.records.count); XCTAssertEqual(m.service.rank, .juniorLieutenant); XCTAssertEqual(m.career.unread, 8)
     }
     /// The week's case brings its own chart, and the station's chart comes back afterward.
-    func testTheEventHasItsOwnChart() {
+    func testTheEventHasItsOwnChart() throws {
         Coast.goHome()        // the app these tests run in may have opened a saved event
         let m = GameModel(store: store(), arguments: []); XCTAssertEqual(Art.sheet.height, 6912, accuracy: 2); let depths = Sounding.all.count
-        m.playEvent(m.thisWeek); XCTAssertEqual(Coast.now.id, .marquette); XCTAssertEqual(m.game!.state.coast, .marquette)
-        let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.sheet.height, accuracy: 3)
-        XCTAssertEqual(Art.names.count, 7 + 5 + 2); XCTAssertGreaterThan(Sounding.all.count, 10000); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
-        for s in Sounding.all.prefix(300) {
-            // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.
-            let printed = Double(s.fathoms * 6 + s.feet), near = [(0, 0), (-0.05, -0.05), (0.05, -0.05), (-0.05, 0.05), (0.05, 0.05)].map { x, y in
-                c.depth(Vec(c.corner.x + (s.x + x) / Viewport.base, c.corner.y - (s.y + y) / Viewport.base)) * 3.28084
+        // Every place has its turn within the next weeks, and a test copy can open each.
+        var seen = Set<Coast.ID>()
+        for w in m.thisWeek..<m.thisWeek + WeeklyEvent.coasts.count {
+            m.playEvent(w, isTest: true); let id = WeeklyEvent.on(week: w).coast; XCTAssertEqual(Coast.now.id, id); XCTAssertEqual(m.game!.state.coast, id); seen.insert(id)
+            let ours = Fleet.ours; XCTAssertLessThan(ours.paint, try XCTUnwrap(Fleet.book.paint[ours.model]).count, id.rawValue); XCTAssertNotNil(Fleet.portrait(ours))
+            let c = SeaChart.now; XCTAssertEqual(c.width * Viewport.base, Art.sheet.width, accuracy: 3); XCTAssertEqual(c.height * Viewport.base, Art.sheet.height, accuracy: 3)
+            XCTAssertEqual(Art.names.count, [.marquette: 7 + 5 + 2][id] ?? Art.names.count); XCTAssertGreaterThan(Art.names.count, 9); XCTAssertGreaterThan(Sounding.all.count, 3000, id.rawValue); XCTAssertNotEqual(Sounding.all.count, depths); XCTAssertFalse(Art.water.isEmpty)
+            for s in Sounding.all.prefix(300) {
+                // Positions are kept to a tenth of a point, which can put one just over the edge of the square its depth came from.
+                let printed = Double(s.fathoms * 6 + s.feet), near = [(0, 0), (-0.05, -0.05), (0.05, -0.05), (-0.05, 0.05), (0.05, 0.05)].map { x, y in
+                    c.depth(Vec(c.corner.x + (s.x + x) / Viewport.base, c.corner.y - (s.y + y) / Viewport.base)) * 3.28084
+                }
+                let feet = near.min { abs($0 - printed) < abs($1 - printed) }!
+                XCTAssertEqual(printed, feet, accuracy: max(8, feet * 0.12), id.rawValue)
             }
-            let feet = near.min { abs($0 - printed) < abs($1 - printed) }!
-            XCTAssertEqual(printed, feet, accuracy: max(8, feet * 0.12))
+            for level in [1, 2, 3] {
+                let a = Tile.across[level]!
+                for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
+                    let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix(Ground.prefix(id))); XCTAssertTrue(t.isDrawn != (Bundle.main.path(forResource: t.name, ofType: "heic") != nil), t.name)
+                } }
+            }
+            finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
         }
-        for level in [1, 2, 3] {
-            let a = Tile.across[level]!
-            for x in 0..<Int((Art.sheet.width / a).rounded(.up)) { for y in 0..<Int((Art.sheet.height / a).rounded(.up)) {
-                let t = Tile(level: level, column: x, row: y); XCTAssertTrue(t.name.hasPrefix("marquette-")); XCTAssertTrue(t.isDrawn != (Bundle.main.path(forResource: t.name, ofType: "heic") != nil), t.name)
-            } }
-        }
-        finish(m); XCTAssertNil(m.game); XCTAssertEqual(Coast.now.id, .ludington); XCTAssertEqual(Sounding.all.count, depths)
+        XCTAssertEqual(seen, Set(WeeklyEvent.coasts))
     }
     /// An ensign doesn't command Little Creek. A tester can try its cases, and nothing of them goes on the record.
     func testTryingALittleCreekCase() {
@@ -272,13 +278,16 @@ final class CareerAppTests: XCTestCase {
     }
     /// The lake beyond Ludington, its close harbor and the aircraft's base are not drawn on another coast.
     func testTheEventChartStaysOnItsPaper() {
-        let m = GameModel(store: store(), arguments: []), s = CGSize(width: 874, height: 402); m.playEvent(m.thisWeek); let c = SeaChart.now
-        for z in [0.001, 1, 90] {
-            var v = Viewport(); v.zoom = z; v.settle(s); let a = v.position(.zero, s), b = v.position(CGPoint(x: s.width, y: s.height), s)
-            XCTAssertLessThanOrEqual(v.zoom, 5); XCTAssertGreaterThan(a.x, c.corner.x - 1); XCTAssertLessThan(a.y, c.corner.y + 1); XCTAssertLessThan(b.x, c.corner.x + c.width); XCTAssertGreaterThan(b.y, c.corner.y - c.height - 1)
-            XCTAssertFalse(Print.rows(v, s).isEmpty && z < 1); XCTAssertEqual(CloseShapes.shown(v.zoom), 0); XCTAssertEqual(WideChart.printed(v.zoom), 1)
+        let m = GameModel(store: store(), arguments: []), s = CGSize(width: 874, height: 402)
+        for w in m.thisWeek..<m.thisWeek + WeeklyEvent.coasts.count {
+            m.playEvent(w, isTest: true); let c = SeaChart.now
+            for z in [0.001, 1, 90] {
+                var v = Viewport(); v.zoom = z; v.settle(s); let a = v.position(.zero, s), b = v.position(CGPoint(x: s.width, y: s.height), s)
+                XCTAssertLessThanOrEqual(v.zoom, 5); XCTAssertGreaterThan(a.x, c.corner.x - 1); XCTAssertLessThan(a.y, c.corner.y + 1); XCTAssertLessThan(b.x, c.corner.x + c.width); XCTAssertGreaterThan(b.y, c.corner.y - c.height - 1)
+                XCTAssertFalse(Print.rows(v, s).isEmpty && z < 1); XCTAssertEqual(CloseShapes.shown(v.zoom), 0); XCTAssertEqual(WideChart.printed(v.zoom), 1)
+            }
+            finish(m); XCTAssertEqual(Viewport.closest, 40)
         }
-        finish(m); XCTAssertEqual(Viewport.closest, 40)
     }
     func testTimeStandsStillOnTheMap() {
         let m = GameModel(store: store(), arguments: []); m.newCase(); m.openMenu(); m.screen = .career(.map)

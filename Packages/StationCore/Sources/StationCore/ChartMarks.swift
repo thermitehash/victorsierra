@@ -43,12 +43,12 @@ public struct ChartMark: Decodable, Sendable, Identifiable, Equatable {
     public var short: String? { lamp.map { l in [l.short, feet.map { "\(Int($0))ft" }, horn == nil ? nil : "HORN"].compactMap { $0 }.joined(separator: " ") } }
 
     private struct File: Decodable { let marks: [ChartMark] }
-    private static let ludington = read(.ludington), marquette = read(.marquette), littlecreek = read(.littlecreek), sanjuan = read(.sanjuan)
+    private static let ludington = read(.ludington), marquette = read(.marquette), littlecreek = read(.littlecreek), sanjuan = read(.sanjuan), falmouth = read(.falmouth), auckland = read(.auckland)
     private static func read(_ c: Coast.ID) -> [ChartMark] {
         guard let u = Bundle.module.url(forResource: "\(c.rawValue)-marks", withExtension: "json"), let d = try? Data(contentsOf: u) else { fatalError("The marks of \(c.rawValue) are missing from the app") }
         do { return try JSONDecoder().decode(File.self, from: d).marks } catch { fatalError("The marks of \(c.rawValue) can't be read: \(error)") }
     }
-    public static func all(_ c: Coast.ID) -> [ChartMark] { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan } }
+    public static func all(_ c: Coast.ID) -> [ChartMark] { switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan; case .falmouth: falmouth; case .auckland: auckland } }
     /// The places of a coast's lights on its chart.
     static func lights(_ c: Coast.ID, on chart: SeaChart) -> [Vec] { all(c).filter { $0.kind == .light }.map { chart.position(latitude: $0.latitude, longitude: $0.longitude) } }
 }

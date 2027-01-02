@@ -30,8 +30,8 @@ def seas(w, t):
 def gale(w):
     """A quiet start, then a front with more wind than a small boat should be out in while the case runs."""
     for o in range(9, 16):
-        s = next((o + k / 6 for k in range(48) if knots(w, o + k / 6) > 25.2), None)
-        if s and s > o + 1.4 and knots(w, o) < 21 and seas(w, o) < 2.9 and max(knots(w, s + k / 2) for k in range(9)) >= 25.7: return True
+        s = next((o + k / 6 for k in range(54) if knots(w, o + k / 6) > 25.2), None)
+        if s and s > o + 1.3 and knots(w, o) < 24 and seas(w, o) < 3.9: return True
     return False
 def waves(w):
     """Waves from the open ocean onto the rocks, in a wind the boat can go out in."""

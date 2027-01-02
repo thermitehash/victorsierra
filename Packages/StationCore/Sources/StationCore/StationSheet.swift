@@ -17,7 +17,7 @@ public struct StationSheet: Sendable {
     /// The station gives its own crews orders. Everyone else decides for themselves, and is asked through somebody.
     public enum Control: Equatable, Sendable { case commands, asks(through: String) }
     /// The kinds of boat a station can have, with the numbers that `Tuning` has for them.
-    public enum Hull: String, Codable, Sendable { case response29, response45, craft33 }
+    public enum Hull: String, Codable, Sendable { case response29, response45, craft33, allWeather, launch18 }
 
     public struct Asset: Identifiable, Equatable, Sendable {
         public let role: Role
@@ -46,7 +46,7 @@ public struct StationSheet: Sendable {
 
     public static func at(_ c: Coast.ID) -> StationSheet {
         if let t = testing, t.coast == c { return t }
-        return switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan }
+        return switch c { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan; case .falmouth: falmouth; case .auckland: auckland }
     }
     static var here: StationSheet { at(Coast.now.id) }
     /// Tests put a station here that has two of everything.
@@ -104,5 +104,20 @@ public struct StationSheet: Sendable {
               source: "The same releases. The number is invented."),
         Asset(role: .policeBoat, name: "Marine Patrol", what: "Police boat", model: "patrol25", control: .asks(through: "radio"), home: "San Juan harbor", source: "The San Juan maritime police unit, in the same releases."),
         Asset(role: .officers, name: "Officers", what: "On foot, with a rope to throw", model: nil, control: .asks(through: "Dispatch"), home: "San Juan", source: "GUESS, as at Ludington."),
+    ])
+    /// Weekly events only. SOURCES: EventFalmouth.swift.
+    public static let falmouth = StationSheet(coast: .falmouth, name: "Falmouth Rescue", assets: [
+        Asset(role: .boat1, name: "13-90", what: "Shannon class lifeboat", model: "lifeboat47", control: .commands, home: "Falmouth",
+              source: "Falmouth has had a Shannon class lifeboat since June 2025: rnli.org, June 22, 2026. The number is invented. It is drawn as the 47-foot lifeboat.", hull: .allWeather),
+        Asset(role: .aircraft1, name: "Rescue 924", what: "Rescue helicopter", model: "jayhawk", control: .asks(through: "JRCC"), home: "Newquay",
+              source: "gov.uk, \"Two people rescued from sinking sailing vessel\", November 2019."),
+    ])
+    /// Weekly events only. SOURCES: EventAuckland.swift.
+    public static let auckland = StationSheet(coast: .auckland, name: "Auckland Rescue", assets: [
+        Asset(role: .boat1, name: "Deodar III", what: "18-metre police launch", model: "response45", control: .commands, home: "Mechanics Bay",
+              source: "nzsar.govt.nz, and police.govt.nz, December 16, 2026. It is drawn as the 45-foot boat.", hull: .launch18),
+        Asset(role: .aircraft1, name: "Rescue 1", what: "Rescue helicopter", model: "jayhawk", control: .asks(through: "Rescue Coordination Centre"), home: "Ardmore",
+              source: "northernrescue.org.nz. The call sign is invented."),
+        Asset(role: .policeBoat, name: "Harbourmaster", what: "Harbourmaster's boat", model: "patrol25", control: .asks(through: "radio"), home: "Waitematā Harbour", source: "It came to help in the police release of December 16, 2026."),
     ])
 }

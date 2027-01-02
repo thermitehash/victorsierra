@@ -17,6 +17,8 @@ public struct WeeklyEvent: Equatable, Sendable {
     static let stops = [
         Stop(coast: .marquette, kind: .kayak, name: "Marquette", place: "Lake Superior, Michigan"),
         Stop(coast: .sanjuan, kind: .breakwater, name: "San Juan", place: "Puerto Rico"),
+        Stop(coast: .falmouth, kind: .sinking, name: "Falmouth", place: "Cornwall, England"),
+        Stop(coast: .auckland, kind: .disabled, name: "Auckland", place: "New Zealand"),
     ]
     /// Every place there are events at, for the world map.
     public static var coasts: [Coast.ID] { stops.map(\.coast) }

@@ -124,7 +124,8 @@ actor ChartBuilder {
     private func ink(_ c: Coast.ID) -> Task<ChartInk?, Never> {
         if let i = inks[c] { return i }
         let i = Task.detached { () -> ChartInk? in
-            let p = Ground.prefix(c); guard let s = Ground.sheets[c], let sea = Bundle.main.url(forResource: p + "sea", withExtension: "bin"), let hills = Bundle.main.url(forResource: p + "hills", withExtension: "heic") else { return nil }
+            let p = Ground.prefix(c); guard let s = Ground.sheets[c], let sea = Bundle.main.url(forResource: p + "sea", withExtension: "bin") else { return nil }
+            let hills = Bundle.main.url(forResource: p + "hills", withExtension: "heic")        // none where no square of hills is drawn, as at Auckland
             return await Self.run(on: Self.quick) { ChartInk(s, sea: sea, hills: hills) }
         }
         inks[c] = i; return i

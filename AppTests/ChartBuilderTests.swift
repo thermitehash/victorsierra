@@ -11,7 +11,7 @@ final class ChartBuilderTests: XCTestCase {
     override func tearDown() async throws { try? FileManager.default.removeItem(at: root) }
 
     private func ink(_ c: Coast.ID) throws -> ChartInk {
-        let p = Ground.prefix(c), sea = try XCTUnwrap(Bundle.main.url(forResource: p + "sea", withExtension: "bin")), hills = try XCTUnwrap(Bundle.main.url(forResource: p + "hills", withExtension: "heic"))
+        let p = Ground.prefix(c), sea = try XCTUnwrap(Bundle.main.url(forResource: p + "sea", withExtension: "bin")), hills = Bundle.main.url(forResource: p + "hills", withExtension: "heic")        // Auckland has none
         return try XCTUnwrap(ChartInk(try XCTUnwrap(Ground.sheets[c]), sea: sea, hills: hills))
     }
     /// The mean color of every cell when a picture is cut in so many each way, 0 to 255. What the eye takes in, without the grain.
@@ -42,7 +42,7 @@ final class ChartBuilderTests: XCTestCase {
     }
     /// Along every place where a drawn square meets a picture, the last strip of one matches the first strip of the other.
     func testNoSeamShowsBesideTheCoast() throws {
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] {
+        for c in [Coast.ID.ludington, .marquette, .littlecreek, .sanjuan, .falmouth, .auckland] {
             let sheet = try XCTUnwrap(Ground.sheets[c]), ink = try ink(c), n = ChartSquare.pixels; var seams = 0, worst = (0.0, ""), all = 0.0
             for s in sheet.order(fromX: 0, y: 0) {
                 let sides = [(1, 0), (-1, 0), (0, 1), (0, -1)].map { ($0, Tile(coast: c, level: s.level, column: s.column + $0.0, row: s.row + $0.1)) }.filter { !$0.1.isDrawn && $0.1.isThere }
@@ -170,6 +170,6 @@ final class ChartBuilderTests: XCTestCase {
         let b = ChartBuilder(root: root); var s = Store(); s.folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let m = GameModel(store: s, arguments: [], charts: b)
         func wanted(_ use: String, _ c: String) async throws { for _ in 0..<100 { if saved(use)[c] != nil { return }; try await Task.sleep(for: .milliseconds(50)) }; XCTFail("\(c) was never begun as \(use): \(saved("station")) \(saved("event"))") }
-        try await wanted("station", "ludington"); m.playEvent(m.thisWeek); try await wanted("event", "marquette"); XCTAssertNotNil(saved("station")["ludington"]); await b.stop()
+        try await wanted("station", "ludington"); m.playEvent(m.thisWeek); try await wanted("event", m.event.coast.rawValue); XCTAssertNotNil(saved("station")["ludington"]); await b.stop()
     }
 }

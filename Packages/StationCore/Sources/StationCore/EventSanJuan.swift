@@ -14,7 +14,7 @@ extension Coast {
         func p(_ a: Double, _ b: Double) -> Vec { c.position(latitude: a, longitude: b) }
         let light = p(18.4710, -66.1236), point = p(18.4718, -66.12557)
         // Off Isla de Cabras, off Punta Salinas, off Condado, off Boca de Cangrejos, and inside the harbor.
-        let ways = [e.way[0], p(18.4850, -66.1480), p(18.4900, -66.2000), p(18.4760, -66.0850), p(18.4760, -65.9900), e.way[1]]
+        let ways = [e.way[0], p(18.4850, -66.1480), p(18.4900, -66.2000), p(18.4760, -66.0850), p(18.4760, -65.9900), e.way[1], p(18.4565, -66.1144)]
         return Coast(id: .sanjuan, chart: c, entrance: e.way[0], station: p(18.4609, -66.1166), farLight: light, breakwaterLight: point,
                      lights: ChartMark.lights(.sanjuan, on: c), towers: [p(18.4560, -66.0760), p(18.4420, -66.1600)], waypoints: ways,
                      sites: [p(18.4590, -66.0700), p(18.4600, -66.0600), p(18.4560, -66.0380)], siteOdds: [0, 0, 1, 1, 2], headings: [0, 20, 340, 45, 320, 300],
@@ -91,7 +91,7 @@ extension EventCoast {
                 ("swept a person off the north breakwater", "swept a person off the rocks below El Morro"), ("at the north breakwater", "off the rocks below El Morro"), ("the north breakwater", "the rocks below El Morro"),
                 ("To the end of the breakwater", "Out to the point"), ("To the beach beside it", "To the walk below the walls"), ("by the breakwater", "by the rocks"), ("the breakwaters", "the harbor entrance"), ("the breakwater", "the rocks"), ("BREAKWATER", "THE ROCKS"),
                 ("The lake side, the north side. They're getting pushed toward the beach.", "The ocean side. The current's taking them west, out past the point."), ("They're coming this way a little.", "They're getting carried away from me."),
-                ("They can't get to them from the beach.", "They can't get down to them from the walk."), ("pulled them up the beach", "pulled them up the rocks"),
+                ("ashore on the beach", "ashore"), ("They can't get to them from the beach.", "They can't get down to them from the walk."), ("pulled them up the beach", "pulled them up the rocks"),
                 // The ocean is 26 to 30 degrees there, so an hour in it tires people out but doesn't chill them.
                 ("alert, shivering, signs of hypothermia", "alert, exhausted, cuts from the rocks"), ("signs of hypothermia", "signs of exhaustion"),
                 ("along the beach", "along the shore"), ("Close to the beach", "Close to the shore"), ("On the beach", "On the walk"),

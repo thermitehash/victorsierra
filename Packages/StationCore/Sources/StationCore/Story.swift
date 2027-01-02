@@ -169,7 +169,7 @@ extension Story {
         func rise(_ h: Double) -> Double { min(max((h - storm + 0.7) / 1.0, 0), 1) }
         let w = given ?? weather(&r, month: r.pick([6, 7, 7, 8, 8, 9]), visibility: 8) { base + (peak - base) * rise($0) } from: { first + (later - first) * rise($0) }
         let p = Place.harborEntrance + (sea.map { Vec.polar(r.uniform($0.arc.lowerBound, $0.arc.upperBound), r.uniform($0.miles.lowerBound, $0.miles.upperBound) * Unit.nm) } ?? Vec.polar(isHome ? r.uniform(225, 330) : r.uniform(-10, 85), r.uniform(4, 13) * Unit.nm))
-        guard c.startsCases(p), c.depth(p) > 6, toShore(p) > sea?.clear ?? 5500, Router.route(from: Place.harborEntrance, to: p) != nil, w.seasFeet(open) < 3 else { return nil }
+        guard c.startsCases(p), c.depth(p) > 6, toShore(p) > sea?.clear ?? 5500, Router.route(from: Place.harborEntrance, to: p) != nil, w.seasFeet(open) < (sea == nil ? 3 : 4) else { return nil }
         guard let s = stride(from: open, to: open + 8 * 3600, by: 60).first(where: { w.windKnots($0) > Tuning.stormKnots }), s > open + 70 * 60 else { return nil }
         var story = Story(target: .powerboat, people: Int(r.uniform(2, 5.99)))
         story.stormAt = s; story.tugAnswers = r.chance(Tuning.tugInPort)
@@ -198,6 +198,8 @@ extension Story {
         if !lake { t.person.isStill = true }
         let last = r.uniform(Tuning.roughSwim.lowerBound, Tuning.roughSwim.upperBound) * 60 * min(max(w.waterC / 18, 0.6), 1.15) * (lake ? 1 : 1.5)
         t.exhaustion = since + last * 0.75; t.death = since + last; t.position = p + t.person.displacement(w, since, open, from: p)
+        // Nobody is ashore already when the call comes.
+        if Coast.now.event != nil, !c.isWater(t.position) { return nil }
         // The waves run along the breakwater toward the beach, not through it.
         guard !(1...12).contains(where: { c.crossesBreakwater(p, p + t.person.displacement(w, since, since + Double($0) * 900, from: p)) }) else { return nil }
         var story = Story(target: .person, people: 1)

@@ -48,6 +48,10 @@ public final class SeaChart: @unchecked Sendable {
     public static let littlecreek = SeaChart("littlecreek-depth", west: -76.45, north: 37.45, height: 100000, middle: 37, cases: (Vec(13300, 27800), Vec(56800, 74400)))
     /// The north shore of Puerto Rico and the ocean off it, for weekly events.
     static let sanjuan = SeaChart("sanjuan-depth", west: -66.36, north: 18.72, height: 40000, middle: 18.54, cases: (Vec(3000, 8000), Vec(52000, 38000)))
+    /// The south coast of Cornwall from Mount's Bay to the Dodman, for weekly events.
+    static let falmouth = SeaChart("falmouth-depth", west: -5.45, north: 50.30, height: 55600, middle: 50.05, cases: (Vec(3000, 3000), Vec(57000, 52000)))
+    /// The Hauraki Gulf, for weekly events.
+    static let auckland = SeaChart("auckland-depth", west: 174.65, north: -36.40, height: 61100, middle: -36.675, cases: (Vec(3000, 3000), Vec(68300, 58100)))
     /// The chart of the coast in play.
     public static var now: SeaChart { Coast.now.chart }
 

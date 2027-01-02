@@ -49,6 +49,8 @@ struct EventCoast: Sendable {
     let landings: [String]
 
     let seaway: Seaway
+    /// Whether a tug may answer a call for a tow.
+    var hasTug = false
 
     // Roads, and who comes by them
     let ambulance: [[Vec]], toAirport: [Vec]
@@ -70,6 +72,8 @@ struct EventCoast: Sendable {
         switch c {
         case .ludington, .marquette, .littlecreek: nil
         case .sanjuan: sanjuan
+        case .falmouth: falmouth
+        case .auckland: auckland
         }
     }
 }

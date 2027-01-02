@@ -3,7 +3,7 @@ import Foundation
 /// Everything about one coast that the rules need: its chart, harbor, lights, weather and launch sites.
 /// Ludington's numbers must not change, or saved cases there would no longer match.
 public struct Coast: @unchecked Sendable {
-    public enum ID: String, Codable, CaseIterable, Sendable { case ludington, marquette, littlecreek, sanjuan }
+    public enum ID: String, Codable, CaseIterable, Sendable { case ludington, marquette, littlecreek, sanjuan, falmouth, auckland }
     public let id: ID
     public let chart: SeaChart
     public let entrance: Vec, station: Vec, farLight: Vec, breakwaterLight: Vec
@@ -58,7 +58,7 @@ public struct Coast: @unchecked Sendable {
 
     /// The coast of the case being played. Only one case is open at a time, and opening or advancing it sets this.
     public internal(set) static var now = ludington
-    public static func byID(_ id: ID) -> Coast { switch id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan } }
+    public static func byID(_ id: ID) -> Coast { switch id { case .ludington: ludington; case .marquette: marquette; case .littlecreek: littlecreek; case .sanjuan: sanjuan; case .falmouth: falmouth; case .auckland: auckland } }
 
     public static let ludington: Coast = {
         let c = SeaChart.ludington

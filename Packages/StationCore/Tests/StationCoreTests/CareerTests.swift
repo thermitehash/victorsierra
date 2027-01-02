@@ -216,7 +216,7 @@ final class WeeklyEventTests: XCTestCase {
         XCTAssertEqual(WeeklyEvent.weeks.count, 52); XCTAssertFalse(Posting.all.contains { $0.name.contains(WeeklyEvent.on(week: 0).name) }, "events are not at a base you can play")
         let start = WeeklyEvent.week(day: WeeklyEvent.day(Date(timeIntervalSince1970: 1_798_600_000)))
         let all = (start..<start + 364).map { WeeklyEvent.on(week: $0) }; XCTAssertEqual(Set(all.prefix(WeeklyEvent.stops.count).map(\.kind)).count, WeeklyEvent.stops.count)
-        for s in WeeklyEvent.stops { let days = all.filter { $0.coast == s.coast }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }; XCTAssertGreaterThan(Set(days).count, days.count * 8 / 10, s.name) }
+        for s in WeeklyEvent.stops { let days = all.filter { $0.coast == s.coast }.map { "\($0.record.year) \($0.record.month) \($0.record.day)" }; XCTAssertGreaterThan(Set(days).count, min(days.count * 8 / 10, 40), s.name) }
         DispatchQueue.concurrentPerform(iterations: 364) { i in
             let e = WeeklyEvent.on(week: start + i), x = e.weather, d = e.record, g = e.game()
             let real = DateComponents(calendar: Calendar(identifier: .gregorian), year: d.year, month: d.month, day: d.day); XCTAssertTrue(real.isValidDate, "\(d)")

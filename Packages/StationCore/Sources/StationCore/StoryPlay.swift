@@ -280,7 +280,7 @@ extension Game {
             if b.phase == .moored { return (true, launchNote) }
             return nil
         case .search: return state.kind == .overdue && b.isOut && b.phase == .standingBy && state.plan == nil ? (true, "29500 needs a plan.") : [.assisting, .towing].contains(b.phase) ? (false, "The boat is with them.") : nil
-        case .helicopter where state.kind == .pier && s.found != nil && s.raftFound != nil: return (false, "Everyone is accounted for.")
+        case .helicopter where (state.kind == .pier || Coast.now.event != nil && state.kind == .sinking) && s.found != nil && s.raftFound != nil: return (false, "Everyone is accounted for.")
         case .helicopter:
             if let a = s.assets.last(where: { $0.kind == .helicopter }), a.phase != .gone { return (false, a.phase == .getting ? "Getting ready." : isAwayForFuel ? "Gone for fuel, and coming back." : a.phase == .leaving ? "On its way back." : "It's on the case.") }
             return state.queue.contains { $0.tag == "helo" } ? (false, "Asked. Waiting for an answer.") : (true, "From Traverse City. Sector decides.")

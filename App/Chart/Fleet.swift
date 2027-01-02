@@ -49,7 +49,11 @@ import StationCore
     /// The fishing boat that found the kayak.
     static var finder: Look { look(Script.shown("SECOND WIND"), "charter") }
     /// The station's own boat: 29500, or what the sheet of another station says.
-    static var ours: Look { Look(model: StationSheet.at(Coast.now.id).asset(.boat1)?.model ?? "response45") }
+    static var ours: Look {
+        // At Falmouth a blue hull under an orange cabin, and at Auckland the police launch in blue.
+        let paint = switch Coast.now.id { case .falmouth: 1; case .auckland: 2; default: 0 }
+        return Look(model: StationSheet.at(Coast.now.id).asset(.boat1)?.model ?? "response45", paint: paint)
+    }
 
     // MARK: Drawing
 

@@ -56,7 +56,11 @@ public enum Tuning {
     /// SOURCE: data sheet "Nominal 29 Ft RB-S II Information": 6-foot seas, 25 knots of wind, 45 knots at most, 25 cruising.
     /// Marquette's is a 45-foot boat, and so is Little Creek's (uscg.mil, article 1825025). SOURCE: its operator's manual, general description (wow.uscgaux.info, 070-13-08): 8-foot seas and 30 knots of wind for
     /// operations, 30 knots cruising, 520 gallons of which 495 can be used, and 250 miles at 30 knots.
-    private static var isBig: Bool { StationSheet.here.asset(.boat1)?.hull == .response45 }
+    private static var hull: StationSheet.Hull? { StationSheet.here.asset(.boat1)?.hull }
+    /// The lifeboat at Falmouth and the police launch at Auckland are bigger still, and share these numbers but for their speed. GUESS.
+    private static var isBig: Bool { hull == .response45 || isSlower }
+    /// SOURCES: 25 knots for both, in EventFalmouth.swift and EventAuckland.swift.
+    private static var isSlower: Bool { hull == .allWeather || hull == .launch18 }
     static var boatSeaLimitFeet: Double { isBig ? 8 : 6 }
     static var boatWindLimitKnots: Double { isBig ? 30 : 25 }
     /// Those figures are what the boats are rated for, and a commander can allow more (BOAT Manual volume I, CI 16114.32F, part 4, C.2, "Operational
@@ -103,7 +107,11 @@ public enum Tuning {
     // SOURCE: Mason County Press, June 13 and July 5, 2025, and May 11, 2026: a 25-foot boat for Lake Michigan, one full-time and
     // five seasonal deputies, two aboard on a patrol, June to August busiest, and a night rescue. No published hours, limits, tank or call sign.
     /// Chance a crew is free, by month and by day or night. Off the water from October to April. GUESS.
-    static func patrolFree(month: Int, dark: Bool) -> Double { (6...8).contains(month) ? (dark ? 0.5 : 0.85) : month == 5 || month == 9 ? (dark ? 0.3 : 0.6) : 0 }
+    static func patrolFree(month m: Int, dark: Bool) -> Double {
+        // Summer is half a year away south of the equator, and never ends in the tropics.
+        let month = Coast.now.latitude < 0 ? (m + 5) % 12 + 1 : Coast.now.latitude < 24 ? 7 : m
+        return (6...8).contains(month) ? (dark ? 0.5 : 0.85) : month == 5 || month == 9 ? (dark ? 0.3 : 0.6) : 0
+    }
     static let patrolMinutes = 10.0         // GUESS: from the harbor, with the crew nearby
     static let patrolGallons = 100.0        // GUESS
     /// SOURCE for Harbor One: city of Ludington, Marine Patrol page: a 26-foot fire and police boat with twin 225s that works in and
@@ -115,7 +123,7 @@ public enum Tuning {
     static let datumDriftLeadMinutes = 5.0
     /// The search that follows a Victor Sierra: lane width in sweep widths, and the largest expanding square.
     static let nextLanes = 1.0, squareLargestNM = 5.0   // GUESS
-    static func transitKnots(seasFeet s: Double) -> Double { isBig ? bigKnots(seasFeet: s) : smallKnots(seasFeet: s) }
+    static func transitKnots(seasFeet s: Double) -> Double { isBig ? min(bigKnots(seasFeet: s), isSlower ? 25 : 99) : smallKnots(seasFeet: s) }
     static func bigKnots(seasFeet s: Double) -> Double { s < 3 ? 30 : s < 4 ? 26 : s < 5 ? 21 : s < 6 ? 17 : s < 8 ? 13 : 10 }   // GUESS beyond the cruising speed
     static func smallKnots(seasFeet s: Double) -> Double { s < 2 ? 32 : s < 3 ? 26 : s < 4 ? 20 : s < 5 ? 15 : s < 6 ? 11 : 9 }   // GUESS
     static func searchKnots(seasFeet s: Double) -> Double { s < 3 ? 12 : s < 4 ? 10 : 8 }                             // GUESS

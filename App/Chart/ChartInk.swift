@@ -12,7 +12,7 @@ final class ChartInk: Sendable {
     private let sheet: DrawnChart.Sheet, fills: [Piece], lines: [Piece], hills: Hills?
     private struct Hills: @unchecked Sendable { let image: CGImage }
 
-    init?(_ sheet: DrawnChart.Sheet, sea: URL, hills url: URL) {
+    init?(_ sheet: DrawnChart.Sheet, sea: URL, hills url: URL?) {
         guard let d = try? Data(contentsOf: sea), let curves = DrawnChart.curves(d) else { return nil }
         var fills: [Piece] = [], lines: [Piece] = []
         for c in curves {
@@ -26,7 +26,7 @@ final class ChartInk: Sendable {
             }
         }
         self.sheet = sheet; self.fills = fills; self.lines = lines
-        hills = sheet.hills.isEmpty ? nil : Self.gray(url).map(Hills.init); if !sheet.hills.isEmpty, hills == nil { return nil }
+        hills = sheet.hills.isEmpty ? nil : url.flatMap(Self.gray).map(Hills.init); if !sheet.hills.isEmpty, hills == nil { return nil }
     }
     /// The light on the hills. The file holds how much light is missing. The numbers are taken as they are, so no change of color space can
     /// bend them. One byte a pixel, a strip at a time: the whole picture unpacked to four would take a lot of memory.

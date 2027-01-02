@@ -24,7 +24,7 @@ final class AppTests: XCTestCase {
         let looks = [Fleet.look("BLUE HERON", "cruiser"), Fleet.fire, Fleet.police, Fleet.finder, Fleet.Look(model: "towboat"), Fleet.look("TUG LAKE RUNNER", "tug"), Fleet.Look(model: "cutter"), Fleet.Look(model: "ferry")]
         XCTAssertEqual(Set(looks.map(\.model)).count, looks.count); XCTAssertEqual(Fleet.ours.model, "response29")
         // Every lighthouse on every coast has a model.
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
+        for c in [Coast.ID.ludington, .marquette, .littlecreek, .sanjuan, .falmouth, .auckland] { for m in ChartMark.all(c) where m.kind == .light { XCTAssertNotNil(b.models[m.tower ?? m.id], m.id) } }
         XCTAssertEqual(Fleet.look("SOME BOAT", "charter"), Fleet.look("SOME BOAT", "charter"))
         for l in looks { XCTAssertNotNil(Fleet.card(l), l.model) }
         // Every boat on a station's page has a model of its own, and a color set that exists.
@@ -628,7 +628,7 @@ final class AppTests: XCTestCase {
         for id in Script.launchesAircraft { XCTAssertGreaterThan(RadioVoice.alarm(.sector, id).count, 80_000, id) }
     }
     func testEveryFogHornHasItsRecording() throws {
-        for c in [Coast.ID.ludington, .marquette, .littlecreek] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
+        for c in [Coast.ID.ludington, .marquette, .littlecreek, .sanjuan, .falmouth, .auckland] { for m in ChartMark.all(c) { if let h = m.horn { XCTAssertFalse(RadioVoice.hornTakes(h.length).isEmpty, m.id) } } }
         for length in [1.0, 2, 3] { for name in RadioVoice.hornTakes(length) {
             let s = try XCTUnwrap(RadioVoice.hornSound(name), name), seconds = Double(s.count) / RadioSound.sampleRate, peak = s.map(abs).max()!
             XCTAssertGreaterThan(seconds, length, name); XCTAssertLessThan(seconds, length + 1.2, name)
