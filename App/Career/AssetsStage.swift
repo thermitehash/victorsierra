@@ -30,13 +30,14 @@ struct AssetStrip: View {
     }
     @ViewBuilder private func cell(_ a: StationAsset, _ n: Int, _ word: String) -> some View {
         let number = Text("\(n)").font(.radio(isSmall ? 17 : 19, bold: true)).foregroundStyle(MenuInk.sand)
-        if isSmall { HStack(spacing: 4) { picture(a, 42, 26); number }.frame(maxWidth: .infinity) } else {
+        if isSmall { HStack(spacing: 4) { picture(a, 46, 22); number }.frame(maxWidth: .infinity) } else {
             VStack(spacing: 2) { picture(a, 104, 42); HStack(alignment: .firstTextBaseline, spacing: 4) { number; Text(word).font(.radio(14)).foregroundStyle(.white) } }.frame(maxWidth: .infinity)
         }
     }
-    /// A boat's picture is square, with water's worth of air above and below it, so it is drawn larger than its place and cut.
+    /// A boat's picture is a square that the boat fills only in the middle, a little above the center, so it is drawn larger than its place.
     private func picture(_ a: StationAsset, _ w: CGFloat, _ h: CGFloat) -> some View {
-        AssetPicture(asset: a).frame(width: a.isAircraft ? w : w * 1.25).frame(width: w, height: h)
+        let side = h * 2.8
+        return Group { if a.isAircraft { AssetPicture(asset: a) } else { AssetPicture(asset: a).frame(width: side, height: side).offset(y: side * 0.11) } }.frame(width: w, height: h)
     }
 }
 
@@ -92,27 +93,27 @@ private struct AssetCard: View {
     /// The boat on the water, or the aircraft in the sky.
     private var scene: some View {
         GeometryReader { g in
-            let w = g.size.width, h = g.size.height
+            let w = g.size.width, h = g.size.height, side = w * 1.2, middle = h / 2 + side * 0.1
             ZStack {
                 if asset.isAircraft {
                     LinearGradient(colors: [Color(red: 0.36, green: 0.56, blue: 0.66), Color(red: 0.66, green: 0.77, blue: 0.81)], startPoint: .top, endPoint: .bottom)
                     AssetPicture(asset: asset).frame(width: w * 0.93)
                 } else {
                     LinearGradient(colors: [Color(red: 0.25, green: 0.44, blue: 0.52), Self.sea], startPoint: .top, endPoint: .bottom)
-                    AssetPicture(asset: asset).frame(width: w * 1.2, height: w * 1.2).position(x: w / 2, y: h * 0.56)
-                    Wave(isClosed: true).fill(Self.sea.opacity(0.9)); Wave(isClosed: false).stroke(Color(red: 0.91, green: 0.96, blue: 0.96).opacity(0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    AssetPicture(asset: asset).frame(width: side, height: side).position(x: w / 2, y: middle)
+                    Wave(side: side, middle: middle, isClosed: true).fill(Self.sea.opacity(0.9)); Wave(side: side, middle: middle, isClosed: false).stroke(Color(red: 0.91, green: 0.96, blue: 0.96).opacity(0.85), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
             }.frame(width: w, height: h).overlay { if isNight { Color(red: 0.42, green: 0.47, blue: 0.60).blendMode(.multiply) } }.clipped()
         }
     }
     private static let sea = Color(red: 0.09, green: 0.29, blue: 0.37)
-    /// Where the hull meets the water: it climbs to the right, like the boat.
+    /// Where the hull meets the water. Every model is drawn at one length, so the same line, measured on `Fleet.portrait`, fits them all.
     private struct Wave: Shape {
-        let isClosed: Bool
+        let side: CGFloat, middle: CGFloat, isClosed: Bool
         func path(in r: CGRect) -> Path {
             var p = Path(); let n = 48, inset = isClosed ? 0.0 : 4.0
             for i in 0...n {
-                let u = Double(i) / Double(n), x = inset + (r.width - 2 * inset) * u, y = r.height * (0.84 - 0.16 * u * u) + 1.3 * sin(u * 40)
+                let u = Double(i) / Double(n), x = inset + (r.width - 2 * inset) * u, t = (x - r.width / 2) / side + 0.32, y = middle + side * (0.056 - 0.19 * t * t) + 0.8 * sin(u * 40)
                 if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
             }
             if isClosed { p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: 0, y: r.maxY)); p.closeSubpath() }

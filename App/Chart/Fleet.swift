@@ -107,7 +107,7 @@ import StationCore
     static func card(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 60, roll: 0, pixels: 300)) }
 
     /// For a station's list: seen from low over the water, a little ahead of its side, by day.
-    static func portrait(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 68, roll: 0, pixels: 480, tilt: 62)) }
+    static func portrait(_ l: Look) -> Image? { image(Key(look: l, night: false, heading: 78, roll: 0, pixels: 480, tilt: 62)) }
 
     /// A level picture is made at once, so nothing is ever missing. The rolled ones are made in the background, with the level one in their place until then.
     private static func image(_ k: Key) -> Image? {

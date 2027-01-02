@@ -14,6 +14,7 @@ public struct StationAsset: Identifiable, Equatable, Sendable {
     public let id: String, name: String, type: String
     /// Whose it is. The station's own boat needs no other word than "Yours".
     public let owner: String, reach: Reach
+    /// The ones that matter most first: a small phone shows three.
     public let facts: [Fact]
     /// Its model in `fleet.json` and the number of its color set. Nil for an aircraft, which has a picture.
     public let model: String?, paint: Int
@@ -36,19 +37,19 @@ extension Posting {
 
     private static func fleet(at c: Coast.ID) -> [StationAsset] {
         func jayhawk(_ home: String) -> StationAsset {
-            .init("aircraft1", "Rescue 6033", "Rescue helicopter", owner: home, .sector, model: nil, ["Crew": "4", "Cruises at": "125 kn", "Range": "700 nm", "Lifts": "By hoist"])
+            .init("aircraft1", "Rescue 6033", "Rescue helicopter", owner: home, .sector, model: nil, ["Cruises at": "125 kn", "Range": "700 nm", "Lifts": "By hoist", "Crew": "4"])
         }
         switch c {
         case .ludington: return [
-            .init("boat1", "29500", "29-foot response boat", owner: "Station Ludington", .ours, model: "response29", ["Crew": "4", "Top speed": "45 kn", "Range": "200 nm", "Rated for": "6 ft seas"]),
+            .init("boat1", "29500", "29-foot response boat", owner: "Station Ludington", .ours, model: "response29", ["Top speed": "45 kn", "Range": "200 nm", "Rated for": "6 ft seas", "Crew": "4"]),
             .init("manistee", "47284", "47-foot motor lifeboat", owner: "Station Manistee", .sector, model: "lifeboat47", ["Top speed": "25 kn", "Range": "200 nm", "Rated for": "30 ft seas"]),
             .init("muskegon", "Muskegon boat", "45-foot response boat", owner: "Station Muskegon", .sector, model: "response45", paint: 1, ["Top speed": "42 kn", "Range": "250 nm", "Rated for": "8 ft seas"]),
-            .init("policeBoat", "Marine Patrol", "25-foot patrol boat", owner: "County sheriff", .direct, model: "patrol25", ["Crew": "2", "Works": "Lake and harbor", "Busiest": "Jun to Aug"]),
+            .init("policeBoat", "Marine Patrol", "25-foot patrol boat", owner: "County sheriff", .direct, model: "patrol25", ["Works": "Lake and harbor", "Busiest": "Summer", "Crew": "2"]),
             .init("fireBoat", "Harbor One", "26-foot fire and police boat", owner: "City of Ludington", .direct, model: "fireboat26", ["Carries": "Water cannon", "Works": "The harbor"]),
             jayhawk("Air Station Traverse City"),
         ]
         case .littlecreek: return [
-            .init("boat1", "45791", "45-foot response boat", owner: "Station Little Creek", .ours, model: "response45", ["Crew": "4", "Top speed": "42 kn", "Range": "250 nm", "Rated for": "8 ft seas"]),
+            .init("boat1", "45791", "45-foot response boat", owner: "Station Little Creek", .ours, model: "response45", ["Top speed": "42 kn", "Range": "250 nm", "Rated for": "8 ft seas", "Crew": "4"]),
             .init("policeBoat", "Marine Patrol", "City police boat", owner: "Virginia Beach police", .direct, model: "patrol25", paint: 2, ["Works": "Near shore"]),
             .init("fireBoat", "Fire Boat 12", "38-foot fire boat", owner: "City of Virginia Beach", .direct, model: "fireboat38", ["Top speed": "48 kn", "Carries": "2 water cannons"]),
             .init("cutter", "Patrol cutter", "154-foot cutter", owner: "On patrol offshore", .sector, model: "cutter", ["Top speed": "28 kn", "Range": "2,500 nm", "Stays out": "5 days"]),
