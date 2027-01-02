@@ -55,6 +55,7 @@ extension Script {
         "launch": ["McCarty's Cove", "South Beach", "Little Presque Isle"],
         "mark": ["the harbor", "Marquette Harbor Light", "Granite Island"],
         "airfield": ["Sawyer International Airport", "Air Station Traverse City"],
+        "airport": ["Sawyer International Airport", "Hanley Field in Munising"],
         "landing": ["the Station Marquette dock", "Presque Isle Harbor", "Big Bay harbor"],
         "view": ["the lighthouse, it's pretty far off", "the shore, but I can't get any closer", "just water, I can't see the shore"],
         // SOURCE for the lights' looks: Coast Pilot 6, chapter 13: a red square tower on a dwelling, and a white tower at the end of the breakwater.
@@ -67,6 +68,7 @@ extension Script {
         "launch": ["Lynnhaven Inlet", "Chic's Beach", "Ocean View"],
         "mark": ["Little Creek Inlet", "Thimble Shoal Light", "Cape Henry Light"],
         "airfield": ["Norfolk International Airport", "Air Station Elizabeth City"],
+        "airport": ["Norfolk International Airport", "Accomack County Airport", "Newport News airport"],
         "landing": ["the Station Little Creek dock", "Lynnhaven Inlet", "Cape Charles harbor"],
         "view": ["the lighthouse, it's pretty far off", "the shore, but I can't get any closer", "just water, I can't see the shore"],
         // SOURCE for the lights' looks: Coast Pilot 3, chapter 9: an eight-sided tower, its sides black and white by turns; and a brown cone-shaped tower on a cylinder in the water.
@@ -85,10 +87,10 @@ extension Script {
     static func isHeard(_ l: Line, on coast: Coast.ID) -> Bool {
         if isLittleCreek(l.id) { return coast == .littlecreek }
         if coast == .ludington { return true }
-        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
+        if [.ferry, .freighter, .charter, .towboat, .windrose, .family, .harborOffice, .iceCaller, .iceTeam, .tugMaster, .passenger, .parent, .burning, .goodBoat, .unknown, .mate, .harbormaster, .lady, .manisteeBoat, .muskegonBoat].contains(l.speaker) || ludingtonIDs.contains(l.id) || l.id.hasSuffix("@overdue") || l.id.hasSuffix("@ice") { return false }
         return !awayFrom.contains { l.id.hasPrefix($0) }
     }
-    private static let awayFrom = ["ferry", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
+    private static let awayFrom = ["ferry", "nearby", "askNearby", "manistee", "muskegon", "od", "askOd", "ice", "askIce", "airboat", "askAirboat", "wr", "askWr", "callWr", "askOffice", "rogerOffice", "askHarbors", "askPhone", "askTowboat", "askStage", "staged", "rogerShip",
                                    "heloSail", "heloHoldRoger", "heloHoistRoger", "heloStays", "heloLeavesNow", "heloConfirm", "heloSome", "heloAll", "heloSeesFloe", "heloGuided", "askGuide", "guideRoger", "tellHold", "tellHoist", "divert", "liftSector"]
     /// The lines from the rest of the script that Little Creek's ten cases use. Its voices say only these and its own (`simcase 30 kind:truck@littlecreek lines` finds them).
     static func isPlayed(_ l: Line, on coast: Coast.ID) -> Bool { coast != .littlecreek || isLittleCreek(l.id) && !onlyLittleCreek.contains(l.id) || usedAtLittleCreek.contains(l.id) }
@@ -99,7 +101,9 @@ extension Script {
         harborNo harborNone harborRough harborAskStatus harborStatus harborLow harborIn harborHome harborMedic harborHandover harborThen harborWaits
         window rogerSector suspend suspendRoger sayAgain skThen skDocked sectorTakes towTo takeOff towStarted offDone towMoored offMoored medicEarly earlyTell earlyStay earlyStayRoger closeAdrift closeRoger
         askHelo heloYes heloWait tellHelo heloRoger heloAirborne heloThere heloSeesPerson heloPerson heloPersonPoor heloPersonLost heloClear heloFuel heloHome heloBingo heloAskPerson heloAskRaft heloDeploy heloHold
+        splitHelo splitRoger splitDone leadFirst leadFar leadNear leadSeen nearTell nearRoger nearDone
         swimRoger holdRoger heloGoes heloRaftAll heloTakes tellRelease heloFreed hoistTell liftTo liftRoger liftStay liftStayRoger liftWhere liftCounty liftCountyYes liftGoes liftUrgent liftWaits liftDone liftBingo liftBack
+        farTo farRoger farSector farSectorYes farGoes farUrgent farWaits farDone fuelAsk fuelNone fuelDeck fuelGo fuelHome fuelRoger fuelDown fuelCrew
         """.split { " \n".contains($0) }.map(String.init))
     /// The lines that were recorded for Marquette before it had more than the kayak.
     static func wasHeard(_ l: Line) -> Bool { lines.contains { $0.id == l.id } && l.speaker != .harborOne && !l.id.hasPrefix("harbor") }

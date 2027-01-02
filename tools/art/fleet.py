@@ -239,6 +239,24 @@ def response45():
     b.box('deckshade', 0, -3.6, 1.6, 1.5, 1.4, 1.65, 'metal', shade=1.4); drum(b, 'metal', 0, -5.0, .12, 1.4, 2.5, shade=1.4); b.line('metal', [(-.55, -5.0, 2.2), (.55, -5.0, 2.2)], .1, shade=1.4); coil(b, 'rope', -1.3, -5.5, 1.43, (.36, .25), .1); b.line('ring', [*circle(1.35, -5.3, 1.45, .3), (1.65, -5.3, 1.45)], .13, shade=1.4); b.both(lambda s: b.line('metal', [(s * 1.8, -2.6, 1.4), (s * 1.8, -2.6, 2.3), (s * 1.8, -6.1, 2.3), (s * 1.8, -6.1, 1.4)], .05, shade=1.4))
     b.box('metal', 0, 4.1, .9, .9, 1.55, 1.6, shade=1.5); drum(b, 'metal', 0, 5.4, .1, 1.7, 2.2, shade=1.6); bowrail(b, S, z, 2.6, .75, .06, .3); lights(b, 1.42, 1.6, 3.2, (0, -1.9, top + 2.2), .9, .08); return b
 
+def lifeboat47():
+    """The 47-foot motor lifeboat from Station Manistee: 47 ft 11 in by 14 ft, a high bow, a pilothouse amidships with an open bridge on its roof, and a low recess in each side for lifting people aboard. GUESS: its deck gear, proportions and colors. No emblem, no stripe, no number."""
+    b = Boat(14.6, 4.27, 1.5); h = bow(2.10, .42, 2.2, .74, .93); z = lambda t: 1.25 + 1.0 * max(0, t - .35) ** 1.4; S = side(h, -7.1, 7.15, 26); hullshape(b, S, z, .82, .97, 'gunwale', .35)
+    b.loft('nonskid', [ring(side(h, -7.1, 7.15, 24, .015, .975, .16), lambda t: z(t) + .005)], 'nonskid'); b.both(lambda s: b.line('dark', [(s * (x + .02), y, z(t) - .16) for x, y, t in S[:-1]] + [(s * .06, 7.2, z(1) - .14)], .13))
+    # the recesses in the sides, the engine hatches, the towing bitt and its reel
+    b.both(lambda s: (b.box('deckshade', s * 1.72, -2.9, .62, 1.9, 1.02, 1.27, 'dark', shade=1.25), b.line('metal', [(s * 1.38, -3.8, 1.3), (s * 1.38, -3.8, 2.05), (s * 1.38, -2.0, 2.05), (s * 1.38, -2.0, 1.3)], .05, shade=1.3)))
+    b.both(lambda s: b.box('deckshade', s * .62, -4.0, 1.0, 1.5, 1.26, 1.42, 'metal', shade=1.26)); b.line('metal', [(0, -5.35, 1.3), (0, -5.35, 2.1)], .22, shade=1.3); b.line('metal', [(-.45, -5.35, 1.95), (.45, -5.35, 1.95)], .12, shade=1.3)
+    b.box('dark', 0, -6.35, 1.1, .5, 1.3, 1.75, shade=1.3); b.line('rope', [(-.42, -6.35, 1.78), (.42, -6.35, 1.78)], .34); coil(b, 'rope', 1.2, -6.1, 1.28, (.34, .22), .1); b.line('ring', [*circle(-1.3, -5.9, 1.3, .3), (-1.0, -5.9, 1.3)], .13, shade=1.3)
+    b.both(lambda s: b.line('metal', [(s * 1.72, -4.1, 1.3), (s * 1.72, -4.1, 2.1), (s * 1.66, -6.9, 2.1), (s * 1.66, -6.9, 1.3)], .05, shade=1.3)); b.line('metal', [(-1.66, -6.95, 2.1), (1.66, -6.95, 2.1)], .05, shade=1.3)
+    top = wheelhouse(b, 1.42, -1.95, 2.35, 1.4, 3.05, .75, .7)
+    # the open bridge: a low wall, a windscreen, two seats and a console
+    W = [(-1.05, -1.5), (-1.05, .55), (-.7, 1.0), (.7, 1.0), (1.05, .55), (1.05, -1.5)]; b.loft('nonskid', [[(x * .96, y, top + .01) for x, y in W]], 'nonskid')
+    b.line('cabin', [(x, y, top + .32) for x, y in W], .15, shade=top); b.line('glass', [(x * .97, y - .06, top + .58) for x, y in W[1:5]], .17); b.box('helm', 0, .55, 1.3, .36, top, top + .55, shade=top); b.both(lambda s: b.box('dark', s * .5, -.35, .48, .5, top, top + .6, shade=top))
+    # the mast aft of it, with the radar and the blue light
+    b.both(lambda s: b.line('metal', [(s * .8, -1.85, top), (s * .22, -1.6, top + 1.9)], .11, shade=top)); b.box('metal', 0, -1.6, .8, .36, top + 1.45, top + 1.53, shade=top); [b.ball('pale', 0, -1.55, top + q, r, shade=top if q < 1.7 else None) for r, q in ((.36, 1.66), (.33, 1.82), (.2, 1.92))]; b.ball('blue', 0, -1.95, top + 2.0, .09, glow=1.2)
+    b.both(lambda s: b.line('dark', [(s * .95, -1.7, top + .3), (s * 1.05, -2.3, top + 2.5)], .03))
+    b.box('metal', 0, 3.6, .8, .8, 1.66, 1.74, shade=1.6); drum(b, 'metal', 0, 5.4, .11, 1.95, 2.4, shade=1.9); b.box('dark', 0, 6.3, .16, .8, 2.1, 2.2); bowrail(b, S, z, 2.3, .8, .06, .22); lights(b, 1.38, 1.5, 2.9, (0, -1.6, top + 2.15), .9, .08); return b
+
 def cutter():
     """A 154-foot patrol cutter, 25 feet wide (uscg.mil, article 1822563). GUESS: where things stand on deck. White, with no stripe and no number."""
     b = Boat(46.9, 7.7, 3.6); h = bow(3.8, .42, 2.0, .78, .88); z = lambda t: 2.9 + 2.0 * max(0, t - .3) ** 1.6; S = side(h, -23.2, 23.5, 28); hullshape(b, S, z, .78, .95, 'nonskid', .5); b.both(lambda s: b.line('pale', [(s * (x - .08), y, z(t) + .05) for x, y, t in S], .18))
@@ -329,7 +347,7 @@ def ferry():
     for y in range(-52, 24, 8): b.both(lambda s: b.ball('lamp', s * 8.9, y, 11.0, .22, glow=3.2))
     return b
 
-MODELS = {f.__name__: f for f in (cruiser, burned, charter, sailboat, towboat, tug, fishtug, airboat, jetski, fireboat26, fireboat38, patrol25, response45, cutter, laker, bulker, tugbarge, liner, ferry)}
+MODELS = {f.__name__: f for f in (cruiser, burned, charter, sailboat, towboat, tug, fishtug, airboat, jetski, fireboat26, fireboat38, patrol25, response45, cutter, laker, bulker, tugbarge, liner, ferry, lifeboat47)}
 # Every color is a GUESS: none of these boats' colors were found published, and the private ones are invented. Only the station's own boat is orange.
 BASE = dict(hull='#d9d8d0', bottom='#2b3036', deck='#dedcd3', deckshade='#c2c0b6', cabin='#dad9d1', gunwale='#a4abae', nonskid='#555c60', trim='#2a2e31', stripe='#8f979a', canvas='#31506b', canvasdark='#22384c', cushion='#c9bfa6', teak='#8f6a42', helm='#3b4146', glass='#15222b', sole='#8b8e8b',
     metal='#b3b9bc', dark='#1e2123', pale='#e3e1d9', engine='#2a2d30', red='#96281f', green='#1b6b40', blue='#24489c', redlamp='#9c241c', lamp='#efe8d2', brass='#ab8a44', hose='#b9a878', rope='#cfc7ad', ring='#c8501c', roofmark='#dad9d1', amber='#c98a1e', collar='#3a3f43', tire='#17191b', stack='#a33226', roof='#cfcdc4', vest='#c9501f', seat='#24272a', sled='#c6a53a',
@@ -344,7 +362,7 @@ PAINT = dict(
     fishtug=[c(hull='#2d4f6b', cabin='#d9d8d0', roof='#a8adab', canvas='#4c6a58')], airboat=[c(hull='#8f979a', trim='#2a2e31', nonskid='#6a7174')], jetski=[c(hull='#98271f', deck='#d9d8d0', trim='#24272a', vest='#b9a12e')],
     fireboat26=[c(hull='#8f2a21', trim='#1f2224', gunwale='#a9afb1', roofmark='#8f2a21')], fireboat38=[c(hull='#8f2a21', trim='#d8d6cc', roofmark='#8f2a21', cabin='#dad9d1')],
     patrol25=[c(hull='#dcdad2', trim='#39424a', nonskid='#666d70'), c(hull='#3a4a3f', trim='#c9a54a', nonskid='#666d70'), c(hull='#1f2f4d', trim='#d8d6cc', nonskid='#5b6266')],
-    response45=[c(hull='#9ba2a5', collar='#c8501c', nonskid='#4a5053', trim='#1c1e20')], cutter=[c(hull='#dcdad2', nonskid='#767d80', collar='#3a3f43')],
+    response45=[c(hull='#9ba2a5', collar='#c8501c', nonskid='#4a5053', trim='#1c1e20'), c(hull='#9ba2a5', collar='#33383c', nonskid='#4a5053', trim='#1c1e20')], lifeboat47=[c(hull='#a3a9ab', cabin='#c9ccca', gunwale='#8b9295', nonskid='#454b4e', trim='#1c1e20')], cutter=[c(hull='#dcdad2', nonskid='#767d80', collar='#3a3f43')],
     laker=[c(hull='#5c2a20'), c(hull='#26282a', stack='#2b4c74', maindeck='#6a4a40'), c(hull='#3b3f44', maindeck='#6f3a2d', stack='#c9a54a'), c(hull='#24405f', maindeck='#7c4435', stack='#d8d6cc')],
     bulker=[c(hull='#2a3f5a', maindeck='#7c3f33', hatch='#8a4f41', stack='#2a3f5a'), c(hull='#22262a', maindeck='#4f6b58', hatch='#5c7864', crane='#c4bfae', stack='#a33226'), c(hull='#6a2a24', maindeck='#5a6468', hatch='#6c777b', crane='#c98a3a', stack='#d8d6cc'), c(hull='#2f5a4a', maindeck='#7c4435', hatch='#905848', stack='#c9a54a')],
     tugbarge=[c(hull='#2b2f33', maindeck='#6b716c', trim='#8f2f24', hatch='#7d837e', stack='#8f2f24'), c(hull='#6a2a24', maindeck='#77706a', trim='#22313d', hatch='#88817a', tughull='#22313d', stack='#22313d'), c(hull='#27343f', maindeck='#55705f', trim='#1f3a2e', hatch='#64806e', stack='#b79a3a')],

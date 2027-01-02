@@ -100,6 +100,8 @@ extension Game {
         var m = 0, d = n; while d >= lengths[m] { d -= lengths[m]; m += 1 }
         return (m + 1, d + 1, n)
     }
+    /// 1 for Monday to 7 for Sunday.
+    static func dayOfWeek(_ w: Weather, _ later: Int) -> Int { (date(w, later).number + 3) % 7 + 1 }
     private static func weekday(_ w: Weather, _ later: Int) -> String {
         // January 1, 2026 was a Thursday.
         ["Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"][date(w, later).number % 7]

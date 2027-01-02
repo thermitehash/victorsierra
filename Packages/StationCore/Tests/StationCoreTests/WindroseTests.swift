@@ -31,7 +31,7 @@ final class WindroseTests: XCTestCase {
             }
             let all = lines(g); XCTAssertTrue(all.contains("wrHail")); XCTAssertTrue(all.contains("heloSailAsk")); XCTAssertTrue(["towedIn", "takenOff"].contains("\(g.state.outcome!)"), "\(seed) \(pick) \(help) \(g.state.outcome!)")
             if pick == "wrHold", !all.contains("heloSailFuel") { XCTAssertGreaterThanOrEqual(left ?? .infinity, reached ?? 0, "it waited for the boat"); XCTAssertTrue(all.contains("heloSailDone")) }
-            if pick == "wrHoist" { XCTAssertTrue(all.contains("liftDone")); XCTAssertEqual(g.state.outcome, .takenOff) }
+            if pick == "wrHoist" { XCTAssertTrue(all.contains("liftDone") || all.contains("farDone")); XCTAssertEqual(g.state.outcome, .takenOff) }
             XCTAssertEqual(g.review()!.items.reduce(0) { $0 + $1.outOf }, 100)
         } } }
         XCTAssertGreaterThan(n, 30)
@@ -52,7 +52,7 @@ final class WindroseTests: XCTestCase {
                 if g.state.boat.phase == .standingBy, g.state.plan == nil, g.courseAhead.isEmpty, let s = g.suggestion() { g.order(s.plan) }
                 g.advance(10)
                 if g.state.handover != nil && k != .sinking && k != .pier || g.state.story?.isSecured == true || [.disabled, .overdue].contains(k) && g.state.story?.found != nil { XCTAssertNil(g.probabilityMap, "\(k) \(seed)"); XCTAssertTrue(g.isReached) }
-                if k == .sinking, let s = g.state.story, s.found != nil, s.raftFound == nil, !g.isClosed { XCTAssertNotNil(g.probabilityMap) }
+                if k == .sinking, let s = g.state.story, s.found != nil, s.raftFound == nil, !g.isClosed, !g.isInSight { XCTAssertNotNil(g.probabilityMap) }
             }
         } }
     }

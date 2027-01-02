@@ -2,7 +2,7 @@ import SwiftUI
 import StationCore
 
 /// Small signs at the edge of the chart for everyone who is calling or helping from outside the part in view. Each points the way, and says how far
-/// from the scene they are. A tap slides the chart there. Heather: "Why is lake voyager calling but not on map?"
+/// they are from the middle of the part in view. A tap slides the chart there. Heather: "Why is lake voyager calling but not on map?"
 struct EdgeMarks: View {
     struct Sign: Equatable { let ship: Ship, name: String, far: String, at: Vec, isAircraft: Bool, isCalling: Bool }
     let view: Viewport, size: CGSize, night: Bool, go: (Vec) -> Void
@@ -17,7 +17,7 @@ struct EdgeMarks: View {
                 let q: CGPoint = view.point(s.at, size)
                 Button { go(s.at) } label: { label(s, way: atan2(Double(q.y - box.midY), Double(q.x - box.midX))) }
                     .buttonStyle(.plain).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
-                    .accessibilityLabel("\(s.name), \(s.far) from the scene, off the chart. Show on the chart.").accessibilityIdentifier("edge-\(s.name)")
+                    .accessibilityLabel("\(s.name), \(s.far) from the middle of the chart in view. Show on the chart.").accessibilityIdentifier("edge-\(s.name)")
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -45,7 +45,8 @@ struct EdgeMarks: View {
     /// The signs for this view and where each one stands. The lettering on the chart keeps clear of them too.
     /// A boat just past the edge still has its name on the chart, so it needs no sign.
     @MainActor static func shown(_ model: GameModel, _ view: Viewport, _ size: CGSize) -> [(sign: Sign, box: CGRect)] {
-        let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), signs = model.edgeSigns.filter { !window.contains(view.point($0.at, size)) }
+        _ = model.countdownsMoved
+        let window = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14), middle = view.position(CGPoint(x: size.width / 2, y: size.height / 2), size), signs = model.edgeSigns(from: middle).filter { !window.contains(view.point($0.at, size)) }
         guard !signs.isEmpty, let g = model.game else { return [] }
         func around(_ p: Vec, _ w: CGFloat) -> CGRect { let q = view.point(p, size); return CGRect(x: q.x - w / 2, y: q.y - w / 2, width: w, height: w) }
         var pieces = [around(g.focus, 40)] + ([.ours] + g.helping).compactMap { g.card($0) }.map { around(model.drawn($0), 40) }
@@ -82,15 +83,39 @@ struct EdgeMarks: View {
 }
 
 extension GameModel {
-    /// Everyone calling or helping, with how far they are from the scene.
-    var edgeSigns: [EdgeMarks.Sign] {
+    /// Everyone calling or helping, with how far they are from `middle`, the middle of the chart in view.
+    func edgeSigns(from middle: Vec) -> [EdgeMarks.Sign] {
         guard let g = game, review == nil, !isPlanning else { return [] }
         var ships = g.helping; if let c = caller, !ships.contains(c) { ships.append(c) }
         return ships.compactMap { s in
             guard let c = g.card(s) else { return nil }
-            let p = drawn(c), miles = p.distance(to: g.focus) / Unit.nm
+            let p = drawn(c), miles = p.distance(to: middle) / Unit.nm
             return EdgeMarks.Sign(ship: s, name: c.name, far: String(format: miles < 10 ? "%.1f nm" : "%.0f nm", miles), at: p, isAircraft: s == .helicopter, isCalling: s == caller)
         }
+    }
+    /// Where the ring for the aircraft's part of the draft goes: on one of its lanes, over water, and clear of the keys, the signs and the boat's own plan.
+    func aircraftRing(_ view: Viewport, _ s: CGSize) -> CGPoint? {
+        if let p = aircraftHeld { return view.point(p, s) }        // under the finger that drags it
+        let lanes = aircraftDraft; guard let g = game, let d = draft, let first = lanes.first else { return nil }
+        let bar = radioIsAway, window = CGRect(x: 0, y: bar ? Planner.topBar : 0, width: s.width, height: s.height - (bar ? Planner.topBar + Planner.bottomBar : 0)).insetBy(dx: 30, dy: 30)
+        let inWay = (glass(s) + countdownSpots.map(\.box)).map { $0.insetBy(dx: -22, dy: -22) }, track = g.groundTrack(g.flown(d)).points
+        let boat = ([d.center] + d.corners.filter(track.indices.contains).map { track[$0] }).map { view.point($0, s) }
+        // Let go of, it stays by the finger: the nearest place on a lane, unless something lies on it there.
+        if let left = aircraftLeft {
+            let l = view.point(left, s); var near: (at: CGPoint, far: CGFloat)?
+            for (a, b) in zip(lanes, lanes.dropFirst()) {
+                let w = b - a, k = min(max(((left.x - a.x) * w.x + (left.y - a.y) * w.y) / max(w.x * w.x + w.y * w.y, 1), 0), 1), q = view.point(a + w * k, s), far = hypot(q.x - l.x, q.y - l.y)
+                if far < near?.far ?? 60 { near = (q, far) }
+            }
+            if let q = near?.at, window.contains(q), !inWay.contains(where: { $0.contains(q) }), (boat.map { hypot($0.x - q.x, $0.y - q.y) }.min() ?? 100) > 30 { return q }
+        }
+        var best: (at: CGPoint, room: CGFloat)?
+        for (a, b) in zip(lanes, lanes.dropFirst()) { for k in [0.0, 0.25, 0.5, 0.75] {
+            let p = a + (b - a) * k, q = view.point(p, s)
+            guard window.contains(q), SeaChart.now.isWater(p), !inWay.contains(where: { $0.contains(q) }) else { continue }
+            let room = boat.map { hypot($0.x - q.x, $0.y - q.y) }.min() ?? 0; if room > 70 { return q }; if room > best?.room ?? 0 { best = (q, room) }
+        } }
+        return best?.at ?? view.point(first, s)
     }
     /// Everything that lies on the glass over a chart this size, apart from the plan's own keys: the keys on the right with what opens beside them,
     /// the legend of the weather layers, and the weather's times along the bottom.

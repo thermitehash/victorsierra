@@ -185,7 +185,11 @@ Heather approved building these on December 29, 2026, apart from build 10.
 | --- | --- | --- |
 | A service year is six passed cases, which is 65 or more. The first board meets after eight (see Little Creek below). Until build 15 it met after six. Each kind is played once, or until it is passed | Heather: "Should only play once. But have to replay if you fail until you pass sorted by difficulty." | `Rank.swift` |
 | The board weighs failed tries. The first failed try of a kind is free, each later one of that kind counts one, and going wrong in the same part as in an earlier failed try counts one more. Four or more since the last board is a no. The letter then sends back the one or two kinds that cost the most, and the board meets again when they are passed. Tries saved before build 13 have no kind and are not held against anyone. GUESS for the numbers | Heather: "Board should take into account failed cases." Without the cases sent back, a no would leave nothing to improve on. It reads decisions only, never how a case ended | `Rank.swift` |
-| The board for lieutenant and later ones do not meet yet. Time in rank already counts | They need work the game does not have: inspections, a second posting, ships | `Rank.swift` |
+| A board meets for every rank up to captain: after 8 passed cases, then 12, 18, 24 and 24 more. The postings those ranks open stay closed until they are built, and the letter says so | Heather, January 1, 2027: "No reason not to build all boards even if levels not unlocked. Just can't access anything." The years are the law's, at six cases a year | `Rank.swift` |
+| With Ludington's 12 cases and Little Creek's 10, lieutenant can be reached and the later ranks can't yet. The service record then says how many cases are left and that more come with new stations | Each kind counts once at each station | `ServiceRecord.casesLeft` |
+| Anyone who had already passed enough gets the letter when the update opens. The board meets as of the case that was enough, so the ones passed since count toward the next | Heather: "Make updates not clear progress." | `ServiceRecord.meet` |
+| A board sends back only cases of the station served at. If all the trouble was at an earlier station, the weakest case passed at this one goes back. Nobody can move while cases are sent back | Another station's calls can't come in here | `Rank.swift` |
+| The same number of failed tries is allowed at every board, so the later ones are stricter: they read more cases | A guess. Real boards pick a smaller share at each rank | `Rank.swift` |
 | Letters, reviews and the service record say how each part went in words: excellent, good, fair, needs work or missed, with a bar. Only the score of a whole case is a number. Letters from older versions are reworded when they are read | Heather: "Use the word points less if at all." The words are ours, and "fair" starts where the board's limit for search planning is | `Rank.swift`, `Pages.swift` |
 | Cases from before ranks existed count, by their score | Nobody loses what they have played | `CareerModel.swift` |
 | Outside a case there is no radio. The menu is a short list over a picture of the sea, and each thing has one home: the case, the event, the world map, the service record and the settings. Every BACK leads to the menu | Heather, playing build 12: "Main screen with world map shouldn't use radio. Make it more menu-y. Too repetitive. Navigation is a bit confusing." They picked "At sea" from three drafts | `MainMenu.swift`, `tools/menu` |
@@ -439,6 +443,21 @@ To add a place: draw its tiles with `make_chart.py` into a folder of its own, ru
 | Orange and the other bright marks soften at night | Heather: "Orange count down should dull slightly at night. Same with similar." | `Plot.dusk` |
 | The weather row is gone from the radio. FORECAST is under the chart's weather key, and the tide stands by the channel number where there is one | Heather: "Don’t need weather row with new weather overlays. That’s gives more space." | `ChartKeys.swift` |
 
+## Notes from playing builds 21 and 22
+
+Heather's words are all from January 1, 2027.
+
+| Decision | Why | Where |
+|---|---|---|
+| An aircraft's countdown stands over its base while the base is in view, and in the top right corner when it isn't | "Why doesn't aircraft time float over aircraft when base is in site?" | `Countdowns.over` |
+| "Clear of the breakwaters" is said once the boat is past the lights at their ends. With nowhere to go yet, it runs out of the harbor and holds there. A boat turned back before that never says it | "Our boat says clear of breakwaters when it isn't and just leaving dock." | `Game.sayClear`, `Harbor.isClear` |
+| A boat that called itself ready in the last 30 minutes casts off in 2 minutes, both GUESSES. Any other launch takes 10 | "If crew is relieved and refueled then why still 10 min launch timer?" | `Tuning.readyLaunchMinutes` |
+| The review says when and where 29500 was left without orders, and its chart marks each place with a small clock | "Says boat waited 33 min for orders but not sure when and where that happened." | `Waiting.swift`, `Plot.waits` |
+| False sightings come about once in five hours of searching, at least an hour apart, and all four kinds come up before one repeats. All GUESSES. The old ones were random with nothing between them: 11 of 750 played cases had five within two and a half hours | "Feels too often", "They found a bunch of old balloons 3 times for some reason" and "Make sure it's doing the math right." | `Game.nextFalse`, `Game.nextJunk` |
+| Time without news for the aircraft counts only while "Update Rescue 6033" is offered. A log or gulls that 29500 has checked are no news | "Points off for not updating aircraft but no option." | `Game.noteNews` |
+| The distance on a sign at the edge is from the middle of the chart in view | From the scene, a ship off the chart could read 0.4 nm | `EdgeMarks.swift` |
+| Lettering keeps off the dashed lines to where boats are going, and the north pierhead light is named on its harbor side from zoom 13 | The station stood on its name | `Plot.labels` |
+
 ## A pump from the aircraft
 
 Heather approved this on January 1, 2027.
@@ -450,3 +469,56 @@ Heather approved this on January 1, 2027.
 | A running pump keeps the boat up, and the aircraft holds over it until 29500 is there to tow | The aircraft can't tow | `AirPump.swift` |
 | With 29500 alongside, waiting for the aircraft's pump is a third choice, in any seas | 29500 can't pass its own in seas over four feet | `AirPump.swift` |
 | The score doesn't favor the pump or the hoist | Both are sound, and which one works is partly luck | `StoryReview.swift` |
+
+## Boats and aircraft together
+
+For the build after 22. Heather, January 1, 2027: "Do more research on how coast guard boats and air assets work together and coordinate joint searches. Add findings to training and bring to me with suggestions for game."
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Two talks: "Boats and aircraft together" and "Who is in charge out there". They are listed once the aircraft is on a case with a search in it | Rule 16: teach inside real cases, when it helps | `TeamSearch.swift` |
+| The first one goes near the top of the list while the boat has no orders and the aircraft is still searching | Heather's own case: 29500 waited 33 minutes | `Lesson.together` |
+| Both are read, not heard, until Heather has read them | The same as the other new talks, and few recording credits are left until January 30 | `isUnvoiced` |
+
+Heather picked from the suggestions the same day: "Build the first three together". For build 23.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| A key on the search plan gives the aircraft the water around 29500. The aircraft's lanes show in violet, with a ring to drag them by. The player can also leave the key off, and then the aircraft searches the whole area as before | Two searchers over the same water waste one of them | `SearchPlan.around`, `JointSearch.swift` |
+| The station only suggests the split where 29500 would look over its part at least 90% as well as the aircraft. GUESS | A boat's crew often sees a head in the water only from close by. Suggesting it every time cost lives: of 300 practice cases of a person overboard, 202 were found well instead of 224. With this rule, in the finished build, it was 222 | `Tuning.splitShare` |
+| After one pass around the boat the aircraft takes the whole area, and says so | The same practice cases: the likeliest water shouldn't be left to the slower of the two for long | `Game.wentAround` |
+| With or without the split, 29500's suggested plan counts the water the aircraft is about to search as searched. A plan is graded by what it adds to the aircraft's search, and the chance in the review is the plain one | So that the two don't follow each other, and the number stays honest | `Game.takenWater`, `Game.send` |
+| The aircraft calls a bearing and a distance to 29500 at first contact and each time the distance has halved, until the crew has them in sight. The chart shows it as a violet line | How often, and the wording, are GUESSES. What it says is from the manual | `Game.leadBoat` |
+| When 29500 finishes first it asks: next area, stand by near the aircraft, or come in for fuel. Standing by on that order never counts as waiting, and the crew asks again when the aircraft is done | Heather's own case, 33 minutes without a word | `Game.askAfterSearch` |
+| "Give them the next search area" opens the planner | The player has just promised a plan | `GameModel.reply` |
+
+## Boats from nearby stations
+
+For build 23. Heather, January 1, 2027: "Boat returned for crew hours limit. Is that a real thing? Can other nearby stations send boats to aid search?" and then "Ok fix as much as possible for 23".
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| You ask Sector, and Sector picks the station that can be there first, or says it has nobody free | Sector sends boats, a station doesn't | `NearbyBoats.swift`, `askNearby` |
+| Two at most: Manistee's 47-foot motor lifeboat and a 45-foot boat from Muskegon | The next stations north and south | `Neighbor.Home` |
+| Each searches an area of its own, or takes over from 29500 where it is in its pattern. You can change your mind on the way | Heather's crew ran out of hours | `choose`, `relieve` |
+| Only in the six Ludington searches: kayak, sinking boat, overdue sailboat, children on a raft, possible hoax, person overboard | The others are over before a boat could come, or have their own help | `hasNeighbors` |
+| A boat far off leaves the best water to whoever gets there sooner, and picks its area when it is about 12 minutes out | Much can be searched in an hour | `Tuning.neighborNear` |
+| The crews lay out their own areas | You plan for 29500. Planning three boats would be too much at once | `nextArea` |
+| Gray boats, never orange | Only the station's own boat is orange | `Fleet.swift` |
+| Text only | Few recording credits are left until January 30 | `Script.unrecorded` |
+| Not at Marquette or Little Creek yet | Their neighbors have not been researched | `hasNeighbors` |
+
+## Closer airports for fuel and ambulances
+
+Heather, January 1, 2027: "Could rescue refuel closer like at Ludington airport?", then "Always add closer airports like this as an option game wide. Both for refuel and EMS". Standing rule: every new station lists its closer airports in `Airfield.here`.
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Fifteen minutes before it has to leave, the crew asks whether to refuel at the nearest open airport and come back. With no answer, or when told to go home, it searches until bingo fuel and goes home as before | Heather approved the question. Going home is the crew's own choice when nobody answers | `AirFuel.swift` |
+| Only an airport closer than the air station, and only while it is staffed. When none is open the crew says so, and the nearest open one may be another town's | Someone has to pump jet fuel | `AirFuel.swift` |
+| One stop is usually all. A crew flies 8 hours at most | The published limit | `AirFuel.swift` |
+| It isn't asked while the aircraft holds over a boat or people. It still leaves those at bingo fuel | Leaving people to fetch fuel is another decision | `StoryPlay.swift` |
+| After handing people over with someone still missing and no fuel to go back, it can refuel where it stands | The truck is already there | `deckFuel` in `AirFuel.swift` |
+| The choice isn't scored | No published rule says which is right | |
+| Survivors can go to the nearest airport, or the next one when it is no more than five minutes farther. The tug case keeps its own two | More names would crowd the page | `putLift` in `Lift.swift` |
+| An ambulance from another county is asked for through Sector | The game's County is Ludington's. GUESS | `liftEvent` in `Lift.swift` |

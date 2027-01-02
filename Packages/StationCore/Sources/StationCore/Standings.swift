@@ -33,5 +33,5 @@ extension EventLog {
 }
 extension Game {
     /// How many different boats, aircraft and teams were sent. Asking a question or sending a broadcast isn't one, and neither is an ambulance.
-    public var assetsSent: Int { [state.log.launched != nil, state.patrol != nil, state.harborOne != nil, state.story?.deputiesAt != nil].filter { $0 }.count + Set(assets.map(\.kind.rawValue)).count }
+    public var assetsSent: Int { [state.log.launched != nil, state.patrol != nil, state.harborOne != nil, state.story?.deputiesAt != nil].filter { $0 }.count + Set((assets.map(\.kind) + neighbors.filter(\.wasSent).map(\.home.kind)).map(\.rawValue)).count }
 }

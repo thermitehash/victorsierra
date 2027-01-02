@@ -18,7 +18,7 @@ final class WaitingTests: XCTestCase {
         }
         return g
     }
-    private let ownWord: Set = ["heloBingo", "heloFuel", "heloSailFuel"]
+    private let ownWord: Set = ["heloBingo", "heloFuel", "heloSailFuel", "fuelCrew"]
     func testOnlyTheStationOrTheFuelSendsTheAircraftHome() {
         var let_go = 0, waited = 0, fuel = 0
         for k in CaseKind.allCases { for seed in 0..<5 as Range<UInt64> { for frees in [true, false] {
@@ -29,7 +29,7 @@ final class WaitingTests: XCTestCase {
                 if !g.isClosed, a.phase == .waiting, g.state.flight?.release != nil { waited += 1; XCTAssertTrue(g.canRelease || g.state.flight?.release?.freed != nil) }
                 guard a.phase == .leaving, before != nil, before != .leaving, g.state.flight?.lift == nil else { return }
                 let said = Set(g.state.messages.map(\.line))
-                XCTAssertTrue(said.contains("tellRelease") || !said.isDisjoint(with: self.ownWord), "\(k) \(seed): it left without a word from the station")
+                XCTAssertTrue(said.contains("tellRelease") || said.contains("fuelGo") || !said.isDisjoint(with: self.ownWord), "\(k) \(seed): it left without a word from the station")
                 if said.contains("tellRelease") { let_go += 1 } else { fuel += 1 }
             }
             let said = g.state.messages.map(\.line)
@@ -67,6 +67,13 @@ final class WaitingTests: XCTestCase {
         let slow = run(true), quick = run(false)
         XCTAssertGreaterThan(slow.state.log.idleBy?["boat"] ?? 0, 1800); XCTAssertLessThan(quick.state.log.idleBy?["boat"] ?? 0, 300)
         XCTAssertNotNil(slow.state.log.idleBy)
+        // Heather, January 1: "Says boat waited 33 min for orders but not sure when and where that happened."
+        let waits = slow.boatWaits, note = slow.review()?.items.first { $0.title == "Nobody left waiting" }?.note ?? ""
+        XCTAssertFalse(waits.isEmpty); XCTAssertEqual(waits.reduce(0) { $0 + $1.to - $1.from }, slow.state.log.idleBy?["boat"] ?? 0, accuracy: 60)
+        XCTAssertTrue(note.contains("\(Clock.text(waits[0].from)) to \(Clock.text(waits[0].to)) "), note); print("waits", note)
+        // The advice fits where the boat waited.
+        let places = (slow.state.log.left ?? []).filter { $0.who == "boat" && $0.to - $0.from >= 60 }.compactMap(\.place)
+        XCTAssertEqual(note.contains("it was ready to go out again"), places.contains("at the station")); XCTAssertEqual(note.contains("next plan ready"), places.contains { $0 != "at the station" })
     }
     /// Whoever acts at once is never charged, and waiting that the game forces doesn't count.
     func testSoundPlayIsNeverChargedForWaiting() {

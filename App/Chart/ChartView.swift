@@ -202,7 +202,7 @@ struct ChartView: View {
     @State private var view = Viewport()
     @State private var dragStart: Viewport?
     @State private var pinchStart: Viewport?
-    private enum Grab { case chart, plan, corner(about: Vec, from: Double, heading: Double) }
+    private enum Grab { case chart, plan, aircraft(from: Vec, was: Vec), corner(about: Vec, from: Double, heading: Double) }
     @State private var grab = Grab.chart
     /// Where the finger is while it turns the plan.
     @State private var turningAt: CGPoint?
@@ -255,6 +255,7 @@ struct ChartView: View {
         .onChange(of: model.isPlanning) { _, on in if on { showPlan() } }
         // The bars along the top and bottom need room, so the plan moves between them.
         .onChange(of: model.draft?.kind) { old, new in if old != nil, new != nil, model.radioIsAway { showPlan() } }
+        .onChange(of: model.draft?.around == nil) { if model.draft?.around != nil { showPlan() } }
         // The chart stays put on the table while the radio slides over it.
         .onChange(of: size) { old, new in view.center.x += Double(new.width - old.width) / (2 * view.scale); view.settle(size); if model.radioIsAway, model.isPlanning { showPlan() }; keepInSight() }
         .onChange(of: model.isFollowing) { keepInSight() }
@@ -310,7 +311,7 @@ struct ChartView: View {
     }
     private func showPlan() {
         guard let g = model.game, let d = model.draft else { return }
-        let p = g.groundTrack(g.flown(d)).points, away = model.radioIsAway
+        let p = g.groundTrack(g.flown(d)).points + model.aircraftDraft, away = model.radioIsAway
         move { $0.show(p, least: model.game?.state.kind?.isClose == true ? 800 : away ? 3000 : 6000, in: size, top: away ? Planner.topBar : 0, bottom: away ? Planner.bottomBar : 0) }; model.centered = false
     }
     /// "-zoom 1.25" for screenshots: the boat, that close. "-west" and "-south" look that many metres to one side of it.
@@ -334,6 +335,7 @@ struct ChartView: View {
                 guard let d = dragStart, pinchStart == nil else { return }
                 switch grab {
                 case .plan: moveDraft(to: view.position(g.location, size)); return
+                case .aircraft(let from, let was): let p = view.position(g.location, size); model.aircraftHeld = p; model.moveAircraft(to: was + p - from); return
                 case .corner(let c, let from, let heading):
                     let before = model.draft?.heading ?? 0
                     model.turn(to: heading + c.bearing(to: view.position(g.location, size)) - from); turningAt = g.location
@@ -343,12 +345,12 @@ struct ChartView: View {
                 }
                 view.center = d.center + Vec(-g.translation.width / d.scale, g.translation.height / d.scale); view.settle(size)
             }
-            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil }
+            .onEnded { _ in dragStart = nil; grab = .chart; turningAt = nil; if let p = model.aircraftHeld { model.aircraftLeft = p; model.aircraftHeld = nil } }
     }
     private var pinch: some Gesture {
         MagnifyGesture()
             .onChanged { g in
-                if pinchStart == nil { pinchStart = view; model.centered = false; turningAt = nil }
+                if pinchStart == nil { pinchStart = view; model.centered = false; turningAt = nil; model.aircraftHeld = nil }
                 guard let p = pinchStart else { return }
                 let fixed = p.position(g.startLocation, size)
                 view.zoom = p.zoom * g.magnification; view.settle(size)
@@ -359,11 +361,13 @@ struct ChartView: View {
     private func moveDraft(to p: Vec) {
         if model.movePlan(to: p, reach: 22 / Double(view.scale)) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
     }
-    /// What a finger landing here takes hold of: the nearest corner, the plan's ring, or the chart.
+    /// What a finger landing here takes hold of: the nearest corner, the plan's ring, the aircraft's, or the chart.
     private func grabbed(_ q: CGPoint) -> Grab {
         guard model.screen == .plan, let d = model.draft, let track = model.game?.groundTrack(d) else { return .chart }
         func far(_ p: Vec) -> CGFloat { let a = view.point(p, size); return hypot(a.x - q.x, a.y - q.y) }
         let ring = far(d.center), near = d.corners.min { far(track.points[$0]) < far(track.points[$1]) }
+        let air = model.aircraftRing(view, size).map { hypot($0.x - q.x, $0.y - q.y) } ?? .infinity
+        if let was = d.around, air < 40, air < ring, air < (near.map { far(track.points[$0]) } ?? .infinity) { return .aircraft(from: view.position(q, size), was: was) }
         // Turn about the middle as it will be when the boat reaches that corner.
         if let k = near, far(track.points[k]) < 32, far(track.points[k]) < ring { let c = track.centers[k]; return .corner(about: c, from: c.bearing(to: view.position(q, size)), heading: d.heading) }
         return ring < 40 ? .plan : .chart
@@ -385,6 +389,8 @@ struct ChartView: View {
         if let k = g.contacts.last { let c = Clock.coordinate(k.position); s += k.what.map { " \(k.by) \(k.isHearsay ? "reported" : "found") \($0)." } ?? " \(k.by) sees something in the water at \(c.0) north, \(c.1) west." }
         for v in g.landVehicles where v.kind == .ambulance { s += " \(v.title.capitalized), \(v.second.prefix(1).lowercased() == "a" ? v.second.lowercased() : v.second)." }
         for v in g.landVehicles where v.kind != .ambulance { s += " \(v.title.capitalized): \(v.second.lowercased())." }
+        if let l = g.lead { s += " The aircraft is guiding the boat in, bearing \(Int(l.bearing.rounded())), \(String(format: "%.1f", l.miles)) nautical miles." }
+        if model.isPlanning, model.draft?.around != nil { s += " The aircraft searches the water around this plan." }
         for a in g.assetCountdowns { s += " \(a.name.capitalized) leaves in \(Int((a.seconds / 60).rounded(.up))) minutes." }
         for a in g.shownAssets { s += " \(a.name.capitalized): \(g.note(a).lowercased())." }
         if let h = Art.ground.lights.first(where: { model.hornsInSight[$0.mark.id] != nil }) { s += " Fog horn sounding at \(h.mark.name)." }

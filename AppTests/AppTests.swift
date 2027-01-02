@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 @testable import StationCore
 @testable import VictorSierra
@@ -8,7 +9,7 @@ final class AppTests: XCTestCase {
     private func store() -> Store { var s = Store(); s.folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString); return s }
 
     func testArtAndTypeAreInTheApp() {
-        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 27 + 21 + 48)        // and what 69 of the lights show
+        XCTAssertEqual(Art.wake.count, 16); XCTAssertEqual(Art.names.count, 30 + 21 + 48)        // and what 69 of the lights show
         for l in ["sea", "water-squares"] { XCTAssertGreaterThan(Art.load(l, "png").size.width, 1000, l) }
         XCTAssertEqual(Art.load("chart-whole", "heic").size.width, 2304, accuracy: 3); XCTAssertEqual(Art.load("panel-night", "jpg").size.width, 891, accuracy: 2)
         for f in ["DINishVS-SemiBold", "DINishVS-Medium", "BarlowSemiCondensed-SemiBold", "BarlowSemiCondensed-Medium", "IM_FELL_English_Roman", "IM_FELL_English_Italic", "IM_FELL_English_SC"] { XCTAssertNotNil(UIFont(name: f, size: 12), f) }
@@ -33,9 +34,27 @@ final class AppTests: XCTestCase {
         let each = Date().timeIntervalSince(start) / 24; print("FLEET one small boat: \(each * 1000) ms"); XCTAssertLessThan(each, 0.03)
         let big = Date(); _ = Fleet.book.render(Fleet.Look(model: "ferry"), 620, heading: 60, roll: 0, night: true); print("FLEET the ferry, close: \(Date().timeIntervalSince(big) * 1000) ms")
     }
+    /// The corners of each closed line in a path.
+    private func rings(_ p: Path) -> [[CGPoint]] {
+        var all: [[CGPoint]] = []
+        p.forEach { e in
+            switch e { case .move(let q): all.append([q]); case .line(let q): all[all.count - 1].append(q); case .closeSubpath: break; default: XCTFail("a curve in the land") }
+        }
+        return all
+    }
     func testTheFerryStaysOffTheLand() {
         // Heather: "Goes on shore." Its whole way in, its outline against the shore the chart draws close in.
-        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }; var tried = 0
+        Coast.goHome(); let c = SeaChart.ludington, land = CloseShapes.all.squares.values.map(\.land).filter { !$0.isEmpty }.map { ($0.boundingRect, rings($0)) }; var tried = 0
+        /// Counted edge by edge. On GitHub's simulator `Path.contains` once called open water land, 112 m from the nearest shore.
+        func isLand(_ q: CGPoint) -> Bool {
+            land.contains { box, rings in
+                guard box.contains(q) else { return false }
+                var isIn = false
+                for r in rings { for (a, b) in zip(r, r.dropFirst() + r.prefix(1)) where (a.y > q.y) != (b.y > q.y) && q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x { isIn.toggle() } }
+                return isIn
+            }
+        }
+        let town = c.position(latitude: 43.955, longitude: -86.44); XCTAssertTrue(isLand(CGPoint(x: (town.x - c.corner.x) * Viewport.base, y: (c.corner.y - town.y) * Viewport.base)), "the town is land")
         for seed in 0..<40 as Range<UInt64> where tried == 0 {
             let g = Game(seed: seed, edition: .phone, kind: .disabled); guard (6...8).contains(g.state.weather.month) else { continue }
             for _ in 0..<9000 where !g.isClosed {
@@ -43,7 +62,7 @@ final class AppTests: XCTestCase {
                 tried += 1; let h = f.heading * .pi / 180
                 for (x, y) in [(0.0, 62.0), (7, 40), (-7, 40), (9, 0), (-9, 0), (8, -58), (-8, -58)] {
                     let p = f.position + Vec(x * cos(h) + y * sin(h), y * cos(h) - x * sin(h)), q = CGPoint(x: (p.x - c.corner.x) * Viewport.base, y: (c.corner.y - p.y) * Viewport.base)
-                    XCTAssertFalse(land.contains { $0.contains(q, eoFill: true) }, "on land \(f.note) at \(f.position)")
+                    XCTAssertFalse(isLand(q), "on land \(f.note) at \(f.position)")
                 }
             }
         }
@@ -190,6 +209,17 @@ final class AppTests: XCTestCase {
         var v = Viewport(); v.zoom = 90; let s = CGSize(width: 874, height: 402); v.settle(s); XCTAssertEqual(v.zoom, Viewport.closest)
         XCTAssertEqual(Tile.needed(v, s, s).first?.level, 3); v.zoom = 1; XCTAssertEqual(Set(Tile.needed(v, s, s).map(\.level)), [2])
     }
+    /// Heather, January 1: "Why doesn't aircraft time float over aircraft when base is in site?"
+    func testTheAircraftsCountdownStandsOverItsBase() {
+        let s = CGSize(width: 600, height: 402)
+        let r = Countdowns.over(base: CGPoint(x: 300, y: 200), width: 160, in: s, top: 8, bottom: 12, not: [])
+        XCTAssertEqual(r?.midX, 300); XCTAssertEqual(r?.maxY, 174)
+        XCTAssertEqual(Countdowns.over(base: CGPoint(x: 300, y: 40), width: 160, in: s, top: 8, bottom: 12, not: [])?.minY, 66, "below a base at the top")
+        for q in [CGPoint(x: 700, y: 200), CGPoint(x: 300, y: -5), CGPoint(x: -10, y: 200), CGPoint(x: 300, y: 401)] { XCTAssertNil(Countdowns.over(base: q, width: 160, in: s, top: 8, bottom: 12, not: [])) }
+        XCTAssertNil(Countdowns.over(base: CGPoint(x: 300, y: 200), width: 160, in: s, top: 8, bottom: 12, not: [CGRect(x: 250, y: 140, width: 150, height: 40)]), "another box is there")
+        XCTAssertNil(Plot.inside(CGPoint(x: -50, y: -10), CGPoint(x: 900, y: -10), CGRect(origin: .zero, size: s)))
+        XCTAssertEqual(Plot.inside(CGPoint(x: -50, y: 10), CGPoint(x: 900, y: 10), CGRect(origin: .zero, size: s))?.1.x ?? 0, 600, accuracy: 0.01)
+    }
     func testCountdownsFollowTheStationWithoutJumping() {
         let s = CGSize(width: 600, height: 402); var last: CGRect?
         for i in 0..<1400 {
@@ -232,7 +262,7 @@ final class AppTests: XCTestCase {
             guard g.state.messages.contains(where: { $0.speaker == .freighter }), let ship = g.ship(of: .freighter) else { continue }
             let m = GameModel(store: store(), arguments: []); m.begin(g, as: .career); let p = m.sceneWith(ship)!; var v = Viewport(); v.show(p, least: 700, in: s)
             XCTAssertTrue(v.holds(p, in: s)); XCTAssertEqual(p[0].distance(to: g.card(ship)!.position), 0, accuracy: 300)
-            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns.contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
+            if g.helping.contains(ship) { XCTAssertTrue(m.edgeSigns(from: g.focus).contains { $0.ship == ship && $0.name == "LAKE VOYAGER" }) }
             return
         }
         XCTFail("no ship answered")
@@ -679,6 +709,32 @@ final class AppTests: XCTestCase {
             for _ in 0..<40 { m.turnFirstLeg(1) }; XCTAssertEqual(m.draft!.heading, (was + 400).truncatingRemainder(dividingBy: 360), accuracy: 0.01)
             for _ in 0..<40 { m.turnFirstLeg(-1) }; XCTAssertEqual(m.draft!.heading, was, accuracy: 0.01)
         }
+    }
+    /// 29500 and the aircraft share the water: the key gives the aircraft its part, its ring moves that, and promising a plan opens the planner.
+    func testABoatFromAnotherStationIsOnTheChart() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearcard"]), g = try XCTUnwrap(m.game), a = try XCTUnwrap(g.shownAssets.first { [.lifeboat47, .response45].contains($0.kind) })
+        XCTAssertEqual(a.phase, .searching); let look = try XCTUnwrap(Fleet.look(a)); XCTAssertNotNil(Fleet.card(look)); XCTAssertEqual(look.model, "lifeboat47"); XCTAssertEqual(m.followed, Ship(a.kind))
+        XCTAssertGreaterThan(g.courseAhead(a).count, 1); XCTAssertEqual(g.note(a), "Searching")
+        let ask = GameModel(store: store(), arguments: ["-scene", "case-overdue-nearask"]); XCTAssertEqual(ask.screen, .reply); XCTAssertNotNil(ask.game?.state.prompt)
+        let n = try XCTUnwrap(GameModel(store: store(), arguments: ["-scene", "case-overdue-nearready"]).game); XCTAssertTrue(n.assetCountdowns.contains { [.lifeboat47, .response45].contains($0.kind) })
+    }
+    func testTheAircraftSearchesAroundThePlan() throws {
+        let m = GameModel(store: store(), arguments: ["-scene", "case-hoax-split"]); XCTAssertEqual(m.screen, .plan); XCTAssertNotNil(m.draft?.around)
+        let lanes = m.aircraftDraft; XCTAssertGreaterThan(lanes.count, 3)
+        m.moveAircraft(to: Vec(4000, 0)); XCTAssertEqual(m.draft?.around, Vec(4000, 0)); XCTAssertNotEqual(m.aircraftDraft, lanes)
+        // Let go of, the ring stays where the finger left it, on a lane.
+        let s = CGSize(width: 571, height: 402), now = m.aircraftDraft; var v = Viewport(); v.show([m.draft!.center] + now, least: 700, in: s)
+        for (a, b) in zip(now, now.dropFirst()).prefix(3) {
+            let p = a + (b - a) * 0.4, q = v.point(p, s); m.aircraftHeld = p; XCTAssertEqual(m.aircraftRing(v, s), q); m.aircraftHeld = nil; m.aircraftLeft = p
+            let isClear = CGRect(origin: .zero, size: s).insetBy(dx: 60, dy: 60).contains(q) && !m.glass(s).contains { $0.insetBy(dx: -24, dy: -24).contains(q) }
+            if isClear, let r = m.aircraftRing(v, s), hypot(v.point(m.draft!.center, s).x - q.x, v.point(m.draft!.center, s).y - q.y) > 200 { XCTAssertLessThan(hypot(r.x - q.x, r.y - q.y), 2) }
+        }
+        m.aircraftLeft = nil
+        m.setKind(.expandingSquare); XCTAssertNotNil(m.draft?.around, "another pattern keeps the split")
+        m.toggleSplit(); XCTAssertNil(m.draft?.around); XCTAssertTrue(m.aircraftDraft.isEmpty); m.useAdvice(); if m.draft?.around == nil { m.toggleSplit() }; m.sendPlan(); XCTAssertNotNil(m.game?.state.plan?.around)
+        let n = GameModel(store: store(), arguments: ["-scene", "case-overboard-next"]), q = try XCTUnwrap(n.game?.state.prompt), i = try XCTUnwrap(q.replies.firstIndex { $0.promisesPlan })
+        n.reply(i, early: true); XCTAssertEqual(n.screen, .plan); XCTAssertNotNil(n.draft)
+        XCTAssertNotNil(GameModel(store: store(), arguments: ["-scene", "case-overboard-lead"]).game?.lead)
     }
     func testAPlanCatchesOnTheKayakAndTurnsToAnyDegree() {
         let m = GameModel(store: store(), arguments: ["-scene", "plan"]), k = m.game!.kayak.position

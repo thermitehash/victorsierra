@@ -9,11 +9,22 @@ import Foundation
 /// northeast of Ludington, runways of 5,003 and 3,503 feet (airnav.com/airport/KLDM). The Ludington hospital has a pad, but it is 44 feet
 /// across (airnav.com/airport/3MI4) and this aircraft's rotor is wider than that, so it isn't offered.
 public enum Airfield: Int, Codable, CaseIterable, Sendable {
-    case mason, traverse, manistee
-    public var name: String { Script.shown(["Mason County Airport", "Traverse City", "Manistee airport"][rawValue]) }
-    var spoken: String { self == .manistee ? Script.list("fields")[2] : Script.list("airfield")[rawValue] }
+    /// The first stands for the airport nearest the station at every coast. Saved by number, so new ones go at the end.
+    case mason, traverse, manistee, muskegon, manitowoc, frankfort, munising, accomack, newportNews
+    public var name: String { Script.shown(["Mason County Airport", "Traverse City", "Manistee airport", "Muskegon airport", "Manitowoc airport", "Frankfort airport", "Munising airfield", "Accomack airport", "Newport News airport"][rawValue]) }
+    var spoken: String { self == .manistee ? Script.list("fields")[2] : isFar ? Script.list("airport")[Self.here.firstIndex(of: self)!] : Script.list("airfield")[rawValue] }
     public var position: Vec {
-        if self != .mason { return self == .traverse ? Place.airStation : Self.blacker }
+        switch self {
+        case .mason: break
+        case .traverse: return Place.airStation
+        case .manistee: return Self.blacker
+        case .muskegon: return Self.muskegonCounty
+        case .manitowoc: return Self.manitowocCounty
+        case .frankfort: return Self.dowMemorial
+        case .munising: return Self.hanley
+        case .accomack: return Self.accomackCounty
+        case .newportNews: return Self.williamsburg
+        }
         return switch Coast.now.id { case .ludington: Self.masonCounty; case .marquette: Self.sawyer; case .littlecreek: Self.norfolk }
     }
     /// SOURCE: Manistee County-Blacker Airport, three miles northeast of Manistee, runways of 5,501 and 2,721 feet (airnav.com/airport/KMBL).
@@ -24,9 +35,14 @@ public enum Airfield: Int, Codable, CaseIterable, Sendable {
     /// SOURCE: Norfolk International Airport, 36.8946 north, 76.2012 west (airnav.com/airport/KORF). Real crews often fly patients straight to a hospital in
     /// Norfolk. The airport is used here so that an ambulance still has to be asked for. GUESS.
     private static let norfolk = SeaChart.littlecreek.position(latitude: 36.8946, longitude: -76.2012)
+    // SOURCE for the next six: airnav.com, KMKG, KMTW, KFKS, 5Y7, KMFV and KPHF.
+    private static let muskegonCounty = Place.c.position(latitude: 43.1677, longitude: -86.2354), manitowocCounty = Place.c.position(latitude: 44.1288, longitude: -87.6806), dowMemorial = Place.c.position(latitude: 44.6252, longitude: -86.2009)
+    private static let hanley = SeaChart.marquette.position(latitude: 46.3541, longitude: -86.6210)
+    private static let accomackCounty = SeaChart.littlecreek.position(latitude: 37.6469, longitude: -75.7610), williamsburg = SeaChart.littlecreek.position(latitude: 37.1319, longitude: -76.4930)
     /// Five minutes to set off, as at the docks (GUESS), and the drive by the roads in `Roads`. Traverse City's and Norfolk's drives are GUESSES.
     var ambulanceMinutes: Double { 5 + driveMinutes }
-    var driveMinutes: Double { self == .mason ? [.ludington: 6, .marquette: 19, .littlecreek: 3][Coast.now.id]! : self == .traverse ? 6 : 4 }
+    /// The six newest are GUESSES: a town ambulance a few miles away.
+    var driveMinutes: Double { rawValue > 2 ? [.munising: 8, .accomack: 12][self] ?? 7 : self == .mason ? [.ludington: 6, .marquette: 19, .littlecreek: 3][Coast.now.id]! : self == .traverse ? 6 : 4 }
 }
 
 extension Story {
@@ -108,7 +124,9 @@ extension Game {
     }
     /// The aircraft holds over someone and brings 29500 straight to them.
     func guideBoat(to t: Target, at p: Vec) {
+        leadBoat(to: p)
         guard [.standingBy, .transit, .searching].contains(state.boat.phase) || state.boat.phase == .investigating && state.falseSighting else { return }
+        takeBackTeam(); story.lead = .init(time: state.clock - Tuning.leadPause + 20)
         state.plan = nil; state.boat.sighted = t; state.falseSighting = false; state.boat.spot = p; state.boat.leftOff = nil; state.boat.phase = .investigating
         state.boat.until = state.clock + max(60, (boatMinutes(to: p) ?? 5) * 60)
         state.contacts = contacts + [Contact(boat: 0, time: state.clock, position: p)]
@@ -128,7 +146,10 @@ extension Game {
     private func putLift(_ a: Asset) {
         guard let l = story.lift else { return }
         func by(_ f: Airfield) -> Int { Int(max(1, (flying(to: f, from: a) / 60).rounded())) }
-        var r = isMasonShut ? [] : [Reply(label: "\(Airfield.mason.name), \(by(.mason)) min", line: "liftTo", effect: .story, tag: "lift0")]
+        func to(_ f: Airfield) -> Reply { Reply(label: "\(f.name), \(by(f)) min", line: "liftTo", effect: .story, tag: "lift\(f.rawValue)") }
+        // The nearest airport, and the next one when it is only a few minutes more.
+        let near = closest(a), next = near.dropFirst().filter { by($0) <= by(near[0]) + 5 }.prefix(1)
+        var r = state.kind == .tug ? isMasonShut ? [] : [to(.mason)] : [to(near[0])] + next.map(to)
         // With the nearest one under low cloud, the next one along the coast.
         if state.kind == .tug { r.append(Reply(label: "\(Airfield.manistee.name), \(by(.manistee)) min", line: "liftTo", effect: .story, tag: "lift2")) }
         // Marquette has the big hospital of its region itself. The long way round is only for someone who needs the bigger hospital.
@@ -136,12 +157,19 @@ extension Game {
         if l.worst == 0, someoneMissing { r.append(Reply(label: "Keep them aboard and search on", line: "liftStay", effect: .story, tag: "liftStay")) }
         ask(liftCall, r); holdOpen(liftCall)
     }
+    /// The airports where an ambulance can come, the nearest to the aircraft first.
+    private func closest(_ a: Asset) -> [Airfield] { Airfield.here.filter { $0.meetsAmbulance(state.weather) }.sorted { a.position.distance(to: $0.position) < a.position.distance(to: $1.position) } }
+    /// A line about an airport. Those without recordings of their own share one that takes any name.
+    private func sayLift(_ line: String, _ f: Airfield, _ values: [String: String] = [:]) {
+        let far = f.isFar && state.kind != .tug
+        say(far ? "far" + line.dropFirst(4) : line, values.merging([far ? "airport" : "airfield": f.spoken]) { $1 })
+    }
     func liftReply(_ tag: String) {
         guard story.lift != nil, let i = story.assets.lastIndex(where: { $0.kind == .helicopter }) else { return }
         if tag == "liftStay" { say("liftStay"); story.lift!.stays = true; later("liftStayRoger", in: answerTime()); return }
         if tag == "liftMedic" { if let g = story.lift!.goal { ambulance(to: g, story.assets[i]) }; return }
-        let f: Airfield = tag == "lift1" ? .traverse : tag == "lift2" ? .manistee : .mason
-        say("liftTo", ["airfield": f.spoken]); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
+        let f = Int(tag.dropFirst(4)).flatMap(Airfield.init) ?? .mason
+        sayLift("liftTo", f); later("liftRoger", in: answerTime()); var a = story.assets[i]; go(&a, f); story.assets[i] = a; askAirMedic()
     }
     /// Sending the aircraft somewhere never calls an ambulance, and calling one never moves the aircraft (Heather).
     func askAirMedic() {
@@ -156,14 +184,17 @@ extension Game {
         guard let l = story.lift, l.medic == nil else { return }
         story.lift!.medic = state.clock + (f.ambulanceMinutes + 0.5) * 60
         let second = state.handover != nil || story.early != nil
-        later(f != .traverse ? "liftCounty" + (second ? "2" : "") : "liftSector", in: 1)
+        later(f == .traverse ? "liftSector" : f.isFar && state.kind != .tug ? "liftFarSector" : "liftCounty" + (second ? "2" : ""), in: 1)
     }
     /// Radio and telephone calls that follow. They carry on while 29500 is running in with somebody else.
     func liftEvent(_ tag: String) {
         guard let l = story.lift else { if tag == "swimRoger" || tag == "holdRoger" { say(tag) }; return }
         let a = story.assets.last { $0.kind == .helicopter }, f = l.goal ?? .mason, eta = Self.eta(a.map { flying(to: f, from: $0) } ?? 300)
         switch tag {
-        case "liftRoger": say(tag, ["airfield": f.spoken])
+        case "liftRoger": sayLift(tag, f)
+        // Another county's ambulance. Sector passes it on.
+        case "liftFarSector": say("farSector", ["eta": eta, "airport": f.spoken]); later("liftFarSectorYes", in: answerTime() + 2)
+        case "liftFarSectorYes": say("farSectorYes")
         case "liftCounty", "liftCounty2": say("liftCounty", ["which": Script.list("which")[tag == "liftCounty" ? 0 : 1], "eta": eta, "airfield": f.spoken]); later("liftCountyYes", in: answerTime() + 2)
         case "liftSector": say(tag, ["eta": eta]); later("liftSectorYes", in: answerTime() + 2)
         default: say(tag)
@@ -185,12 +216,12 @@ extension Game {
                     // Nobody sent one, so it is called from the field.
                     if l.medic == nil { l.medic = t + f.ambulanceMinutes * 60; takeBack { $0.replies.contains { $0.tag == "liftMedic" } } }
                     story.air?.wait = max(0, l.medic! - t); story.lift = l
-                    if l.medic! > t + 60 { say("liftWaits", ["airfield": f.spoken]) }
+                    if l.medic! > t + 60 { sayLift("liftWaits", f) }
                 }
                 return true
             }
             guard t >= max(down, l.medic ?? down) + Tuning.airfieldTurnover else { return true }
-            say("liftDone", ["airfield": f.spoken, "count": String(l.count)])
+            sayLift("liftDone", f, ["count": String(l.count)])
             story.air?.handed += l.count; story.air?.at = t; story.lift = nil
             a.phase = .leaving; a.route = [Tuning.heloHome]
             if let o = l.outcome { close(state.kind == .tug ? tugOutcome(t) : o); return true }
@@ -208,8 +239,8 @@ extension Game {
         if let asked = l.asked {
             if t >= asked + (l.worst > 0 ? 0.5 : 1) * Tuning.airfieldAnswer {
                 takeBack(from: .helo); story.air?.chose = false
-                let near: Airfield = isMasonShut ? .manistee : .mason
-                say(l.worst > 0 ? "liftUrgent" : "liftGoes", ["airfield": near.spoken]); go(&a, near); askAirMedic(); return true
+                let near: Airfield = state.kind == .tug ? isMasonShut ? .manistee : .mason : closest(a)[0]
+                sayLift(l.worst > 0 ? "liftUrgent" : "liftGoes", near); go(&a, near); askAirMedic(); return true
             }
         }
         // While it waits for the answer it searches on if someone is missing, and otherwise holds where it is.
@@ -277,6 +308,9 @@ extension Game {
             if s.airPump?.ordered != nil, s.pumpAt != nil { add("THE PUMP", s.pumped == true ? "Lowered by Rescue 6033. It kept the boat afloat." : "Lowered by Rescue 6033. It couldn't keep up.") }
             if let a = s.air, a.handed > 0, let f = a.field { add("RESCUE 6033", "Took \(a.handed) \(a.handed == 1 ? "person" : "people") to the medics at \(f.name)\(a.at.map { " at \(Clock.text($0))" } ?? "").") }
             else if s.assets.contains(where: { $0.kind == .helicopter && $0.phase != .getting }) { add("RESCUE 6033", "Released, and returning to Traverse City.") }
+        }
+        for n in neighbors where n.wasSent {
+            add(n.home.name, state.handover?.boat == n.home.carrier && state.handover?.moored != nil ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : n.phase == .towing ? "Brought the Windrose in to Ludington." : n.phase == .home ? "Back at \(n.home.station)." : "Released, and returning to \(n.home.station).")
         }
         if state.log.launched != nil { add("29500", state.handover?.moored != nil && state.handover?.boat == 0 ? "Handed over at \((state.handover?.landing ?? .ludington).name)." : state.boat.isOut && state.boat.phase != .returning ? "Released, and returning to the station." : state.boat.isOut ? "On its way back to the station." : "At its dock.") }
         return all

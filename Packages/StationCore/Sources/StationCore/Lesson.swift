@@ -113,7 +113,7 @@ public struct Lesson: Identifiable, Sendable {
         ], sources: ["National Weather Service, wind barbs", "NOAA Real-Time Mesoscale Analysis", "Geoscientific Model Development 17, 1023, Great Lakes waves"], kinds: Set(CaseKind.allCases), priority: { _, _ in 14 }, here: { g, _ in
             "The newest wind map is from \(Clock.text(g.skyView.windTime(at: g.clock)))."
         }, isUnvoiced: true),
-        .aircraft,
+        .aircraft, .together, .scene,
         Lesson(id: "throw", title: "Reach, throw, row, go", steps: [
             "Someone in cold, rough water may have only minutes before they can't swim. So the help that is closest comes first.",
             "Reach with a pole. Throw something that floats. Then send a boat. Going in after them comes last, and only for trained swimmers.",
@@ -245,6 +245,7 @@ public struct Lesson: Identifiable, Sendable {
             "Two towers give you two lines. Start where they cross.",
             "Every bearing is off by a few degrees. The farther out they are, the bigger that error is. A longer call gives a better line.",
         ], sources: ["Rescue 21 published accuracy"], priority: { g, _ in g.bearings.isEmpty ? 0 : 68 }, here: { g, _ in "You have \(g.bearings.count) bearing\(g.bearings.count == 1 ? "" : "s")." }),
+        .fuel,
     ]
     private static func career(_ id: String, _ title: String, _ steps: [String], _ sources: [String], _ mine: @escaping @Sendable (ServiceRecord) -> String) -> Lesson {
         Lesson(id: "career-" + id, title: title, steps: steps, sources: sources, priority: { _, _ in 0 }, here: { _, _ in nil }, mine: mine, isUnvoiced: true)
@@ -255,9 +256,10 @@ public struct Lesson: Identifiable, Sendable {
             "Every finished case goes on your record. If you don't pass one, that kind of case comes again. Once you have passed eight, the first promotion board meets.",
             "The board reads your decisions, not luck or how a case ended. It looks at every case, failed ones too. One failed try is how anyone learns. Failing the same kind again, or repeating a mistake, counts against you.",
             "If the answer is no, its letter tells you why. It names one or two kinds of case to pass again, and then the board meets again.",
-        ], ["14 U.S.C. 2113 and 2121", "Rank.swift, marked there as guesses"]) { r in
-            if let n = r.casesToBoard { return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." }
-            return r.rank.next == nil ? "You hold the highest rank in the game." : "Your next board comes in a later version. Your time in rank already counts."
+            "Each rank takes longer than the last: two years for lieutenant, then three, four and four. Six passed cases make a year. The first board asks if you are fully qualified. Every later one wants the best qualified.",
+        ], ["14 U.S.C. 2113, 2116 and 2121", "Rank.swift, marked there as guesses"]) { r in
+            guard let n = r.casesToBoard else { return "You hold the highest rank in the game." }
+            return "Your next board meets when you have passed \(n) more case\(n == 1 ? "" : "s")." + (r.waitsForStations ? " That takes new stations, in a later version." : "")
         },
         career("insignia", "Reading rank insignia", [
             "One gold bar is an ensign. One silver bar is a lieutenant, junior grade. Two silver bars are a lieutenant.",

@@ -71,17 +71,18 @@ struct Display: View {
     private var answering: String { model.game.flatMap { g in g.question.map { "REPLY TO " + g.state.messages[$0.messageID].speaker.name } } ?? "REPLY" }
     @ViewBuilder private var replies: some View {
         if let g = model.game, let p = g.question {
+            let isSnug = p.replies.count > 2 || g.state.messages[p.messageID].text.count > 110        // a long call needs the room too
             ScrollView {
-                VStack(spacing: 5) {
+                VStack(spacing: isSnug ? 4 : 5) {
                     if !g.waitingCalls.isEmpty { Text("WAITING: " + g.waitingCalls.joined(separator: ", ")).font(.radio(12, bold: true)).foregroundStyle(tone.amber).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("waitingCalls") }
                     Text(g.state.messages[p.messageID].text).font(.radio(12.5)).foregroundStyle(tone.dim).lineLimit(p.replies.count > 2 && !["dzAlongside", "odAlongside", "skAlongside", "lcxAlongside", "lcqAlongside"].contains(g.state.messages[p.messageID].line) ? 2 : nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Array(p.replies.enumerated()), id: \.offset) { i, r in
                         // "Ambulance to Pentwater, boat there in 20 min" goes on two lines, the second one small.
                         let part = r.label.split(separator: ", ", maxSplits: 1).map(String.init)
-                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply) { model.reply(i) }
+                        Row(title: part[0], note: part.count > 1 ? part[1].prefix(1).uppercased() + part[1].dropFirst() : nil, tone: tone, id: "reply\(i)", enabled: model.canReply, isSnug: isSnug) { model.reply(i) }
                     }
-                }.padding(.horizontal, 9).padding(.top, 5)
-            }
+                }.padding(.horizontal, 9).padding(.top, 5).modifier(GoesOn.Foot())
+            }.modifier(GoesOn(tone: tone))
         } else {
             paragraph("Nobody is waiting for an answer.")
             if let back = model.game?.callingBack, !back.isEmpty { paragraph("CALLING BACK\n" + back.joined(separator: "\n")).accessibilityIdentifier("callingBack") }
@@ -100,6 +101,24 @@ struct Display: View {
                 Text("Searched water is never proven empty.").foregroundStyle(tone.dim)
             }.font(.radio(14)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 8)
         }
+    }
+}
+
+/// A strip that says MORE while a list of answers goes on below the screen. `Foot` goes on what scrolls.
+struct GoesOn: ViewModifier {
+    struct End: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) } }
+    struct Foot: ViewModifier { func body(content: Content) -> some View { content.background(GeometryReader { g in Color.clear.preference(key: End.self, value: g.frame(in: .named("answers")).maxY) }) } }
+    let tone: Tone
+    @State private var end: CGFloat = 0
+    func body(content: Content) -> some View {
+        content.coordinateSpace(.named("answers")).scrollIndicatorsFlash(onAppear: true).onPreferenceChange(End.self) { end = $0 }
+            .overlay { GeometryReader { g in
+                if end > g.size.height + 8 {
+                    HStack(spacing: 5) { Text("MORE"); Image(systemName: "chevron.down") }.font(.radio(11, bold: true)).foregroundStyle(tone.amber)
+                        .frame(maxWidth: .infinity).frame(height: 19).background(tone.back, ignoresSafeAreaEdges: []).padding(.bottom, -2)        // on the screen only, down to BACK
+                        .frame(maxHeight: .infinity, alignment: .bottom).accessibilityHidden(true)
+                }
+            }.allowsHitTesting(false) }
     }
 }
 
@@ -175,6 +194,8 @@ struct Row: View {
     var mark: Mark?
     /// Words to the rescue aircraft, in the color of its timer and its tracks.
     var isAir = false
+    /// A little lower, so that a call and three answers fit without scrolling.
+    var isSnug = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -185,7 +206,7 @@ struct Row: View {
                 if let note { Text(note).font(.radio(11.5)).foregroundStyle(enabled && mark != nil ? .white.opacity(0.85) : tone.dim.opacity(enabled ? 1 : 0.8)).lineLimit(2) }
             }
             }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 3)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: isSnug ? 32 : 34, alignment: .leading).padding(.horizontal, 8).padding(.vertical, isSnug ? 2 : 3)
             .background(RoundedRectangle(cornerRadius: 3).fill((mark?.color ?? tone.key).opacity(enabled ? 1 : 0.45)))
             .overlay(alignment: .leading) { if isAir { RoundedRectangle(cornerRadius: 1.5).fill(Ink.air.opacity(enabled ? 1 : 0.45)).frame(width: 3).padding(.vertical, 3) } }
         }.buttonStyle(.plain).disabled(!enabled).accessibilityIdentifier(id)
@@ -384,10 +405,11 @@ struct Planner: View {
                 HStack(spacing: 10) { Text("SEARCH PLAN").foregroundStyle(tone.amber).lineLimit(1); Spacer(minLength: 0); Button { model.openBestLesson() } label: { Label("Learn", systemImage: "graduationcap.fill").labelStyle(.titleAndIcon).lineLimit(1).fixedSize() }.foregroundStyle(tone.text).accessibilityIdentifier("learn").accessibilityHint("A short lesson from your instructor. Time stops."); if model.advice != nil, model.draft != model.advice?.plan { Button("Advice") { model.useAdvice() }.foregroundStyle(tone.amber).accessibilityIdentifier("useAdvice") } }.font(.radio(14, bold: true)).buttonStyle(.plain).padding(.top, 6)
                 PatternPicker(tone: tone, kind: d.kind)
                 sizes(d)
+                if g.canSplit { split(d) }
                 // A crew that can't do it has no time on scene, and what they say needs the room.
                 if objection == nil { Text("On scene \(Clock.text(e.onScene)), \(length(e, d)). Fuel \(Int((g.fuelLeft * 100).rounded()))%, crew \(String(format: "%.1f", g.crewHoursLeft)) h.").font(.radio(12)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("onScene") }
                 ScrollView {
-                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(objection ?? (model.advice?.plan == d ? "Why: \(model.advice!.why)" : "\(d.kind.use) Drag the ring on the chart to move it, or a corner to turn it.\(d.around == nil ? "" : " The violet ring moves the aircraft's water.")")).font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }.padding(.horizontal, 9)
         } else {
@@ -413,8 +435,10 @@ struct Planner: View {
                 }
                 .modifier(Slab(tone: tone))
                 Spacer(minLength: 0)
-                Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .modifier(Slab(tone: tone)).accessibilityIdentifier("bar-text")
+                HStack(spacing: 8) {
+                    Text(objection ?? "On scene \(Clock.text(e.onScene)), \(length(e, d)). Drag the ring to move it, or a corner to turn it.").font(.radio(12)).foregroundStyle(objection == nil ? tone.dim : tone.amber).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("bar-text")
+                    if g.canSplit { split(d).frame(width: 190) }
+                }.modifier(Slab(tone: tone))
             }.padding(.vertical, 12)
         }
     }
@@ -444,6 +468,16 @@ struct Planner: View {
             }
         }
         if d.kind != .victorSierra { HStack(spacing: 5) { turn(d) }.frame(maxWidth: isBar ? 105 : .infinity) }
+    }
+    /// The aircraft takes the water around this plan, or searches the whole area as before.
+    private func split(_ d: SearchPlan) -> some View {
+        let isOn = d.around != nil
+        return Button { model.toggleSplit() } label: {
+            HStack(spacing: 7) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square").font(.system(size: 14, weight: .bold)).foregroundStyle(isOn ? Ink.air : tone.dim)
+                Text("Aircraft searches around it").font(.radio(12, bold: true)).foregroundStyle(tone.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0)
+            }.padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 32).background(tone.key, ignoresSafeAreaEdges: []).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("split").accessibilityAddTraits(isOn ? .isSelected : [])
     }
     private func turn(_ d: SearchPlan) -> some View {
         Stepper2(name: "FIRST LEG", text: String(format: "%03d°", Int(d.heading.rounded()) % 360), tone: tone) { model.turnFirstLeg($0) }

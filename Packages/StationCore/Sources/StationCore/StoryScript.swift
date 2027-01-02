@@ -23,6 +23,8 @@ extension Script {
         "longEta": ["ten minutes", "twenty minutes", "thirty minutes", "forty-five minutes", "one hour", "ninety minutes", "two hours", "two and a half hours", "three hours"],
         "offshore": ["about four hundred yards", "about half a mile", "about three quarters of a mile", "more than a mile", "about two miles"],
         "airfield": ["Mason County Airport", "Air Station Traverse City"],
+        // In the order of `Airfield.here`.
+        "airport": ["Mason County Airport", "Manistee County Airport", "Muskegon County Airport", "Manitowoc County Airport", "Frankfort airport"],
         "which": ["an ambulance", "a second ambulance"],
         "news": ["The raft is recovered. One person is still missing.", "One person is recovered. The raft is still missing.", "Debris has been sighted.", "We have a newer position.", "We have revised the search area."],
         "one": ["They have a life jacket on", "They have no life jacket on"],
@@ -199,6 +201,24 @@ extension Script {
         Line("liftWaits", .helo, "Station Ludington, Rescue six zero three three. On deck at {airfield:airfield}. The ambulance isn't here yet. Over."),
         Line("liftDone", .helo, "Station Ludington, Rescue six zero three three. {count:count} transferred to the medics at {airfield:airfield}. Over."),
         Line("liftBack", .helo, "Station Ludington, Rescue six zero three three. Airborne again and returning to the search. Over."),
+        // The same at the airports that have no recordings of their own, and another county's ambulance.
+        Line("farTo", .station, "Rescue six zero three three, Station Ludington. Take them to {airport:airport}. Over."),
+        Line("farRoger", .helo, "Station Ludington, Rescue six zero three three, roger, departing for {airport:airport}. Over."),
+        Line("farSector", .station, "Sector Lake Michigan, Station Ludington. Rescue six zero three three is bringing survivors to {airport:airport}. Request an ambulance meet them on landing, in about {eta:eta}. Over."),
+        Line("farSectorYes", .sector, "Station Ludington, Sector, roger. An ambulance will meet them at the airport. Over."),
+        Line("farGoes", .helo, "Station Ludington, Rescue six zero three three. Nothing heard. Departing for {airport:airport}. Request an ambulance meet us there. Over."),
+        Line("farUrgent", .helo, "Station Ludington, Rescue six zero three three. Our patient can't wait. Departing for {airport:airport}. Request an ambulance meet us there. Over."),
+        Line("farWaits", .helo, "Station Ludington, Rescue six zero three three. On deck at {airport:airport}. The ambulance isn't here yet. Over."),
+        Line("farDone", .helo, "Station Ludington, Rescue six zero three three. {count:count} transferred to the medics at {airport:airport}. Over."),
+        // Low on fuel. Only the form of these calls is published. The wording is a GUESS.
+        Line("fuelAsk", .helo, "Station Ludington, Rescue six zero three three. One five minutes to bingo fuel. We can refuel at {airport:airport} and come back, or return to base. Over."),
+        Line("fuelNone", .helo, "Station Ludington, Rescue six zero three three. Nobody can refuel us at {airport:airport} now, so we return to Traverse City in one five minutes. Over."),
+        Line("fuelDeck", .helo, "Station Ludington, Rescue six zero three three. We don't have the fuel to go back to the search. We can take some on here, or return to Traverse City. Request instructions. Over."),
+        Line("fuelGo", .station, "Rescue six zero three three, Station Ludington. Refuel at {airport:airport}, then return to the search. Over."),
+        Line("fuelHome", .station, "Rescue six zero three three, Station Ludington. Search until bingo fuel, then return to Traverse City. Over."),
+        Line("fuelRoger", .helo, "Station Ludington, Rescue six zero three three, roger, refueling at {airport:airport}. We'll call when we're airborne again. Over."),
+        Line("fuelDown", .helo, "Station Ludington, Rescue six zero three three. On deck at {airport:airport} for fuel. Airborne again in about {eta:longEta}. Over."),
+        Line("fuelCrew", .helo, "Station Ludington, Rescue six zero three three. Our crew is at its limit for flight time, nothing sighted. Returning to Traverse City. Over."),
         // What is left behind.
         Line("closeAdrift", .station, "Sector Lake Michigan, Station Ludington. Everyone is off the boat. It is adrift with nobody aboard, near {lat:#} north, {lon:#} west. Request a broadcast notice to mariners. Over."),
         Line("closeSunk", .station, "Sector Lake Michigan, Station Ludington. The boat went down near {lat:#} north, {lon:#} west. Request a broadcast notice to mariners. Over."),
