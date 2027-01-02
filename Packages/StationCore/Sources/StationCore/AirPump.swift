@@ -1,6 +1,6 @@
 import Foundation
 
-// A pump from Rescue 6033 for the boat that is taking on water.
+// A pump from Rescue 6059 for the boat that is taking on water.
 //
 // SOURCES. A dewatering pump is part of this aircraft's rescue gear, so nobody has to ask for one before it launches: Air Operations Manual
 // M3710.1F (2008), table 7-2 and B.C.4.f. The smaller Dolphin only brings one when told to. A newer article says that it stays off routine
@@ -172,7 +172,7 @@ extension Game {
         let a = story.assets[i]
         guard [.coming, .searching, .waiting].contains(a.phase) || a.phase == .working && a.sighted == .powerboat, story.release?.isDown != true else { return nil }
         let m = Int((a.position.distance(to: state.truth.position) / (Tuning.heloKnots * Unit.knot) / 60).rounded())
-        return Reply(label: m < 2 ? "Use Rescue 6033's pump" : "Wait for Rescue 6033's pump, \(m) min away", line: "waitAirPump", effect: .story, tag: "airpumpWait")
+        return Reply(label: m < 2 ? "Use Rescue 6059's pump" : "Wait for Rescue 6059's pump, \(m) min away", line: "waitAirPump", effect: .story, tag: "airpumpWait")
     }
     private func awaitAirPump() {
         guard airPumpOffer != nil, let i = pumper else { return }

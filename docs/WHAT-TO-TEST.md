@@ -546,9 +546,9 @@ Things to tell me:
 - Do the pictures look like the real boats?
 - Is there a figure you miss, or one that means nothing to you?
 
-## The November storm, in text
+## Build 25: the November storm, in text
 
-A special event for the week of November 10. Nobody can win it, and you are judged on your decisions. Test copies can play it at any time. It has no voices yet, so the words can still change.
+A special event for the week of November 10. Nobody can win it, and you are judged on your decisions. Test copies can play it at any time. It has music, but no voices yet, so the words can still change.
 
 1. On the WORLD MAP, tap the violet pennant at Sault Ste. Marie, then PRACTICE. Read the first page and tap BEGIN.
 2. Answer with REPLY and send help with ORDERS. Every call is in the log.
@@ -559,5 +559,17 @@ Things to tell me:
 
 - Did you know what to do at every point? Did any stretch feel too long, even at the fastest speed?
 - Is anything in the calls wrong, too much, or not respectful enough?
+- Does the music change at the right moments? Is it too loud or too soft beside the rest?
 - Does the review feel fair for a night that can't be won?
 - Does the history page say what you want it to say?
+
+## Build 25: Ludington's helicopter is Rescue 6059
+
+1. Play a Ludington case that needs the helicopter. Listen to the calls to and from it: the number should sound like part of each call.
+2. Look for the number in ORDERS, in the log, on the chart, and on the helicopter's side when you tap it.
+3. Play a Little Creek case with the helicopter. It is still Rescue 6033 there, in the voices and on the screen.
+
+Things to tell me:
+
+- Does any call sound cut or joined? The ones with CPR in progress matter most.
+- Did you see or hear 6033 anywhere at Ludington?

@@ -599,3 +599,12 @@ Heather, January 1, 2027: "Station pages should list assets. Maybe as symbols?",
 | The music stays off while another app plays sound, and has a switch in SETTINGS | Not asked for | `StormMusic.swift` |
 | The music follows the story as in the sample Heather approved, on the bar, and dies away in one last bar when her last call breaks off. All five parts are heard at every speed | Heather, December 30, 2026: "Love it", and January 2, 2027: "put this in" | `StormScore.swift` |
 | The music is heard with the phone on silent, as the radio is | Not asked for. Someone who wants quiet can turn off Music in SETTINGS | `StormMusic.swift` |
+
+## Ludington's aircraft is Rescue 6059
+
+| Choice | Why | Change it in |
+| --- | --- | --- |
+| Ludington's and Marquette's aircraft is Rescue 6059 instead of the invented 6033 | Heather, January 1, 2027, on real numbers: "All three published numbers". 6059 flew with a Traverse City crew. See SOURCES | `StationSheet.swift`, the scripts |
+| Little Creek's stays Rescue 6033, on screen and in its voices, until its own number, 6024, is recorded | The voice and the screen always say the same number | the last swaps in `littlecreekNames`, `CoastWords.swift` |
+| Only the call signs were recorded again, 11 pieces, and the rest of the 28 calls is the old recordings | Heather: "not waste credits" | private repository, `voices/takes-6059` |
+| A case saved before this keeps the old number in the calls already in its log. Those calls show as text and can't be heard again | Their recordings are no longer in the app | |

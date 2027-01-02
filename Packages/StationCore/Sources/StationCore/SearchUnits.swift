@@ -11,7 +11,7 @@ public enum Searcher: String, Codable, CaseIterable, Sendable {
     case boat, aircraft, manistee, muskegon
     /// The second boat and aircraft. Added with the order book.
     case boat2, aircraft2
-    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6033"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "Boat 2"; case .aircraft2: StationSheet.here.asset(.aircraft2)?.name ?? "Aircraft 2" } }
+    public var name: String { switch self { case .boat: "29500"; case .aircraft: "Rescue 6059"; case .manistee: Neighbor.Home.manistee.name; case .muskegon: "Muskegon boat"; case .boat2: StationSheet.here.asset(.boat2)?.name ?? "Boat 2"; case .aircraft2: StationSheet.here.asset(.aircraft2)?.name ?? "Aircraft 2" } }
     var home: Neighbor.Home? { switch self { case .boat, .aircraft: nil; case .manistee: .manistee; case .muskegon: .muskegon; case .boat2: .boat2; case .aircraft2: .air2 } }
     var isAircraft: Bool { self == .aircraft || self == .aircraft2 }
     var speaker: Speaker { home?.speaker ?? (self == .aircraft ? .helo : .rescue29) }
@@ -257,11 +257,11 @@ extension Script {
     /// Text only until they are recorded. The order has the form of 29500's. "Unable" is in the Radiotelephone Handbook, CGTTP 6-01.1B. The rest are GUESSES.
     static let patternLines: [Line] = [
         Line("refuseSectors", .rescue29, "Station, five zero zero, unable. Another boat is on a Victor Sierra there. Request a different pattern. Over."),
-        Line("heloPlan", .station, "Rescue six zero three three, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
-        Line("heloPlanRoger", .helo, "Station Ludington, Rescue six zero three three, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
-        Line("heloPlanNear", .helo, "Station Ludington, Rescue six zero three three, roger, {pattern:pattern}. Over."),
-        Line("heloPlanDone", .helo, "Station Ludington, Rescue six zero three three. Search complete, nothing sighted. Starting over the whole area now. Over."),
-        Line("heloNoFuel", .helo, "Station Ludington, Rescue six zero three three, unable. We don't have the fuel to search that far out. Over."),
+        Line("heloPlan", .station, "Rescue six zero five niner, Station Ludington. Your search is {pattern:pattern}, centered on {lat:#} north, {lon:#} west. First leg {heading:#}. Over."),
+        Line("heloPlanRoger", .helo, "Station Ludington, Rescue six zero five niner, roger, {pattern:pattern}. We'll be on scene at {time:@}. Over."),
+        Line("heloPlanNear", .helo, "Station Ludington, Rescue six zero five niner, roger, {pattern:pattern}. Over."),
+        Line("heloPlanDone", .helo, "Station Ludington, Rescue six zero five niner. Search complete, nothing sighted. Starting over the whole area now. Over."),
+        Line("heloNoFuel", .helo, "Station Ludington, Rescue six zero five niner, unable. We don't have the fuel to search that far out. Over."),
         Line("patrolPier", .station, "Marine Patrol, Station Ludington, roger. Request you search around the breakwaters. Report any sightings. Over."),
         Line("patrolOn", .station, "Marine Patrol, Station Ludington, roger. Carry on with your search. Out."),
         Line("patrolWay", .patrol, "Station Ludington, Marine Patrol. En route to the search area. Over."),

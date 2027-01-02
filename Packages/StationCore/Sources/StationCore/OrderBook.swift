@@ -64,7 +64,7 @@ public enum Order: String, Codable, CaseIterable, Sendable {
                         no: ["heloNoFuel", "refuseSectors"] + ["manistee", "muskegon", "boat2", "air2"].flatMap { [$0 + "Shoal", $0 + "Sectors", $0 + "TooLong"] }),
         .resume: .init(name: "Resume the search they left", family: .search, to: .rescue29, needs: .boat1, yes: ["resumeRoger"]),
         .seek: .init(name: "Change what you search for", family: .search, to: nil),
-        .updateHelo: .init(name: "Update Rescue 6033", family: .aircraft, to: .helo, needs: .aircraft1, yes: ["heloRoger", "guideRoger", "heloFreed"]),
+        .updateHelo: .init(name: "Update Rescue 6059", family: .aircraft, to: .helo, needs: .aircraft1, yes: ["heloRoger", "guideRoger", "heloFreed"]),
         .assist: .init(name: "Ask for a tow", family: .tow, to: nil, yes: ["tugYes"], no: ["noAnswerAssist"]),
         .towboat: .init(name: "Ask for a tow", family: .tow, to: .towboat, needs: .towBoat, yes: ["towboatYes"], no: ["towboatNo"]),
         .sheriffTow: .init(name: "Ask for a tow", family: .tow, to: .patrol, needs: .policeBoat, yes: ["sheriffYes"], no: ["sheriffFar", "patrolRough", "patrolNo"]),
@@ -203,9 +203,9 @@ extension Game {
         case .nearbyJob: return jobTitle()
         case .callBack where state.kind == .overdue: return with(hasSailRadio ? "the Windrose" : "the family")
         case .relieve: return with("from " + (more.holder == "fireBoat" ? "Harbor One" : "the Blue Heron"))
-        case .updateHelo where canRelease: return "Release Rescue 6033"
-        case .updateHelo where state.kind == .overdue && sailHoldIsOpen: return "New orders for Rescue 6033"
-        case .updateHelo where state.kind == .ice && iceTeamSees && guidable != nil: return "Have the ice team guide Rescue 6033"
+        case .updateHelo where canRelease: return "Release Rescue 6059"
+        case .updateHelo where state.kind == .overdue && sailHoldIsOpen: return "New orders for Rescue 6059"
+        case .updateHelo where state.kind == .ice && iceTeamSees && guidable != nil: return "Have the ice team guide Rescue 6059"
         case .seek: return state.story?.seeking == .raft ? "Plan for people in the water" : "Plan for a life raft"
         default: return with(item(o)?.detail)
         }

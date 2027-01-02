@@ -39,7 +39,7 @@ public enum Speaker: String, Codable, CaseIterable, Sendable {
         case .witness1: "CALLER ON THE BEACH"
         case .iceCaller: "CALLER ON THE ICE"
         case .iceTeam: "ICE TEAM"
-        case .helo: "RESCUE 6033"
+        case .helo: "RESCUE 6059"
         case .towboat: "MUSKEGON TOW"
         case .tug: "TUG LAKE RUNNER"
         case .freighter: "LAKE VOYAGER"
@@ -366,7 +366,7 @@ public enum Script {
                    "Marine Patrol, Station Ludington, roger", "Harbor One, this is Station Ludington", "Manitowoc harbor, Station Ludington", "Silver Lining, Station Ludington", "Wolverine, this is Station Ludington", "Lazy Daze, Station Ludington",
                    "County, Station Ludington", "Five zero zero, Station Ludington",
                    "Bridge police, Station Little Creek", "Meridian Star, Station Little Creek", "Ocean Lark, Station Little Creek", "Iron Harvest, Station Little Creek", "Blue Errand, Station Little Creek", "Petrel, Station Little Creek"],
-        .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero three three, roger", "Station Ludington, Rescue six zero three three"], .patrol: ["Station Ludington, Marine Patrol"],
+        .rescue29: ["Station, five zero zero, roger", "Station, five zero zero"], .county: ["Station Ludington, County"], .sector: ["Station Ludington, Sector"], .helo: ["Station Ludington, Rescue six zero five niner, roger", "Station Ludington, Rescue six zero five niner"], .patrol: ["Station Ludington, Marine Patrol"],
         .harborOne: ["Station Ludington, Harbor One"], .tug: ["Station Ludington, Lake Runner"], .towboat: ["Station Ludington, Muskegon Tow"], .ferry: ["Station Ludington, Wolverine, roger", "Station Ludington, Wolverine"], .iceTeam: ["Station, ice team"], .skipper: ["Station Ludington, Lazy Daze"],
         .pilot: ["Station Little Creek, Meridian Star"], .bridgePolice: ["Station Little Creek, bridge police"], .cruiseShip: ["Station Little Creek, Ocean Lark"], .coalShip: ["Station Little Creek, Iron Harvest"], .cutter: ["Station Little Creek, cutter Petrel"],
     ]

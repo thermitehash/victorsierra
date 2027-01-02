@@ -1,7 +1,7 @@
 import XCTest
 @testable import StationCore
 
-/// Rescue 6033 once it has someone, and how a case closes out (Heather, builds 10 and 11).
+/// Rescue 6059 once it has someone, and how a case closes out (Heather, builds 10 and 11).
 final class LiftTests: XCTestCase {
     /// Plays soundly, choosing replies whose words match `pick`, else the first. Nil leaves the question unanswered.
     private func play(_ k: CaseKind, _ seed: UInt64, helo: Bool = true, boat: Bool = true, pick: (Game, Reply) -> Bool, leave: (Game) -> Bool = { _ in false }, each: (Game) -> Void = { _ in }) -> Game {

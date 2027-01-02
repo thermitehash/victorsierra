@@ -110,9 +110,9 @@ extension Game {
 
     /// What the station says about the aircraft's part, after its reason for the plan.
     func teamWhy(_ p: SearchPlan) -> String {
-        if p.around != nil { return " Rescue 6033 takes the water around it." }
+        if p.around != nil { return " \(Script.shown("Rescue 6059")) takes the water around it." }
         guard leavesOut else { return "" }
-        let t = state.clock, others = (aircraftAhead(at: t) == nil ? [] : ["Rescue 6033"]) + neighbors.filter { $0.isFree && $0.plan != nil }.map(\.home.name)
+        let t = state.clock, others = (aircraftAhead(at: t) == nil ? [] : [Script.shown("Rescue 6059")]) + neighbors.filter { $0.isFree && $0.plan != nil }.map(\.home.name)
         return others.isEmpty ? "" : " It counts on \(others.joined(separator: " and ")) for the water \(others.count == 1 ? "it is" : "they are") about to search."
     }
 
@@ -178,7 +178,7 @@ extension Game {
     func askAfterSearch(_ call: Int) {
         let next = Reply(label: "Give them the next search area", line: "standBy", effect: .story, tag: "teamNext")
         guard aircraftIsBusy, isLooking else { ask(call, [Reply(label: "New search plan to follow", line: "standBy", effect: .none)]); return }
-        ask(call, [next, Reply(label: "Stand by near Rescue 6033", line: "nearTell", effect: .story, tag: "teamNear"), homeReply]); holdOpen(call)
+        ask(call, [next, Reply(label: "Stand by near Rescue 6059", line: "nearTell", effect: .story, tag: "teamNear"), homeReply]); holdOpen(call)
     }
     private var homeReply: Reply { Reply(label: "Come in for fuel (\(Int((fuelLeft * 100).rounded()))% left)", line: "recall", effect: .story, tag: "teamHome") }
     func teamReply(_ r: Reply) {
@@ -211,15 +211,15 @@ extension Script {
     /// SOURCE for the form of these calls: the Radiotelephone Handbook, CGTTP 6-01.1B. "Bearing" and "range" are what the manual says an aircraft gives
     /// a boat. The sentences are GUESSES: no published example was found.
     static let teamLines: [Line] = [
-        Line("splitHelo", .station, "Rescue six zero three three, Station Ludington. Our boat has the middle of the area, centered on {lat:#} north, {lon:#} west. Search the water around it. Over."),
-        Line("splitRoger", .helo, "Station Ludington, Rescue six zero three three, roger. We'll search around your boat. Over."),
-        Line("splitDone", .helo, "Station Ludington, Rescue six zero three three. We've been around your boat once, nothing sighted. Starting over the whole area now. Over."),
-        Line("leadFirst", .helo, "Five zero zero, Rescue six zero three three. We're overhead and will guide you in. From you, bearing {bearing:#}, range {miles:#} miles. Over."),
-        Line("leadFar", .helo, "Five zero zero, Rescue six zero three three. Bearing {bearing:#}, range {miles:#} miles. Over."),
-        Line("leadNear", .helo, "Five zero zero, Rescue six zero three three. Bearing {bearing:#}, range {range:range} yards. Over."),
-        Line("leadSeen", .rescue29, "Rescue six zero three three, five zero zero. We have them in sight. Over."),
-        Line("nearTell", .station, "Five zero zero, Station Ludington. Rescue six zero three three is still searching. Stand by near them. Over."),
+        Line("splitHelo", .station, "Rescue six zero five niner, Station Ludington. Our boat has the middle of the area, centered on {lat:#} north, {lon:#} west. Search the water around it. Over."),
+        Line("splitRoger", .helo, "Station Ludington, Rescue six zero five niner, roger. We'll search around your boat. Over."),
+        Line("splitDone", .helo, "Station Ludington, Rescue six zero five niner. We've been around your boat once, nothing sighted. Starting over the whole area now. Over."),
+        Line("leadFirst", .helo, "Five zero zero, Rescue six zero five niner. We're overhead and will guide you in. From you, bearing {bearing:#}, range {miles:#} miles. Over."),
+        Line("leadFar", .helo, "Five zero zero, Rescue six zero five niner. Bearing {bearing:#}, range {miles:#} miles. Over."),
+        Line("leadNear", .helo, "Five zero zero, Rescue six zero five niner. Bearing {bearing:#}, range {range:range} yards. Over."),
+        Line("leadSeen", .rescue29, "Rescue six zero five niner, five zero zero. We have them in sight. Over."),
+        Line("nearTell", .station, "Five zero zero, Station Ludington. Rescue six zero five niner is still searching. Stand by near them. Over."),
         Line("nearRoger", .rescue29, "Station, five zero zero, roger. Standing by near the aircraft. Over."),
-        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero three three has left the search area. Ready for a new search plan. Over."),
+        Line("nearDone", .rescue29, "Station, five zero zero. Rescue six zero five niner has left the search area. Ready for a new search plan. Over."),
     ]
 }
